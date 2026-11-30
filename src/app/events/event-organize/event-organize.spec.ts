@@ -2792,40 +2792,37 @@ describe('EventOrganize registrations CSV download', () => {
                 mutationOptions: () => unused('cancellation'),
               },
               findOne: {
-                queryOptions: (input: { id: string }): EventOptions => ({
-                  queryFn: async () => ({ ...eventRecord, id: input.id }),
-                  queryKey: createRpcQueryKey(['events', 'findOne'], {
+                queryOptions: (input: { id: string }): EventOptions =>
+                  createTestRpcQueryOptions({
                     input,
                     keyPrefix: 'rpc',
-                    type: 'query',
+                    pathSegments: ['events', 'findOne'],
+                    queryFn: async () => ({ ...eventRecord, id: input.id }),
                   }),
-                }),
               },
               getOrganizeOverview: {
-                queryOptions: (input: {
-                  eventId: string;
-                }): OverviewOptions => ({
-                  queryFn: async () => {
-                    if (state === 'pending') {
-                      return new Promise<never>(() => {
-                        /* Keep the overview pending. */
-                      });
-                    }
-                    if (state === 'error') {
-                      throw new RpcForbiddenError({
-                        message: 'Private permission detail',
-                      });
-                    }
-                    return {
-                      registrationOptions: [],
-                      stats: { capacity: 0, checkedIn: 0, registered: 0 },
-                    };
-                  },
-                  queryKey: createRpcQueryKey(
-                    ['events', 'getOrganizeOverview'],
-                    { input, keyPrefix: 'rpc', type: 'query' },
-                  ),
-                }),
+                queryOptions: (input: { eventId: string }): OverviewOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'getOrganizeOverview'],
+                    queryFn: async () => {
+                      if (state === 'pending') {
+                        return new Promise<never>(() => {
+                          /* Keep the overview pending. */
+                        });
+                      }
+                      if (state === 'error') {
+                        throw new RpcForbiddenError({
+                          message: 'Private permission detail',
+                        });
+                      }
+                      return {
+                        registrationOptions: [],
+                        stats: { capacity: 0, checkedIn: 0, registered: 0 },
+                      };
+                    },
+                  }),
               },
             },
             finance: {
@@ -2841,15 +2838,13 @@ describe('EventOrganize registrations CSV download', () => {
                       keyPrefix: 'rpc',
                       type: 'query',
                     }),
-                  queryOptions: (input: {
-                    eventId: string;
-                  }): ByEventOptions => ({
-                    queryFn: async () => [],
-                    queryKey: createRpcQueryKey(
-                      ['finance', 'receipts', 'byEvent'],
-                      { input, keyPrefix: 'rpc', type: 'query' },
-                    ),
-                  }),
+                  queryOptions: (input: { eventId: string }): ByEventOptions =>
+                    createTestRpcQueryOptions({
+                      input,
+                      keyPrefix: 'rpc',
+                      pathSegments: ['finance', 'receipts', 'byEvent'],
+                      queryFn: async () => [],
+                    }),
                 },
                 submit: { mutationOptions: () => unused('submit') },
               },

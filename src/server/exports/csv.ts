@@ -1,6 +1,18 @@
 const UTF8_BOM = '﻿';
 const LINE_BREAK = '\r\n';
-const FORMULA_TRIGGER_CHARACTERS = new Set(['\t', '\r', '+', '-', '=', '@']);
+const FORMULA_TRIGGER_CHARACTERS = new Set([
+  '\t',
+  '\n',
+  '\r',
+  '+',
+  '-',
+  '－',
+  '=',
+  '@',
+  '＠',
+  '＋',
+  '＝',
+]);
 
 /**
  * Neutralises spreadsheet formula injection: a cell that starts with a formula

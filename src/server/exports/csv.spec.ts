@@ -30,7 +30,7 @@ describe('encodeCsv', () => {
     );
   });
 
-  it.each(['=', '+', '-', '@', '\t', '\r'])(
+  it.each(['=', '+', '-', '@', '\t', '\r', '\n', '＝', '＋', '－', '＠'])(
     'prefixes cells starting with %j',
     (trigger) => {
       expect(guardCsvCell(`${trigger}1+1`)).toBe(`'${trigger}1+1`);
@@ -46,8 +46,8 @@ describe('encodeCsv', () => {
     expect(encodeCsv([['=SUM(A1,A2)', '@x', '-1', '+1']])).toBe(
       `${BOM}"'=SUM(A1,A2)",'@x,'-1,'+1\r\n`,
     );
-    expect(encodeCsv([['\tTab'], ['\rCr']])).toBe(
-      `${BOM}'\tTab\r\n"'\rCr"\r\n`,
+    expect(encodeCsv([['\tTab'], ['\rCr'], ['\nLf']])).toBe(
+      `${BOM}'\tTab\r\n"'\rCr"\r\n"'\nLf"\r\n`,
     );
   });
 

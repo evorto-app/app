@@ -207,6 +207,48 @@ describe('buildEventRegistrationsCsvRows', () => {
       'Shirt',
     ]);
   });
+
+  it('keeps fixed and question column labels distinct when option titles collide', () => {
+    const [header, row] = build({
+      options: options.map((option) => ({ ...option, title: 'General' })),
+      questions: [
+        {
+          id: 'contact',
+          registrationOptionId: 'o-part-a',
+          sortOrder: 0,
+          title: 'Email',
+        },
+        {
+          id: 'diet-a',
+          registrationOptionId: 'o-part-a',
+          sortOrder: 1,
+          title: 'Diet',
+        },
+        {
+          id: 'diet-b',
+          registrationOptionId: 'o-part-b',
+          sortOrder: 0,
+          title: 'Diet',
+        },
+      ],
+      registrations: [
+        registration({
+          answers: [
+            { answer: 'other@example.com', questionId: 'contact' },
+            { answer: 'Vegan', questionId: 'diet-a' },
+          ],
+        }),
+      ],
+    });
+
+    expect(header?.[2]).toBe('Email');
+    expect(header?.slice(8)).toEqual([
+      'Email (General)',
+      'Diet (General)',
+      'Diet (General) (2)',
+    ]);
+    expect(row?.slice(8)).toEqual(['other@example.com', 'Vegan', '']);
+  });
 });
 
 describe('formatCheckInTime', () => {

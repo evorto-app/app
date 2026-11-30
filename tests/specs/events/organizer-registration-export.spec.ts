@@ -1,6 +1,9 @@
+import { eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
+import { readFile } from 'node:fs/promises';
 
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
+import { tenants } from '../../../src/db/schema';
 import { localTestTenantDomainHeader } from '../../../src/shared/request-routing';
 import { expect, test } from '../../support/fixtures/axe-test';
 import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
@@ -21,19 +24,46 @@ const csvLines = (content: string): string[] => {
 };
 
 test('organizer downloads the registrations CSV from the event actions menu', async ({
+  baseURL,
   database,
   makeAxeBuilder,
   page,
   registerDatabaseCleanup,
   seeded,
-}) => {
+}, testInfo) => {
   const scenario = await seedOrganizerRegistrationExportScenario({
     database,
     seeded,
   });
   registerDatabaseCleanup(() => scenario.cleanup());
 
-  await page.goto(`/events/${scenario.event.id}/organize`);
+  if (!baseURL) {
+    throw new Error('Expected a configured Playwright baseURL.');
+  }
+  // Native downloads bypass the fixture's route interception. Use the other
+  // loopback host allowed by SSR so the browser can route by Host directly.
+  const tenantUrl = new URL(baseURL);
+  tenantUrl.hostname = '127.0.0.1';
+  const setDomain = (domain: string) =>
+    database
+      .update(tenants)
+      .set({ domain })
+      .where(eq(tenants.id, scenario.tenant.id));
+  registerDatabaseCleanup(async () => {
+    await setDomain(scenario.tenant.domain);
+  });
+  await setDomain(tenantUrl.hostname);
+  const sessionCookies = await page.context().cookies(baseURL);
+  await page.context().addCookies(
+    sessionCookies.map((cookie) => ({
+      ...cookie,
+      domain: tenantUrl.hostname,
+    })),
+  );
+
+  await page.goto(
+    new URL(`/events/${scenario.event.id}/organize`, tenantUrl).href,
+  );
   await expect(
     page.getByRole('heading', { exact: true, level: 2, name: 'Overview' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -54,21 +84,17 @@ test('organizer downloads the registrations CSV from the event actions menu', as
     .analyze();
   expect(accessibility.violations).toEqual([]);
 
-  // The menu item is a plain browser download link. Fetch the same URL with
-  // this page's session: the test harness routes the tenant through a request
-  // header, which a native download navigation does not carry.
-  const response = await page.request.get(exportPath(scenario.event.id), {
-    headers: { [localTestTenantDomainHeader]: scenario.tenant.domain },
-    maxRedirects: 0,
-  });
-  expect(response.status()).toBe(200);
-  expect(response.headers()['content-type']).toBe('text/csv; charset=utf-8');
-  expect(response.headers()['cache-control']).toBe('private, no-store');
-  expect(response.headers()['content-disposition']).toMatch(
-    /^attachment; filename="[a-z0-9-]+-registrations\.csv"; filename\*=UTF-8''/,
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    downloadItem.click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(
+    `${scenario.event.title}-registrations.csv`,
   );
+  const downloadPath = testInfo.outputPath('registrations.csv');
+  await download.saveAs(downloadPath);
 
-  const lines = csvLines(await response.text());
+  const lines = csvLines(await readFile(downloadPath, 'utf8'));
   expect(lines[0]).toBe(
     `First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,${scenario.questionTitle}`,
   );

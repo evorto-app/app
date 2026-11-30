@@ -1,3 +1,5 @@
+import { guardCsvCell } from './csv';
+
 export interface EventRegistrationsCsvOption {
   id: string;
   organizingRegistration: boolean;
@@ -92,13 +94,6 @@ export const buildEventRegistrationsCsvRows = ({
   for (const question of sortedQuestions) {
     titleCounts.set(question.title, (titleCounts.get(question.title) ?? 0) + 1);
   }
-  const questionHeaders = sortedQuestions.map((question) => {
-    if ((titleCounts.get(question.title) ?? 0) < 2) {
-      return question.title;
-    }
-    const optionTitle = optionById.get(question.registrationOptionId)?.title;
-    return optionTitle ? `${question.title} (${optionTitle})` : question.title;
-  });
 
   const sortedRegistrations = registrations.toSorted(
     (a, b) =>
@@ -116,8 +111,27 @@ export const buildEventRegistrationsCsvRows = ({
     'Status',
     'Checked in',
     'Check-in time',
-    ...questionHeaders,
   ];
+  const fixedHeaders = new Set(header);
+  const usedHeaders = new Set(fixedHeaders);
+  for (const question of sortedQuestions) {
+    const optionTitle = optionById.get(question.registrationOptionId)?.title;
+    const needsOptionTitle =
+      fixedHeaders.has(question.title) ||
+      (titleCounts.get(question.title) ?? 0) > 1;
+    const base =
+      needsOptionTitle && optionTitle
+        ? `${question.title} (${optionTitle})`
+        : question.title;
+    let label = base;
+    let suffix = 2;
+    while (usedHeaders.has(guardCsvCell(label))) {
+      label = `${base} (${suffix})`;
+      suffix += 1;
+    }
+    usedHeaders.add(guardCsvCell(label));
+    header.push(label);
+  }
 
   const rows = sortedRegistrations.map((registration) => {
     const option = optionById.get(registration.registrationOptionId);
