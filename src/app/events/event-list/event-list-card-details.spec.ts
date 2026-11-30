@@ -101,6 +101,12 @@ describe('eventListCardDetails', () => {
 
   it('falls back to a plain label when no fill level is sent', () => {
     expect(
+      eventListCardDetails(record({ ...signUp, fillLevel: null })).availability,
+    ).toEqual({ fillLevel: null, kind: 'open', text: 'Sign-up open' });
+  });
+
+  it('shows the organizer count while applications remain open at capacity', () => {
+    expect(
       eventListCardDetails(
         record({
           ...signUp,
@@ -108,7 +114,11 @@ describe('eventListCardDetails', () => {
           fillLevel: null,
         }),
       ).availability,
-    ).toEqual({ fillLevel: null, kind: 'open', text: 'Sign-up open' });
+    ).toEqual({
+      fillLevel: null,
+      kind: 'open',
+      text: '0 of 20 spots left · Applications open',
+    });
   });
 
   it('omits the price when no participant option accepts sign-ups', () => {

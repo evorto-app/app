@@ -40,10 +40,11 @@ const fillLevelText: Record<EventsEventListFillLevel, string> = {
 const openText = (
   signUp: NonNullable<EventsEventListRecord['participantSignUp']>,
 ): string => {
-  if (signUp.exactSpots && signUp.exactSpots.spotsLeft > 0) {
-    return signUp.exactSpots.spotsLeft === 1
-      ? '1 spot left'
-      : `${signUp.exactSpots.spotsLeft} of ${signUp.exactSpots.capacity} spots left`;
+  if (signUp.exactSpots) {
+    const { capacity, spotsLeft } = signUp.exactSpots;
+    if (spotsLeft === 1) return '1 spot left';
+    const count = `${spotsLeft} of ${capacity} spots left`;
+    return spotsLeft === 0 ? `${count} · Applications open` : count;
   }
   return signUp.fillLevel ? fillLevelText[signUp.fillLevel] : 'Sign-up open';
 };
