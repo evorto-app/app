@@ -32,11 +32,13 @@ import {
   registrationAcquisitionPayments,
   registrationAcquisitions,
   registrationTransfers,
+  stripeWebhookEvents,
   tenants,
   transactions,
   users,
   usersToTenants,
 } from '../../db/schema';
+import { handleStripeWebhookWebRequest } from '../http/stripe-webhook.web-handler';
 import {
   createRegistrationRefundClaim,
   processRegistrationRefundClaim,
@@ -534,6 +536,128 @@ describe('expired unbound checkout cleanup concurrency', () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  it('leaves a rejected incident unchanged and releases its reservation on a valid delayed failure', async () => {
+    const fixture = await seedFixture(database, 4_000_000_000);
+    fixtures.push(fixture);
+    const sessionId = `cs_${fixture.transactionId}`;
+    const paymentIntentId = `pi_${fixture.transactionId}`;
+    await database
+      .update(transactions)
+      .set({
+        stripeCheckoutIncidentSessionId: sessionId,
+        stripeCheckoutReconcileLastError: 'Checkout response was lost',
+      })
+      .where(eq(transactions.id, fixture.transactionId));
+
+    const otherClaim = await seedFixture(database, 4_000_000_000);
+    fixtures.push(otherClaim);
+    const otherPaymentIntentId = `pi_${otherClaim.transactionId}`;
+    await database
+      .update(transactions)
+      .set({ stripePaymentIntentId: otherPaymentIntentId })
+      .where(eq(transactions.id, otherClaim.transactionId));
+
+    const session = stripeCheckoutSessionResponse({
+      amount_total: 1000,
+      currency: 'eur',
+      id: sessionId,
+      metadata: {
+        registrationId: fixture.registrationId,
+        tenantId: fixture.tenantId,
+        transactionId: fixture.transactionId,
+        userId: fixture.userId,
+      },
+      payment_intent: paymentIntentId,
+      payment_status: 'unpaid',
+      status: 'complete',
+    });
+    const stripe = createRejectingStripeClient();
+    const retrieve = vi
+      .spyOn(stripe.checkout.sessions, 'retrieve')
+      .mockResolvedValue(session);
+    const secret = 'whsec_checkout_incident_fixture';
+    const configLayer = ConfigProvider.layer(
+      ConfigProvider.fromEnv({
+        env: { STRIPE_WEBHOOK_SECRET: secret },
+      }),
+    );
+    const eventIds = new Set<string>();
+    const deliver = (
+      checkoutSession: Stripe.Checkout.Session,
+      eventId = `evt_${randomUUID()}`,
+    ) => {
+      eventIds.add(eventId);
+      const payload = JSON.stringify({
+        account: fixture.stripeAccountId,
+        data: { object: checkoutSession },
+        id: eventId,
+        type: 'checkout.session.async_payment_failed',
+      });
+      return Effect.runPromise(
+        handleStripeWebhookWebRequest(
+          new Request('http://localhost/webhooks/stripe', {
+            body: payload,
+            headers: {
+              'stripe-signature': stripe.webhooks.generateTestHeaderString({
+                payload,
+                secret,
+              }),
+            },
+            method: 'POST',
+          }),
+        ).pipe(
+          Effect.provide(makeDatabaseServiceLayer(databaseUrl)),
+          Effect.provide(configLayer),
+          Effect.provideService(StripeClient, stripe),
+        ),
+      );
+    };
+
+    try {
+      const original = await readFixtureState(database, fixture);
+      for (const invalid of [
+        { amount_total: 999 },
+        { currency: 'usd' },
+        { payment_intent: otherPaymentIntentId },
+      ]) {
+        const response = await deliver({ ...session, ...invalid });
+        expect(response.status).toBe(400);
+        expect(await readFixtureState(database, fixture)).toEqual(original);
+      }
+      expect(retrieve).not.toHaveBeenCalled();
+
+      const eventId = `evt_${randomUUID()}`;
+      const settled = await deliver(session, eventId);
+      expect(settled.status, await settled.text()).toBe(200);
+      expect(retrieve).toHaveBeenCalledExactlyOnceWith(sessionId, undefined, {
+        stripeAccount: fixture.stripeAccountId,
+      });
+      const state = await readFixtureState(database, fixture);
+      expect(state.claim).toMatchObject({
+        status: 'cancelled',
+        stripeCheckoutIncidentSessionId: null,
+        stripeCheckoutSessionId: sessionId,
+        stripePaymentIntentId: paymentIntentId,
+      });
+      expect(state.registration?.status).toBe('CANCELLED');
+      expect(state.option).toMatchObject({
+        confirmedSpots: 0,
+        reservedSpots: 0,
+      });
+
+      const replay = await deliver(session, eventId);
+      expect(replay.status).toBe(200);
+      expect(await readFixtureState(database, fixture)).toEqual(state);
+      expect(retrieve).toHaveBeenCalledTimes(1);
+    } finally {
+      for (const eventId of eventIds) {
+        await database
+          .delete(stripeWebhookEvents)
+          .where(eq(stripeWebhookEvents.stripeEventId, eventId));
+      }
+    }
   });
 
   it('selects only due unbound claims and gives transfer-owned payments to the transfer pass', async () => {

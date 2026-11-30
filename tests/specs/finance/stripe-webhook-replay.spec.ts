@@ -461,221 +461,226 @@ test.beforeEach(async () => {
   webhookSecret = await resolveStripeWebhookSecret();
 });
 
-test('reattaches a lost paid Checkout and confirms exactly once under webhook replay @finance @stripe', async ({
-  database,
-  request,
-  seeded,
-  tenant,
-}) => {
-  const registrationId = getId();
-  const transactionId = getId();
-  const checkoutSessionId = `cs_test_${getId()}`;
-  const stripeEventId = `evt_test_${getId()}`;
-  const originalOption =
-    await database.query.eventRegistrationOptions.findFirst({
-      columns: {
-        confirmedSpots: true,
-        reservedSpots: true,
-      },
-      where: { id: seeded.scenario.events.paidOpen.optionId },
-    });
-  expect(originalOption).toBeTruthy();
-
-  await database
-    .delete(schema.stripeWebhookEvents)
-    .where(eq(schema.stripeWebhookEvents.stripeEventId, stripeEventId));
-
-  await database
-    .update(schema.eventRegistrationOptions)
-    .set({
-      reservedSpots: sql`${schema.eventRegistrationOptions.reservedSpots} + 1`,
-    })
-    .where(
-      eq(
-        schema.eventRegistrationOptions.id,
-        seeded.scenario.events.paidOpen.optionId,
-      ),
-    );
-
-  await insertRegistrationFixture({
+for (const eventType of [
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+] as const) {
+  test(`reattaches a lost paid Checkout and confirms exactly once after ${eventType} @finance @stripe`, async ({
     database,
-    eventId: seeded.scenario.events.paidOpen.eventId,
-    id: registrationId,
-    registrationOptionId: seeded.scenario.events.paidOpen.optionId,
-    status: 'PENDING',
-    tenantId: tenant.id,
-  });
-
-  await database.insert(schema.transactions).values({
-    amount: 2500,
-    comment: 'Webhook replay determinism test',
-    currency: 'EUR',
-    eventId: seeded.scenario.events.paidOpen.eventId,
-    eventRegistrationId: registrationId,
-    executiveUserId: regularUserId,
-    id: transactionId,
-    method: 'stripe',
-    status: 'pending',
-    stripeAccountId,
-    stripeCheckoutReconcileNextAt: new Date(Date.now() + 60 * 60 * 1000),
-    stripeCheckoutRequest: lostCheckoutRequest(),
-    targetUserId: regularUserId,
-    tenantId: tenant.id,
-    type: 'registration',
-  });
-
-  const settledPayment = await createSettledStripeTestPayment({
-    amount: 2500,
-    applicationFeeAmount: null,
-    currency: 'EUR',
-    stripeAccountId,
-    transactionId,
-  });
-
-  const payload = JSON.stringify({
-    account: stripeAccountId,
-    api_version: '2024-11-20.acacia',
-    created: 1_706_784_000,
-    data: {
-      object: {
-        amount_total: 2500,
-        currency: 'eur',
-        id: checkoutSessionId,
-        metadata: {
-          registrationId,
-          tenantId: tenant.id,
-          transactionId,
-          userId: regularUserId,
+    request,
+    seeded,
+    tenant,
+  }) => {
+    const registrationId = getId();
+    const transactionId = getId();
+    const checkoutSessionId = `cs_test_${getId()}`;
+    const stripeEventId = `evt_test_${getId()}`;
+    const originalOption =
+      await database.query.eventRegistrationOptions.findFirst({
+        columns: {
+          confirmedSpots: true,
+          reservedSpots: true,
         },
-        object: 'checkout.session',
-        payment_intent: {
-          id: settledPayment.paymentIntentId,
-          latest_charge: settledPayment.chargeId,
-        },
-        payment_status: 'paid',
-        status: 'complete',
-      },
-    },
-    id: stripeEventId,
-    livemode: false,
-    object: 'event',
-    pending_webhooks: 1,
-    request: {
-      id: null,
-      idempotency_key: null,
-    },
-    type: 'checkout.session.completed',
-  });
-
-  const signature = Stripe.webhooks.generateTestHeaderString({
-    payload,
-    secret: webhookSecret,
-  });
-
-  const firstDelivery = await request.fetch('/webhooks/stripe', {
-    data: Buffer.from(payload, 'utf8'),
-    failOnStatusCode: false,
-    headers: {
-      'content-type': 'application/json',
-      'stripe-signature': signature,
-    },
-    method: 'POST',
-  });
-  const firstBody = await firstDelivery.text();
-  expect(
-    firstDelivery.status(),
-    `Expected first webhook delivery to return 200, received ${firstDelivery.status()} with body "${firstBody}"`,
-  ).toBe(200);
-
-  const secondDelivery = await request.fetch('/webhooks/stripe', {
-    data: Buffer.from(payload, 'utf8'),
-    failOnStatusCode: false,
-    headers: {
-      'content-type': 'application/json',
-      'stripe-signature': signature,
-    },
-    method: 'POST',
-  });
-  const secondBody = await secondDelivery.text();
-  expect(
-    secondDelivery.status(),
-    `Expected replayed webhook delivery to return 200, received ${secondDelivery.status()} with body "${secondBody}"`,
-  ).toBe(200);
-
-  await expect
-    .poll(async () => {
-      const updatedRegistration =
-        await database.query.eventRegistrations.findFirst({
-          where: { id: registrationId, tenantId: tenant.id },
-        });
-      return updatedRegistration?.status;
-    })
-    .toBe('CONFIRMED');
-
-  await expect
-    .poll(async () => {
-      const updatedTransaction = await database.query.transactions.findFirst({
-        where: { id: transactionId, tenantId: tenant.id },
+        where: { id: seeded.scenario.events.paidOpen.optionId },
       });
-      return {
-        paymentIntentId: updatedTransaction?.stripePaymentIntentId,
-        sessionId: updatedTransaction?.stripeCheckoutSessionId,
-        status: updatedTransaction?.status,
-      };
-    })
-    .toEqual({
-      paymentIntentId: settledPayment.paymentIntentId,
-      sessionId: checkoutSessionId,
-      status: 'successful',
-    });
+    expect(originalOption).toBeTruthy();
 
-  await expect
-    .poll(async () => {
-      const updatedOption =
-        await database.query.eventRegistrationOptions.findFirst({
-          columns: {
-            confirmedSpots: true,
-            reservedSpots: true,
-          },
-          where: { id: seeded.scenario.events.paidOpen.optionId },
-        });
+    await database
+      .delete(schema.stripeWebhookEvents)
+      .where(eq(schema.stripeWebhookEvents.stripeEventId, stripeEventId));
 
-      return {
-        confirmedSpots: updatedOption?.confirmedSpots,
-        reservedSpots: updatedOption?.reservedSpots,
-      };
-    })
-    .toEqual({
-      confirmedSpots: (originalOption?.confirmedSpots ?? 0) + 1,
-      reservedSpots: originalOption?.reservedSpots,
-    });
+    await database
+      .update(schema.eventRegistrationOptions)
+      .set({
+        reservedSpots: sql`${schema.eventRegistrationOptions.reservedSpots} + 1`,
+      })
+      .where(
+        eq(
+          schema.eventRegistrationOptions.id,
+          seeded.scenario.events.paidOpen.optionId,
+        ),
+      );
 
-  const dedupeRecords = await database.query.stripeWebhookEvents.findMany({
-    where: { stripeEventId },
-  });
-  expect(dedupeRecords).toHaveLength(1);
-  expect(dedupeRecords[0]?.status).toBe('processed');
-  const confirmationEmail = await database.query.emailOutbox.findFirst({
-    where: {
-      idempotencyKey: `registration-confirmed/${tenant.id}/${registrationId}`,
-      kind: 'registrationConfirmed',
+    await insertRegistrationFixture({
+      database,
+      eventId: seeded.scenario.events.paidOpen.eventId,
+      id: registrationId,
+      registrationOptionId: seeded.scenario.events.paidOpen.optionId,
+      status: 'PENDING',
       tenantId: tenant.id,
-    },
+    });
+
+    await database.insert(schema.transactions).values({
+      amount: 2500,
+      comment: 'Webhook replay determinism test',
+      currency: 'EUR',
+      eventId: seeded.scenario.events.paidOpen.eventId,
+      eventRegistrationId: registrationId,
+      executiveUserId: regularUserId,
+      id: transactionId,
+      method: 'stripe',
+      status: 'pending',
+      stripeAccountId,
+      stripeCheckoutReconcileNextAt: new Date(Date.now() + 60 * 60 * 1000),
+      stripeCheckoutRequest: lostCheckoutRequest(),
+      targetUserId: regularUserId,
+      tenantId: tenant.id,
+      type: 'registration',
+    });
+
+    const settledPayment = await createSettledStripeTestPayment({
+      amount: 2500,
+      applicationFeeAmount: null,
+      currency: 'EUR',
+      stripeAccountId,
+      transactionId,
+    });
+
+    const payload = JSON.stringify({
+      account: stripeAccountId,
+      api_version: '2024-11-20.acacia',
+      created: 1_706_784_000,
+      data: {
+        object: {
+          amount_total: 2500,
+          currency: 'eur',
+          id: checkoutSessionId,
+          metadata: {
+            registrationId,
+            tenantId: tenant.id,
+            transactionId,
+            userId: regularUserId,
+          },
+          object: 'checkout.session',
+          payment_intent: {
+            id: settledPayment.paymentIntentId,
+            latest_charge: settledPayment.chargeId,
+          },
+          payment_status: 'paid',
+          status: 'complete',
+        },
+      },
+      id: stripeEventId,
+      livemode: false,
+      object: 'event',
+      pending_webhooks: 1,
+      request: {
+        id: null,
+        idempotency_key: null,
+      },
+      type: eventType,
+    });
+
+    const signature = Stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: webhookSecret,
+    });
+
+    const firstDelivery = await request.fetch('/webhooks/stripe', {
+      data: Buffer.from(payload, 'utf8'),
+      failOnStatusCode: false,
+      headers: {
+        'content-type': 'application/json',
+        'stripe-signature': signature,
+      },
+      method: 'POST',
+    });
+    const firstBody = await firstDelivery.text();
+    expect(
+      firstDelivery.status(),
+      `Expected first webhook delivery to return 200, received ${firstDelivery.status()} with body "${firstBody}"`,
+    ).toBe(200);
+
+    const secondDelivery = await request.fetch('/webhooks/stripe', {
+      data: Buffer.from(payload, 'utf8'),
+      failOnStatusCode: false,
+      headers: {
+        'content-type': 'application/json',
+        'stripe-signature': signature,
+      },
+      method: 'POST',
+    });
+    const secondBody = await secondDelivery.text();
+    expect(
+      secondDelivery.status(),
+      `Expected replayed webhook delivery to return 200, received ${secondDelivery.status()} with body "${secondBody}"`,
+    ).toBe(200);
+
+    await expect
+      .poll(async () => {
+        const updatedRegistration =
+          await database.query.eventRegistrations.findFirst({
+            where: { id: registrationId, tenantId: tenant.id },
+          });
+        return updatedRegistration?.status;
+      })
+      .toBe('CONFIRMED');
+
+    await expect
+      .poll(async () => {
+        const updatedTransaction = await database.query.transactions.findFirst({
+          where: { id: transactionId, tenantId: tenant.id },
+        });
+        return {
+          paymentIntentId: updatedTransaction?.stripePaymentIntentId,
+          sessionId: updatedTransaction?.stripeCheckoutSessionId,
+          status: updatedTransaction?.status,
+        };
+      })
+      .toEqual({
+        paymentIntentId: settledPayment.paymentIntentId,
+        sessionId: checkoutSessionId,
+        status: 'successful',
+      });
+
+    await expect
+      .poll(async () => {
+        const updatedOption =
+          await database.query.eventRegistrationOptions.findFirst({
+            columns: {
+              confirmedSpots: true,
+              reservedSpots: true,
+            },
+            where: { id: seeded.scenario.events.paidOpen.optionId },
+          });
+
+        return {
+          confirmedSpots: updatedOption?.confirmedSpots,
+          reservedSpots: updatedOption?.reservedSpots,
+        };
+      })
+      .toEqual({
+        confirmedSpots: (originalOption?.confirmedSpots ?? 0) + 1,
+        reservedSpots: originalOption?.reservedSpots,
+      });
+
+    const dedupeRecords = await database.query.stripeWebhookEvents.findMany({
+      where: { stripeEventId },
+    });
+    expect(dedupeRecords).toHaveLength(1);
+    expect(dedupeRecords[0]?.status).toBe('processed');
+    const confirmationEmail = await database.query.emailOutbox.findFirst({
+      where: {
+        idempotencyKey: `registration-confirmed/${tenant.id}/${registrationId}`,
+        kind: 'registrationConfirmed',
+        tenantId: tenant.id,
+      },
+    });
+    const registrationUser = await database.query.users.findFirst({
+      columns: {
+        communicationEmail: true,
+      },
+      where: { id: regularUserId },
+    });
+    expect(confirmationEmail).toMatchObject({
+      kind: 'registrationConfirmed',
+      toEmail: registrationUser?.communicationEmail,
+    });
+    expect(confirmationEmail?.html).toContain(
+      `/events/${seeded.scenario.events.paidOpen.eventId}`,
+    );
   });
-  const registrationUser = await database.query.users.findFirst({
-    columns: {
-      communicationEmail: true,
-    },
-    where: { id: regularUserId },
-  });
-  expect(confirmationEmail).toMatchObject({
-    kind: 'registrationConfirmed',
-    toEmail: registrationUser?.communicationEmail,
-  });
-  expect(confirmationEmail?.html).toContain(
-    `/events/${seeded.scenario.events.paidOpen.eventId}`,
-  );
-});
+}
 
 for (const rejectedOwnership of [
   {

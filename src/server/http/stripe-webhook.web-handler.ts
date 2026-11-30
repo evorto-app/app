@@ -29,7 +29,10 @@ import {
   expirePaidAddonPurchaseCheckout,
 } from '../registrations/addon-purchase-checkout';
 import { cancelTerminalBoundRegistrationCheckout } from '../registrations/expired-checkout-cleanup';
-import { completePaidRegistrationCheckout } from '../registrations/registration-checkout-completion';
+import {
+  completePaidRegistrationCheckout,
+  registrationCheckoutPaymentOwnsClaim,
+} from '../registrations/registration-checkout-completion';
 import { expireRegistrationTransferCheckout } from '../registrations/registration-transfer-finalization';
 import { StripeClient } from '../stripe-client';
 import { tenantOutboundUrl } from '../tenant-outbound-url';
@@ -564,6 +567,7 @@ const attachUnboundDirectRegistrationCheckout = (
   database: DatabaseClient,
   account: string | undefined,
   session: Stripe.Checkout.Session,
+  paymentIntentId: string | undefined,
 ) => {
   const metadata = session.metadata;
   const registrationId = metadata?.['registrationId'];
@@ -584,15 +588,9 @@ const attachUnboundDirectRegistrationCheckout = (
   }
 
   const { registrationTransfers, tenants, transactions } = schema;
-  return database
-    .update(transactions)
-    .set({
-      stripeCheckoutIncidentSessionId: null,
-      stripeCheckoutReconcileLastError: null,
-      stripeCheckoutSessionId: session.id,
-    })
-    .where(
-      and(
+  return database.transaction((tx) =>
+    Effect.gen(function* () {
+      const pendingCheckout = and(
         eq(transactions.id, transactionId),
         eq(transactions.eventRegistrationId, registrationId),
         eq(transactions.tenantId, tenantId),
@@ -608,7 +606,7 @@ const attachUnboundDirectRegistrationCheckout = (
           eq(transactions.stripeCheckoutIncidentSessionId, session.id),
         ),
         exists(
-          database
+          tx
             .select({ id: tenants.id })
             .from(tenants)
             .where(
@@ -619,7 +617,7 @@ const attachUnboundDirectRegistrationCheckout = (
             ),
         ),
         notExists(
-          database
+          tx
             .select({ id: registrationTransfers.id })
             .from(registrationTransfers)
             .where(
@@ -629,9 +627,50 @@ const attachUnboundDirectRegistrationCheckout = (
               ),
             ),
         ),
-      ),
-    )
-    .pipe(Effect.asVoid);
+      );
+      const [claim] = yield* tx
+        .select({
+          amount: transactions.amount,
+          currency: transactions.currency,
+          paymentIntentId: transactions.stripePaymentIntentId,
+        })
+        .from(transactions)
+        .where(pendingCheckout)
+        .for('update');
+      if (
+        !claim ||
+        (claim.paymentIntentId !== null &&
+          claim.paymentIntentId !== paymentIntentId) ||
+        !registrationCheckoutPaymentOwnsClaim({
+          persistedAmount: claim.amount,
+          persistedCurrency: claim.currency,
+          sessionAmountTotal: session.amount_total,
+          sessionCurrency: session.currency,
+        })
+      ) {
+        return;
+      }
+
+      if (paymentIntentId) {
+        const owner = yield* tx.query.transactions.findFirst({
+          columns: { id: true },
+          where: { stripePaymentIntentId: paymentIntentId },
+        });
+        if (owner && owner.id !== transactionId) return;
+      }
+
+      yield* tx
+        .update(transactions)
+        .set({
+          stripeCheckoutIncidentSessionId: null,
+          stripeCheckoutReconcileLastError: null,
+          stripeCheckoutSessionId: session.id,
+          // Keep the provider IDs unique together even if another claim races.
+          ...(paymentIntentId && { stripePaymentIntentId: paymentIntentId }),
+        })
+        .where(pendingCheckout);
+    }),
+  );
 };
 
 const resolveCheckoutSession = (
@@ -663,7 +702,10 @@ const resolveCheckoutSession = (
       let persisted = yield* findBoundTransaction();
       if (
         !persisted &&
-        ((event.type === 'checkout.session.completed' && paymentIntentId) ||
+        (((event.type === 'checkout.session.completed' ||
+          event.type === 'checkout.session.async_payment_succeeded' ||
+          event.type === 'checkout.session.async_payment_failed') &&
+          paymentIntentId) ||
           (event.type === 'checkout.session.expired' &&
             eventSession.payment_status === 'unpaid'))
       ) {
@@ -671,6 +713,7 @@ const resolveCheckoutSession = (
           database,
           event.account,
           eventSession,
+          paymentIntentId,
         );
         // Another delivery or checkout creation may have saved the same link.
         persisted = yield* findBoundTransaction();

@@ -51,7 +51,8 @@ completion and cleanup. Transfer behavior remains in the transfer modules.
   recovery action: missing, ambiguous, incomplete or mismatched provider
   evidence keeps the hold; only canonical completion/expiry reconciliation
   changes it. A verified terminal webhook can attach the original unbound
-  direct-registration Checkout from its metadata before normal reconciliation.
+  direct-registration Checkout from its metadata after matching the saved
+  payment, then continue normal reconciliation. This includes delayed payments.
   Ordinary expiry cleanup still skips a claim marked as an incident while it
   remains unbound.
 
