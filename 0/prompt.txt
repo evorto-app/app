@@ -1,0 +1,2 @@
+I would like to use a common number input similar to [https://ui-sdk.dev/docs/react/components/number-input](https://ui-sdk.dev/docs/react/components/number-input) for all cases where a (small) number has to be entered, this is much more touch friendly than the regular number input.
+Please prepare a trail for this and make the change, then open a pr and get a copilot review
