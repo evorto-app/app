@@ -1,16 +1,14 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { readFile } from 'node:fs/promises';
 
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
 import { tenants } from '../../../src/db/schema';
 import { localTestTenantDomainHeader } from '../../../src/shared/request-routing';
-import { expect, test } from '../../support/fixtures/axe-test';
+import { expect, test as axeTest } from '../../support/fixtures/axe-test';
 import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
 import { seedOrganizerRegistrationExportScenario } from '../../support/utils/organizer-registration-export-scenario';
-
-test.use({ storageState: adminStateFile, trace: 'on-first-retry' });
-test.setTimeout(120_000);
+import { stopTenantRequestRouting } from '../../support/utils/tenant-request-routing';
 
 const exportPath = (eventId: string): string =>
   `/exports/events/${eventId}/registrations.csv`;
@@ -23,10 +21,52 @@ const csvLines = (content: string): string[] => {
     .filter((line) => line.length > 0);
 };
 
+const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
+  nativeDownloadOrigin: async ({ baseURL, database, page, seeded }, use) => {
+    if (!baseURL) {
+      throw new Error('Expected a configured Playwright baseURL.');
+    }
+    // Native downloads bypass interception. Reserve the alternate loopback
+    // host allowed by SSR until this test restores its tenant's original host.
+    const tenantUrl = new URL(baseURL);
+    tenantUrl.hostname = '127.0.0.1';
+    const setDomain = (domain: string) =>
+      database
+        .update(tenants)
+        .set({ domain })
+        .where(eq(tenants.id, seeded.tenant.id));
+    await database.transaction(async (transaction) => {
+      await transaction.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`evorto:test:registration-export-host:${tenantUrl.hostname}`}, 0))`,
+      );
+      // Commit both domain changes outside the lock transaction so the app
+      // can see the temporary domain during its independent requests.
+      await setDomain(tenantUrl.hostname);
+      try {
+        const context = page.context();
+        await stopTenantRequestRouting(context);
+        const sessionCookies = await context.cookies(baseURL);
+        await context.addCookies(
+          sessionCookies.map((cookie) => ({
+            ...cookie,
+            domain: tenantUrl.hostname,
+          })),
+        );
+        await use(tenantUrl);
+      } finally {
+        await setDomain(seeded.tenant.domain);
+      }
+    });
+  },
+});
+
+test.use({ storageState: adminStateFile, trace: 'on-first-retry' });
+test.setTimeout(120_000);
+
 test('organizer downloads the registrations CSV from the event actions menu', async ({
-  baseURL,
   database,
   makeAxeBuilder,
+  nativeDownloadOrigin,
   page,
   registerDatabaseCleanup,
   seeded,
@@ -37,32 +77,8 @@ test('organizer downloads the registrations CSV from the event actions menu', as
   });
   registerDatabaseCleanup(() => scenario.cleanup());
 
-  if (!baseURL) {
-    throw new Error('Expected a configured Playwright baseURL.');
-  }
-  // Native downloads bypass the fixture's route interception. Use the other
-  // loopback host allowed by SSR so the browser can route by Host directly.
-  const tenantUrl = new URL(baseURL);
-  tenantUrl.hostname = '127.0.0.1';
-  const setDomain = (domain: string) =>
-    database
-      .update(tenants)
-      .set({ domain })
-      .where(eq(tenants.id, scenario.tenant.id));
-  registerDatabaseCleanup(async () => {
-    await setDomain(scenario.tenant.domain);
-  });
-  await setDomain(tenantUrl.hostname);
-  const sessionCookies = await page.context().cookies(baseURL);
-  await page.context().addCookies(
-    sessionCookies.map((cookie) => ({
-      ...cookie,
-      domain: tenantUrl.hostname,
-    })),
-  );
-
   await page.goto(
-    new URL(`/events/${scenario.event.id}/organize`, tenantUrl).href,
+    new URL(`/events/${scenario.event.id}/organize`, nativeDownloadOrigin).href,
   );
   await expect(
     page.getByRole('heading', { exact: true, level: 2, name: 'Overview' }),

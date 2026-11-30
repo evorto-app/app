@@ -79,28 +79,29 @@ const createContext = ({
 }: {
   authenticated?: boolean;
   permissions?: readonly Permission[];
-  user?: string;
+  user?: null | string;
 } = {}) =>
   new RequestContext({
     authentication: { isAuthenticated: authenticated },
     permissions,
     tenant: tenantRecord,
-    user: authenticated
-      ? new User({
-          auth0Id: `auth0|${userId[user]}`,
-          communicationEmail: `${user}@example.com`,
-          email: `${user}@example.com`,
-          firstName: user,
-          homeTenantId: undefined,
-          homeTenantName: undefined,
-          iban: undefined,
-          id: userId[user] ?? '',
-          lastName: 'Viewer',
-          paypalEmail: undefined,
-          permissions,
-          roleIds: [],
-        })
-      : undefined,
+    user:
+      authenticated && user !== null
+        ? new User({
+            auth0Id: `auth0|${userId[user]}`,
+            communicationEmail: `${user}@example.com`,
+            email: `${user}@example.com`,
+            firstName: user,
+            homeTenantId: undefined,
+            homeTenantName: undefined,
+            iban: undefined,
+            id: userId[user] ?? '',
+            lastName: 'Viewer',
+            paypalEmail: undefined,
+            permissions,
+            roleIds: [],
+          })
+        : undefined,
   });
 
 const handlerLayer = databaseLayer.pipe(
@@ -422,6 +423,13 @@ describe('event registrations CSV export', () => {
 
   it('answers 403 for a plain member', async () => {
     const response = await download(eventId, createContext());
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe('Organizer access required.');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('answers 403 for an authenticated caller without a tenant user', async () => {
+    const response = await download(eventId, createContext({ user: null }));
     expect(response.status).toBe(403);
     expect(await response.text()).toBe('Organizer access required.');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');

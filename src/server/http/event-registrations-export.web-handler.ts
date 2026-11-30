@@ -38,9 +38,12 @@ export const handleEventRegistrationsExportWebRequest = (
       Effect.annotateLogs({ eventId }),
     );
 
-    const user = requestContext.user;
-    if (!requestContext.authentication.isAuthenticated || !user) {
+    if (!requestContext.authentication.isAuthenticated) {
       return textResponse('Sign in to download this export.', 401);
+    }
+    const user = requestContext.user;
+    if (!user) {
+      return textResponse('Organizer access required.', 403);
     }
 
     const tenantId = requestContext.tenant.id;
