@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M8PNAXW1FEN3DA2DPSC91DD4",
+  "session_id": "01a21440-39f0-7d50-9643-4e696a2f30ee",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-30T16:41:46.401502Z",
+  "branch": "codex/evo-67-check-in-history",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/manual-check-in-from-organize-list.md",
+    "src/app/events/event-organize/event-organize.html",
+    "src/app/events/event-organize/event-organize.spec.ts",
+    "src/app/events/event-organize/event-organize.ts",
+    "src/app/events/event-organize/manual-check-in-dialog.component.html",
+    "src/app/events/event-organize/manual-check-in-dialog.component.spec.ts",
+    "src/app/events/event-organize/manual-check-in-dialog.component.ts",
+    "src/server/effect/rpc/handlers/events/events-registration.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-registration.handlers.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts",
+    "tests/docs/scanning/check-in.doc.ts",
+    "tests/specs/scanning/scanner.test.ts",
+    "tests/test-inventory.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "269e711d5e46",
+  "checkpoint_transcript_start": 164,
+  "transcript_lines_at_start": 164,
+  "compact_transcript_start": 17,
+  "token_usage": {
+    "input_tokens": 118658,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1143680,
+    "output_tokens": 2885,
+    "api_call_count": 9
+  },
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 3,
+      "entropy": 8,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
