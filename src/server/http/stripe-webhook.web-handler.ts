@@ -1,6 +1,7 @@
 import type Stripe from 'stripe';
 
 import { registrationSpotCount } from '@shared/registration-spots';
+import { stripeCheckoutUrlMatchesSession } from '@shared/stripe-checkout-url';
 import {
   and,
   eq,
@@ -8,6 +9,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   notExists,
   or,
   sql,
@@ -16,6 +18,7 @@ import { Effect, Schema } from 'effect';
 
 import { Database, type DatabaseClient } from '../../db';
 import * as schema from '../../db/schema';
+import { findSqlError } from '../../db/sql-error';
 import { stripeWebhookConfig } from '../config/stripe-config';
 import { retrieveHostedCheckoutSession } from '../integrations/stripe-checkout';
 import { enqueueWaitlistSpotAvailableEmail } from '../notifications/email-delivery';
@@ -33,6 +36,7 @@ import {
   completePaidRegistrationCheckout,
   registrationCheckoutPaymentOwnsClaim,
 } from '../registrations/registration-checkout-completion';
+import { directRegistrationCheckoutMetadataOwnsIdentity } from '../registrations/registration-checkout-metadata';
 import { expireRegistrationTransferCheckout } from '../registrations/registration-transfer-finalization';
 import { StripeClient } from '../stripe-client';
 import { tenantOutboundUrl } from '../tenant-outbound-url';
@@ -184,8 +188,8 @@ export const readStripeWebhookBody = Effect.fn('readStripeWebhookBody')(
   },
 );
 
-const databaseEffect = <A, E>(
-  operation: (database: DatabaseClient) => Effect.Effect<A, E, never>,
+const databaseEffect = <A, E, R>(
+  operation: (database: DatabaseClient) => Effect.Effect<A, E, R>,
 ) => Database.use((database) => operation(database));
 
 const responseText = (body: string, status = 200): Response =>
@@ -568,6 +572,7 @@ const attachUnboundDirectRegistrationCheckout = (
   account: string | undefined,
   session: Stripe.Checkout.Session,
   paymentIntentId: string | undefined,
+  refreshStripeSession: boolean,
 ) => {
   const metadata = session.metadata;
   const registrationId = metadata?.['registrationId'];
@@ -584,93 +589,153 @@ const attachUnboundDirectRegistrationCheckout = (
     !transactionId ||
     !userId
   ) {
-    return Effect.void;
+    return Effect.succeed(undefined);
   }
 
   const { registrationTransfers, tenants, transactions } = schema;
-  return database.transaction((tx) =>
-    Effect.gen(function* () {
-      const pendingCheckout = and(
-        eq(transactions.id, transactionId),
-        eq(transactions.eventRegistrationId, registrationId),
-        eq(transactions.tenantId, tenantId),
-        eq(transactions.targetUserId, userId),
-        eq(transactions.stripeAccountId, account),
-        eq(transactions.method, 'stripe'),
-        eq(transactions.type, 'registration'),
-        eq(transactions.status, 'pending'),
-        isNotNull(transactions.stripeCheckoutRequest),
-        isNull(transactions.stripeCheckoutSessionId),
-        or(
-          isNull(transactions.stripeCheckoutIncidentSessionId),
-          eq(transactions.stripeCheckoutIncidentSessionId, session.id),
+  const pendingCheckout = and(
+    eq(transactions.id, transactionId),
+    eq(transactions.eventRegistrationId, registrationId),
+    eq(transactions.tenantId, tenantId),
+    eq(transactions.targetUserId, userId),
+    eq(transactions.stripeAccountId, account),
+    eq(transactions.method, 'stripe'),
+    eq(transactions.type, 'registration'),
+    eq(transactions.status, 'pending'),
+    isNotNull(transactions.stripeCheckoutRequest),
+    isNull(transactions.stripeCheckoutSessionId),
+    or(
+      isNull(transactions.stripeCheckoutIncidentSessionId),
+      eq(transactions.stripeCheckoutIncidentSessionId, session.id),
+    ),
+    exists(
+      database
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(
+          and(eq(tenants.id, tenantId), eq(tenants.stripeAccountId, account)),
         ),
-        exists(
-          tx
-            .select({ id: tenants.id })
-            .from(tenants)
-            .where(
-              and(
-                eq(tenants.id, tenantId),
-                eq(tenants.stripeAccountId, account),
-              ),
-            ),
+    ),
+    notExists(
+      database
+        .select({ id: registrationTransfers.id })
+        .from(registrationTransfers)
+        .where(
+          eq(
+            registrationTransfers.recipientCheckoutTransactionId,
+            transactionId,
+          ),
         ),
-        notExists(
-          tx
-            .select({ id: registrationTransfers.id })
-            .from(registrationTransfers)
-            .where(
-              eq(
-                registrationTransfers.recipientCheckoutTransactionId,
-                transactionId,
-              ),
-            ),
+    ),
+  );
+  const claimSelection = {
+    amount: transactions.amount,
+    currency: transactions.currency,
+    paymentIntentId: transactions.stripePaymentIntentId,
+  };
+  const sessionMatchesClaim = (
+    claim: { amount: number; currency: string; paymentIntentId: null | string },
+    candidate: Stripe.Checkout.Session,
+  ) =>
+    (claim.paymentIntentId === null ||
+      claim.paymentIntentId === paymentIntentId) &&
+    registrationCheckoutPaymentOwnsClaim({
+      persistedAmount: claim.amount,
+      persistedCurrency: claim.currency,
+      sessionAmountTotal: candidate.amount_total,
+      sessionCurrency: candidate.currency,
+    });
+  const anotherClaimOwnsProviderId = and(
+    ne(transactions.id, transactionId),
+    or(
+      eq(transactions.stripeCheckoutSessionId, session.id),
+      eq(transactions.stripeCheckoutIncidentSessionId, session.id),
+      paymentIntentId
+        ? eq(transactions.stripePaymentIntentId, paymentIntentId)
+        : undefined,
+    ),
+  );
+
+  return Effect.gen(function* () {
+    const [claim] = yield* database
+      .select(claimSelection)
+      .from(transactions)
+      .where(pendingCheckout);
+    if (!claim || !sessionMatchesClaim(claim, session)) return;
+    const [otherClaim] = yield* database
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(anotherClaimOwnsProviderId)
+      .limit(1);
+    if (otherClaim) return;
+
+    const currentSession = refreshStripeSession
+      ? yield* retrieveHostedCheckoutSession(session.id, account)
+      : session;
+    if (
+      currentSession.id !== session.id ||
+      getCheckoutSessionPaymentIntentId(currentSession) !== paymentIntentId ||
+      !directRegistrationCheckoutMetadataOwnsIdentity({
+        identity: { registrationId, tenantId, transactionId, userId },
+        metadata: currentSession.metadata,
+      }) ||
+      !sessionMatchesClaim(claim, currentSession)
+    ) {
+      return;
+    }
+
+    let checkoutUrl: null | string = null;
+    if (currentSession.status === 'open') {
+      if (
+        !currentSession.url ||
+        !stripeCheckoutUrlMatchesSession(currentSession.url, currentSession.id)
+      )
+        return;
+      checkoutUrl = currentSession.url;
+    } else if (
+      currentSession.status !== 'complete' &&
+      currentSession.status !== 'expired'
+    ) {
+      return;
+    }
+
+    return yield* database
+      .transaction((tx) =>
+        Effect.gen(function* () {
+          const [lockedClaim] = yield* tx
+            .select(claimSelection)
+            .from(transactions)
+            .where(pendingCheckout)
+            .for('update');
+          if (!lockedClaim || !sessionMatchesClaim(lockedClaim, currentSession))
+            return;
+
+          const [linked] = yield* tx
+            .update(transactions)
+            .set({
+              stripeCheckoutIncidentSessionId: null,
+              stripeCheckoutReconcileLastError: null,
+              stripeCheckoutSessionId: currentSession.id,
+              stripeCheckoutUrl: checkoutUrl,
+              ...(paymentIntentId && {
+                stripePaymentIntentId: paymentIntentId,
+              }),
+            })
+            .where(pendingCheckout)
+            .returning({ id: transactions.id });
+          return linked ? currentSession : undefined;
+        }),
+      )
+      .pipe(
+        // A different row may claim a provider ID between the preflight and the
+        // update. PostgreSQL rolls back the entire attachment on a collision.
+        Effect.catch((error) =>
+          findSqlError(error)?.reason._tag === 'UniqueViolation'
+            ? Effect.succeed(undefined)
+            : Effect.fail(error),
         ),
       );
-      const [claim] = yield* tx
-        .select({
-          amount: transactions.amount,
-          currency: transactions.currency,
-          paymentIntentId: transactions.stripePaymentIntentId,
-        })
-        .from(transactions)
-        .where(pendingCheckout)
-        .for('update');
-      if (
-        !claim ||
-        (claim.paymentIntentId !== null &&
-          claim.paymentIntentId !== paymentIntentId) ||
-        !registrationCheckoutPaymentOwnsClaim({
-          persistedAmount: claim.amount,
-          persistedCurrency: claim.currency,
-          sessionAmountTotal: session.amount_total,
-          sessionCurrency: session.currency,
-        })
-      ) {
-        return;
-      }
-
-      if (paymentIntentId) {
-        const owner = yield* tx.query.transactions.findFirst({
-          columns: { id: true },
-          where: { stripePaymentIntentId: paymentIntentId },
-        });
-        if (owner && owner.id !== transactionId) return;
-      }
-
-      yield* tx
-        .update(transactions)
-        .set({
-          stripeCheckoutIncidentSessionId: null,
-          stripeCheckoutReconcileLastError: null,
-          stripeCheckoutSessionId: session.id,
-          // Keep the provider IDs unique together even if another claim races.
-          ...(paymentIntentId && { stripePaymentIntentId: paymentIntentId }),
-        })
-        .where(pendingCheckout);
-    }),
-  );
+  });
 };
 
 const resolveCheckoutSession = (
@@ -700,6 +765,7 @@ const resolveCheckoutSession = (
           where: { stripeCheckoutSessionId: eventSession.id },
         });
       let persisted = yield* findBoundTransaction();
+      let recoveredSession: Stripe.Checkout.Session | undefined;
       if (
         !persisted &&
         (((event.type === 'checkout.session.completed' ||
@@ -709,11 +775,12 @@ const resolveCheckoutSession = (
           (event.type === 'checkout.session.expired' &&
             eventSession.payment_status === 'unpaid'))
       ) {
-        yield* attachUnboundDirectRegistrationCheckout(
+        recoveredSession = yield* attachUnboundDirectRegistrationCheckout(
           database,
           event.account,
           eventSession,
           paymentIntentId,
+          event.type === 'checkout.session.async_payment_failed',
         );
         // Another delivery or checkout creation may have saved the same link.
         persisted = yield* findBoundTransaction();
@@ -751,15 +818,16 @@ const resolveCheckoutSession = (
         sessionId: eventSession.id,
         stripeAccountId: tenant?.stripeAccountId,
       });
-      if (binding.type !== 'resolved' || !paymentIntentId) {
+      if (binding.type !== 'resolved') {
         return binding;
       }
 
-      const paymentIntentTransaction =
-        yield* database.query.transactions.findFirst({
-          columns: { id: true },
-          where: { stripePaymentIntentId: paymentIntentId },
-        });
+      const paymentIntentTransaction = paymentIntentId
+        ? yield* database.query.transactions.findFirst({
+            columns: { id: true },
+            where: { stripePaymentIntentId: paymentIntentId },
+          })
+        : undefined;
       if (
         paymentIntentTransaction &&
         paymentIntentTransaction.id !== persisted.id
@@ -770,7 +838,7 @@ const resolveCheckoutSession = (
         } as const;
       }
 
-      return binding;
+      return { ...binding, recoveredSession };
     }),
   );
 
@@ -1268,10 +1336,12 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
             return responseText('Payment intent missing', 400);
           }
 
-          const currentSession = yield* retrieveHostedCheckoutSession(
-            eventSession.id,
-            stripeAccount,
-          );
+          const currentSession =
+            checkoutSession.recoveredSession ??
+            (yield* retrieveHostedCheckoutSession(
+              eventSession.id,
+              stripeAccount,
+            ));
           const failureAction = asyncCheckoutFailureAction(currentSession);
           if (failureAction === 'complete') {
             const currentBinding = yield* resolveCheckoutSession(

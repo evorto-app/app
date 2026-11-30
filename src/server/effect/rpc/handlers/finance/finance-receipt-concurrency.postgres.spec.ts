@@ -421,7 +421,7 @@ describe('receipt review and reimbursement serialization', () => {
   it('enforces refund claim and source payment constraints', async () => {
     const target = await seedReceipt('submitted');
     const foreign = await seedReceipt('submitted');
-    const eligibleIds: string[] = [];
+    const claimId = createId();
     const sourceIds: string[] = [];
     const future = new Date(Date.now() + 60_000);
     for (const fixture of [target, foreign]) {
@@ -467,38 +467,25 @@ describe('receipt review and reimbursement serialization', () => {
         status: 'successful',
         type: 'registration',
       });
-      for (const scenario of [
-        'exhausted',
-        'scheduled',
-        'leased',
-        'successful',
-      ] as const) {
-        const id = createId();
-        if (scenario === 'exhausted') eligibleIds.push(id);
+      if (fixture === target) {
         await database.insert(transactions).values({
           ...payment,
           amount: -100,
-          id,
-          refundOperationKey: `test:${id}`,
+          id: claimId,
+          refundOperationKey: `test:${claimId}`,
           sourceTransactionId: sourceId,
-          status: scenario === 'successful' ? 'successful' : 'pending',
+          status: 'pending',
           stripeRefundApplicationFee: true,
-          stripeRefundAttempts: scenario === 'scheduled' ? 1 : 8,
-          stripeRefundClaimLeaseExpiresAt:
-            scenario === 'leased' ? future : null,
-          stripeRefundClaimLeaseId:
-            scenario === 'leased' ? `lease:${id}` : null,
-          stripeRefundId: `re_${id}`,
+          stripeRefundAttempts: 8,
+          stripeRefundId: `re_${claimId}`,
           stripeRefundNextAttemptAt: future,
-          stripeRefundStatus:
-            scenario === 'successful' ? 'succeeded' : 'pending',
+          stripeRefundStatus: 'failed',
           type: 'refund',
         });
       }
     }
-    const [claimId] = eligibleIds;
     const [sourceId, foreignSourceId] = sourceIds;
-    if (!claimId || !sourceId || !foreignSourceId)
+    if (!sourceId || !foreignSourceId)
       throw new Error('Missing payment ownership fixture');
     for (const invalid of [
       { stripeRefundAttempts: -1 },

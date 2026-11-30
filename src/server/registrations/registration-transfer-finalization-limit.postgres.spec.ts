@@ -1576,21 +1576,22 @@ describe('registration transfer finalization tenant limit', () => {
     const checkerPermissions: RpcRequestContextShape['permissions'] = [
       'events:organizeAll',
     ];
+    const checkerAuthId = `auth0|transfer-recipient-${fixture.recipientUserId}`;
     const contextFor = (tenant: Tenant) =>
       ({
-        authData: { sub: 'auth0|checkin-fixture' },
+        authData: { sub: checkerAuthId },
         authenticated: true,
         permissions: checkerPermissions,
         tenant,
         user: {
-          auth0Id: 'auth0|checkin-fixture',
+          auth0Id: checkerAuthId,
           communicationEmail: 'checkin-fixture@example.com',
           email: 'checkin-fixture@example.com',
           firstName: 'Check-in',
           homeTenantId: undefined,
           homeTenantName: undefined,
           iban: undefined,
-          id: 'checkin-fixture',
+          id: fixture.recipientUserId,
           lastName: 'Organizer',
           paypalEmail: undefined,
           permissions: checkerPermissions,
@@ -1604,7 +1605,13 @@ describe('registration transfer finalization tenant limit', () => {
     ) =>
       Effect.runPromiseExit(
         eventRegistrationHandlers['events.checkInRegistration'](
-          { guestCheckInCount: 0, registrationId },
+          {
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 0,
+            operationKey: createId(),
+            registrationId,
+          },
           {
             client: new Rpc.ServerClient(1),
             headers: Headers.empty,

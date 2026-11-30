@@ -251,7 +251,7 @@ describe('authoring and tenant configuration concurrency', () => {
       ...context,
       user: { ...context.user, auth0Id: `auth0|${creatorId}`, id: creatorId },
     };
-    const ordinaryCreate = eventLifecycleHandlers['events.create'](
+    const createPaidEvent = eventLifecycleHandlers['events.create'](
       {
         description: '<p>A paid event</p>',
         end: '2099-07-10T14:00:00.000Z',
@@ -288,65 +288,62 @@ describe('authoring and tenant configuration concurrency', () => {
         rpc: EventsCreate.middleware(RpcRequestContextMiddleware),
       },
     ).pipe(Effect.provideService(RpcRequestContext, ordinaryContext));
-    for (const operation of [ordinaryCreate]) {
-      await database
-        .update(tenants)
-        .set({ stripeAccountId })
-        .where(eq(tenants.id, fixture.tenantId));
-      const client = await pool.connect();
-      let transactionOpen = false;
-      let settle = Promise.resolve();
-      try {
-        await client.query('BEGIN');
-        transactionOpen = true;
-        const backend = await client.query<{ pid: number }>(
-          'SELECT pg_backend_pid() AS pid',
-        );
-        const pid = backend.rows[0]?.pid;
-        if (!pid)
-          throw new Error('Missing payment configuration writer backend');
-        await client.query(
-          'UPDATE tenants SET "stripeAccountId" = NULL WHERE id = $1',
-          [fixture.tenantId],
-        );
-        const pending = Effect.runPromiseExit(
-          operation.pipe(
-            Effect.provide(
-              Layer.mergeAll(
-                RpcAccess.Default,
-                makeDatabaseServiceLayer(databaseUrl),
-              ),
+    await database
+      .update(tenants)
+      .set({ stripeAccountId })
+      .where(eq(tenants.id, fixture.tenantId));
+    const client = await pool.connect();
+    let transactionOpen = false;
+    let settle = Promise.resolve();
+    try {
+      await client.query('BEGIN');
+      transactionOpen = true;
+      const backend = await client.query<{ pid: number }>(
+        'SELECT pg_backend_pid() AS pid',
+      );
+      const pid = backend.rows[0]?.pid;
+      if (!pid) throw new Error('Missing payment configuration writer backend');
+      await client.query(
+        'UPDATE tenants SET "stripeAccountId" = NULL WHERE id = $1',
+        [fixture.tenantId],
+      );
+      const pending = Effect.runPromiseExit(
+        createPaidEvent.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              RpcAccess.Default,
+              makeDatabaseServiceLayer(databaseUrl),
             ),
           ),
-        );
-        settle = pending.then(() => {
-          // Cleanup awaits settlement; the outcome is asserted below.
-        });
-        await waitForBlockedTransaction(pool, pid);
-        await client.query('COMMIT');
-        transactionOpen = false;
-        const outcome = await pending;
-        if (Exit.isSuccess(outcome))
-          throw new Error('Paid event used a removed payment account');
-        expect(Cause.findErrorOption(outcome.cause)).toMatchObject({
-          _tag: 'Some',
-          value: { _tag: 'RpcBadRequestError', reason: 'paymentSetupRequired' },
-        });
-        expect(
-          await database.query.eventInstances.findMany({
-            where: { tenantId: fixture.tenantId },
-          }),
-        ).toEqual([]);
-      } finally {
-        try {
-          if (transactionOpen) {
-            await client.query('ROLLBACK');
-            transactionOpen = false;
-          }
-        } finally {
-          client.release(transactionOpen);
-          await settle;
+        ),
+      );
+      settle = pending.then(() => {
+        // Cleanup awaits settlement; the outcome is asserted below.
+      });
+      await waitForBlockedTransaction(pool, pid);
+      await client.query('COMMIT');
+      transactionOpen = false;
+      const outcome = await pending;
+      if (Exit.isSuccess(outcome))
+        throw new Error('Paid event used a removed payment account');
+      expect(Cause.findErrorOption(outcome.cause)).toMatchObject({
+        _tag: 'Some',
+        value: { _tag: 'RpcBadRequestError', reason: 'paymentSetupRequired' },
+      });
+      expect(
+        await database.query.eventInstances.findMany({
+          where: { tenantId: fixture.tenantId },
+        }),
+      ).toEqual([]);
+    } finally {
+      try {
+        if (transactionOpen) {
+          await client.query('ROLLBACK');
+          transactionOpen = false;
         }
+      } finally {
+        client.release(transactionOpen);
+        await settle;
       }
     }
   }, 30_000);

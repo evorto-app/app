@@ -97,6 +97,65 @@ const makeDatabaseServiceLayer = (url: string) => {
   return databaseLayer.pipe(Layer.provide(configLayer));
 };
 
+const signedCheckoutWebhook = (
+  database: TestDatabase,
+  fixture: Fixture,
+  stripe: Stripe,
+) => {
+  const secret = 'whsec_checkout_incident_fixture';
+  const configLayer = ConfigProvider.layer(
+    ConfigProvider.fromEnv({ env: { STRIPE_WEBHOOK_SECRET: secret } }),
+  );
+  const eventIds = new Set<string>();
+  return {
+    cleanup: async () => {
+      for (const eventId of eventIds) {
+        await database
+          .delete(stripeWebhookEvents)
+          .where(eq(stripeWebhookEvents.stripeEventId, eventId));
+      }
+    },
+    deliver: (
+      type: Stripe.Event.Type,
+      checkoutSession: Stripe.Checkout.Session,
+      eventId = `evt_${randomUUID()}`,
+    ) => {
+      eventIds.add(eventId);
+      const payload = JSON.stringify({
+        account: fixture.stripeAccountId,
+        data: { object: checkoutSession },
+        id: eventId,
+        type,
+      });
+      return Effect.runPromise(
+        handleStripeWebhookWebRequest(
+          new Request('http://localhost/webhooks/stripe', {
+            body: payload,
+            headers: {
+              'stripe-signature': stripe.webhooks.generateTestHeaderString({
+                payload,
+                secret,
+              }),
+            },
+            method: 'POST',
+          }),
+        ).pipe(
+          Effect.provide(makeDatabaseServiceLayer(databaseUrl)),
+          Effect.provide(configLayer),
+          Effect.provideService(StripeClient, stripe),
+        ),
+      );
+    },
+  };
+};
+
+const checkoutSessionMetadata = (fixture: Fixture) => ({
+  registrationId: fixture.registrationId,
+  tenantId: fixture.tenantId,
+  transactionId: fixture.transactionId,
+  userId: fixture.userId,
+});
+
 const runCleanup = (url: string, nowEpochSeconds: number) =>
   Effect.runPromise(
     processExpiredUnboundRegistrationCheckouts({
@@ -554,21 +613,21 @@ describe('expired unbound checkout cleanup concurrency', () => {
     const otherClaim = await seedFixture(database, 4_000_000_000);
     fixtures.push(otherClaim);
     const otherPaymentIntentId = `pi_${otherClaim.transactionId}`;
+    const otherSessionId = `cs_${otherClaim.transactionId}`;
     await database
       .update(transactions)
-      .set({ stripePaymentIntentId: otherPaymentIntentId })
+      .set({
+        stripeCheckoutIncidentSessionId: otherSessionId,
+        stripeCheckoutReconcileLastError: 'Other Checkout response was lost',
+        stripePaymentIntentId: otherPaymentIntentId,
+      })
       .where(eq(transactions.id, otherClaim.transactionId));
 
     const session = stripeCheckoutSessionResponse({
       amount_total: 1000,
       currency: 'eur',
       id: sessionId,
-      metadata: {
-        registrationId: fixture.registrationId,
-        tenantId: fixture.tenantId,
-        transactionId: fixture.transactionId,
-        userId: fixture.userId,
-      },
+      metadata: checkoutSessionMetadata(fixture),
       payment_intent: paymentIntentId,
       payment_status: 'unpaid',
       status: 'complete',
@@ -577,43 +636,13 @@ describe('expired unbound checkout cleanup concurrency', () => {
     const retrieve = vi
       .spyOn(stripe.checkout.sessions, 'retrieve')
       .mockResolvedValue(session);
-    const secret = 'whsec_checkout_incident_fixture';
-    const configLayer = ConfigProvider.layer(
-      ConfigProvider.fromEnv({
-        env: { STRIPE_WEBHOOK_SECRET: secret },
-      }),
-    );
-    const eventIds = new Set<string>();
-    const deliver = (
-      checkoutSession: Stripe.Checkout.Session,
-      eventId = `evt_${randomUUID()}`,
-    ) => {
-      eventIds.add(eventId);
-      const payload = JSON.stringify({
-        account: fixture.stripeAccountId,
-        data: { object: checkoutSession },
-        id: eventId,
-        type: 'checkout.session.async_payment_failed',
-      });
-      return Effect.runPromise(
-        handleStripeWebhookWebRequest(
-          new Request('http://localhost/webhooks/stripe', {
-            body: payload,
-            headers: {
-              'stripe-signature': stripe.webhooks.generateTestHeaderString({
-                payload,
-                secret,
-              }),
-            },
-            method: 'POST',
-          }),
-        ).pipe(
-          Effect.provide(makeDatabaseServiceLayer(databaseUrl)),
-          Effect.provide(configLayer),
-          Effect.provideService(StripeClient, stripe),
-        ),
+    const webhook = signedCheckoutWebhook(database, fixture, stripe);
+    const deliver = (candidate: Stripe.Checkout.Session, eventId?: string) =>
+      webhook.deliver(
+        'checkout.session.async_payment_failed',
+        candidate,
+        eventId,
       );
-    };
 
     try {
       const original = await readFixtureState(database, fixture);
@@ -628,10 +657,78 @@ describe('expired unbound checkout cleanup concurrency', () => {
       }
       expect(retrieve).not.toHaveBeenCalled();
 
+      retrieve.mockResolvedValueOnce({ ...session, amount_total: 999 });
+      expect(await deliver(session)).toHaveProperty('status', 400);
+      expect(await readFixtureState(database, fixture)).toEqual(original);
+
+      retrieve.mockRejectedValueOnce(
+        new Error('Stripe temporarily unavailable'),
+      );
+      await expect(deliver(session)).rejects.toThrow(
+        'Stripe checkout session retrieval failed',
+      );
+      expect(await readFixtureState(database, fixture)).toEqual(original);
+
+      retrieve.mockResolvedValueOnce({ ...session, status: 'open', url: null });
+      expect(await deliver(session)).toHaveProperty('status', 400);
+      expect(await readFixtureState(database, fixture)).toEqual(original);
+
+      // Verify the shared session namespace also protects unmarked claims.
+      await database
+        .update(transactions)
+        .set({
+          stripeCheckoutIncidentSessionId: null,
+          stripeCheckoutReconcileLastError: null,
+        })
+        .where(eq(transactions.id, fixture.transactionId));
+      const unmarked = await readFixtureState(database, fixture);
+      const otherOriginal = await readFixtureState(database, otherClaim);
+      expect(await deliver({ ...session, id: otherSessionId })).toHaveProperty(
+        'status',
+        400,
+      );
+      expect(await readFixtureState(database, fixture)).toEqual(unmarked);
+      expect(await readFixtureState(database, otherClaim)).toEqual(
+        otherOriginal,
+      );
+      expect(retrieve).toHaveBeenCalledTimes(3);
+
+      retrieve.mockImplementationOnce(async () => {
+        await database
+          .update(transactions)
+          .set({ stripeCheckoutIncidentSessionId: sessionId })
+          .where(eq(transactions.id, otherClaim.transactionId));
+        return session;
+      });
+      expect(await deliver(session)).toHaveProperty('status', 400);
+      expect(await readFixtureState(database, fixture)).toEqual(unmarked);
+      const racingOwner = await readFixtureState(database, otherClaim);
+      expect(racingOwner.claim?.stripeCheckoutIncidentSessionId).toBe(
+        sessionId,
+      );
+      await database
+        .update(transactions)
+        .set({ stripeCheckoutIncidentSessionId: otherSessionId })
+        .where(eq(transactions.id, otherClaim.transactionId));
+
+      const url = `https://checkout.stripe.com/c/pay/${sessionId}`;
+      retrieve.mockResolvedValueOnce({ ...session, status: 'open', url });
+      expect(await deliver(session)).toHaveProperty('status', 200);
+      const reopened = await readFixtureState(database, fixture);
+      expect(reopened.claim).toMatchObject({
+        status: 'pending',
+        stripeCheckoutSessionId: sessionId,
+        stripeCheckoutUrl: url,
+      });
+      expect(reopened.registration?.status).toBe('PENDING');
+      expect(reopened.option?.reservedSpots).toBe(
+        original.option?.reservedSpots,
+      );
+
       const eventId = `evt_${randomUUID()}`;
       const settled = await deliver(session, eventId);
       expect(settled.status, await settled.text()).toBe(200);
-      expect(retrieve).toHaveBeenCalledExactlyOnceWith(sessionId, undefined, {
+      expect(retrieve).toHaveBeenLastCalledWith(sessionId, undefined, {
         stripeAccount: fixture.stripeAccountId,
       });
       const state = await readFixtureState(database, fixture);
@@ -650,13 +747,103 @@ describe('expired unbound checkout cleanup concurrency', () => {
       const replay = await deliver(session, eventId);
       expect(replay.status).toBe(200);
       expect(await readFixtureState(database, fixture)).toEqual(state);
-      expect(retrieve).toHaveBeenCalledTimes(1);
+      expect(retrieve).toHaveBeenCalledTimes(6);
     } finally {
-      for (const eventId of eventIds) {
-        await database
-          .delete(stripeWebhookEvents)
-          .where(eq(stripeWebhookEvents.stripeEventId, eventId));
-      }
+      await webhook.cleanup();
+    }
+  });
+
+  it.each([
+    'checkout.session.completed',
+    'checkout.session.async_payment_succeeded',
+    'checkout.session.expired',
+  ] as const)('recovers and applies %s exactly once', async (eventType) => {
+    const fixture = await seedFixture(database, 4_000_000_000);
+    fixtures.push(fixture);
+    const sessionId = `cs_${fixture.transactionId}`;
+    const paymentIntentId = `pi_${fixture.transactionId}`;
+    const chargeId = `ch_${fixture.transactionId}`;
+    const expired = eventType === 'checkout.session.expired';
+    const stripe = createRejectingStripeClient();
+    const retrieveCharge = vi
+      .spyOn(stripe.charges, 'retrieve')
+      .mockResolvedValue(
+        stripeChargeResponse({
+          amount: 1000,
+          balance_transaction: stripeBalanceTransactionResponse({
+            amount: 1000,
+            currency: 'eur',
+            fee: 64,
+            fee_details: [
+              {
+                amount: 35,
+                application: null,
+                currency: 'eur',
+                description: null,
+                type: 'application_fee',
+              },
+              {
+                amount: 29,
+                application: null,
+                currency: 'eur',
+                description: null,
+                type: 'stripe_fee',
+              },
+            ],
+            net: 936,
+            source: chargeId,
+          }),
+          captured: true,
+          currency: 'eur',
+          id: chargeId,
+          paid: true,
+          payment_intent: paymentIntentId,
+        }),
+      );
+    const session = stripeCheckoutSessionResponse({
+      amount_total: 1000,
+      currency: 'eur',
+      id: sessionId,
+      metadata: checkoutSessionMetadata(fixture),
+      payment_intent: expired
+        ? null
+        : stripePaymentIntentResponse({
+            amount: 1000,
+            amount_received: 1000,
+            id: paymentIntentId,
+            latest_charge: chargeId,
+          }),
+      payment_status: expired ? 'unpaid' : 'paid',
+      status: expired ? 'expired' : 'complete',
+      url: null,
+    });
+    const webhook = signedCheckoutWebhook(database, fixture, stripe);
+    try {
+      const response = await webhook.deliver(eventType, session);
+      expect(response.status, await response.text()).toBe(200);
+      const state = await readFixtureState(database, fixture);
+      expect(state.claim).toMatchObject({
+        status: expired ? 'cancelled' : 'successful',
+        stripeCheckoutSessionId: sessionId,
+        stripeCheckoutUrl: null,
+      });
+      expect(state.registration?.status).toBe(
+        expired ? 'CANCELLED' : 'CONFIRMED',
+      );
+      expect(state.option).toMatchObject({
+        confirmedSpots: expired ? 0 : 1,
+        reservedSpots: 0,
+      });
+      const replay = await webhook.deliver(eventType, session);
+      expect(replay.status, await replay.text()).toBe(200);
+      const replayState = await readFixtureState(database, fixture);
+      expect(replayState).toEqual({
+        ...state,
+        claim: { ...state.claim, updatedAt: replayState.claim?.updatedAt },
+      });
+      expect(retrieveCharge).toHaveBeenCalledTimes(expired ? 0 : 2);
+    } finally {
+      await webhook.cleanup();
     }
   });
 

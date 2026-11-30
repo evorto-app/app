@@ -473,6 +473,19 @@ const resumeRegistrationCheckout = Effect.fn(
       }),
     );
   }
+  // A verified terminal webhook can link a session before its settlement or
+  // expiry finishes. Terminal sessions do not have a payment URL to resume.
+  if (
+    paymentClaim.stripeCheckoutSessionId?.trim() &&
+    paymentClaim.stripeCheckoutUrl === null
+  ) {
+    return yield* Effect.fail(
+      new EventRegistrationConflictError({
+        message:
+          'This payment is still being checked. Keep this sign-up and check its status before starting another payment.',
+      }),
+    );
+  }
   if (
     (paymentClaim.stripeCheckoutSessionId === null) !==
       (paymentClaim.stripeCheckoutUrl === null) ||

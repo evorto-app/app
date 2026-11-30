@@ -505,12 +505,12 @@ For a paid transfer, **Accept ticket** opens a payment page on the organization'
 - If the previous owner's ticket becomes ineligible or the fixed bundle otherwise changes after the recipient pays but before the transfer completes, Evorto leaves ownership unchanged and starts a full recipient refund including any fees. Check-in and fulfillment activity remain part of the bundle history. **Transfer stopped — refund processing** and **Transfer stopped — refund needs attention** mean the recipient does not own the ticket and must not pay or claim again.
 - If Checkout expires or the offer is cancelled before payment, the pending payment is released and the current owner keeps the confirmed ticket.
 
-Continue with [Finish a paid transfer and resolve a refund problem](/docs/finish-a-paid-transfer-and-resolve-a-refund-problem) for the paid Checkout and refund statuses.
+Continue with [Finish a paid transfer and check the refund status](/docs/finish-a-paid-transfer-and-check-the-refund-status) for the paid Checkout and refund statuses.
 `,
   });
 });
 
-test('Finish a paid transfer and resolve a refund problem', async ({
+test('Finish a paid transfer and check the refund status', async ({
   browser,
   database,
   registerDatabaseCleanup,

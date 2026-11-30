@@ -7549,9 +7549,16 @@ describe('EventRegistrationService', () => {
     );
   }
 
-  it.effect(
-    'retains an incomplete approval claim without another Stripe create or reservation',
-    () =>
+  it.effect.each([
+    { claimSessionId: null, message: 'Contact an organizer', state: 'unbound' },
+    {
+      claimSessionId: 'cs_terminal',
+      message: 'still being checked',
+      state: 'linked terminal',
+    },
+  ])(
+    'retains a $state approval claim without another Stripe create or reservation',
+    ({ claimSessionId, message }) =>
       Effect.gen(function* () {
         const storedSnapshot = Schema.decodeUnknownSync(
           RegistrationCheckoutSnapshotSchema,
@@ -7578,7 +7585,7 @@ describe('EventRegistrationService', () => {
           stripeAccountId: 'acct_stored',
           stripeCheckoutIncidentSessionId: null,
           stripeCheckoutRequest: storedSnapshot,
-          stripeCheckoutSessionId: null,
+          stripeCheckoutSessionId: claimSessionId,
           stripeCheckoutUrl: null,
           targetUserId: 'user-1',
         } satisfies ManualApprovalClaim;
@@ -7607,7 +7614,7 @@ describe('EventRegistrationService', () => {
           stripe: checkoutStripeClient,
         }).pipe(Effect.flip);
         expect(error).toBeInstanceOf(EventRegistrationConflictError);
-        expect(error.message).toContain('Contact an organizer');
+        expect(error.message).toContain(message);
         expect(approvalDatabase.claimInsertCount()).toBe(0);
         expect(approvalDatabase.reservationUpdateCount()).toBe(0);
         expect(approvalDatabase.getClaim()).toEqual(existingClaim);
