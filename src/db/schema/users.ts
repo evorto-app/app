@@ -131,7 +131,7 @@ export const usersToTenants = pgTable(
   },
   (table) => [
     // Member list by tenant (EVO-18, measured with EXPLAIN ANALYZE).
-    index('users_to_tenants_tenant_idx').on(table.tenantId).concurrently(),
+    index('users_to_tenants_tenant_idx').on(table.tenantId),
     unique(userTenantIdentityUniqueConstraintName).on(table.id, table.tenantId),
     unique().on(table.userId, table.tenantId),
   ],

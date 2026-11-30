@@ -78,9 +78,7 @@ export const eventInstances = pgTable(
       name: eventTemplateTenantForeignKeyName,
     }),
     // Event list window: tenant + `end` (EVO-18, measured with EXPLAIN ANALYZE).
-    index('event_instances_tenant_end_idx')
-      .on(table.tenantId, table.end)
-      .concurrently(),
+    index('event_instances_tenant_end_idx').on(table.tenantId, table.end),
     unique(eventTenantIdentityUniqueConstraintName).on(
       table.id,
       table.tenantId,
