@@ -720,8 +720,9 @@ ESNcard provider credential path.
     attendee only from the organizer overview's row action, then the later
     guests through "Check in guests" (dialog starts at 1 guest, singular
     snackbar), asserting that the attendee check-in time stays unchanged, the
-    guest count and option counter update, the action disappears after the
-    last guest and the checked-in aggregate matches. A scanner-only organizer
+    guest count and option counter update, and the checked-in aggregate
+    matches. The active dialog shows prior arrivals, and a read-only history
+    stays available after the last check-in. A scanner-only organizer
     (confirmed organizing ticket, role without `events:checkInManually`) sees
     no check-in action, and gets it once the permission is granted. The
     confirm dialog still blocks check-in outside the window.

@@ -20,9 +20,44 @@
         {{ scanResult.remainingGuestCount }} remaining.
       </p>
     }
+    @if (!ownerChanged()) {
+      <h3 class="title-small mt-4">Check-in history</h3>
+      <ul class="body-small space-y-1">
+        @if (scanResult.checkInHistory?.attendeeCheckedInAt; as checkedInAt) {
+          <li>
+            Attendee checked in
+            <time [attr.datetime]="checkedInAt">{{
+              checkedInAt | date: "medium"
+            }}</time>
+          </li>
+        } @else if (scanResult.attendeeCheckedIn) {
+          <li>Attendee checked in · Time unavailable</li>
+        } @else {
+          <li>Attendee awaiting check-in</li>
+        }
+        @for (
+          arrival of scanResult.checkInHistory?.guestArrivals ?? [];
+          track $index
+        ) {
+          <li>
+            {{ arrival.guestCount }}
+            {{ arrival.guestCount === 1 ? "guest" : "guests" }} checked in
+            <time [attr.datetime]="arrival.checkedInAt">{{
+              arrival.checkedInAt | date: "medium"
+            }}</time>
+          </li>
+        }
+        @if (guestsWithoutCheckInTime(); as count) {
+          <li>
+            {{ count }} {{ count === 1 ? "guest" : "guests" }} checked in · Time
+            unavailable
+          </li>
+        }
+      </ul>
+    }
     @let timingIssue =
       scanCheckInTimingIssueCopy(scanResult.checkInTimingIssue);
-    @if (timingIssue) {
+    @if (data.mode !== "history" && timingIssue) {
       <div
         class="bg-error-container text-on-error-container mt-3 rounded p-3"
         role="alert"
@@ -33,7 +68,7 @@
     }
     @let statusIssue =
       scanRegistrationStatusIssueCopy(scanResult.registrationStatus);
-    @if (statusIssue) {
+    @if (data.mode !== "history" && statusIssue) {
       <div
         class="bg-error-container text-on-error-container mt-3 rounded p-3"
         role="alert"
@@ -66,7 +101,7 @@
         <p>Ask another organizer to check in this ticket.</p>
       </div>
     }
-    @if (scanResult.alreadyCheckedInIssue) {
+    @if (data.mode !== "history" && scanResult.alreadyCheckedInIssue) {
       <div
         class="bg-tertiary-container text-on-tertiary-container mt-3 rounded p-3"
       >
@@ -75,6 +110,7 @@
       </div>
     }
     @if (
+      data.mode !== "history" &&
       scanResult.allowCheckin &&
       !ownerChanged() &&
       scanResult.remainingGuestCount > 0
@@ -153,20 +189,22 @@
     type="button"
     [disabled]="checkInMutation.isPending()"
   >
-    Cancel
+    {{ data.mode === "history" ? "Close" : "Cancel" }}
   </button>
-  <button
-    mat-flat-button
-    type="button"
-    (click)="checkIn()"
-    [disabled]="confirmDisabled()"
-  >
-    {{
-      scanCheckInButtonLabel({
-        completed: false,
-        spotCount: selectedSpotCheckInCount(),
-        state: checkInState(),
-      })
-    }}
-  </button>
+  @if (data.mode !== "history") {
+    <button
+      mat-flat-button
+      type="button"
+      (click)="checkIn()"
+      [disabled]="confirmDisabled()"
+    >
+      {{
+        scanCheckInButtonLabel({
+          completed: false,
+          spotCount: selectedSpotCheckInCount(),
+          state: checkInState(),
+        })
+      }}
+    </button>
+  }
 </mat-dialog-actions>

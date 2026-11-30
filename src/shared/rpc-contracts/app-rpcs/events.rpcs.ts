@@ -203,6 +203,17 @@ export const EventsRegistrationScanResult = Schema.Struct({
   appliedDiscountType: Schema.NullOr(Schema.Literal('esnCard')),
   attendeeCheckedIn: Schema.Boolean,
   checkedInGuestCount: Schema.Number,
+  checkInHistory: Schema.optionalKey(
+    Schema.Struct({
+      attendeeCheckedInAt: Schema.NullOr(Schema.NonEmptyString),
+      guestArrivals: Schema.Array(
+        Schema.Struct({
+          checkedInAt: Schema.NonEmptyString,
+          guestCount: NonNegativeInteger,
+        }),
+      ),
+    }),
+  ),
   checkInTimingIssue: Schema.NullOr(EventCheckInTimingIssue),
   event: Schema.Struct({
     start: Schema.NonEmptyString,

@@ -483,6 +483,7 @@ type CheckInDatabaseStep =
       readonly operation: 'readCheckInOperation';
       readonly row?: CheckInOperationRow;
     }
+  | { readonly operation: 'readGuestArrivals' }
   | {
       readonly operation: 'readOrganizerRegistration';
       /** Whether the user organizes this event; defaults to true. */
@@ -715,6 +716,20 @@ const createCheckInDatabaseFixture = (
                     ],
                   ]
                 : [];
+            }
+            case 'readGuestArrivals': {
+              expect(statement).toContain(
+                `from "${getTableName(eventRegistrationCheckIns)}"`,
+              );
+              expect(parameters).toEqual([
+                'registration-1',
+                'tenant-1',
+                '2026-09-15T12:05:00.000Z',
+                0,
+                2,
+              ]);
+              completed.push(step.operation);
+              return [[new Date(checkInNowIso), 2]];
             }
             case 'readOrganizerRegistration': {
               expect(statement).toBe(
@@ -7813,6 +7828,7 @@ describe('manual check-in access', () => {
               }),
             },
             { operation: 'readOrganizerRegistration' },
+            { operation: 'readGuestArrivals' },
           ],
         });
         const result = yield* effect;
@@ -7821,6 +7837,10 @@ describe('manual check-in access', () => {
         expect(result.registration).toMatchObject({
           attendeeCheckedIn: true,
           checkedInGuestCount: 2,
+          checkInHistory: {
+            attendeeCheckedInAt: firstCheckIn.toISOString(),
+            guestArrivals: [{ checkedInAt: checkInNowIso, guestCount: 2 }],
+          },
           remainingGuestCount: 0,
         });
         fixture.expectComplete();

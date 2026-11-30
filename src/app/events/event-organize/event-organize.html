@@ -260,7 +260,9 @@
                                   [attr.aria-label]="
                                     (checkInAction === 'checkInGuests'
                                       ? 'Check in guests of '
-                                      : 'Check in ') +
+                                      : checkInAction === 'viewCheckInHistory'
+                                        ? 'View check-in history for '
+                                        : 'Check in ') +
                                     user.firstName +
                                     ' ' +
                                     user.lastName
@@ -270,7 +272,9 @@
                                       user,
                                       checkInAction === 'checkInGuests'
                                         ? 'guests'
-                                        : 'attendee'
+                                        : checkInAction === 'viewCheckInHistory'
+                                          ? 'history'
+                                          : 'attendee'
                                     )
                                   "
                                   [disabled]="
@@ -281,7 +285,9 @@
                                   {{
                                     checkInAction === "checkInGuests"
                                       ? "Check in guests"
-                                      : "Check in"
+                                      : checkInAction === "viewCheckInHistory"
+                                        ? "View check-in history"
+                                        : "Check in"
                                   }}
                                 </button>
                               }

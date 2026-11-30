@@ -39,6 +39,7 @@ import {
   rpcTransportRetry,
   rpcTransportRetryDelay,
 } from '../../core/rpc-transport-retry';
+import { TenantDatePipe } from '../../core/tenant-date.pipe';
 import {
   createScanCheckInOperationKey,
   scanCheckInActionDisabled,
@@ -54,7 +55,7 @@ import {
 
 export interface ManualCheckInDialogData {
   readonly attendeeName: string;
-  readonly mode: 'attendee' | 'guests';
+  readonly mode: 'attendee' | 'guests' | 'history';
   readonly registrationId: string;
   /** The attendee picked from the list; a transfer can change the owner. */
   readonly userId: string;
@@ -119,6 +120,7 @@ export const manualCheckInErrorMessage = (
     MatDialogTitle,
     MatFormFieldModule,
     MatInputModule,
+    TenantDatePipe,
   ],
   selector: 'app-manual-check-in-dialog',
   templateUrl: './manual-check-in-dialog.component.html',
@@ -228,11 +230,30 @@ export class ManualCheckInDialogComponent {
           },
     );
   });
-  protected readonly title = computed(() =>
-    this.data.mode === 'guests'
-      ? `Check in guests of ${this.data.attendeeName}`
-      : `Check in ${this.data.attendeeName}`,
-  );
+  protected readonly guestsWithoutCheckInTime = computed(() => {
+    const ticket = this.ticket();
+    if (!ticket) return 0;
+
+    const recordedGuestCount =
+      ticket.checkInHistory?.guestArrivals.reduce(
+        (total, arrival) => total + arrival.guestCount,
+        0,
+      ) ?? 0;
+    return Math.max(0, ticket.checkedInGuestCount - recordedGuestCount);
+  });
+  protected readonly title = computed(() => {
+    switch (this.data.mode) {
+      case 'attendee': {
+        return `Check in ${this.data.attendeeName}`;
+      }
+      case 'guests': {
+        return `Check in guests of ${this.data.attendeeName}`;
+      }
+      case 'history': {
+        return `Check-in history for ${this.data.attendeeName}`;
+      }
+    }
+  });
   protected readonly queryErrorMessage = computed(() => {
     const error = this.scanResultQuery.error();
     if (error === null) {
@@ -275,6 +296,7 @@ export class ManualCheckInDialogComponent {
     const ticket = this.ticket();
     return (
       !ticket ||
+      this.data.mode === 'history' ||
       this.ownerChanged() ||
       this.guestForm().invalid() ||
       scanCheckInActionDisabled({

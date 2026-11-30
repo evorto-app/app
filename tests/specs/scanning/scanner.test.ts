@@ -1233,9 +1233,18 @@ test('organizer checks in an attendee, then the guests who arrive later, from th
       });
     await expect(checkInGuestsButton).toBeVisible();
 
-    // Step 3: the last guest arrives; the action disappears.
+    // Step 3: reopen the dialog and review the first guest's arrival.
     await checkInGuestsButton.click();
     await expect(guestsDialog).toBeVisible();
+    await expect(guestsDialog.locator('time')).toHaveCount(2);
+    await expect(guestsDialog.locator('time').first()).toHaveAttribute(
+      'datetime',
+      attendeeCheckInTime.toISOString(),
+    );
+    await expect(guestsDialog.locator('time').nth(1)).toHaveAttribute(
+      'datetime',
+      testClock.toJSDate().toISOString(),
+    );
     await expect(guestsDialog.getByLabel('Guests to check in now')).toHaveValue(
       '1',
     );
@@ -1248,6 +1257,17 @@ test('organizer checks in an attendee, then the guests who arrive later, from th
     await expect(guestsDialog).toBeHidden();
     await expect(checkInGuestsButton).toHaveCount(0);
     await expect(checkInButton).toHaveCount(0);
+    await page
+      .getByRole('button', {
+        name: `View check-in history for ${attendeeName}`,
+      })
+      .click();
+    const historyDialog = page.getByRole('dialog', {
+      name: `Check-in history for ${attendeeName}`,
+    });
+    await expect(historyDialog.locator('time')).toHaveCount(3);
+    await expect(historyDialog.getByRole('button')).toHaveCount(1);
+    await historyDialog.getByRole('button', { name: 'Close' }).click();
     await expect
       .poll(async () => {
         const state = await readCheckInState();

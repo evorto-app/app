@@ -274,7 +274,8 @@ export const manualCheckInSuccessMessage = ({
     : `${result.checkedInGuestCount} guests of ${attendeeName} are checked in`;
 };
 
-export type OrganizerManualCheckInAction = 'checkIn' | 'checkInGuests';
+export type OrganizerManualCheckInAction =
+  'checkIn' | 'checkInGuests' | 'viewCheckInHistory';
 
 export const organizerManualCheckInAction = ({
   canCheckInManually,
@@ -302,7 +303,7 @@ export const organizerManualCheckInAction = ({
   if (!checkedIn) {
     return 'checkIn';
   }
-  return remainingGuestCount > 0 ? 'checkInGuests' : null;
+  return remainingGuestCount > 0 ? 'checkInGuests' : 'viewCheckInHistory';
 };
 
 export const organizerRegistrationApprovalDisabled = ({

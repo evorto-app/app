@@ -28,6 +28,8 @@ const attendeeData: ManualCheckInDialogData = {
   userId: 'attendee-1',
 };
 
+import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
+
 const baseScanResult = {
   allowCheckin: true,
   alreadyCheckedInIssue: false,
@@ -61,6 +63,7 @@ describe('ManualCheckInDialogComponent', () => {
     await TestBed.configureTestingModule({
       providers: [
         provideTanStackQuery(queryClient),
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         {
           provide: MAT_DIALOG_DEFAULT_OPTIONS,
           useValue: {
@@ -149,6 +152,42 @@ describe('ManualCheckInDialogComponent', () => {
       overlay.querySelector<HTMLInputElement>('input[type="number"]');
     return { button, closedResults, guestInput, overlay, settle, text };
   };
+
+  it('shows the attendee and guest history for a completed check-in', async () => {
+    const attendeeTime = '2026-11-10T17:42:00.000Z';
+    const guestTime = '2026-11-10T17:57:00.000Z';
+    loadScan.mockResolvedValue({
+      ...baseScanResult,
+      allowCheckin: false,
+      alreadyCheckedInIssue: true,
+      attendeeCheckedIn: true,
+      checkedInGuestCount: 2,
+      checkInHistory: {
+        attendeeCheckedInAt: attendeeTime,
+        guestArrivals: [{ checkedInAt: guestTime, guestCount: 1 }],
+      },
+      remainingGuestCount: 0,
+    });
+    const { overlay, settle, text } = await openDialog(
+      { ...attendeeData, mode: 'history' },
+      'Check-in history for Alex Able',
+    );
+
+    await settle(() => {
+      expect(
+        [...overlay.querySelectorAll('time')].map((time) =>
+          time.getAttribute('datetime'),
+        ),
+      ).toEqual([attendeeTime, guestTime]);
+      expect(text()).toContain('1 guest checked in · Time unavailable');
+      expect(text()).toContain('2 checked in');
+      expect(
+        [...overlay.querySelectorAll('button')].map((button) =>
+          button.textContent?.trim(),
+        ),
+      ).toEqual(['Close']);
+    });
+  });
 
   it('hides the guest field when no guests remain', async () => {
     loadScan.mockResolvedValue({

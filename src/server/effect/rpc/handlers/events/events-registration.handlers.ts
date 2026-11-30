@@ -830,12 +830,50 @@ const loadRegistrationScan = Effect.fn('loadRegistrationScan')(function* ({
     status: registration.status,
   });
 
+  const attendeeCheckInTime = registration.checkInTime;
+  const guestArrivals =
+    checkInMethod === 'manual' &&
+    attendeeCheckInTime !== null &&
+    registration.checkedInGuestCount > 0
+      ? yield* databaseEffect((database) =>
+          database
+            .select({
+              checkedInAt: eventRegistrationCheckIns.createdAt,
+              guestCount: eventRegistrationCheckIns.guestCheckInCount,
+            })
+            .from(eventRegistrationCheckIns)
+            .where(
+              and(
+                eq(eventRegistrationCheckIns.registrationId, registrationId),
+                eq(eventRegistrationCheckIns.tenantId, tenantId),
+                eq(eventRegistrationCheckIns.checkInTime, attendeeCheckInTime),
+                gt(eventRegistrationCheckIns.guestCheckInCount, 0),
+                // Exclude arrivals committed after the ticket snapshot above.
+                sql`${eventRegistrationCheckIns.expectedCheckedInGuestCount} + ${eventRegistrationCheckIns.guestCheckInCount} <= ${registration.checkedInGuestCount}`,
+              ),
+            )
+            .orderBy(
+              eventRegistrationCheckIns.createdAt,
+              eventRegistrationCheckIns.id,
+            ),
+        )
+      : [];
+
   return {
     allowCheckin: isAllowCheckin,
     alreadyCheckedInIssue: isAlreadyCheckedInIssue,
     appliedDiscountType: priceSnapshot.appliedDiscountType,
     attendeeCheckedIn: registration.checkInTime !== null,
     checkedInGuestCount: registration.checkedInGuestCount,
+    ...(checkInMethod === 'manual' && {
+      checkInHistory: {
+        attendeeCheckedInAt: attendeeCheckInTime?.toISOString() ?? null,
+        guestArrivals: guestArrivals.map(({ checkedInAt, guestCount }) => ({
+          checkedInAt: checkedInAt.toISOString(),
+          guestCount,
+        })),
+      },
+    }),
     checkInTimingIssue: timingIssue,
     event: {
       start: registration.event.start.toISOString(),
@@ -2836,6 +2874,7 @@ export const eventRegistrationHandlers = {
                 actorUserId: user.id,
                 attendeeCheckedIn: false,
                 checkInTime: lockedRegistration.checkInTime,
+                createdAt: now,
                 expectedAttendeeCheckedIn,
                 expectedCheckedInGuestCount,
                 guestCheckInCount: 0,
@@ -2934,6 +2973,7 @@ export const eventRegistrationHandlers = {
               actorUserId: user.id,
               attendeeCheckedIn: !lockedRegistration.checkInTime,
               checkInTime: updatedRegistration.checkInTime,
+              createdAt: now,
               expectedAttendeeCheckedIn,
               expectedCheckedInGuestCount,
               guestCheckInCount,

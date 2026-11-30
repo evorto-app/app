@@ -643,7 +643,7 @@ Choose how many guests are arriving with the attendee, then confirm. Guests who 
       body: `
 ## Check in guests who arrive later
 
-While a ticket still has guest places left, its row shows **Check in guests**. Select it when another guest arrives, choose how many are arriving now and confirm. The attendee's original check-in time stays as it was. The action disappears after the last guest is checked in.
+While a ticket still has guest places left, its row shows **Check in guests**. Select it when another guest arrives, choose how many are arriving now and confirm. The dialog shows the attendee’s original check-in time and any earlier guest arrivals. Once all guests are checked in, select **View check-in history** from the attendee’s row to see those details again.
 `,
     });
 

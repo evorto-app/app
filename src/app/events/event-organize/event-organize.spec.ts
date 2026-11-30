@@ -485,7 +485,7 @@ describe('organizerManualCheckInAction', () => {
       overrides: { selfUserId: null },
     },
     {
-      expected: null,
+      expected: 'viewCheckInHistory',
       name: 'checked in without remaining guests',
       overrides: { checkedIn: true, remainingGuestCount: 0 },
     },
