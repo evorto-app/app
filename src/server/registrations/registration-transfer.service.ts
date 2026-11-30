@@ -67,7 +67,6 @@ import type { Tenant } from '../../types/custom/tenant';
 import type { User } from '../../types/custom/user';
 
 import { getServerNow } from '../clock';
-import { stripeApplicationFeeRateConfig } from '../config/stripe-config';
 import { EventRegistrationConflictError } from '../effect/rpc/handlers/events/events.errors';
 import {
   buildCheckoutSessionExpiresAt,
@@ -3186,15 +3185,8 @@ const claim = Effect.fn('RegistrationTransferService.claim')(function* ({
                   'There is not enough time left to complete payment before this ticket transfer expires. No payment or refund was started. Ask the sender for a new offer.',
               });
             }
-            const applicationFeeRate =
-              yield* stripeApplicationFeeRateConfig.pipe(
-                mapRegistrationTransferInternalError(
-                  'registrationTransfer.claim.applicationFeeRate',
-                  'The transfer payment settings could not be checked. No payment or refund was started. Try again.',
-                ),
-              );
             const paymentClaim: RegistrationTransferPaymentClaim = {
-              appFee: applicationFeeAmount(totalPrice, applicationFeeRate),
+              appFee: applicationFeeAmount(totalPrice, lockedTenant.domain),
               currency: lockedTenant.currency,
               id: paymentTransactionId,
               request: {

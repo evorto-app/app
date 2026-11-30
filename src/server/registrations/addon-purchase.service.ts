@@ -27,7 +27,6 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Cause, Effect, Exit } from 'effect';
 
 import { getServerNow } from '../clock';
-import { stripeApplicationFeeRateConfig } from '../config/stripe-config';
 import {
   buildCheckoutSessionExpiresAt,
   createHostedCheckoutSession,
@@ -237,10 +236,10 @@ export const registrationAddonPurchaseCapacity = (input: {
 };
 
 export const resolveRegistrationAddonPurchaseAmounts = (input: {
-  readonly applicationFeeRate: number;
   readonly quantity: number;
   readonly taxRateInclusive: boolean | null;
   readonly taxRatePercentage: null | string;
+  readonly tenantDomain: string;
   readonly unitPrice: number;
 }):
   | undefined
@@ -268,7 +267,7 @@ export const resolveRegistrationAddonPurchaseAmounts = (input: {
   if (!tax) return;
   const applicationFee = applicationFeeAmount(
     tax.expectedGrossAmount,
-    input.applicationFeeRate,
+    input.tenantDomain,
   );
   if (!Number.isSafeInteger(applicationFee)) return;
   return { applicationFeeAmount: applicationFee, baseAmount, ...tax };
@@ -651,16 +650,11 @@ const reserveRegistrationAddonPurchase = Effect.fn(
   if (capacity !== 'available') {
     return yield* conflict(capacityConflictMessage(capacity));
   }
-  const applicationFeeRate = yield* mapStorageError(
-    stripeApplicationFeeRateConfig,
-    'registrationAddon.purchase.applicationFeeRate',
-    'Add-on payment settings could not be checked. No add-on purchase or payment was started. Try again.',
-  );
   const amounts = resolveRegistrationAddonPurchaseAmounts({
-    applicationFeeRate,
     quantity: input.quantity,
     taxRateInclusive,
     taxRatePercentage,
+    tenantDomain: tenant.domain,
     unitPrice: addon.price,
   });
   if (!amounts) {
