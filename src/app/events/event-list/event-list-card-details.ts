@@ -40,7 +40,7 @@ const fillLevelText: Record<EventsEventListFillLevel, string> = {
 const openText = (
   signUp: NonNullable<EventsEventListRecord['participantSignUp']>,
 ): string => {
-  if (signUp.exactSpots) {
+  if (signUp.exactSpots && signUp.exactSpots.spotsLeft > 0) {
     return signUp.exactSpots.spotsLeft === 1
       ? '1 spot left'
       : `${signUp.exactSpots.spotsLeft} of ${signUp.exactSpots.capacity} spots left`;
@@ -73,7 +73,8 @@ const availability = (
 
 const price = (
   signUp: NonNullable<EventsEventListRecord['participantSignUp']>,
-): EventListCardPrice => {
+): EventListCardPrice | null => {
+  if (signUp.lowestPrice === null || signUp.highestPrice === null) return null;
   if (signUp.highestPrice === 0) {
     return { amountCents: 0, kind: 'free', prefix: '' };
   }

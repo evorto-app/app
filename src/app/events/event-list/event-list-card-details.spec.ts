@@ -101,8 +101,27 @@ describe('eventListCardDetails', () => {
 
   it('falls back to a plain label when no fill level is sent', () => {
     expect(
-      eventListCardDetails(record({ ...signUp, fillLevel: null })).availability,
+      eventListCardDetails(
+        record({
+          ...signUp,
+          exactSpots: { capacity: 20, spotsLeft: 0 },
+          fillLevel: null,
+        }),
+      ).availability,
     ).toEqual({ fillLevel: null, kind: 'open', text: 'Sign-up open' });
+  });
+
+  it('omits the price when no participant option accepts sign-ups', () => {
+    expect(
+      eventListCardDetails(
+        record({
+          ...signUp,
+          availability: 'full',
+          highestPrice: null,
+          lowestPrice: null,
+        }),
+      ).price,
+    ).toBeNull();
   });
 
   it('labels free, single-price and from-price events', () => {

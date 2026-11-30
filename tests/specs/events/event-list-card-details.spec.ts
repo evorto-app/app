@@ -56,6 +56,40 @@ test.describe('Event list card sign-up details', () => {
     await expect(eventCard(page, title)).toContainText('Event is full');
   });
 
+  test('shows sign-up open while a full application still accepts submissions', async ({
+    database,
+    page,
+    registerDatabaseCleanup,
+    seeded,
+    tenant,
+  }) => {
+    const title = 'Apply at capacity';
+    const { eventId, optionId } = await seedFreeAddonRegistrationEvent({
+      database,
+      registerDatabaseCleanup,
+      sourceEventId: seeded.scenario.events.freeOpen.eventId,
+      sourceOptionId: seeded.scenario.events.freeOpen.optionId,
+      tenantId: tenant.id,
+      window: futureServerEventWindow({ startInDays: 1 }),
+    });
+    await database
+      .update(schema.eventInstances)
+      .set({ title })
+      .where(eq(schema.eventInstances.id, eventId));
+    await database
+      .update(schema.eventRegistrationOptions)
+      .set({
+        confirmedSpots: schema.eventRegistrationOptions.spots,
+        registrationMode: 'application',
+      })
+      .where(eq(schema.eventRegistrationOptions.id, optionId));
+
+    await openEventList(page);
+    const card = eventCard(page, title);
+    await expect(card).toContainText('Sign-up open');
+    await expect(card).toContainText('Free');
+  });
+
   test('shows when sign-up opens on its card', async ({
     database,
     page,
