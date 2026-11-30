@@ -1,6 +1,6 @@
 import type * as SqlConnection from 'effect/sql/SqlConnection';
 
-import { describe, expect, it, vi } from '@effect/vitest';
+import { describe, expect, it } from '@effect/vitest';
 import { getTableName } from 'drizzle-orm';
 import {
   Cause,
@@ -18,9 +18,11 @@ import {
 import * as Headers from 'effect/http/Headers';
 import { Rpc, RpcGroup, RpcMessage } from 'effect/rpc';
 import Stripe from 'stripe';
+import { vi } from 'vitest';
 
 import type { Tenant } from '../../../../../types/custom/tenant';
 import type { User } from '../../../../../types/custom/user';
+import type * as AddonFulfillmentService from '../../../../registrations/addon-fulfillment.service';
 
 import { Database } from '../../../../../db';
 import {
@@ -33,6 +35,7 @@ import {
   eventRegistrationAddonPurchaseLots,
   eventRegistrationAddonPurchaseOrders,
   eventRegistrationAddonPurchases,
+  eventRegistrationCheckIns,
   eventRegistrationOptions,
   eventRegistrations,
   registrationAcquisitionComponents,
@@ -57,6 +60,7 @@ import {
   type RpcRequestContextShape,
 } from '../../../../../shared/rpc-contracts/app-rpcs';
 import { formatConfigError } from '../../../../config/config-error';
+import { getRegistrationAddonFulfillment } from '../../../../registrations/addon-fulfillment.service';
 import { RegistrationAcquisitionWriteError } from '../../../../registrations/registration-acquisition-write';
 import { RegistrationTransferMutationConflict } from '../../../../registrations/registration-transfer-mutation-guard';
 import { StripeClient } from '../../../../stripe-client';
@@ -82,7 +86,23 @@ import {
   EventCheckInUnavailableError,
   EventRegistrationConflictError,
   EventRegistrationInternalError,
+  EventRegistrationNotFoundError,
 } from './events.errors';
+
+// Only `events.scanTicket` tests script this read; every other test runs the
+// real implementation.
+vi.mock(
+  '../../../../registrations/addon-fulfillment.service',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof AddonFulfillmentService>();
+    return {
+      ...actual,
+      getRegistrationAddonFulfillment: vi.fn(
+        actual.getRegistrationAddonFulfillment,
+      ),
+    };
+  },
+);
 
 const checkoutSessionResponse = ({
   id,
@@ -364,6 +384,27 @@ type ScannedRegistrationRead = Pick<
   readonly user: Pick<typeof users.$inferSelect, 'firstName' | 'lastName'>;
 };
 
+const scannedRegistrationValues = (registration: ScannedRegistrationRead) => [
+  registration.appliedDiscountedPrice,
+  registration.appliedDiscountType,
+  registration.basePriceAtRegistration,
+  registration.checkedInGuestCount,
+  registration.checkInTime ?? null,
+  registration.discountAmount,
+  registration.eventId,
+  registration.guestCount,
+  registration.status,
+  registration.userId,
+  {
+    ...registration.event,
+    end: registration.event.end?.toISOString().replace('Z', '') ?? null,
+    start: registration.event.start.toISOString().replace('Z', ''),
+  },
+  { ...registration.registrationOption },
+  registration.transactions.map((transaction) => ({ ...transaction })),
+  { ...registration.user },
+];
+
 const createScanReadDatabaseLayer = ({
   registration,
 }: {
@@ -387,32 +428,7 @@ const createScanReadDatabaseLayer = ({
             1,
           ]);
           if (registration === null) return [];
-          return [
-            [
-              registration.appliedDiscountedPrice,
-              registration.appliedDiscountType,
-              registration.basePriceAtRegistration,
-              registration.checkedInGuestCount,
-              registration.checkInTime?.toISOString().replace('Z', '') ?? null,
-              registration.discountAmount,
-              registration.eventId,
-              registration.guestCount,
-              registration.status,
-              registration.userId,
-              {
-                ...registration.event,
-                end:
-                  registration.event.end?.toISOString().replace('Z', '') ??
-                  null,
-                start: registration.event.start.toISOString().replace('Z', ''),
-              },
-              { ...registration.registrationOption },
-              registration.transactions.map((transaction) => ({
-                ...transaction,
-              })),
-              { ...registration.user },
-            ],
-          ];
+          return [scannedRegistrationValues(registration)];
         }
         if (statement.includes('"organizingRegistration"')) {
           expect(parameters).toEqual([
@@ -432,8 +448,8 @@ type CheckInDatabaseStep =
   | {
       readonly excludedSourceTransferStatus?:
         'refund_failed' | 'refund_pending';
-      readonly operation: 'readBlockingTransfer';
-      readonly row?: Pick<typeof registrationTransfers.$inferSelect, 'id'>;
+      readonly operation: 'lockBlockingTransfer';
+      readonly row?: CheckInTransferRow;
     }
   | {
       readonly guestIncrement: number;
@@ -444,24 +460,42 @@ type CheckInDatabaseStep =
       >;
     }
   | { readonly operation: 'BEGIN' | 'COMMIT' | 'ROLLBACK' }
+  | { readonly operation: 'failRegistrationScan' }
   | {
       readonly operation: 'incrementOptionCheckIns';
       readonly spotIncrement: number;
     }
   | {
-      readonly operation: 'lockBlockingTransfer';
-      readonly row?: CheckInTransferRow;
+      readonly operation: 'insertCheckInOperation';
     }
   | { readonly operation: 'lockEvent'; readonly row: CheckInEventRow }
   | {
       readonly operation: 'lockRegistration' | 'readRegistration';
       readonly row: CheckInRegistrationRow;
     }
-  | { readonly operation: 'readOrganizerRegistration' };
+  | {
+      readonly operation: 'readCheckInOperation';
+      readonly row?: CheckInOperationRow;
+    }
+  | { readonly operation: 'readOrganizerRegistration' }
+  | {
+      readonly operation: 'readRegistrationScan';
+      readonly row: ScannedRegistrationRead;
+    };
 
 type CheckInEventRow = Pick<
   typeof eventInstances.$inferSelect,
   'end' | 'start'
+>;
+
+type CheckInOperationRow = Pick<
+  typeof eventRegistrationCheckIns.$inferSelect,
+  | 'actorUserId'
+  | 'attendeeCheckedIn'
+  | 'checkInTime'
+  | 'expectedAttendeeCheckedIn'
+  | 'expectedCheckedInGuestCount'
+  | 'guestCheckInCount'
 >;
 
 type CheckInRegistrationRow = Pick<
@@ -499,8 +533,7 @@ const checkInEvent: CheckInEventRow = {
   start: new Date('2026-09-15T12:30:00.000Z'),
 };
 
-const checkInTimestampValue = (value: Date | null) =>
-  value?.toISOString().replace('Z', '') ?? null;
+const checkInTimestampValue = (value: Date | null) => value;
 
 const checkInRegistrationValues = (row: CheckInRegistrationRow) => [
   row.checkedInGuestCount,
@@ -519,19 +552,17 @@ const checkInStatements = {
   incrementOptionCheckIns:
     'update "event_registration_options" set "checkedInSpots" = "event_registration_options"."checkedInSpots" + $1, "updatedAt" = $2 where (("event_registration_options"."id" = $3) and ("event_registration_options"."eventId" = $4)) returning "id"',
   lockBlockingTransfer:
-    'select "expires_at"::text, "id", "status"::text from "registration_transfers" where (("registration_transfers"."tenantId" = $1) and ("registration_transfers"."source_registration_id" = $2) and ("registration_transfers"."status" in ($3, $4))) for update',
+    'select "expires_at", "id", "status" from "registration_transfers" where (("registration_transfers"."tenantId" = $1) and ("registration_transfers"."source_registration_id" = $2) and ("registration_transfers"."status" in ($3, $4))) for update',
   lockEvent:
-    'select "end"::text, "start"::text from "event_instances" where (("event_instances"."id" = $1) and ("event_instances"."tenantId" = $2)) for share',
+    'select "end", "start" from "event_instances" where (("event_instances"."id" = $1) and ("event_instances"."tenantId" = $2)) for share',
   lockRegistration:
-    'select "checked_in_guest_count", "checkInTime"::text, "eventId", "guest_count", "id", "registrationOptionId", "status"::text, "userId" from "event_registrations" where (("event_registrations"."id" = $1) and ("event_registrations"."tenantId" = $2)) for update',
-  readBlockingTransfer:
-    'select "d0"."id" as "id" from "registration_transfers" as "d0" where ((("d0"."status" <> \'open\' OR "d0"."expires_at" > statement_timestamp())) and ("d0"."source_registration_id" = $1) and ("d0"."status" in ($2, $3)) and ("d0"."tenantId" = $4)) limit $5',
+    'select "checked_in_guest_count", "checkInTime", "eventId", "guest_count", "id", "registrationOptionId", "status", "userId" from "event_registrations" where (("event_registrations"."id" = $1) and ("event_registrations"."tenantId" = $2)) for update',
   readOrganizerRegistration:
     'select "d0"."id" as "id", "registrationOption"."r" as "registrationOption" from "event_registrations" as "d0" left join lateral(select row_to_json("t".*) "r" from (select "d1"."organizingRegistration" as "organizingRegistration" from "event_registration_options" as "d1" where "d0"."registrationOptionId" = "d1"."id" limit $1) as "t") as "registrationOption" on true where (("d0"."eventId" = $2) and ("d0"."status" = $3) and ("d0"."tenantId" = $4) and ("d0"."userId" = $5))',
   readRegistration:
-    'select "d0"."checked_in_guest_count" as "checkedInGuestCount", "d0"."checkInTime"::text as "checkInTime", "d0"."eventId" as "eventId", "d0"."guest_count" as "guestCount", "d0"."id" as "id", "d0"."registrationOptionId" as "registrationOptionId", "d0"."status"::text as "status", "d0"."userId" as "userId" from "event_registrations" as "d0" where (("d0"."id" = $1) and ("d0"."tenantId" = $2)) limit $3',
+    'select "d0"."checked_in_guest_count" as "checkedInGuestCount", "d0"."checkInTime" as "checkInTime", "d0"."eventId" as "eventId", "d0"."guest_count" as "guestCount", "d0"."id" as "id", "d0"."registrationOptionId" as "registrationOptionId", "d0"."status" as "status", "d0"."userId" as "userId" from "event_registrations" as "d0" where (("d0"."id" = $1) and ("d0"."tenantId" = $2)) limit $3',
   writeRegistrationCheckIn:
-    'update "event_registrations" set "updatedAt" = $1, "checked_in_guest_count" = "event_registrations"."checked_in_guest_count" + $2, "checkInTime" = $3 where (("event_registrations"."id" = $4) and ("event_registrations"."tenantId" = $5) and ("event_registrations"."status" = $6) and ("event_registrations"."userId" = $7)) returning "checked_in_guest_count", "checkInTime"::text, "id"',
+    'update "event_registrations" set "updatedAt" = $1, "checked_in_guest_count" = "event_registrations"."checked_in_guest_count" + $2, "checkInTime" = $3 where (("event_registrations"."id" = $4) and ("event_registrations"."tenantId" = $5) and ("event_registrations"."status" = $6) and ("event_registrations"."userId" = $7)) returning "checked_in_guest_count", "checkInTime", "id"',
 };
 
 const createCheckInDatabaseFixture = (
@@ -540,7 +571,12 @@ const createCheckInDatabaseFixture = (
 ) => {
   const completed: CheckInDatabaseStep['operation'][] = [];
   const commands: ('BEGIN' | 'COMMIT' | 'ROLLBACK')[] = [];
-  const writes: ('incrementOptionCheckIns' | 'writeRegistrationCheckIn')[] = [];
+  const inserts: (readonly unknown[])[] = [];
+  const writes: (
+    | 'incrementOptionCheckIns'
+    | 'insertCheckInOperation'
+    | 'writeRegistrationCheckIn'
+  )[] = [];
   const databaseLayer = createRegistrationDatabaseTestLayer({
     executeValues: (statement, parameters) =>
       Effect.gen(function* () {
@@ -553,6 +589,30 @@ const createCheckInDatabaseFixture = (
             throw new Error(`Unexpected check-in fixture SQL: ${statement}`);
           }
           switch (step.operation) {
+            case 'failRegistrationScan': {
+              expect(statement).toContain(
+                `from "${getTableName(eventRegistrations)}"`,
+              );
+              completed.push(step.operation);
+              throw new Error('Injected post-commit ticket read failure');
+            }
+            case 'readRegistrationScan': {
+              expect(statement).toContain(
+                `from "${getTableName(eventRegistrations)}"`,
+              );
+              expect(statement).not.toContain(' for update');
+              expect(parameters).toEqual([
+                1,
+                1,
+                'registration',
+                1,
+                'registration-1',
+                'tenant-1',
+                1,
+              ]);
+              completed.push(step.operation);
+              return [scannedRegistrationValues(step.row)];
+            }
             case 'incrementOptionCheckIns': {
               expect(statement).toBe(checkInStatements.incrementOptionCheckIns);
               expect(parameters).toEqual([
@@ -567,6 +627,19 @@ const createCheckInDatabaseFixture = (
               writes.push(step.operation);
               return [['option-1']];
             }
+            case 'insertCheckInOperation': {
+              expect(statement).toMatch(
+                /^insert into "event_registration_check_ins"/,
+              );
+              expect(parameters).toContain('operation-1');
+              expect(parameters).toContain('scanner-1');
+              expect(parameters).toContain('registration-1');
+              expect(parameters).toContain('tenant-1');
+              inserts.push([...parameters]);
+              completed.push(step.operation);
+              writes.push(step.operation);
+              return [];
+            }
             case 'lockBlockingTransfer': {
               expect(statement).toBe(checkInStatements.lockBlockingTransfer);
               expect(parameters).toEqual([
@@ -575,6 +648,11 @@ const createCheckInDatabaseFixture = (
                 'open',
                 'checkout_pending',
               ]);
+              if (step.excludedSourceTransferStatus) {
+                expect(parameters).not.toContain(
+                  step.excludedSourceTransferStatus,
+                );
+              }
               completed.push(step.operation);
               return step.row
                 ? [
@@ -603,22 +681,28 @@ const createCheckInDatabaseFixture = (
               completed.push(step.operation);
               return [checkInRegistrationValues(step.row)];
             }
-            case 'readBlockingTransfer': {
-              expect(statement).toBe(checkInStatements.readBlockingTransfer);
+            case 'readCheckInOperation': {
+              expect(statement).toContain(
+                'from "event_registration_check_ins"',
+              );
               expect(parameters).toEqual([
                 'registration-1',
-                'open',
-                'checkout_pending',
+                'operation-1',
                 'tenant-1',
-                1,
               ]);
-              if (step.excludedSourceTransferStatus) {
-                expect(parameters).not.toContain(
-                  step.excludedSourceTransferStatus,
-                );
-              }
               completed.push(step.operation);
-              return step.row ? [[step.row.id]] : [];
+              return step.row
+                ? [
+                    [
+                      step.row.actorUserId,
+                      step.row.attendeeCheckedIn,
+                      checkInTimestampValue(step.row.checkInTime),
+                      step.row.expectedAttendeeCheckedIn,
+                      step.row.expectedCheckedInGuestCount,
+                      step.row.guestCheckInCount,
+                    ],
+                  ]
+                : [];
             }
             case 'readOrganizerRegistration': {
               expect(statement).toBe(
@@ -690,6 +774,7 @@ const createCheckInDatabaseFixture = (
     expectComplete: () => {
       expect(completed).toEqual(steps.map((step) => step.operation));
     },
+    inserts,
     writes,
   };
 };
@@ -719,6 +804,15 @@ const scannedRegistration: ScannedRegistrationRead = {
   },
   userId: 'attendee-1',
 };
+
+/** The ticket as the post-commit scan read sees it for the check-in fixture. */
+const checkInScanRow = (
+  overrides: Partial<ScannedRegistrationRead> = {},
+): ScannedRegistrationRead => ({
+  ...scannedRegistration,
+  event: { ...checkInEvent, title: 'City tour' },
+  ...overrides,
+});
 
 const nonConfirmedRegistrationStatuses = [
   'CANCELLED',
@@ -921,7 +1015,8 @@ type CurrentOwnerStatusTransfer = Pick<
   readonly transferId: typeof registrationTransfers.$inferSelect.id;
 };
 
-const currentOwnerStatusTimestamp = (value: Date | null) =>
+const currentOwnerStatusTimestamp = (value: Date | null) => value;
+const currentOwnerStatusJsonTimestamp = (value: Date | null) =>
   value?.toISOString().replace('Z', '') ?? null;
 
 const currentOwnerStatusRegistrationValues = (
@@ -938,7 +1033,7 @@ const currentOwnerStatusRegistrationValues = (
   row.status,
   row.addonPurchaseOrders.map((order) => ({
     ...order,
-    expiresAt: currentOwnerStatusTimestamp(order.expiresAt),
+    expiresAt: currentOwnerStatusJsonTimestamp(order.expiresAt),
     transaction: order.transaction ? { ...order.transaction } : null,
   })),
   row.addonPurchases.map((purchase) => ({
@@ -947,8 +1042,8 @@ const currentOwnerStatusRegistrationValues = (
   })),
   {
     ...row.event,
-    end: currentOwnerStatusTimestamp(row.event.end),
-    start: currentOwnerStatusTimestamp(row.event.start),
+    end: currentOwnerStatusJsonTimestamp(row.event.end),
+    start: currentOwnerStatusJsonTimestamp(row.event.start),
   },
   { ...row.registrationOption },
   row.transactions.map((transaction) => ({ ...transaction })),
@@ -998,7 +1093,7 @@ const currentOwnerStatusStatements = {
   recheckOwnership:
     'select "d0"."id" as "id" from "event_registrations" as "d0" where (("d0"."eventId" = $1) and ("d0"."id" in ($2)) and (not ("d0"."status" = $3)) and ("d0"."tenantId" = $4) and ("d0"."userId" = $5))',
   visibleTransfersPrefix:
-    'select "expires_at"::text, "ownership_transferred_at"::text, "registration_option_id", "source_registration_id", "source_user_id", "status"::text, "id" from "registration_transfers" where (("registration_transfers"."event_id" = $1) and ("registration_transfers"."tenantId" = $2) and ("registration_transfers"."status" in ($3, $4, $5, $6, $7)) and (("registration_transfers"."status" <> \'open\' OR "registration_transfers"."expires_at" > statement_timestamp())) and ',
+    'select "expires_at", "ownership_transferred_at", "registration_option_id", "source_registration_id", "source_user_id", "status", "id" from "registration_transfers" where (("registration_transfers"."event_id" = $1) and ("registration_transfers"."tenantId" = $2) and ("registration_transfers"."status" in ($3, $4, $5, $6, $7)) and (("registration_transfers"."status" <> \'open\' OR "registration_transfers"."expires_at" > statement_timestamp())) and ',
 };
 
 const createCurrentOwnerStatusDatabaseFixture = (
@@ -1056,7 +1151,7 @@ const createCurrentOwnerStatusDatabaseFixture = (
         case 'readOwnerRegistrations': {
           expect(
             statement.startsWith(
-              'select "d0"."applied_discounted_price" as "appliedDiscountedPrice", "d0"."applied_discount_type"::text as "appliedDiscountType", "d0"."base_price_at_registration" as "basePriceAtRegistration", "d0"."checkInTime"::text as "checkInTime", "d0"."discount_amount" as "discountAmount", "d0"."guest_count" as "guestCount", "d0"."id" as "id", "d0"."registrationOptionId" as "registrationOptionId", "d0"."status"::text as "status", "addonPurchaseOrders"."r" as "addonPurchaseOrders", "addonPurchases"."r" as "addonPurchases", "event"."r" as "event", "registrationOption"."r" as "registrationOption", "transactions"."r" as "transactions" from "event_registrations" as "d0" ',
+              'select "d0"."applied_discounted_price" as "appliedDiscountedPrice", "d0"."applied_discount_type" as "appliedDiscountType", "d0"."base_price_at_registration" as "basePriceAtRegistration", "d0"."checkInTime" as "checkInTime", "d0"."discount_amount" as "discountAmount", "d0"."guest_count" as "guestCount", "d0"."id" as "id", "d0"."registrationOptionId" as "registrationOptionId", "d0"."status" as "status", "addonPurchaseOrders"."r" as "addonPurchaseOrders", "addonPurchases"."r" as "addonPurchases", "event"."r" as "event", "registrationOption"."r" as "registrationOption", "transactions"."r" as "transactions" from "event_registrations" as "d0" ',
             ),
           ).toBe(true);
           expect(statement).toContain(
@@ -1103,7 +1198,7 @@ const createCurrentOwnerStatusDatabaseFixture = (
           const tenantParameter = step.includeOtherTransfer ? '$4' : '$3';
           const amountParameter = step.includeOtherTransfer ? '$5' : '$4';
           expect(statement).toBe(
-            'select "registration_transfer_refund_plan_items"."currency"::text, "transactions"."manuallyCreated", "transactions"."method"::text, "transactions"."status"::text, "transactions"."stripe_refund_attempts", "transactions"."stripe_refund_claim_lease_expires_at"::text, "transactions"."stripe_refund_claim_lease_id", "transactions"."stripe_refund_max_attempts", "transactions"."stripe_refund_next_attempt_at"::text, "transactions"."stripe_refund_status"::text, "registration_transfer_refund_plan_items"."refund_amount_due", "registration_transfer_refund_plan_items"."transfer_id" from "registration_transfer_refund_plan_items" left join "transactions" on (("transactions"."id" = "registration_transfer_refund_plan_items"."refund_transaction_id") and ("transactions"."tenantId" = "registration_transfer_refund_plan_items"."tenant_id") and ("transactions"."type" = $1)) where (("registration_transfer_refund_plan_items"."transfer_id" in (' +
+            'select "registration_transfer_refund_plan_items"."currency", "transactions"."manuallyCreated", "transactions"."method", "transactions"."status", "transactions"."stripe_refund_attempts", "transactions"."stripe_refund_claim_lease_expires_at", "transactions"."stripe_refund_claim_lease_id", "transactions"."stripe_refund_max_attempts", "transactions"."stripe_refund_next_attempt_at", "transactions"."stripe_refund_status", "registration_transfer_refund_plan_items"."refund_amount_due", "registration_transfer_refund_plan_items"."transfer_id" from "registration_transfer_refund_plan_items" left join "transactions" on (("transactions"."id" = "registration_transfer_refund_plan_items"."refund_transaction_id") and ("transactions"."tenantId" = "registration_transfer_refund_plan_items"."tenant_id") and ("transactions"."type" = $1)) where (("registration_transfer_refund_plan_items"."transfer_id" in (' +
               transferFilter +
               ')) and ("registration_transfer_refund_plan_items"."tenant_id" = ' +
               tenantParameter +
@@ -2035,15 +2130,15 @@ const createTrustedUrlDatabaseFixture = () => {
             expect(parameters).toEqual([1, 'event-1', 'option-1', 1]);
             if (transactionOpen) {
               expect(statement).toContain(
-                'select "d0"."closeRegistrationTime"::text as "closeRegistrationTime", "d0"."id" as "id", "d0"."isPaid" as "isPaid"',
+                'select "d0"."closeRegistrationTime" as "closeRegistrationTime", "d0"."id" as "id", "d0"."isPaid" as "isPaid"',
               );
               expect(statement).not.toContain('"questions"');
               return [
                 [
-                  '2099-01-02T00:00:00.000',
+                  new Date('2099-01-02T00:00:00.000Z'),
                   'option-1',
                   true,
-                  '2000-01-01T00:00:00.000',
+                  new Date('2000-01-01T00:00:00.000Z'),
                   false,
                   1000,
                   'fcfs',
@@ -2059,12 +2154,12 @@ const createTrustedUrlDatabaseFixture = () => {
             }
             return [
               [
-                '2099-01-02T00:00:00.000',
+                new Date('2099-01-02T00:00:00.000Z'),
                 0,
                 'event-1',
                 'option-1',
                 true,
-                '2000-01-01T00:00:00.000',
+                new Date('2000-01-01T00:00:00.000Z'),
                 false,
                 1000,
                 'fcfs',
@@ -2087,9 +2182,9 @@ const createTrustedUrlDatabaseFixture = () => {
             expect(parameters).toEqual(['tenant-1', 'option-1', 'event-1']);
             return [
               [
-                '2099-01-02T00:00:00.000',
+                new Date('2099-01-02T00:00:00.000Z'),
                 'APPROVED',
-                '2000-01-01T00:00:00.000',
+                new Date('2000-01-01T00:00:00.000Z'),
                 false,
                 'fcfs',
                 [],
@@ -2103,7 +2198,7 @@ const createTrustedUrlDatabaseFixture = () => {
           if (statement.includes(' for update')) {
             expect(transactionOpen).toBe(true);
             expect(registrationId).toBeDefined();
-            expect(statement).toMatch(/^select "status"::text from /);
+            expect(statement).toMatch(/^select "status" from /);
             expect(parameters).toEqual([
               requireRegistrationId(),
               'event-1',
@@ -2125,7 +2220,7 @@ const createTrustedUrlDatabaseFixture = () => {
           expect(transactionOpen).toBe(true);
           expect(statement).toContain(' for update');
           expect(statement).toContain(
-            `select "${transactions.stripeCheckoutCancellationRequestedAt.name}"::text, "${transactions.stripeCheckoutIncidentSessionId.name}",`,
+            `select "${transactions.stripeCheckoutCancellationRequestedAt.name}", "${transactions.stripeCheckoutIncidentSessionId.name}",`,
           );
           expect(parameters).toEqual([...claimTuple(), 'pending']);
           const current = requireClaim();
@@ -2453,7 +2548,8 @@ type CancellationTransactionRead = Pick<
   | 'type'
 >;
 
-const cancellationTimestamp = (value: Date | null) =>
+const cancellationTimestamp = (value: Date | null) => value;
+const cancellationJsonTimestamp = (value: Date | null) =>
   value?.toISOString().replace('Z', '') ?? null;
 
 const createCancellationRegistration = (
@@ -2519,7 +2615,7 @@ const cancellationRegistrationValues = (
   registration.userId,
   registration.addonPurchases.map((purchase) => ({ ...purchase })),
   {
-    start: cancellationTimestamp(registration.event.start),
+    start: cancellationJsonTimestamp(registration.event.start),
     title: registration.event.title,
   },
   {
@@ -2536,7 +2632,7 @@ const cancellationRegistrationValues = (
     status: transaction.status,
     stripeAccountId: transaction.stripeAccountId,
     stripeChargeId: transaction.stripeChargeId,
-    stripeCheckoutCancellationRequestedAt: cancellationTimestamp(
+    stripeCheckoutCancellationRequestedAt: cancellationJsonTimestamp(
       transaction.stripeCheckoutCancellationRequestedAt,
     ),
     stripeCheckoutSessionId: transaction.stripeCheckoutSessionId,
@@ -2822,7 +2918,7 @@ const readCancellationLock = ({
     ]);
     expect(
       statement.startsWith(
-        `select "${registrationTransfers.expiresAt.name}"::text, "${registrationTransfers.id.name}", "${registrationTransfers.status.name}"::text from "${getTableName(registrationTransfers)}"`,
+        `select "${registrationTransfers.expiresAt.name}", "${registrationTransfers.id.name}", "${registrationTransfers.status.name}" from "${getTableName(registrationTransfers)}"`,
       ),
     ).toBe(true);
     expect(
@@ -6010,6 +6106,166 @@ describe('event registration scan handlers', () => {
       }),
   );
 
+  it.effect('scanTicket returns the ticket together with its add-ons', () =>
+    Effect.gen(function* () {
+      const addOn = {
+        addOnId: 'addon-1',
+        cancellablePurchasedQuantity: 0,
+        cancellableQuantity: 0,
+        cancellationAvailable: false,
+        cancellationBlockedReason: 'permission',
+        cancelledQuantity: 0,
+        includedQuantity: 1,
+        latestFulfillmentEventId: null,
+        latestRedemptionEventId: null,
+        purchasedQuantity: 0,
+        redeemedQuantity: 0,
+        redemptionAvailable: true,
+        refundAvailability: 'none',
+        refundStatus: 'notApplicable',
+        registrationAddonId: 'purchase-1',
+        remainingQuantity: 1,
+        title: 'Lunch',
+        totalQuantity: 1,
+        undoAvailable: false,
+      } as const;
+      vi.mocked(getRegistrationAddonFulfillment).mockReturnValueOnce(
+        Effect.succeed({
+          addOns: [addOn],
+          registrationId: 'registration-1',
+        }),
+      );
+      const databaseLayer = createScanReadDatabaseLayer({
+        registration: scannedRegistration,
+      });
+
+      const result = yield* eventRegistrationHandlers['events.scanTicket'](
+        { registrationId: 'registration-1' },
+        handlerOptions('events.scanTicket'),
+      ).pipe(
+        Effect.provide(
+          createSqlContextLayer({
+            databaseLayer,
+            user: createUser({ permissions: ['events:organizeAll'] }),
+          }),
+        ),
+      );
+
+      expect(result.addOns).toEqual({ _tag: 'Available', items: [addOn] });
+      expect(result.registration).toMatchObject({
+        allowCheckin: true,
+        registrationOption: { title: 'Participant' },
+        user: { firstName: 'Alice', lastName: 'Doe' },
+      });
+      expect(getRegistrationAddonFulfillment).toHaveBeenLastCalledWith({
+        canCancel: false,
+        registrationId: 'registration-1',
+        tenantId: 'tenant-1',
+      });
+    }),
+  );
+
+  it.effect(
+    'scanTicket still returns the ticket when add-ons are unavailable',
+    () =>
+      Effect.forEach(
+        [
+          new EventRegistrationConflictError({
+            message: 'This ticket has an active transfer.',
+          }),
+          new EventRegistrationInternalError({
+            message: 'The add-ons need administrator review.',
+          }),
+          new EventRegistrationNotFoundError({
+            message: 'The add-ons are no longer available.',
+          }),
+        ],
+        (failure) =>
+          Effect.gen(function* () {
+            vi.mocked(getRegistrationAddonFulfillment).mockReturnValueOnce(
+              Effect.fail(failure),
+            );
+            const databaseLayer = createScanReadDatabaseLayer({
+              registration: scannedRegistration,
+            });
+
+            const result = yield* eventRegistrationHandlers[
+              'events.scanTicket'
+            ](
+              { registrationId: 'registration-1' },
+              handlerOptions('events.scanTicket'),
+            ).pipe(
+              Effect.provide(
+                createSqlContextLayer({
+                  databaseLayer,
+                  user: createUser({ permissions: ['events:organizeAll'] }),
+                }),
+              ),
+            );
+
+            // Internal wording is for administrators; the helper gets a
+            // plain message and the failure is logged by the handler.
+            expect(result.addOns).toEqual({
+              _tag: 'Unavailable',
+              message:
+                failure._tag === 'EventRegistrationInternalError'
+                  ? 'Add-ons cannot be shown right now. Contact an Evorto administrator.'
+                  : failure.message,
+            });
+            expect(result.registration).toMatchObject({
+              registrationOption: { title: 'Participant' },
+            });
+          }),
+        { discard: true },
+      ),
+  );
+
+  it.effect('scanTicket reports a missing ticket without loading add-ons', () =>
+    Effect.gen(function* () {
+      vi.mocked(getRegistrationAddonFulfillment).mockClear();
+      const databaseLayer = createScanReadDatabaseLayer({ registration: null });
+
+      const error = yield* eventRegistrationHandlers['events.scanTicket'](
+        { registrationId: 'registration-1' },
+        handlerOptions('events.scanTicket'),
+      ).pipe(
+        Effect.flip,
+        Effect.provide(
+          createSqlContextLayer({
+            databaseLayer,
+            user: createUser({ permissions: ['events:organizeAll'] }),
+          }),
+        ),
+      );
+
+      expect(error['_tag']).toBe('EventRegistrationNotFoundError');
+      expect(error.message).toBe(
+        'Ticket not found. Check the QR code or ask an organizer for help.',
+      );
+      expect(getRegistrationAddonFulfillment).not.toHaveBeenCalled();
+    }),
+  );
+
+  it.effect('scanTicket rejects users who cannot check in this event', () =>
+    Effect.gen(function* () {
+      vi.mocked(getRegistrationAddonFulfillment).mockClear();
+      const databaseLayer = createScanReadDatabaseLayer({
+        registration: scannedRegistration,
+      });
+
+      const error = yield* eventRegistrationHandlers['events.scanTicket'](
+        { registrationId: 'registration-1' },
+        handlerOptions('events.scanTicket'),
+      ).pipe(
+        Effect.flip,
+        Effect.provide(createSqlContextLayer({ databaseLayer })),
+      );
+
+      expect(error['_tag']).toBe('RpcForbiddenError');
+      expect(getRegistrationAddonFulfillment).not.toHaveBeenCalled();
+    }),
+  );
+
   it.effect(
     'records check-in and increments the option counter for an organizer',
     () =>
@@ -6020,13 +6276,13 @@ describe('event registration scan handlers', () => {
             const fixture = createCheckInDatabaseFixture([
               { operation: 'readRegistration', row: checkInRegistration },
               { operation: 'readOrganizerRegistration' },
-              {
-                excludedSourceTransferStatus: transferStatus,
-                operation: 'readBlockingTransfer',
-              },
               { operation: 'BEGIN' },
               { operation: 'lockRegistration', row: checkInRegistration },
-              { operation: 'lockBlockingTransfer' },
+              { operation: 'readCheckInOperation' },
+              {
+                excludedSourceTransferStatus: transferStatus,
+                operation: 'lockBlockingTransfer',
+              },
               { operation: 'lockEvent', row: checkInEvent },
               {
                 guestIncrement: 0,
@@ -6038,13 +6294,27 @@ describe('event registration scan handlers', () => {
                 },
               },
               { operation: 'incrementOptionCheckIns', spotIncrement: 1 },
+              { operation: 'insertCheckInOperation' },
               { operation: 'COMMIT' },
+              {
+                operation: 'readRegistrationScan',
+                row: checkInScanRow({
+                  checkInTime: new Date(checkInNowIso),
+                }),
+              },
+              { operation: 'readOrganizerRegistration' },
             ]);
 
             const result = yield* eventRegistrationHandlers[
               'events.checkInRegistration'
             ](
-              { guestCheckInCount: 0, registrationId: 'registration-1' },
+              {
+                expectedAttendeeCheckedIn: false,
+                expectedCheckedInGuestCount: 0,
+                guestCheckInCount: 0,
+                operationKey: 'operation-1',
+                registrationId: 'registration-1',
+              },
               handlerOptions('events.checkInRegistration'),
             ).pipe(
               Effect.provide(
@@ -6057,9 +6327,16 @@ describe('event registration scan handlers', () => {
 
             expect(result.alreadyCheckedIn).toBe(false);
             expect(result.checkInTime).toBe(checkInNowIso);
+            expect(result.registration).toMatchObject({
+              alreadyCheckedInIssue: true,
+              attendeeCheckedIn: true,
+              checkedInGuestCount: 0,
+              remainingGuestCount: 0,
+            });
             expect(fixture.writes).toEqual([
               'writeRegistrationCheckIn',
               'incrementOptionCheckIns',
+              'insertCheckInOperation',
             ]);
             expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
             fixture.expectComplete();
@@ -6068,45 +6345,15 @@ describe('event registration scan handlers', () => {
       ),
   );
 
-  it.effect('refuses check-in while the source transfer is active', () =>
-    Effect.gen(function* () {
-      const fixture = createCheckInDatabaseFixture([
-        { operation: 'readRegistration', row: checkInRegistration },
-        { operation: 'readBlockingTransfer', row: { id: 'transfer-1' } },
-      ]);
-
-      const error = yield* eventRegistrationHandlers[
-        'events.checkInRegistration'
-      ](
-        { guestCheckInCount: 0, registrationId: 'registration-1' },
-        handlerOptions('events.checkInRegistration'),
-      ).pipe(
-        Effect.flip,
-        Effect.provide(
-          createSqlContextLayer({
-            databaseLayer: fixture.databaseLayer,
-            nowIso: checkInNowIso,
-            user: createUser({ permissions: ['events:organizeAll'] }),
-          }),
-        ),
-      );
-
-      expect(error['_tag']).toBe('EventRegistrationConflictError');
-      expect(error.message).toContain('active transfer');
-      expect(fixture.commands).toEqual([]);
-      fixture.expectComplete();
-    }),
-  );
-
   it.effect(
     'rolls back check-in when a transfer becomes active under the registration lock',
     () =>
       Effect.gen(function* () {
         const fixture = createCheckInDatabaseFixture([
           { operation: 'readRegistration', row: checkInRegistration },
-          { operation: 'readBlockingTransfer' },
           { operation: 'BEGIN' },
           { operation: 'lockRegistration', row: checkInRegistration },
+          { operation: 'readCheckInOperation' },
           {
             operation: 'lockBlockingTransfer',
             row: {
@@ -6121,7 +6368,13 @@ describe('event registration scan handlers', () => {
         const error = yield* eventRegistrationHandlers[
           'events.checkInRegistration'
         ](
-          { guestCheckInCount: 0, registrationId: 'registration-1' },
+          {
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 0,
+            operationKey: 'operation-1',
+            registrationId: 'registration-1',
+          },
           handlerOptions('events.checkInRegistration'),
         ).pipe(
           Effect.flip,
@@ -6148,19 +6401,25 @@ describe('event registration scan handlers', () => {
       Effect.gen(function* () {
         const fixture = createCheckInDatabaseFixture([
           { operation: 'readRegistration', row: checkInRegistration },
-          { operation: 'readBlockingTransfer' },
           { operation: 'BEGIN' },
           {
             operation: 'lockRegistration',
             row: { ...checkInRegistration, status: 'CANCELLED' },
           },
+          { operation: 'readCheckInOperation' },
           { operation: 'ROLLBACK' },
         ]);
 
         const error = yield* eventRegistrationHandlers[
           'events.checkInRegistration'
         ](
-          { guestCheckInCount: 0, registrationId: 'registration-1' },
+          {
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 0,
+            operationKey: 'operation-1',
+            registrationId: 'registration-1',
+          },
           handlerOptions('events.checkInRegistration'),
         ).pipe(
           Effect.flip,
@@ -6181,22 +6440,319 @@ describe('event registration scan handlers', () => {
       }),
   );
 
-  it.effect('rejects a guest increment consumed by a concurrent check-in', () =>
+  it.effect('replays the stored outcome of a recorded check-in operation', () =>
     Effect.gen(function* () {
       const persistedCheckInTime = new Date('2026-09-18T09:45:00.000Z');
-      const registration = { ...checkInRegistration, guestCount: 1 };
+      // Another operation already admitted a second guest after this one.
+      const current = {
+        ...checkInRegistration,
+        checkedInGuestCount: 2,
+        checkInTime: persistedCheckInTime,
+        guestCount: 2,
+      };
+      const fixture = createCheckInDatabaseFixture([
+        { operation: 'readRegistration', row: current },
+        { operation: 'BEGIN' },
+        { operation: 'lockRegistration', row: current },
+        {
+          operation: 'readCheckInOperation',
+          row: {
+            actorUserId: 'scanner-1',
+            attendeeCheckedIn: false,
+            checkInTime: persistedCheckInTime,
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 1,
+          },
+        },
+        { operation: 'COMMIT' },
+        {
+          operation: 'readRegistrationScan',
+          row: checkInScanRow({
+            checkedInGuestCount: 2,
+            checkInTime: persistedCheckInTime,
+            guestCount: 2,
+          }),
+        },
+      ]);
+
+      const result = yield* eventRegistrationHandlers[
+        'events.checkInRegistration'
+      ](
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 1,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
+        handlerOptions('events.checkInRegistration'),
+      ).pipe(
+        Effect.provide(
+          createSqlContextLayer({
+            databaseLayer: fixture.databaseLayer,
+            nowIso: checkInNowIso,
+            user: createUser({ permissions: ['events:organizeAll'] }),
+          }),
+        ),
+      );
+
+      expect(result).toEqual({
+        alreadyCheckedIn: false,
+        checkInTime: '2026-09-18T09:45:00.000Z',
+        registration: expect.objectContaining({
+          checkedInGuestCount: 2,
+          remainingGuestCount: 0,
+        }),
+      });
+      expect(fixture.writes).toEqual([]);
+      expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
+      fixture.expectComplete();
+    }),
+  );
+
+  it.effect('replays a recorded check-in operation after check-in closed', () =>
+    Effect.gen(function* () {
+      const persistedCheckInTime = new Date('2026-09-15T13:45:00.000Z');
+      const committed = {
+        ...checkInRegistration,
+        checkedInGuestCount: 1,
+        checkInTime: persistedCheckInTime,
+        guestCount: 1,
+      };
+      const fixture = createCheckInDatabaseFixture([
+        { operation: 'readRegistration', row: committed },
+        { operation: 'BEGIN' },
+        { operation: 'lockRegistration', row: committed },
+        {
+          operation: 'readCheckInOperation',
+          row: {
+            actorUserId: 'scanner-1',
+            attendeeCheckedIn: false,
+            checkInTime: persistedCheckInTime,
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 1,
+          },
+        },
+        { operation: 'COMMIT' },
+        {
+          operation: 'readRegistrationScan',
+          row: checkInScanRow({
+            checkedInGuestCount: 1,
+            checkInTime: persistedCheckInTime,
+            guestCount: 1,
+          }),
+        },
+      ]);
+
+      const result = yield* eventRegistrationHandlers[
+        'events.checkInRegistration'
+      ](
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 1,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
+        handlerOptions('events.checkInRegistration'),
+      ).pipe(
+        Effect.provide(
+          createSqlContextLayer({
+            databaseLayer: fixture.databaseLayer,
+            // More than two hours after the event ended: check-in is closed.
+            nowIso: '2026-09-15T17:00:00.000Z',
+            user: createUser({ permissions: ['events:organizeAll'] }),
+          }),
+        ),
+      );
+
+      expect(result).toEqual({
+        alreadyCheckedIn: false,
+        checkInTime: '2026-09-15T13:45:00.000Z',
+        registration: expect.objectContaining({
+          checkedInGuestCount: 1,
+          checkInTimingIssue: 'ended',
+        }),
+      });
+      expect(fixture.writes).toEqual([]);
+      fixture.expectComplete();
+    }),
+  );
+
+  it.effect(
+    'rejects a recorded operation key reused with a different intent',
+    () =>
+      Effect.forEach(
+        [
+          {
+            actorUserId: 'scanner-1',
+            expected: 0,
+            expectedAttendee: false,
+            guests: 2,
+          },
+          {
+            actorUserId: 'scanner-1',
+            expected: 1,
+            expectedAttendee: false,
+            guests: 1,
+          },
+          {
+            actorUserId: 'scanner-2',
+            expected: 0,
+            expectedAttendee: false,
+            guests: 1,
+          },
+          {
+            actorUserId: 'scanner-1',
+            expected: 0,
+            expectedAttendee: true,
+            guests: 1,
+          },
+        ],
+        (recorded) =>
+          Effect.gen(function* () {
+            const persistedCheckInTime = new Date('2026-09-18T09:45:00.000Z');
+            const committed = {
+              ...checkInRegistration,
+              checkedInGuestCount: 1,
+              checkInTime: persistedCheckInTime,
+              guestCount: 2,
+            };
+            const fixture = createCheckInDatabaseFixture([
+              { operation: 'readRegistration', row: committed },
+              { operation: 'BEGIN' },
+              { operation: 'lockRegistration', row: committed },
+              {
+                operation: 'readCheckInOperation',
+                row: {
+                  actorUserId: recorded.actorUserId,
+                  attendeeCheckedIn: false,
+                  checkInTime: persistedCheckInTime,
+                  expectedAttendeeCheckedIn: recorded.expectedAttendee,
+                  expectedCheckedInGuestCount: recorded.expected,
+                  guestCheckInCount: recorded.guests,
+                },
+              },
+              { operation: 'ROLLBACK' },
+            ]);
+
+            const error = yield* eventRegistrationHandlers[
+              'events.checkInRegistration'
+            ](
+              {
+                expectedAttendeeCheckedIn: false,
+                expectedCheckedInGuestCount: 0,
+                guestCheckInCount: 1,
+                operationKey: 'operation-1',
+                registrationId: 'registration-1',
+              },
+              handlerOptions('events.checkInRegistration'),
+            ).pipe(
+              Effect.flip,
+              Effect.provide(
+                createSqlContextLayer({
+                  databaseLayer: fixture.databaseLayer,
+                  nowIso: checkInNowIso,
+                  user: createUser({ permissions: ['events:organizeAll'] }),
+                }),
+              ),
+            );
+
+            expect(error['_tag']).toBe('EventRegistrationConflictError');
+            expect(error.message).toBe(
+              'This check-in request does not match the one already recorded. Reload the ticket and confirm again.',
+            );
+            expect(fixture.writes).toEqual([]);
+            expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
+            fixture.expectComplete();
+          }),
+        { discard: true },
+      ),
+  );
+
+  it.effect(
+    'reports a committed check-in as success when the ticket read fails afterwards',
+    () =>
+      Effect.gen(function* () {
+        const registration = { ...checkInRegistration, guestCount: 1 };
+        const fixture = createCheckInDatabaseFixture([
+          { operation: 'readRegistration', row: registration },
+          { operation: 'BEGIN' },
+          { operation: 'lockRegistration', row: registration },
+          { operation: 'readCheckInOperation' },
+          { operation: 'lockBlockingTransfer' },
+          { operation: 'lockEvent', row: checkInEvent },
+          {
+            guestIncrement: 1,
+            operation: 'writeRegistrationCheckIn',
+            row: {
+              checkedInGuestCount: 1,
+              checkInTime: new Date(checkInNowIso),
+              id: 'registration-1',
+            },
+          },
+          { operation: 'incrementOptionCheckIns', spotIncrement: 2 },
+          { operation: 'insertCheckInOperation' },
+          { operation: 'COMMIT' },
+          { operation: 'failRegistrationScan' },
+        ]);
+
+        const result = yield* eventRegistrationHandlers[
+          'events.checkInRegistration'
+        ](
+          {
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 1,
+            operationKey: 'operation-1',
+            registrationId: 'registration-1',
+          },
+          handlerOptions('events.checkInRegistration'),
+        ).pipe(
+          Effect.provide(
+            createSqlContextLayer({
+              databaseLayer: fixture.databaseLayer,
+              nowIso: checkInNowIso,
+              user: createUser({ permissions: ['events:organizeAll'] }),
+            }),
+          ),
+        );
+
+        // The scripted post-commit ticket read fails; the committed check-in
+        // is still reported.
+        expect(result).toEqual({
+          alreadyCheckedIn: false,
+          checkInTime: checkInNowIso,
+          registration: null,
+        });
+        expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
+        expect(fixture.writes).toEqual([
+          'writeRegistrationCheckIn',
+          'incrementOptionCheckIns',
+          'insertCheckInOperation',
+        ]);
+        // The read was attempted after COMMIT and consumed its step.
+        fixture.expectComplete();
+      }),
+  );
+
+  it.effect('rejects a check-in from a stale ticket view', () =>
+    Effect.gen(function* () {
+      const registration = { ...checkInRegistration, guestCount: 3 };
       const fixture = createCheckInDatabaseFixture([
         { operation: 'readRegistration', row: registration },
-        { operation: 'readBlockingTransfer' },
         { operation: 'BEGIN' },
         {
           operation: 'lockRegistration',
           row: {
             ...registration,
             checkedInGuestCount: 1,
-            checkInTime: persistedCheckInTime,
+            checkInTime: new Date('2026-09-18T09:45:00.000Z'),
           },
         },
+        { operation: 'readCheckInOperation' },
         { operation: 'lockBlockingTransfer' },
         { operation: 'lockEvent', row: checkInEvent },
         { operation: 'ROLLBACK' },
@@ -6205,7 +6761,13 @@ describe('event registration scan handlers', () => {
       const error = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 1, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 2,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.flip,
@@ -6219,9 +6781,44 @@ describe('event registration scan handlers', () => {
       );
 
       expect(error['_tag']).toBe('EventRegistrationConflictError');
-      expect(error.message).toBe('Enter no more than 0 additional guests.');
+      expect(error.message).toBe(
+        'This ticket changed on another device. Review the current check-in count, then confirm again.',
+      );
       expect(fixture.writes).toEqual([]);
       expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
+      fixture.expectComplete();
+    }),
+  );
+
+  it.effect('rejects a negative expected check-in count before reading', () =>
+    Effect.gen(function* () {
+      const fixture = createCheckInDatabaseFixture([]);
+
+      const error = yield* eventRegistrationHandlers[
+        'events.checkInRegistration'
+      ](
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: -1,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
+        handlerOptions('events.checkInRegistration'),
+      ).pipe(
+        Effect.flip,
+        Effect.provide(
+          createSqlContextLayer({
+            databaseLayer: fixture.databaseLayer,
+            nowIso: checkInNowIso,
+            user: createUser({ permissions: ['events:organizeAll'] }),
+          }),
+        ),
+      );
+
+      expect(error['_tag']).toBe('EventRegistrationConflictError');
+      expect(error.message).toBe('Reload the ticket and try again.');
+      expect(fixture.commands).toEqual([]);
       fixture.expectComplete();
     }),
   );
@@ -6232,9 +6829,9 @@ describe('event registration scan handlers', () => {
       const fixture = createCheckInDatabaseFixture([
         { operation: 'readRegistration', row: registration },
         { operation: 'readOrganizerRegistration' },
-        { operation: 'readBlockingTransfer' },
         { operation: 'BEGIN' },
         { operation: 'lockRegistration', row: registration },
+        { operation: 'readCheckInOperation' },
         { operation: 'lockBlockingTransfer' },
         { operation: 'lockEvent', row: checkInEvent },
         {
@@ -6247,13 +6844,29 @@ describe('event registration scan handlers', () => {
           },
         },
         { operation: 'incrementOptionCheckIns', spotIncrement: 3 },
+        { operation: 'insertCheckInOperation' },
         { operation: 'COMMIT' },
+        {
+          operation: 'readRegistrationScan',
+          row: checkInScanRow({
+            checkedInGuestCount: 2,
+            checkInTime: new Date(checkInNowIso),
+            guestCount: 2,
+          }),
+        },
+        { operation: 'readOrganizerRegistration' },
       ]);
 
       const result = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 2, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 2,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.provide(
@@ -6266,9 +6879,15 @@ describe('event registration scan handlers', () => {
 
       expect(result.alreadyCheckedIn).toBe(false);
       expect(result.checkInTime).toBe(checkInNowIso);
+      expect(result.registration).toMatchObject({
+        checkedInGuestCount: 2,
+        guestCount: 2,
+        remainingGuestCount: 0,
+      });
       expect(fixture.writes).toEqual([
         'writeRegistrationCheckIn',
         'incrementOptionCheckIns',
+        'insertCheckInOperation',
       ]);
       expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
       fixture.expectComplete();
@@ -6284,7 +6903,13 @@ describe('event registration scan handlers', () => {
         const error = yield* eventRegistrationHandlers[
           'events.checkInRegistration'
         ](
-          { guestCheckInCount: -1, registrationId: 'registration-1' },
+          {
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: -1,
+            operationKey: 'operation-1',
+            registrationId: 'registration-1',
+          },
           handlerOptions('events.checkInRegistration'),
         ).pipe(
           Effect.flip,
@@ -6310,22 +6935,32 @@ describe('event registration scan handlers', () => {
     'rejects guest check-in counts above remaining guests before writing',
     () =>
       Effect.gen(function* () {
+        const partial = {
+          ...checkInRegistration,
+          checkedInGuestCount: 1,
+          checkInTime: new Date('2026-09-18T09:45:00.000Z'),
+          guestCount: 2,
+        };
         const fixture = createCheckInDatabaseFixture([
-          {
-            operation: 'readRegistration',
-            row: {
-              ...checkInRegistration,
-              checkedInGuestCount: 1,
-              guestCount: 2,
-            },
-          },
-          { operation: 'readBlockingTransfer' },
+          { operation: 'readRegistration', row: partial },
+          { operation: 'BEGIN' },
+          { operation: 'lockRegistration', row: partial },
+          { operation: 'readCheckInOperation' },
+          { operation: 'lockBlockingTransfer' },
+          { operation: 'lockEvent', row: checkInEvent },
+          { operation: 'ROLLBACK' },
         ]);
 
         const error = yield* eventRegistrationHandlers[
           'events.checkInRegistration'
         ](
-          { guestCheckInCount: 2, registrationId: 'registration-1' },
+          {
+            expectedAttendeeCheckedIn: true,
+            expectedCheckedInGuestCount: 1,
+            guestCheckInCount: 2,
+            operationKey: 'operation-1',
+            registrationId: 'registration-1',
+          },
           handlerOptions('events.checkInRegistration'),
         ).pipe(
           Effect.flip,
@@ -6340,7 +6975,7 @@ describe('event registration scan handlers', () => {
 
         expect(error['_tag']).toBe('EventRegistrationConflictError');
         expect(error.message).toBe('Enter no more than 1 additional guest.');
-        expect(fixture.commands).toEqual([]);
+        expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
         fixture.expectComplete();
       }),
   );
@@ -6349,9 +6984,9 @@ describe('event registration scan handlers', () => {
     Effect.gen(function* () {
       const fixture = createCheckInDatabaseFixture([
         { operation: 'readRegistration', row: checkInRegistration },
-        { operation: 'readBlockingTransfer' },
         { operation: 'BEGIN' },
         { operation: 'lockRegistration', row: checkInRegistration },
+        { operation: 'readCheckInOperation' },
         { operation: 'lockBlockingTransfer' },
         {
           operation: 'lockEvent',
@@ -6366,7 +7001,13 @@ describe('event registration scan handlers', () => {
       const error = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 0, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.flip,
@@ -6394,9 +7035,9 @@ describe('event registration scan handlers', () => {
     Effect.gen(function* () {
       const fixture = createCheckInDatabaseFixture([
         { operation: 'readRegistration', row: checkInRegistration },
-        { operation: 'readBlockingTransfer' },
         { operation: 'BEGIN' },
         { operation: 'lockRegistration', row: checkInRegistration },
+        { operation: 'readCheckInOperation' },
         { operation: 'lockBlockingTransfer' },
         {
           operation: 'lockEvent',
@@ -6411,7 +7052,13 @@ describe('event registration scan handlers', () => {
       const error = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 0, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.flip,
@@ -6449,9 +7096,9 @@ describe('event registration scan handlers', () => {
       const fixture = createCheckInDatabaseFixture(
         [
           { operation: 'readRegistration', row: checkInRegistration },
-          { operation: 'readBlockingTransfer' },
           { operation: 'BEGIN' },
           { operation: 'lockRegistration', row: checkInRegistration },
+          { operation: 'readCheckInOperation' },
           { operation: 'lockBlockingTransfer' },
           { operation: 'lockEvent', row: checkInEvent },
           { operation: 'COMMIT' },
@@ -6463,7 +7110,13 @@ describe('event registration scan handlers', () => {
       const checkIn = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 0, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.exit,
@@ -6516,18 +7169,30 @@ describe('event registration scan handlers', () => {
       const fixture = createCheckInDatabaseFixture([
         { operation: 'readRegistration', row: registration },
         { operation: 'readOrganizerRegistration' },
-        { operation: 'readBlockingTransfer' },
         { operation: 'BEGIN' },
         { operation: 'lockRegistration', row: registration },
+        { operation: 'readCheckInOperation' },
         { operation: 'lockBlockingTransfer' },
         { operation: 'lockEvent', row: checkInEvent },
+        { operation: 'insertCheckInOperation' },
         { operation: 'COMMIT' },
+        {
+          operation: 'readRegistrationScan',
+          row: checkInScanRow({ checkInTime }),
+        },
+        { operation: 'readOrganizerRegistration' },
       ]);
 
       const result = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 0, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.provide(
@@ -6541,11 +7206,140 @@ describe('event registration scan handlers', () => {
       expect(result).toEqual({
         alreadyCheckedIn: true,
         checkInTime: '2026-09-18T09:45:00.000Z',
+        registration: expect.objectContaining({
+          attendeeCheckedIn: true,
+          checkedInGuestCount: 0,
+        }),
       });
       expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
+      // The no-op is stored so a lost response can be replayed later.
+      expect(fixture.writes).toEqual(['insertCheckInOperation']);
+      expect(fixture.inserts).toHaveLength(1);
+      expect(fixture.inserts[0]).toEqual(
+        expect.arrayContaining(['scanner-1', 'operation-1', 'registration-1']),
+      );
+      fixture.expectComplete();
+    }),
+  );
+
+  it.effect('replays a stored attendee-only no-op after check-in closed', () =>
+    Effect.gen(function* () {
+      const persistedCheckInTime = new Date('2026-09-15T12:45:00.000Z');
+      const registration = {
+        ...checkInRegistration,
+        checkInTime: persistedCheckInTime,
+      };
+      const fixture = createCheckInDatabaseFixture([
+        { operation: 'readRegistration', row: registration },
+        { operation: 'BEGIN' },
+        { operation: 'lockRegistration', row: registration },
+        {
+          operation: 'readCheckInOperation',
+          row: {
+            actorUserId: 'scanner-1',
+            attendeeCheckedIn: false,
+            checkInTime: persistedCheckInTime,
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 0,
+          },
+        },
+        { operation: 'COMMIT' },
+        {
+          operation: 'readRegistrationScan',
+          row: checkInScanRow({ checkInTime: persistedCheckInTime }),
+        },
+      ]);
+
+      const result = yield* eventRegistrationHandlers[
+        'events.checkInRegistration'
+      ](
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
+        handlerOptions('events.checkInRegistration'),
+      ).pipe(
+        Effect.provide(
+          createSqlContextLayer({
+            databaseLayer: fixture.databaseLayer,
+            // More than two hours after the event ended: check-in is closed.
+            nowIso: '2026-09-15T17:00:00.000Z',
+            user: createUser({ permissions: ['events:organizeAll'] }),
+          }),
+        ),
+      );
+
+      expect(result.alreadyCheckedIn).toBe(true);
+      expect(result.checkInTime).toBe('2026-09-15T12:45:00.000Z');
       expect(fixture.writes).toEqual([]);
       fixture.expectComplete();
     }),
+  );
+
+  it.effect('rejects guests from a stale attendee view', () =>
+    Effect.forEach(
+      [
+        // Another helper admitted the attendee after this view loaded.
+        { current: true, expected: false, guests: 1 },
+        // The attendee was never admitted although the view says so.
+        { current: false, expected: true, guests: 0 },
+        { current: false, expected: true, guests: 1 },
+      ],
+      (scenario) =>
+        Effect.gen(function* () {
+          const registration = {
+            ...checkInRegistration,
+            checkInTime: scenario.current
+              ? new Date('2026-09-15T12:40:00.000Z')
+              : null,
+            guestCount: 2,
+          };
+          const fixture = createCheckInDatabaseFixture([
+            { operation: 'readRegistration', row: registration },
+            { operation: 'BEGIN' },
+            { operation: 'lockRegistration', row: registration },
+            { operation: 'readCheckInOperation' },
+            { operation: 'lockBlockingTransfer' },
+            { operation: 'lockEvent', row: checkInEvent },
+            { operation: 'ROLLBACK' },
+          ]);
+
+          const error = yield* eventRegistrationHandlers[
+            'events.checkInRegistration'
+          ](
+            {
+              expectedAttendeeCheckedIn: scenario.expected,
+              expectedCheckedInGuestCount: 0,
+              guestCheckInCount: scenario.guests,
+              operationKey: 'operation-1',
+              registrationId: 'registration-1',
+            },
+            handlerOptions('events.checkInRegistration'),
+          ).pipe(
+            Effect.flip,
+            Effect.provide(
+              createSqlContextLayer({
+                databaseLayer: fixture.databaseLayer,
+                nowIso: checkInNowIso,
+                user: createUser({ permissions: ['events:organizeAll'] }),
+              }),
+            ),
+          );
+
+          expect(error['_tag']).toBe('EventRegistrationConflictError');
+          expect(error.message).toBe(
+            'This ticket changed on another device. Review the current check-in count, then confirm again.',
+          );
+          expect(fixture.writes).toEqual([]);
+          expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
+          fixture.expectComplete();
+        }),
+      { discard: true },
+    ),
   );
 
   it.effect('rejects users checking in their own registration', () =>
@@ -6561,7 +7355,13 @@ describe('event registration scan handlers', () => {
       const error = yield* eventRegistrationHandlers[
         'events.checkInRegistration'
       ](
-        { guestCheckInCount: 0, registrationId: 'registration-1' },
+        {
+          expectedAttendeeCheckedIn: false,
+          expectedCheckedInGuestCount: 0,
+          guestCheckInCount: 0,
+          operationKey: 'operation-1',
+          registrationId: 'registration-1',
+        },
         handlerOptions('events.checkInRegistration'),
       ).pipe(
         Effect.flip,
@@ -6589,13 +7389,25 @@ describe('event registration scan handlers', () => {
             operation: 'readRegistration',
             row: { ...checkInRegistration, status },
           },
-          { operation: 'readBlockingTransfer' },
+          { operation: 'BEGIN' },
+          {
+            operation: 'lockRegistration',
+            row: { ...checkInRegistration, status },
+          },
+          { operation: 'readCheckInOperation' },
+          { operation: 'ROLLBACK' },
         ]);
 
         const error = yield* eventRegistrationHandlers[
           'events.checkInRegistration'
         ](
-          { guestCheckInCount: 0, registrationId: 'registration-1' },
+          {
+            expectedAttendeeCheckedIn: false,
+            expectedCheckedInGuestCount: 0,
+            guestCheckInCount: 0,
+            operationKey: 'operation-1',
+            registrationId: 'registration-1',
+          },
           handlerOptions('events.checkInRegistration'),
         ).pipe(
           Effect.flip,
@@ -6610,7 +7422,7 @@ describe('event registration scan handlers', () => {
 
         expect(error['_tag']).toBe('EventRegistrationConflictError');
         expect(error.message).toBe('This ticket is not ready for check-in.');
-        expect(fixture.commands).toEqual([]);
+        expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
         fixture.expectComplete();
       }),
     );
