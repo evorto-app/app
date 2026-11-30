@@ -1663,10 +1663,10 @@ for (const previousOwnerRefund of [
   'refund_failed',
 ] as const) {
   test(`lets the new owner cancel a transferred ticket while the previous owner refund is ${previousOwnerRefund}`, async ({
+    baseURL,
     browser,
     database,
     registerDatabaseCleanup,
-    page,
     seeded,
     tenant,
     testClock,
@@ -1806,9 +1806,9 @@ for (const previousOwnerRefund of [
       (await readRegistrationRefunds()).map(({ id }) => id),
     );
 
-    await page.goto(`/events/${scenario.eventId}`);
+    if (!baseURL) throw new Error('Expected the Playwright base URL');
     const recipientPage = await openAuthenticatedTestPage({
-      baseUrl: new URL(page.url()).origin,
+      baseUrl: baseURL,
       browser,
       storageState: adminStateFile,
       tenantDomain: tenant.domain,

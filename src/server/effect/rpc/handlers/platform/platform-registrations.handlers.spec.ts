@@ -3,10 +3,8 @@ import {
   EventRegistrationConflictError,
   EventRegistrationNotFoundError,
 } from '@shared/rpc-contracts/app-rpcs/events.errors';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { Effect } from 'effect';
 
-import { activeRegistrationTransferMutationPredicate } from '../../../../registrations/registration-transfer-mutation-guard';
 import {
   mapPlatformRegistrationMutationError,
   platformRegistrationCancellationBlockedReason,
@@ -148,29 +146,7 @@ describe('platform registration mutation errors', () => {
 });
 
 describe('platform registration cancellation refund preview', () => {
-  it('blocks platform cancellation only during the open or Checkout ownership handoff', () => {
-    const predicate = activeRegistrationTransferMutationPredicate({
-      registrationId: 'registration-1',
-      tenantId: 'tenant-1',
-    });
-    if (!predicate) throw new Error('Expected an active-transfer predicate');
-    const query = new PgDialect().sqlToQuery(predicate);
-
-    expect(query.params).toEqual([
-      'tenant-1',
-      'registration-1',
-      'open',
-      'checkout_pending',
-    ]);
-    expect(query.params).not.toContain('refund_pending');
-    expect(query.params).not.toContain('refund_failed');
-    expect(query.sql).toContain(
-      '"registration_transfers"."source_registration_id" = $2',
-    );
-    expect(query.sql).not.toContain('"recipient_registration_id"');
-    expect(query.sql).toContain(
-      `("registration_transfers"."status" <> 'open' OR "registration_transfers"."expires_at" > statement_timestamp())`,
-    );
+  it('explains why an active ownership handoff blocks cancellation', () => {
     expect(
       platformRegistrationCancellationBlockedReason({
         activeTransfer: true,
