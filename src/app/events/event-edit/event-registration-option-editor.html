@@ -35,7 +35,15 @@
 
       <mat-form-field>
         <mat-label>Number of places</mat-label>
-        <input matInput type="number" [formField]="option.spots" />
+        <input
+          #spotsControl
+          matInput
+          class="app-number-stepper-input"
+          type="number"
+          inputmode="numeric"
+          [formField]="option.spots"
+        />
+        <app-number-stepper matIconSuffix [control]="spotsControl" />
         @if (option.spots().touched() && option.spots().errors()[0]; as error) {
           <mat-error>{{ error.message }}</mat-error>
         }
@@ -191,19 +199,33 @@
       <mat-form-field>
         <mat-label>Cancellation deadline (hours before start)</mat-label>
         <input
+          #cancellationDeadlineHoursBeforeStartControl
           matInput
+          class="app-number-stepper-input"
           type="number"
+          inputmode="numeric"
           [formField]="option.cancellationDeadlineHoursBeforeStart"
           placeholder="Organization default"
+        />
+        <app-number-stepper
+          matIconSuffix
+          [control]="cancellationDeadlineHoursBeforeStartControl"
         />
       </mat-form-field>
       <mat-form-field>
         <mat-label>Transfer deadline (hours before start)</mat-label>
         <input
+          #transferDeadlineHoursBeforeStartControl
           matInput
+          class="app-number-stepper-input"
           type="number"
+          inputmode="numeric"
           [formField]="option.transferDeadlineHoursBeforeStart"
           placeholder="Organization default"
+        />
+        <app-number-stepper
+          matIconSuffix
+          [control]="transferDeadlineHoursBeforeStartControl"
         />
       </mat-form-field>
       <mat-form-field>

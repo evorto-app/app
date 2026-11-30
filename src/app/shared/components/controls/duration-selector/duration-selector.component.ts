@@ -8,10 +8,11 @@ import {
 import { FormValueControl } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatFormFieldModule, MatInputModule],
+  imports: [NumberStepperComponent, MatFormFieldModule, MatInputModule],
   selector: 'app-duration-selector',
   standalone: true,
   templateUrl: './duration-selector.component.html',

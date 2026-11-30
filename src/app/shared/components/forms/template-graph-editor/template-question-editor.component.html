@@ -29,7 +29,15 @@
     </mat-form-field>
     <mat-form-field subscriptSizing="dynamic">
       <mat-label>Question order</mat-label>
-      <input matInput type="number" [formField]="question.sortOrder" />
+      <input
+        #numberControl
+        matInput
+        class="app-number-stepper-input"
+        type="number"
+        inputmode="numeric"
+        [formField]="question.sortOrder"
+      />
+      <app-number-stepper matIconSuffix [control]="numberControl" />
       <mat-hint>Lower numbers appear first.</mat-hint>
       @for (error of question.sortOrder().errors(); track error) {
         <mat-error>{{ error.message }}</mat-error>

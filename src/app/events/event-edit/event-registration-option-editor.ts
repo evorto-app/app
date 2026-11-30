@@ -14,6 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTimepickerModule } from '@angular/material/timepicker';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import {
   registrationModeLabel,
   registrationModes,
@@ -28,6 +29,7 @@ import { RoleSelectComponent } from '../../shared/components/controls/role-selec
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NumberStepperComponent,
     CurrencyAmountInputComponent,
     EditorComponent,
     FormField,

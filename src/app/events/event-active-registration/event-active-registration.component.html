@@ -561,7 +561,9 @@
                       >
                         <mat-label>Quantity</mat-label>
                         <input
+                          #numberControl
                           matInput
+                          class="app-number-stepper-input"
                           type="number"
                           inputmode="numeric"
                           min="1"
@@ -583,6 +585,10 @@
                           (input)="
                             updateAddonQuantity(registration.id, addOn, $event)
                           "
+                        />
+                        <app-number-stepper
+                          matIconSuffix
+                          [control]="numberControl"
                         />
                         <mat-hint>
                           Up to {{ addOn.maxPurchasableQuantity }} available

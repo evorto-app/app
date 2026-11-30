@@ -10,7 +10,10 @@ export const fillScannerGuestCheckInCount = async (
     includeAttendee: boolean;
   },
 ): Promise<Locator> => {
-  const guestCountInput = page.getByLabel('Guests to check in now');
+  const guestCountInput = page.getByRole('spinbutton', {
+    name: 'Guests to check in now',
+    exact: true,
+  });
   const spotCount = guestCount + (includeAttendee ? 1 : 0);
   const confirmationButton = page.getByRole('button', {
     exact: true,

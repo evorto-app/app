@@ -133,10 +133,12 @@
               }
             </div>
             @if (maxQuantity > 0) {
-              <mat-form-field appearance="outline" class="w-32">
+              <mat-form-field appearance="outline" class="w-44 max-w-full">
                 <mat-label>Quantity</mat-label>
                 <input
+                  #addonQuantityControl
                   matInput
+                  class="app-number-stepper-input"
                   type="number"
                   min="0"
                   step="1"
@@ -146,6 +148,10 @@
                   [max]="maxQuantity"
                   [value]="addonQuantity(addOn.id)"
                   (input)="updateAddonQuantity(addOn, $event)"
+                />
+                <app-number-stepper
+                  matIconSuffix
+                  [control]="addonQuantityControl"
                 />
               </mat-form-field>
             }
@@ -254,7 +260,9 @@
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Guests</mat-label>
             <input
+              #selectedGuestControl
               matInput
+              class="app-number-stepper-input"
               type="number"
               min="0"
               step="1"
@@ -263,6 +271,10 @@
               [max]="maxGuestCount()"
               [value]="selectedGuestCount()"
               (input)="updateGuestCount($event)"
+            />
+            <app-number-stepper
+              matIconSuffix
+              [control]="selectedGuestControl"
             />
             <span aria-live="polite" class="whitespace-nowrap" matTextSuffix>
               + you = {{ selectedSpotCount() }}

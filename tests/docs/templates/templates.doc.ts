@@ -380,7 +380,12 @@ Questions can include help text and can be marked as required. Choose the sign-u
     questionEditor.getByRole('textbox', { name: 'Question' }),
   ).toBeVisible();
   await expect(questionEditor.getByLabel('Ask during')).toBeVisible();
-  await expect(questionEditor.getByLabel('Question order')).toBeVisible();
+  await expect(
+    questionEditor.getByRole('spinbutton', {
+      name: 'Question order',
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(page.getByText('Require an answer')).toBeVisible();
   await takeScreenshot(
     testInfo,
@@ -414,10 +419,21 @@ Evorto opens the template details page.
   await page
     .getByRole('option', { name: 'Attendee sign-up', exact: true })
     .click();
-  await addOnEditor.getByLabel('Included items').fill('2');
-  await addOnEditor.getByLabel('Items people can buy').fill('1');
-  await addOnEditor.getByLabel('Items available').fill('8');
-  await addOnEditor.getByLabel('Maximum each person can get').fill('3');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
+    .fill('2');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items people can buy', exact: true })
+    .fill('1');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items available', exact: true })
+    .fill('8');
+  await addOnEditor
+    .getByRole('spinbutton', {
+      name: 'Maximum each person can get',
+      exact: true,
+    })
+    .fill('3');
   await questionEditor
     .getByRole('textbox', { name: 'Question' })
     .fill(questionTitle);
@@ -708,7 +724,7 @@ The event now has its own copy of the sign-up setup. Editing the template change
   await page
     .locator('app-template-addon-editor')
     .filter({ hasText: addOnTitle })
-    .getByLabel('Included items')
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
     .fill('3');
   await page.getByTestId('save-template-graph').click();
   await expect(page).toHaveURL(`/templates/${createdTemplate.id}`, {

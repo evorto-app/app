@@ -1,10 +1,15 @@
 @if (!hidden()) {
-  <div class="grid grid-cols-2 gap-2">
+  <div
+    class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2"
+  >
     <mat-form-field>
       <mat-label>Days</mat-label>
       <input
+        #daysControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         [value]="days()"
         min="0"
         [disabled]="disabled()"
@@ -12,13 +17,17 @@
         (input)="updateDays($event)"
         (blur)="markTouched()"
       />
+      <app-number-stepper matIconSuffix [control]="daysControl" />
     </mat-form-field>
 
     <mat-form-field>
       <mat-label>Hours</mat-label>
       <input
+        #hoursControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         [value]="hours()"
         min="0"
         max="23"
@@ -27,10 +36,11 @@
         (input)="updateHours($event)"
         (blur)="markTouched()"
       />
+      <app-number-stepper matIconSuffix [control]="hoursControl" />
     </mat-form-field>
 
     @if (hint()) {
-      <div class="text-xs text-gray-600 col-span-2 mt-1">
+      <div class="text-xs text-gray-600 col-span-full mt-1">
         {{ hint() }}
       </div>
     }

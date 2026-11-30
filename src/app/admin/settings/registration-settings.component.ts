@@ -24,6 +24,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
+import { numberFieldBounds } from '@app/shared/components/controls/number-stepper/number-field-bounds';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faArrowLeft } from '@fortawesome/duotone-regular-svg-icons';
 import { maximumPostgresInteger } from '@shared/schema-utilities';
@@ -83,18 +85,33 @@ export const registrationSettingsFormSchema = schema<RegistrationSettingsModel>(
     required(settings.maxActiveRegistrationsPerUser, {
       message: 'Enter an active sign-up limit.',
     });
+    numberFieldBounds(
+      settings.maxActiveRegistrationsPerUser,
+      0,
+      maximumPostgresInteger,
+    );
     validate(settings.maxActiveRegistrationsPerUser, ({ value }) =>
       nonNegativeIntegerValidationError(value()),
     );
     required(settings.cancellationDeadlineHoursBeforeStart, {
       message: 'Enter a cancellation deadline.',
     });
+    numberFieldBounds(
+      settings.cancellationDeadlineHoursBeforeStart,
+      0,
+      maximumPostgresInteger,
+    );
     validate(settings.cancellationDeadlineHoursBeforeStart, ({ value }) =>
       nonNegativeIntegerValidationError(value()),
     );
     required(settings.transferDeadlineHoursBeforeStart, {
       message: 'Enter a transfer deadline.',
     });
+    numberFieldBounds(
+      settings.transferDeadlineHoursBeforeStart,
+      0,
+      maximumPostgresInteger,
+    );
     validate(settings.transferDeadlineHoursBeforeStart, ({ value }) =>
       nonNegativeIntegerValidationError(value()),
     );
@@ -104,6 +121,7 @@ export const registrationSettingsFormSchema = schema<RegistrationSettingsModel>(
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NumberStepperComponent,
     FontAwesomeModule,
     FormField,
     MatButtonModule,

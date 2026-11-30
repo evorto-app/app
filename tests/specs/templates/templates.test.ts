@@ -182,10 +182,21 @@ test('create template with reusable add-ons and registration questions', async (
   await page
     .getByRole('option', { name: 'Attendee sign-up', exact: true })
     .click();
-  await addOnEditor.getByLabel('Included items').fill('2');
-  await addOnEditor.getByLabel('Items people can buy').fill('0');
-  await addOnEditor.getByLabel('Items available').fill('12');
-  await addOnEditor.getByLabel('Maximum each person can get').fill('3');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
+    .fill('2');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items people can buy', exact: true })
+    .fill('0');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items available', exact: true })
+    .fill('12');
+  await addOnEditor
+    .getByRole('spinbutton', {
+      name: 'Maximum each person can get',
+      exact: true,
+    })
+    .fill('3');
 
   await page.getByRole('button', { name: 'Add question' }).click();
   const questionEditor = page.locator('app-template-question-editor').first();
