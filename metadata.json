@@ -1,0 +1,39 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M8PSE9H6TAF6PCN0639FZV5K",
+  "strategy": "manual-commit",
+  "branch": "codex/evo-32-csv-review-fixes",
+  "checkpoints_count": 1,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 420636,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 91435136,
+    "output_tokens": 88980,
+    "api_call_count": 352,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1508,
+    "layers": {
+      "betterleaks": 336,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 77,
+      "credentialed_uri": 138,
+      "entropy": 1594,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
