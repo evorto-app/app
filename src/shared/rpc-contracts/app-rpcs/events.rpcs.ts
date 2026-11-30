@@ -78,6 +78,14 @@ const RegistrationAddonOperationKey = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(100),
 );
+/** PostgreSQL text cannot hold NUL, so control characters are rejected. */
+const CheckInOperationKey = Schema.String.check(
+  Schema.isTrimmed(),
+  Schema.isMinLength(1),
+  Schema.isMaxLength(100),
+  // eslint-disable-next-line no-control-regex -- rejects control characters on purpose
+  Schema.isPattern(/^[^\u{0}-\u{1F}\u{7F}]+$/u),
+);
 const RegistrationAddonCancellationReason = Schema.String.check(
   Schema.isTrimmed(),
   Schema.isMinLength(1),
@@ -125,16 +133,6 @@ export const EventsCanOrganize = asRpcQuery(
   }),
 );
 
-export const EventsCancelPendingRegistration = asRpcMutation(
-  Rpc.make('events.cancelPendingRegistration', {
-    error: EventsCancelPendingRegistrationError,
-    payload: Schema.Struct({
-      registrationId: Schema.NonEmptyString,
-    }),
-    success: Schema.Void,
-  }),
-);
-
 export const EventsCancelRegistration = asRpcMutation(
   Rpc.make('events.cancelRegistration', {
     error: EventsCancelPendingRegistrationError,
@@ -175,16 +173,68 @@ export const EventsApproveRegistration = asRpcMutation(
   }),
 );
 
+/** The ticket state a scanner sees: eligibility, counts and attendee details. */
+export const EventsRegistrationScanResult = Schema.Struct({
+  allowCheckin: Schema.Boolean,
+  alreadyCheckedInIssue: Schema.Boolean,
+  appliedDiscountType: Schema.NullOr(Schema.Literal('esnCard')),
+  attendeeCheckedIn: Schema.Boolean,
+  checkedInGuestCount: Schema.Number,
+  checkInTimingIssue: Schema.NullOr(EventCheckInTimingIssue),
+  event: Schema.Struct({
+    start: Schema.NonEmptyString,
+    title: Schema.NonEmptyString,
+  }),
+  guestCount: Schema.Number,
+  registrationOption: Schema.Struct({
+    title: Schema.NonEmptyString,
+  }),
+  registrationStatus: EventsRegistrationStatus,
+  registrationStatusIssue: Schema.Boolean,
+  remainingGuestCount: Schema.Number,
+  sameUserIssue: Schema.Boolean,
+  user: Schema.Struct({
+    firstName: Schema.NonEmptyString,
+    lastName: Schema.NonEmptyString,
+  }),
+});
+
+export type EventsRegistrationScanResult = Schema.Schema.Type<
+  typeof EventsRegistrationScanResult
+>;
+
 export const EventsCheckInRegistration = asRpcMutation(
   Rpc.make('events.checkInRegistration', {
     error: EventsCheckInRegistrationMutationError,
     payload: Schema.Struct({
+      /**
+       * Whether the helper saw the attendee as already checked in. A new
+       * check-in that admits guests is applied only while the ticket still
+       * shows this state.
+       */
+      expectedAttendeeCheckedIn: Schema.Boolean,
+      /**
+       * The checked-in guest count the helper saw. A new check-in is applied
+       * only while the ticket still shows this count; otherwise another device
+       * changed the ticket and the helper reviews it again.
+       */
+      expectedCheckedInGuestCount: nonNegativeNumber,
       guestCheckInCount: nonNegativeNumber,
+      /**
+       * Unique per confirmed check-in intent. A retry sends the same key and
+       * gets the stored outcome instead of counting anyone twice.
+       */
+      operationKey: CheckInOperationKey,
       registrationId: Schema.NonEmptyString,
     }),
     success: Schema.Struct({
       alreadyCheckedIn: Schema.Boolean,
       checkInTime: Schema.NonEmptyString,
+      /**
+       * The ticket state after the check-in committed, or null when that read
+       * failed after the commit. The check-in itself is recorded either way.
+       */
+      registration: Schema.NullOr(EventsRegistrationScanResult),
     }),
   }),
 );
@@ -431,25 +481,6 @@ export const EventsFindOneForEditRegistrationOption = Schema.Struct({
   title: Schema.NonEmptyString,
   transferDeadlineHoursBeforeStart: Schema.NullOr(nonNegativeNumber),
 });
-
-export const EventsFindOneForEdit = asRpcQuery(
-  Rpc.make('events.findOneForEdit', {
-    error: EventsFindOneForEditRpcError,
-    payload: Schema.Struct({
-      id: Schema.NonEmptyString,
-    }),
-    success: Schema.Struct({
-      description: Schema.NonEmptyString,
-      end: Schema.NonEmptyString,
-      icon: iconSchema,
-      id: Schema.NonEmptyString,
-      location: Schema.NullOr(EventLocation),
-      registrationOptions: Schema.Array(EventsFindOneForEditRegistrationOption),
-      start: Schema.NonEmptyString,
-      title: Schema.NonEmptyString,
-    }),
-  }),
-);
 
 export const EventsFindOneRegistrationOption = Schema.Struct({
   appliedDiscountType: Schema.NullOr(Schema.Literal('esnCard')),
@@ -868,30 +899,7 @@ export const EventsRegistrationScanned = asRpcQuery(
     payload: Schema.Struct({
       registrationId: Schema.NonEmptyString,
     }),
-    success: Schema.Struct({
-      allowCheckin: Schema.Boolean,
-      alreadyCheckedInIssue: Schema.Boolean,
-      appliedDiscountType: Schema.NullOr(Schema.Literal('esnCard')),
-      attendeeCheckedIn: Schema.Boolean,
-      checkedInGuestCount: Schema.Number,
-      checkInTimingIssue: Schema.NullOr(EventCheckInTimingIssue),
-      event: Schema.Struct({
-        start: Schema.NonEmptyString,
-        title: Schema.NonEmptyString,
-      }),
-      guestCount: Schema.Number,
-      registrationOption: Schema.Struct({
-        title: Schema.NonEmptyString,
-      }),
-      registrationStatus: EventsRegistrationStatus,
-      registrationStatusIssue: Schema.Boolean,
-      remainingGuestCount: Schema.Number,
-      sameUserIssue: Schema.Boolean,
-      user: Schema.Struct({
-        firstName: Schema.NonEmptyString,
-        lastName: Schema.NonEmptyString,
-      }),
-    }),
+    success: EventsRegistrationScanResult,
   }),
 );
 
@@ -957,15 +965,25 @@ export type EventsRegistrationAddonFulfillmentRecord = Schema.Schema.Type<
   typeof EventsRegistrationAddonFulfillmentRecord
 >;
 
-export const EventsGetRegistrationAddonFulfillment = asRpcQuery(
-  Rpc.make('events.getRegistrationAddonFulfillment', {
-    error: EventsRegistrationAddonFulfillmentError,
+/** One scanner lookup: the ticket, its check-in eligibility and its add-ons. */
+export const EventsScanTicket = asRpcQuery(
+  Rpc.make('events.scanTicket', {
+    error: EventsRegistrationScannedError,
     payload: Schema.Struct({
       registrationId: Schema.NonEmptyString,
     }),
     success: Schema.Struct({
-      addOns: Schema.Array(EventsRegistrationAddonFulfillmentRecord),
-      registrationId: Schema.NonEmptyString,
+      /**
+       * The ticket's add-ons, or why they cannot be shown or changed right now
+       * (for example an open ticket transfer). The ticket loads either way.
+       */
+      addOns: Schema.Union([
+        Schema.TaggedStruct('Available', {
+          items: Schema.Array(EventsRegistrationAddonFulfillmentRecord),
+        }),
+        Schema.TaggedStruct('Unavailable', { message: Schema.NonEmptyString }),
+      ]),
+      registration: EventsRegistrationScanResult,
     }),
   }),
 );
@@ -1146,7 +1164,6 @@ export const EventsUpdateGraph = asRpcMutation(
 
 export class EventsRpcs extends RpcGroup.make(
   EventsApproveRegistration,
-  EventsCancelPendingRegistration,
   EventsCancelRegistration,
   EventsCancelEventRegistration,
   EventsCanOrganize,
@@ -1154,9 +1171,7 @@ export class EventsRpcs extends RpcGroup.make(
   EventsCreate,
   EventsEventList,
   EventsFindOne,
-  EventsFindOneForEdit,
   EventsFindGraphForEdit,
-  EventsGetRegistrationAddonFulfillment,
   EventsGetOrganizeOverview,
   EventsGetPendingReviews,
   EventsGetRegistrationStatus,
@@ -1166,6 +1181,7 @@ export class EventsRpcs extends RpcGroup.make(
   EventsRedeemRegistrationAddon,
   EventsRegistrationScanned,
   EventsReviewEvent,
+  EventsScanTicket,
   EventsSubmitForReview,
   EventsUpdateGraph,
   EventsUpdateAnnouncementDiscovery,
