@@ -1,0 +1,1 @@
+Check the status of this pr again, keep in mind that we usually clear the db fully so we do not care about the production issues atm
