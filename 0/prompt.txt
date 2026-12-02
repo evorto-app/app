@@ -1,0 +1,30 @@
+<environment_context>
+  <current_date>2026-11-30</current_date>
+  <timezone>Europe/Berlin</timezone>
+  <filesystem><workspace_roots><root>/Users/hedde/code/evorto</root></workspace_roots><permission_profile type="managed"><file_system type="restricted"><entry access="read"><special>:root</special></entry><entry access="write"><path>/Users/hedde/code/evorto</path></entry><entry access="write"><special>:slash_tmp</special></entry><entry access="write"><special>:tmpdir</special></entry><entry access="read"><path>/Users/hedde/code/evorto/.git</path></entry><entry access="read"><path>/Users/hedde/code/evorto/.agents</path></entry><entry access="read"><path>/Users/hedde/code/evorto/.codex</path></entry><entry access="read"><path>/Users/hedde/code/evorto/.aws</path></entry></file_system></permission_profile></filesystem>
+</environment_context>
+
+---
+
+Can you verify the €48.50 refund and late previous-owner refund on the current PR #252 head with synthetic data and mocked Stripe? Keep it private and leave the shared checkout untouched.
+
+---
+
+Can you turn those checks into regression tests for PR #252, covering exactly one €48.50 refund and late success or failure of the previous owner’s refund? Keep the changes local and leave the shared checkout untouched.
+Is this pr ready from your side then?
+
+---
+
+### Minor nits / unnecessary bits
+
+1. **Redundant assertions + weakened test coupling in platform-registrations.handlers.spec.ts · L150**:&#x20;
+   - Adding `expect(query.params).not.toContain('refund_pending')` and `not.toContain('refund_failed')` right after `expect(query.params).toEqual(['tenant-1', 'registration-1', 'open', 'checkout_pending'])` is redundant — `toEqual` already guarantees exact array contents.
+   - Because `platformRegistrationActiveTransferPredicate` was deleted and the test now imports `activeRegistrationTransferMutationPredicate` straight from `registration-transfer-mutation-guard.ts`, this spec no longer verifies that `loadPlatformRegistrationDetail` actually uses that predicate (reverting `loadPlatformRegistrationDetail` wouldn't break this test). Not a blocker, just worth noting.
+2. **Wasted navigation in the new Playwright tests** (registration-transfer.spec.ts):&#x20;
+   - `await page.goto('/events/...')` loads the page as the source user solely to read `new URL(page.url()).origin` for `openAuthenticatedTestPage`, then never uses `page`. Passing Playwright's `baseURL` fixture instead avoids an extra navigation per test (though this mirrors an existing pattern at registration-transfer.spec.ts · L889).
+3. **Inaccurate note in PR description**:&#x20;
+   - The Scope bullet says *"Check-in already used this set, and both now share one helper."* `findMutationBlockingRegistrationTransfer` only has one caller (`cancelRegistrationForTenant`); check-in only calls `ensureRegistrationMutationHasNoActiveTransfer` inside its transaction (events-registration.handlers.ts · L2659).
+
+
+
+Fix the issues you agree with and get the copilot to review your pr
