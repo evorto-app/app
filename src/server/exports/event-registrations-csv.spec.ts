@@ -20,9 +20,11 @@ const registration = (
   overrides: Partial<EventRegistrationsCsvRegistration>,
 ): EventRegistrationsCsvRegistration => ({
   answers: [],
+  checkedInGuestCount: 0,
   checkInTime: null,
   email: 'a@example.com',
   firstName: 'Ada',
+  guestCount: 0,
   lastName: 'Lovelace',
   registrationOptionId: 'o-part-a',
   status: 'CONFIRMED',
@@ -52,15 +54,19 @@ describe('buildEventRegistrationsCsvRows', () => {
         'Status',
         'Checked in',
         'Check-in time',
+        'Guests booked',
+        'Guests checked in',
       ],
     ]);
   });
 
-  it('renders labels, Yes/No flags and the tenant-timezone check-in time', () => {
+  it('renders guest counts separately from the attendee check-in', () => {
     const rows = build({
       registrations: [
         registration({
+          checkedInGuestCount: 1,
           checkInTime: new Date('2026-09-15T10:05:00Z'),
+          guestCount: 2,
           registrationOptionId: 'o-org',
         }),
         registration({
@@ -78,6 +84,8 @@ describe('buildEventRegistrationsCsvRows', () => {
       'Confirmed',
       'Yes',
       '2026-09-15 12:05',
+      '2',
+      '1',
     ]);
     expect(rows[2]).toEqual([
       'Bob',
@@ -88,6 +96,8 @@ describe('buildEventRegistrationsCsvRows', () => {
       'Pending',
       'No',
       '',
+      '0',
+      '0',
     ]);
   });
 
@@ -173,9 +183,9 @@ describe('buildEventRegistrationsCsvRows', () => {
         }),
       ],
     });
-    expect(rows[0]?.slice(8)).toEqual(['Role', 'Allergies', 'Shirt', 'Diet']);
-    expect(rows[1]?.slice(8)).toEqual(['', 'Peanuts', 'M', '']);
-    expect(rows[2]?.slice(8)).toEqual(['', '', '', 'Vegan']);
+    expect(rows[0]?.slice(10)).toEqual(['Role', 'Allergies', 'Shirt', 'Diet']);
+    expect(rows[1]?.slice(10)).toEqual(['', 'Peanuts', 'M', '']);
+    expect(rows[2]?.slice(10)).toEqual(['', '', '', 'Vegan']);
   });
 
   it('disambiguates duplicate question titles with the option title', () => {
@@ -201,7 +211,7 @@ describe('buildEventRegistrationsCsvRows', () => {
         },
       ],
     });
-    expect(rows[0]?.slice(8)).toEqual([
+    expect(rows[0]?.slice(10)).toEqual([
       'Diet (Participant A)',
       'Diet (Participant B)',
       'Shirt',
@@ -242,12 +252,12 @@ describe('buildEventRegistrationsCsvRows', () => {
     });
 
     expect(header?.[2]).toBe('Email');
-    expect(header?.slice(8)).toEqual([
+    expect(header?.slice(10)).toEqual([
       'Email (General)',
       'Diet (General)',
       'Diet (General) (2)',
     ]);
-    expect(row?.slice(8)).toEqual(['other@example.com', 'Vegan', '']);
+    expect(row?.slice(10)).toEqual(['other@example.com', 'Vegan', '']);
   });
 });
 

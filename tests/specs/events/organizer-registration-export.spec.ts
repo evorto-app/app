@@ -77,9 +77,9 @@ test('organizer downloads the registrations CSV from the event actions menu', as
 }, testInfo) => {
   const scenario = await seedOrganizerRegistrationExportScenario({
     database,
+    registerDatabaseCleanup,
     seeded,
   });
-  registerDatabaseCleanup(() => scenario.cleanup());
 
   await page.goto(
     new URL(`/events/${scenario.event.id}/organize`, nativeDownloadOrigin).href,
@@ -135,7 +135,7 @@ test('organizer downloads the registrations CSV from the event actions menu', as
   }).toFormat('yyyy-MM-dd HH:mm');
   const { checkedIn, questionAnswer } = scenario;
   const header =
-    'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time';
+    'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Guests booked,Guests checked in';
   const checkedInRow = [
     checkedIn.firstName,
     checkedIn.lastName,
@@ -145,6 +145,8 @@ test('organizer downloads the registrations CSV from the event actions menu', as
     'Confirmed',
     'Yes',
     checkInText,
+    '2',
+    '1',
   ].join(',');
   const answerRow = [
     questionAnswer.firstName,
@@ -155,6 +157,8 @@ test('organizer downloads the registrations CSV from the event actions menu', as
     'Confirmed',
     'No',
     '',
+    '0',
+    '0',
   ].join(',');
   expect(roster[0]).toBe(header);
   expect(roster.slice(1).sort()).toEqual([checkedInRow, answerRow].sort());
@@ -174,9 +178,9 @@ test('registrations CSV rejects anonymous and non-organizer requests', async ({
 }) => {
   const scenario = await seedOrganizerRegistrationExportScenario({
     database,
+    registerDatabaseCleanup,
     seeded,
   });
-  registerDatabaseCleanup(() => scenario.cleanup());
   if (!baseURL) {
     throw new Error('Expected a configured Playwright baseURL.');
   }

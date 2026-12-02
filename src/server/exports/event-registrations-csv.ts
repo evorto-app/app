@@ -15,9 +15,11 @@ export interface EventRegistrationsCsvQuestion {
 
 export interface EventRegistrationsCsvRegistration {
   answers: readonly { answer: string; questionId: string }[];
+  checkedInGuestCount: number;
   checkInTime: Date | null;
   email: string;
   firstName: string;
+  guestCount: number;
   lastName: string;
   registrationOptionId: string;
   status: 'CONFIRMED' | 'PENDING';
@@ -111,6 +113,8 @@ export const buildEventRegistrationsCsvRows = ({
     'Status',
     'Checked in',
     'Check-in time',
+    'Guests booked',
+    'Guests checked in',
   ];
   const fixedHeaders = new Set(header);
   const usedHeaders = new Set(fixedHeaders);
@@ -149,6 +153,8 @@ export const buildEventRegistrationsCsvRows = ({
       registration.checkInTime
         ? formatCheckInTime(registration.checkInTime, timeZone)
         : '',
+      String(registration.guestCount),
+      String(registration.checkedInGuestCount),
       ...sortedQuestions.map(
         (question) => answersByQuestion.get(question.id) ?? '',
       ),

@@ -26,7 +26,6 @@ export interface OrganizerRegistrationExportScenario {
   cancelled: OrganizerRegistrationExportPerson;
   checkedIn: OrganizerRegistrationExportPerson;
   checkInTime: Date;
-  cleanup: () => Promise<void>;
   event: { id: string; title: string };
   formulaAnswer: string;
   optionTitle: string;
@@ -50,9 +49,11 @@ const requireCanonicalUser = (
 
 export const seedOrganizerRegistrationExportScenario = async ({
   database,
+  registerDatabaseCleanup,
   seeded,
 }: {
   database: TestDatabase;
+  registerDatabaseCleanup: (cleanup: () => Promise<void>) => void;
   seeded: SeedTenantResult;
 }): Promise<OrganizerRegistrationExportScenario> => {
   const adminFixture = usersToAuthenticate.find(
@@ -140,97 +141,93 @@ export const seedOrganizerRegistrationExportScenario = async ({
       );
     eventCreated = false;
   };
+  registerDatabaseCleanup(cleanup);
 
-  try {
-    await database.insert(schema.eventInstances).values({
-      creatorId: adminFixture.id,
-      description: 'Disposable event for the organizer registration export.',
-      end: eventWindow.end,
-      icon: sourceEvent.icon,
-      id: eventId,
-      location: sourceEvent.location,
-      reviewedAt: latestServerOrWallNow(),
-      reviewedBy: adminFixture.id,
-      start: eventWindow.start,
-      status: 'APPROVED',
-      templateId: sourceEvent.templateId,
-      tenantId: seeded.tenant.id,
-      title,
-    });
-    eventCreated = true;
-    await database.insert(schema.eventRegistrationOptions).values({
-      cancellationDeadlineHoursBeforeStart: 0,
-      closeRegistrationTime: eventWindow.closeRegistrationTime,
-      description: 'Guests of the export workshop.',
-      eventId,
-      id: optionId,
-      isPaid: false,
-      openRegistrationTime: eventWindow.openRegistrationTime,
-      organizingRegistration: false,
-      price: 0,
-      registrationMode: 'fcfs',
-      roleIds: seeded.roles
-        .filter((role) => role.defaultUserRole)
-        .map((role) => role.id),
-      spots: 10,
-      title: optionTitle,
-    });
-    await database.insert(schema.eventRegistrationQuestions).values({
-      eventId,
-      id: questionId,
-      registrationOptionId: optionId,
-      required: false,
-      sortOrder: 0,
-      title: questionTitle,
-    });
+  await database.insert(schema.eventInstances).values({
+    creatorId: adminFixture.id,
+    description: 'Disposable event for the organizer registration export.',
+    end: eventWindow.end,
+    icon: sourceEvent.icon,
+    id: eventId,
+    location: sourceEvent.location,
+    reviewedAt: latestServerOrWallNow(),
+    reviewedBy: adminFixture.id,
+    start: eventWindow.start,
+    status: 'APPROVED',
+    templateId: sourceEvent.templateId,
+    tenantId: seeded.tenant.id,
+    title,
+  });
+  eventCreated = true;
+  await database.insert(schema.eventRegistrationOptions).values({
+    cancellationDeadlineHoursBeforeStart: 0,
+    closeRegistrationTime: eventWindow.closeRegistrationTime,
+    description: 'Guests of the export workshop.',
+    eventId,
+    id: optionId,
+    isPaid: false,
+    openRegistrationTime: eventWindow.openRegistrationTime,
+    organizingRegistration: false,
+    price: 0,
+    registrationMode: 'fcfs',
+    roleIds: seeded.roles
+      .filter((role) => role.defaultUserRole)
+      .map((role) => role.id),
+    spots: 10,
+    title: optionTitle,
+  });
+  await database.insert(schema.eventRegistrationQuestions).values({
+    eventId,
+    id: questionId,
+    registrationOptionId: optionId,
+    required: false,
+    sortOrder: 0,
+    title: questionTitle,
+  });
 
-    const registrationBase = {
-      basePriceAtRegistration: 0,
-      discountAmount: 0,
-      eventId,
-      registrationOptionId: optionId,
-      tenantId: seeded.tenant.id,
-    };
-    const registrations = [
-      {
-        ...registrationBase,
-        checkInTime,
-        id: createId(),
-        status: 'CONFIRMED' as const,
-        userId: checkedIn.id,
-      },
-      {
-        ...registrationBase,
-        id: createId(),
-        status: 'CONFIRMED' as const,
-        userId: questionAnswer.id,
-      },
-      {
-        ...registrationBase,
-        id: createId(),
-        status: 'CANCELLED' as const,
-        userId: cancelled.id,
-      },
-    ];
-    await database.insert(schema.eventRegistrations).values(registrations);
-    await database.insert(schema.eventRegistrationQuestionAnswers).values({
-      answer: formulaAnswer,
-      eventId,
-      questionId,
-      registrationId: registrations[1].id,
-      registrationOptionId: optionId,
-      tenantId: seeded.tenant.id,
-    });
-  } catch (error) {
-    await cleanup();
-    throw error;
-  }
-
+  const registrationBase = {
+    basePriceAtRegistration: 0,
+    discountAmount: 0,
+    eventId,
+    registrationOptionId: optionId,
+    tenantId: seeded.tenant.id,
+  };
+  const registrations = [
+    {
+      ...registrationBase,
+      checkedInGuestCount: 1,
+      checkInTime,
+      guestCount: 2,
+      id: createId(),
+      status: 'CONFIRMED' as const,
+      userId: checkedIn.id,
+    },
+    {
+      ...registrationBase,
+      id: createId(),
+      status: 'CONFIRMED' as const,
+      userId: questionAnswer.id,
+    },
+    {
+      ...registrationBase,
+      id: createId(),
+      status: 'CANCELLED' as const,
+      userId: cancelled.id,
+    },
+  ];
+  await database.insert(schema.eventRegistrations).values(registrations);
+  await database.insert(schema.eventRegistrationQuestionAnswers).values({
+    answer: formulaAnswer,
+    eventId,
+    questionId,
+    registrationId: registrations[1].id,
+    registrationOptionId: optionId,
+    tenantId: seeded.tenant.id,
+  });
   return {
     cancelled,
     checkedIn,
     checkInTime,
-    cleanup,
     event: { id: eventId, title },
     formulaAnswer,
     optionTitle,

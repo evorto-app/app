@@ -90,7 +90,9 @@ export const handleEventRegistrationsExportWebRequest = (
     const registrationRecords = yield* databaseEffect((database) =>
       database.query.eventRegistrations.findMany({
         columns: {
+          checkedInGuestCount: true,
           checkInTime: true,
+          guestCount: true,
           registrationOptionId: true,
           status: true,
         },
@@ -133,9 +135,11 @@ export const handleEventRegistrationsExportWebRequest = (
         return [
           {
             answers: record.questionAnswers ?? [],
+            checkedInGuestCount: record.checkedInGuestCount,
             checkInTime: record.checkInTime,
             email: registrant.communicationEmail,
             firstName: registrant.firstName,
+            guestCount: record.guestCount,
             lastName: registrant.lastName,
             registrationOptionId: record.registrationOptionId,
             status,

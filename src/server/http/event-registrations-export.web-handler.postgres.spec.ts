@@ -301,7 +301,9 @@ describe('event registrations CSV export', () => {
       },
       {
         ...registrationBase,
+        checkedInGuestCount: 1,
         checkInTime: new Date('2026-09-15T10:05:00Z'),
+        guestCount: 2,
         id: registrationIds['anna'],
         registrationOptionId: hikersOptionId,
         status: 'CONFIRMED',
@@ -469,11 +471,11 @@ describe('event registrations CSV export', () => {
     expect(text).toBe(
       [
         '﻿sep=,',
-        'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time',
-        'organizer,Viewer,organizer.contact@example.com,Crew,Yes,Confirmed,No,',
-        'pia,Viewer,pia.contact@example.com,Applicants,No,Pending,No,',
-        'anna,Viewer,anna.contact@example.com,Hikers,No,Confirmed,Yes,2026-09-15 12:05',
-        'bert,Viewer,bert.contact@example.com,Hikers,No,Confirmed,No,',
+        'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Guests booked,Guests checked in',
+        'organizer,Viewer,organizer.contact@example.com,Crew,Yes,Confirmed,No,,0,0',
+        'pia,Viewer,pia.contact@example.com,Applicants,No,Pending,No,,0,0',
+        'anna,Viewer,anna.contact@example.com,Hikers,No,Confirmed,Yes,2026-09-15 12:05,2,1',
+        'bert,Viewer,bert.contact@example.com,Hikers,No,Confirmed,No,,0,0',
         '',
       ].join('\r\n'),
     );
@@ -499,11 +501,11 @@ describe('event registrations CSV export', () => {
     expect(text).toBe(
       [
         '﻿sep=,',
-        'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Task,Shirt size',
-        'organizer,Viewer,organizer.contact@example.com,Crew,Yes,Confirmed,No,,"Gate, ""north""",',
-        'pia,Viewer,pia.contact@example.com,Applicants,No,Pending,No,,,',
-        "anna,Viewer,anna.contact@example.com,Hikers,No,Confirmed,Yes,2026-09-15 12:05,,'=1+1",
-        'bert,Viewer,bert.contact@example.com,Hikers,No,Confirmed,No,,,',
+        'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Guests booked,Guests checked in,Task,Shirt size',
+        'organizer,Viewer,organizer.contact@example.com,Crew,Yes,Confirmed,No,,0,0,"Gate, ""north""",',
+        'pia,Viewer,pia.contact@example.com,Applicants,No,Pending,No,,0,0,,',
+        "anna,Viewer,anna.contact@example.com,Hikers,No,Confirmed,Yes,2026-09-15 12:05,2,1,,'=1+1",
+        'bert,Viewer,bert.contact@example.com,Hikers,No,Confirmed,No,,0,0,,',
         '',
       ].join('\r\n'),
     );
