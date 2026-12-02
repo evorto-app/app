@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M8VTTRVYR31J65BQKFWYHK1N",
+  "strategy": "manual-commit",
+  "branch": "main",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "AGENTS.md",
+    "README.md",
+    "helpers/testing/codex-environment-setup.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 149200,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 15253632,
+    "output_tokens": 35612,
+    "api_call_count": 85,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 162,
+    "layers": {
+      "betterleaks": 55,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 21,
+      "credentialed_uri": 13,
+      "entropy": 94,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
