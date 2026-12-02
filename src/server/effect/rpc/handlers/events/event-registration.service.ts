@@ -61,6 +61,7 @@ import {
   enqueueManualApprovalEmail,
   enqueueRegistrationConfirmedEmail,
 } from '../../../../notifications/email-delivery';
+import { applicationFeeAmount } from '../../../../payments/application-fee';
 import {
   isPersistableNonNegativeInteger,
   maximumPersistedPaymentAmount,
@@ -2284,7 +2285,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           });
         const effectiveTotalPrice = checkoutPriceBreakdown.totalPrice;
         const requiresCheckout = effectiveTotalPrice > 0;
-        const appFee = Math.round(effectiveTotalPrice * 0.035);
+        const appFee = applicationFeeAmount(effectiveTotalPrice, tenant.domain);
         const eventUrl = yield* tenantOutboundUrl(
           tenant,
           `/events/${encodeURIComponent(eventId)}`,
@@ -3554,7 +3555,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
             );
           }
           directCheckout = {
-            appFee: Math.round(effectiveTotalPrice * 0.035),
+            appFee: applicationFeeAmount(effectiveTotalPrice, tenant.domain),
             request: {
               customerEmail: user.email,
               eventTitle: registrationOption.event.title,

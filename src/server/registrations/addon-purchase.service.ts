@@ -33,6 +33,7 @@ import {
   expireHostedCheckoutSession,
 } from '../integrations/stripe-checkout';
 import { resolveAddonTaxAmounts } from '../payments/addon-payment-allocation';
+import { applicationFeeAmount } from '../payments/application-fee';
 import { tenantOutboundUrl } from '../tenant-outbound-url';
 import { safeServerErrorSummary } from '../utils/safe-server-error-summary';
 import { recordCheckoutSessionIncident } from './checkout-session-incident';
@@ -238,6 +239,7 @@ export const resolveRegistrationAddonPurchaseAmounts = (input: {
   readonly quantity: number;
   readonly taxRateInclusive: boolean | null;
   readonly taxRatePercentage: null | string;
+  readonly tenantDomain: string;
   readonly unitPrice: number;
 }):
   | undefined
@@ -263,9 +265,12 @@ export const resolveRegistrationAddonPurchaseAmounts = (input: {
     taxRatePercentage: input.taxRatePercentage,
   });
   if (!tax) return;
-  const applicationFeeAmount = Math.round(tax.expectedGrossAmount * 0.035);
-  if (!Number.isSafeInteger(applicationFeeAmount)) return;
-  return { applicationFeeAmount, baseAmount, ...tax };
+  const applicationFee = applicationFeeAmount(
+    tax.expectedGrossAmount,
+    input.tenantDomain,
+  );
+  if (!Number.isSafeInteger(applicationFee)) return;
+  return { applicationFeeAmount: applicationFee, baseAmount, ...tax };
 };
 
 const capacityConflictMessage = (
@@ -649,6 +654,7 @@ const reserveRegistrationAddonPurchase = Effect.fn(
     quantity: input.quantity,
     taxRateInclusive,
     taxRatePercentage,
+    tenantDomain: tenant.domain,
     unitPrice: addon.price,
   });
   if (!amounts) {

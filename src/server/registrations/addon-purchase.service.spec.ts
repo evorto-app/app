@@ -356,6 +356,7 @@ describe('registration add-on purchase policy', () => {
         quantity: 2,
         taxRateInclusive: null,
         taxRatePercentage: null,
+        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toEqual({
@@ -369,6 +370,7 @@ describe('registration add-on purchase policy', () => {
         quantity: 2,
         taxRateInclusive: false,
         taxRatePercentage: '19',
+        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toEqual({
@@ -382,6 +384,7 @@ describe('registration add-on purchase policy', () => {
         quantity: 2,
         taxRateInclusive: true,
         taxRatePercentage: '19',
+        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toEqual({
@@ -398,6 +401,7 @@ describe('registration add-on purchase policy', () => {
         quantity: 0,
         taxRateInclusive: null,
         taxRatePercentage: null,
+        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toBeUndefined();
@@ -406,9 +410,27 @@ describe('registration add-on purchase policy', () => {
         quantity: 1,
         taxRateInclusive: null,
         taxRatePercentage: '19',
+        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toBeUndefined();
+  });
+
+  it('uses the gross amount for the Prague fee threshold on an add-on', () => {
+    expect(
+      resolveRegistrationAddonPurchaseAmounts({
+        quantity: 1,
+        taxRateInclusive: false,
+        taxRatePercentage: '20',
+        tenantDomain: 'cu-prague.esn.world',
+        unitPrice: 90_000,
+      }),
+    ).toEqual({
+      applicationFeeAmount: 2700,
+      baseAmount: 90_000,
+      expectedGrossAmount: 108_000,
+      taxAmount: 18_000,
+    });
   });
 
   it.effect(
