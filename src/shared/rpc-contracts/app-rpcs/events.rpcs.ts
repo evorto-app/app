@@ -401,11 +401,14 @@ export type EventsEventListExactSpots = Schema.Schema.Type<
 /**
  * Participant sign-up summary over the registration options the viewer may
  * see. Prices are in cents after eligible discounts across all of those
- * participant options. Fill levels require remaining places. Exact counts are restricted
- * to viewers with organizer options.
+ * participant options. The schedule spans those options, including gaps.
+ * Capacity reflects the options open when the snapshot was taken and expires
+ * when that set changes. Exact counts are restricted to viewers with organizer
+ * options.
  */
 export const EventsEventListParticipantSignUp = Schema.Struct({
   availability: EventsEventListSignUpAvailability,
+  capacityValidUntil: Schema.NullOr(Schema.NonEmptyString),
   closesAt: Schema.NonEmptyString,
   exactSpots: Schema.NullOr(EventsEventListExactSpots),
   fillLevel: Schema.NullOr(EventsEventListFillLevel),

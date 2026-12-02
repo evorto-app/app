@@ -212,6 +212,7 @@ describe('EventListComponent load recovery', () => {
     });
     const signUp = {
       availability: 'open' as const,
+      capacityValidUntil: '2099-02-01T00:00:00.001Z',
       closesAt: '2099-02-01T00:00:00.000Z',
       exactSpots: null,
       fillLevel: 'many' as const,
@@ -231,6 +232,7 @@ describe('EventListComponent load recovery', () => {
           card('later-event', {
             ...signUp,
             availability: 'opens',
+            capacityValidUntil: null,
             opensAt: '2098-12-01T09:00:00.000Z',
           }),
           card('many-event', signUp),

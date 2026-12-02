@@ -16,7 +16,7 @@
       Create Event
     </a>
   </div>
-  <nav twoColumnSidebar class="flex flex-col gap-2">
+  <nav #eventList twoColumnSidebar class="flex flex-col gap-2">
     @if (eventQuery.isPending()) {
       <div
         role="status"
@@ -97,7 +97,7 @@
                 </div>
               }
             }
-            @let details = eventListCardDetails(event);
+            @let details = eventListCardDetails(event, cardTime());
             <div class="flex flex-col gap-2">
               <div
                 class="flex flex-row items-start gap-4"

@@ -298,8 +298,9 @@ component regressions retain retry recovery for temporary failures.
 - `specs/events/event-list-card-details.spec.ts` proves the event list card
   shows a full event, a not-yet-open event with its opening time, the price of
   a paid event, how full an open event is to members (many, some, few; no exact
-  counts), and the exact count to the organizer account, using disposable
-  cloned events removed by cleanup.
+  counts), and the exact count to the organizer account. It also covers
+  periodic capacity refresh and opening and closing without a reload, including
+  a gap in sign-up, using disposable cloned events removed by cleanup.
 - `specs/events/organizer-signup.spec.ts` creates disposable simple and
   advanced events with separate participant and organizer/helper categories.
   It proves role-filtered choices, no organizer guests or waitlist, capacity,

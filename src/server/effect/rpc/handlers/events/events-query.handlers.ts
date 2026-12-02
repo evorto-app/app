@@ -311,34 +311,9 @@ export const eventListOptionVisible = ({
   roleIds.some((roleId) => viewerRoleIds.has(roleId));
 
 /**
- * Picks the participant options whose sign-up window the card describes:
- * the options open at `now`; else the not-yet-open ones; else all (closed).
- * Separate windows are never merged into one that looks open.
- */
-const eventListCardWindow = (
-  participantOptions: readonly EventListSignUpOption[],
-  now: Date,
-): {
-  options: readonly EventListSignUpOption[];
-  state: 'closed' | 'open' | 'opens';
-} => {
-  const openNow = participantOptions.filter(
-    (option) =>
-      option.openRegistrationTime <= now && now <= option.closeRegistrationTime,
-  );
-  if (openNow.length > 0) return { options: openNow, state: 'open' };
-  const upcoming = participantOptions.filter(
-    (option) => option.openRegistrationTime > now,
-  );
-  return upcoming.length > 0
-    ? { options: upcoming, state: 'opens' }
-    : { options: participantOptions, state: 'closed' };
-};
-
-/**
  * Aggregates the already-visible options of ONE event into the list card
- * summaries. Availability, spots and the window cover the options the card
- * describes at `now`. Prices cover all visible participant options.
+ * summaries. The schedule spans all accessible participant options, including
+ * gaps. Capacity reflects only the options currently accepting sign-up.
  * Applications can remain open when all places are taken.
  * Members only get a coarse fill level for open sign-up with places remaining.
  * Exact spot counts (`exactSpots`) are sent only when the viewer sees an
@@ -364,24 +339,48 @@ export const eventListSignUpSummary = (
     values.reduce((total, value) => total + value, 0);
   const taken = (option: EventListSignUpOption) =>
     option.confirmedSpots + option.reservedSpots;
-  const cardWindow = eventListCardWindow(participantOptions, now);
-  const windowOptions = cardWindow.options;
+  const opensAt = Math.min(
+    ...participantOptions.map((option) =>
+      option.openRegistrationTime.getTime(),
+    ),
+  );
+  const closesAt = Math.max(
+    ...participantOptions.map((option) =>
+      option.closeRegistrationTime.getTime(),
+    ),
+  );
+  const windowOptions = participantOptions.filter(
+    (option) =>
+      option.openRegistrationTime <= now && now <= option.closeRegistrationTime,
+  );
   const capacity = sum(windowOptions.map((option) => option.spots));
   const spotsLeft = sum(
     windowOptions.map((option) => Math.max(0, option.spots - taken(option))),
   );
-  const acceptingOptions =
-    cardWindow.state === 'open'
-      ? windowOptions.filter(
-          (option) =>
-            option.registrationMode === 'application' ||
-            taken(option) < option.spots,
-        )
-      : [];
+  const isFull =
+    windowOptions.length > 0 &&
+    windowOptions.every(
+      (option) =>
+        option.registrationMode !== 'application' &&
+        taken(option) >= option.spots,
+    );
   const availability =
-    cardWindow.state === 'open' && acceptingOptions.length === 0
-      ? 'full'
-      : cardWindow.state;
+    now.getTime() < opensAt
+      ? 'opens'
+      : now.getTime() > closesAt
+        ? 'closed'
+        : isFull
+          ? 'full'
+          : 'open';
+  // Expire the current capacity snapshot when the set of open options changes.
+  const capacityValidUntil = Math.min(
+    ...windowOptions.map(
+      (option) => option.closeRegistrationTime.getTime() + 1,
+    ),
+    ...participantOptions
+      .filter((option) => option.openRegistrationTime > now)
+      .map((option) => option.openRegistrationTime.getTime()),
+  );
   const prices = participantOptions.map((option) => priceForOption(option));
   const fillLevel = (): EventsEventListFillLevel | null => {
     if (availability !== 'open' || spotsLeft === 0) return null;
@@ -407,25 +406,19 @@ export const eventListSignUpSummary = (
         ? null
         : {
             availability,
-            closesAt: new Date(
-              Math.max(
-                ...windowOptions.map((option) =>
-                  option.closeRegistrationTime.getTime(),
-                ),
-              ),
-            ).toISOString(),
+            capacityValidUntil:
+              windowOptions.length === 0
+                ? null
+                : new Date(capacityValidUntil).toISOString(),
+            closesAt: new Date(closesAt).toISOString(),
             exactSpots:
-              organizerOptions.length === 0 ? null : { capacity, spotsLeft },
+              organizerOptions.length === 0 || windowOptions.length === 0
+                ? null
+                : { capacity, spotsLeft },
             fillLevel: fillLevel(),
             highestPrice: Math.max(...prices),
             lowestPrice: Math.min(...prices),
-            opensAt: new Date(
-              Math.min(
-                ...windowOptions.map((option) =>
-                  option.openRegistrationTime.getTime(),
-                ),
-              ),
-            ).toISOString(),
+            opensAt: new Date(opensAt).toISOString(),
           },
   };
 };
@@ -782,8 +775,7 @@ export const eventQueryHandlers = {
           signUpOptionsByEventId.set(row.eventId, [row]);
         }
       }
-      // The registration clock (pinned by E2E_NOW_ISO in tests), so the card
-      // agrees with what sign-up would accept and SSR matches hydration.
+      // Use the registration clock for the initial server snapshot.
       const listNow = yield* eventListNow;
       const viewerRoleIds = new Set(user?.roleIds ?? rolesToFilterBy);
       const allowUnrestrictedOptions =

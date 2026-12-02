@@ -364,6 +364,7 @@ describe('eventListSignUpSummary', () => {
       ]).participantSignUp,
     ).toEqual({
       availability: 'open',
+      capacityValidUntil: '2026-07-10T00:00:00.001Z',
       closesAt: '2026-07-12T00:00:00.000Z',
       exactSpots: null,
       fillLevel: 'many',
@@ -373,7 +374,7 @@ describe('eventListSignUpSummary', () => {
     });
   });
 
-  it('describes only the options open now, not a merged window', () => {
+  it('shows capacity from the open options within the full schedule', () => {
     const summary = eventListSignUpSummary(listNow, [
       option({
         closeRegistrationTime: new Date('2026-07-05T00:00:00.000Z'),
@@ -395,12 +396,13 @@ describe('eventListSignUpSummary', () => {
     ]).participantSignUp;
     expect(summary).toEqual({
       availability: 'full',
-      closesAt: '2026-07-10T00:00:00.000Z',
+      capacityValidUntil: '2026-07-10T00:00:00.001Z',
+      closesAt: '2026-07-20T00:00:00.000Z',
       exactSpots: null,
       fillLevel: null,
       highestPrice: 800,
       lowestPrice: 0,
-      opensAt: '2026-07-02T00:00:00.000Z',
+      opensAt: '2026-07-01T00:00:00.000Z',
     });
   });
 
@@ -452,7 +454,7 @@ describe('eventListSignUpSummary', () => {
     });
   });
 
-  it('describes the upcoming options when none is open', () => {
+  it('treats a gap as inside the event schedule without advertising spots', () => {
     expect(
       eventListSignUpSummary(listNow, [
         option({
@@ -467,15 +469,16 @@ describe('eventListSignUpSummary', () => {
         }),
       ]).participantSignUp,
     ).toMatchObject({
-      availability: 'opens',
+      availability: 'open',
+      capacityValidUntil: null,
       closesAt: '2026-07-20T00:00:00.000Z',
       exactSpots: null,
       fillLevel: null,
-      opensAt: '2026-07-15T00:00:00.000Z',
+      opensAt: '2026-07-01T00:00:00.000Z',
     });
   });
 
-  it('keeps the last window when every option has closed', () => {
+  it('keeps both outer endpoints when every option has closed', () => {
     expect(
       eventListSignUpSummary(listNow, [
         option({

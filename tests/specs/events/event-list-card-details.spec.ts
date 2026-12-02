@@ -11,6 +11,7 @@ import { seedFreeAddonRegistrationEvent } from '../../support/utils/seed-registr
 import {
   earliestServerOrWallNow,
   futureServerEventWindow,
+  serverNowUnixSeconds,
 } from '../../support/utils/server-test-clock';
 
 const eventCard = (page: Page, title: string) =>
@@ -26,7 +27,7 @@ const openEventList = async (page: Page): Promise<void> => {
 test.describe('Event list card sign-up details', () => {
   test.use({ storageState: userStateFile });
 
-  test('marks a full event on its card', async ({
+  test('refreshes available spots on the visible list', async ({
     database,
     page,
     registerDatabaseCleanup,
@@ -55,8 +56,17 @@ test.describe('Event list card sign-up details', () => {
       .set({ confirmedSpots: option.spots })
       .where(eq(schema.eventRegistrationOptions.id, optionId));
 
+    await page.clock.install();
     await openEventList(page);
-    await expect(eventCard(page, title)).toContainText('Event is full');
+    const card = eventCard(page, title);
+    await expect(card).toContainText('Event is full');
+
+    await database
+      .update(schema.eventRegistrationOptions)
+      .set({ confirmedSpots: 0 })
+      .where(eq(schema.eventRegistrationOptions.id, optionId));
+    await page.clock.fastForward(5 * 60 * 1000 + 1000);
+    await expect(card).toContainText('Many free spots');
   });
 
   test('shows sign-up open while a full application still accepts submissions', async ({
@@ -160,6 +170,62 @@ test.describe('Event list card sign-up details', () => {
       'datetime',
       opening.toISOString(),
     );
+  });
+
+  test('changes the scheduled card state without reloading', async ({
+    database,
+    page,
+    registerDatabaseCleanup,
+    seeded,
+    tenant,
+  }) => {
+    const title = `Timed card ${getId().slice(0, 8)}`;
+    const now = serverNowUnixSeconds() * 1000;
+    const at = (seconds: number) => new Date(now + seconds * 1000);
+    const { eventId } = await seedFreeAddonRegistrationEvent({
+      database,
+      registerDatabaseCleanup,
+      sourceEventId: seeded.scenario.events.freeOpen.eventId,
+      sourceOptionId: seeded.scenario.events.freeOpen.optionId,
+      tenantId: tenant.id,
+      window: {
+        ...futureServerEventWindow({ startInDays: 1 }),
+        closeRegistrationTime: at(90),
+        openRegistrationTime: at(60),
+      },
+    });
+    await database
+      .update(schema.eventInstances)
+      .set({ title })
+      .where(eq(schema.eventInstances.id, eventId));
+    await database.insert(schema.eventRegistrationOptions).values({
+      closeRegistrationTime: at(150),
+      eventId,
+      id: getId(),
+      isPaid: false,
+      openRegistrationTime: at(120),
+      organizingRegistration: false,
+      price: 0,
+      registrationMode: 'fcfs',
+      spots: 10,
+      title: 'Second window',
+    });
+
+    await page.clock.install({ time: at(0) });
+    const response = await page.goto('/events');
+    const opening = at(60).toISOString();
+    const card = eventCard(page, title);
+    const serverHtml = await response?.text();
+    expect(serverHtml).toContain(`datetime="${opening}"`);
+    await expect(card.locator('time')).toHaveAttribute('datetime', opening);
+
+    await page.clock.fastForward(65_000);
+    await expect(card).toContainText('Sign-up open');
+    await page.clock.fastForward(30_000);
+    await expect(card).toContainText('Sign-up open');
+    await page.clock.fastForward(60_000);
+    await expect(card).toContainText('Sign-up closed');
+    await expect(card).toContainText('Free');
   });
 
   for (const { confirmedSpots, label } of [

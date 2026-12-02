@@ -844,7 +844,9 @@ describe('optionless announcement discovery', () => {
         },
         {
           ...openChoice,
+          closeRegistrationTime: new Date('2101-01-01T00:00:00Z'),
           id: restrictedId,
+          openRegistrationTime: new Date('1999-01-01T00:00:00Z'),
           price: 100,
           roleIds: [nonmatchingRoleId],
           title: 'Restricted',
@@ -892,8 +894,10 @@ describe('optionless announcement discovery', () => {
       });
       expect(await summaryFor(viewer)).toMatchObject({
         availability: 'open',
+        closesAt: '2100-01-01T23:00:00.000Z',
         highestPrice: 1600,
         lowestPrice: 500,
+        opensAt: '2000-01-01T00:00:00.000Z',
       });
       expect(
         await summaryFor({

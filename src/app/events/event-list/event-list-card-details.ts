@@ -51,7 +51,23 @@ const openText = (
 
 const availability = (
   signUp: NonNullable<EventsEventListRecord['participantSignUp']>,
+  now: null | number,
 ): EventListCardAvailability => {
+  if (now !== null) {
+    if (now < Date.parse(signUp.opensAt)) {
+      return { kind: 'opens', opensAt: signUp.opensAt, text: 'Opens' };
+    }
+    if (now > Date.parse(signUp.closesAt)) {
+      return { kind: 'closed', text: 'Sign-up closed' };
+    }
+    if (
+      signUp.capacityValidUntil === null ||
+      now >= Date.parse(signUp.capacityValidUntil)
+    ) {
+      return { fillLevel: null, kind: 'open', text: 'Sign-up open' };
+    }
+  }
+
   switch (signUp.availability) {
     case 'closed': {
       return { kind: 'closed', text: 'Sign-up closed' };
@@ -85,14 +101,16 @@ const price = (
 
 /**
  * Pure mapping from the list record to the labels shown on an event card.
- * The server decides availability, so server render and hydration agree.
+ * The server snapshot supplies the first render. The browser then applies
+ * schedule transitions and stops showing capacity once its snapshot expires.
  * Prices stay in cents so the template formats them with the app currency.
  */
 export const eventListCardDetails = (
   record: Pick<EventsEventListRecord, 'organizerSlots' | 'participantSignUp'>,
+  now: null | number = null,
 ): EventListCardDetails => ({
   availability: record.participantSignUp
-    ? availability(record.participantSignUp)
+    ? availability(record.participantSignUp, now)
     : null,
   organizers: record.organizerSlots
     ? `${record.organizerSlots.filled} of ${record.organizerSlots.capacity} ${

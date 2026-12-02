@@ -116,6 +116,7 @@ describe('events RPC list record schema', () => {
   it('accepts populated sign-up summaries and rejects malformed ones', () => {
     const participantSignUp = {
       availability: 'open',
+      capacityValidUntil: '2026-07-14T10:00:00.001Z',
       closesAt: '2026-07-14T10:00:00.000Z',
       exactSpots: { capacity: 20, spotsLeft: 3 },
       fillLevel: 'few',

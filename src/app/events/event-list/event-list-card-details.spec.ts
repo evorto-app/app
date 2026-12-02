@@ -6,6 +6,7 @@ import { eventListCardDetails } from './event-list-card-details';
 
 const signUp: NonNullable<EventsEventListRecord['participantSignUp']> = {
   availability: 'open',
+  capacityValidUntil: '2030-01-10T12:00:00.001Z',
   closesAt: '2030-01-20T12:00:00.000Z',
   exactSpots: null,
   fillLevel: 'many',
@@ -48,6 +49,39 @@ describe('eventListCardDetails', () => {
       eventListCardDetails(record({ ...signUp, availability: 'closed' }))
         .availability,
     ).toEqual({ kind: 'closed', text: 'Sign-up closed' });
+  });
+
+  it('applies the outer schedule after the initial snapshot renders', () => {
+    const snapshot = record({
+      ...signUp,
+      availability: 'opens',
+      capacityValidUntil: null,
+      fillLevel: null,
+    });
+    const labelAt = (time: string) =>
+      eventListCardDetails(snapshot, Date.parse(time)).availability?.kind;
+
+    expect(eventListCardDetails(snapshot).availability?.kind).toBe('opens');
+    expect(labelAt('2030-01-01T11:59:59.999Z')).toBe('opens');
+    expect(labelAt('2030-01-01T12:00:00.000Z')).toBe('open');
+    expect(labelAt('2030-01-20T12:00:00.000Z')).toBe('open');
+    expect(labelAt('2030-01-20T12:00:00.001Z')).toBe('closed');
+  });
+
+  it('drops stale capacity at an internal boundary without closing the card', () => {
+    const snapshot = record({
+      ...signUp,
+      availability: 'full',
+      fillLevel: null,
+    });
+    expect(
+      eventListCardDetails(snapshot, Date.parse('2030-01-10T12:00:00.000Z'))
+        .availability?.kind,
+    ).toBe('full');
+    expect(
+      eventListCardDetails(snapshot, Date.parse('2030-01-10T12:00:00.001Z'))
+        .availability,
+    ).toEqual({ fillLevel: null, kind: 'open', text: 'Sign-up open' });
   });
 
   it('reports a full event', () => {
