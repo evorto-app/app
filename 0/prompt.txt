@@ -1,0 +1,7 @@
+For the first two issues, can we update the logic to take all available registration options for the user into account?
+The list query refreshes every five minutes i think, so that should not be an issue.
+Can we maybe find a shared functionality that calculates the current statrting price for the current user considering elegible options and discounts?
+
+---
+
+Yes, implement the first two fixes locally and update EVO-97 and its Entire Trail. Reuse checkout’s discount logic, keep the current price format and refresh behavior. Update the pr and get a copilot reveiw
