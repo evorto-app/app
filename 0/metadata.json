@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M8W4Y47Z49ZN6AQJBCCXS1NJ",
+  "session_id": "01a237ad-4390-7791-a7c9-3e012d188993",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-02T19:50:36.54059Z",
+  "branch": "codex/evo-97-card-availability",
+  "checkpoints_count": 17,
+  "save_step_count": 17,
+  "files_touched": [],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "3baff9f55c3d",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 407639,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 13942400,
+    "output_tokens": 28717,
+    "api_call_count": 99,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 203,
+    "layers": {
+      "betterleaks": 109,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 31,
+      "credentialed_uri": 65,
+      "entropy": 151,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 17
+  }
+}
