@@ -25,14 +25,18 @@ export const guardCsvCell = (cell: string): string =>
     : cell;
 
 const quoteCsvCell = (cell: string): string =>
-  /["\n\r,]/u.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+  /["\n\r,;\t]/u.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 
 /**
- * RFC 4180 CSV document: CRLF rows with a trailing CRLF, a UTF-8 BOM so Excel
- * detects the encoding, and the formula-injection guard on every cell.
+ * The optional separator directive tells spreadsheet applications to use commas
+ * even when the system's list separator differs.
  */
-export const encodeCsv = (rows: readonly (readonly string[])[]): string =>
+export const encodeCsv = (
+  rows: readonly (readonly string[])[],
+  { declareSeparator = false } = {},
+): string =>
   UTF8_BOM +
+  (declareSeparator ? `sep=,${LINE_BREAK}` : '') +
   rows
     .map(
       (row) =>

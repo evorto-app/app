@@ -24,6 +24,20 @@ describe('encodeCsv', () => {
     expect(encodeCsv([])).toBe(BOM);
   });
 
+  it('can declare the comma delimiter and preserves delimiter-like text in a cell', () => {
+    expect(
+      encodeCsv(
+        [
+          ['Name', 'Note'],
+          ['Müller', 'left;right'],
+        ],
+        {
+          declareSeparator: true,
+        },
+      ),
+    ).toBe(`${BOM}sep=,\r\nName,Note\r\nMüller,"left;right"\r\n`);
+  });
+
   it('quotes cells with commas, quotes and line breaks', () => {
     expect(encodeCsv([['a,b', 'say "hi"', 'line\nbreak', 'cr\rbreak']])).toBe(
       `${BOM}"a,b","say ""hi""","line\nbreak","cr\rbreak"\r\n`,
@@ -47,7 +61,7 @@ describe('encodeCsv', () => {
       `${BOM}"'=SUM(A1,A2)",'@x,'-1,'+1\r\n`,
     );
     expect(encodeCsv([['\tTab'], ['\rCr'], ['\nLf']])).toBe(
-      `${BOM}'\tTab\r\n"'\rCr"\r\n"'\nLf"\r\n`,
+      `${BOM}"'\tTab"\r\n"'\rCr"\r\n"'\nLf"\r\n`,
     );
   });
 

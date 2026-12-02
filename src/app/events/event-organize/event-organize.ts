@@ -39,6 +39,7 @@ import {
   registrationCancellationCompletedLabel,
   registrationCancellationKind,
 } from '@shared/registration-cancellation';
+import { includeRegistrationAnswersParam } from '@shared/request-routing';
 import {
   injectMutation,
   injectQuery,
@@ -374,6 +375,10 @@ export class EventOrganize {
   protected readonly registrationsExportUrl = computed(
     () =>
       `/exports/events/${encodeURIComponent(this.eventId())}/registrations.csv`,
+  );
+  protected readonly registrationsWithAnswersExportUrl = computed(
+    () =>
+      `${this.registrationsExportUrl()}?${includeRegistrationAnswersParam}=true`,
   );
   protected readonly registrationGroups = computed(() =>
     groupEventOrganizeRegistrationOptions(

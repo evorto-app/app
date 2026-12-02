@@ -170,10 +170,16 @@ export const slugifyFileName = (value: string): string => {
 };
 
 /** `Content-Disposition` value for the registrations download of an event. */
-export const registrationsContentDisposition = (eventTitle: string): string => {
-  const asciiName = `${slugifyFileName(eventTitle)}-registrations.csv`;
+export const registrationsContentDisposition = (
+  eventTitle: string,
+  includeRegistrationAnswers = false,
+): string => {
+  const suffix = includeRegistrationAnswers
+    ? 'registrations-with-answers.csv'
+    : 'registrations.csv';
+  const asciiName = `${slugifyFileName(eventTitle)}-${suffix}`;
   const encodedName = encodeURIComponent(
-    `${eventTitle.trim() || 'event'}-registrations.csv`,
+    `${eventTitle.trim() || 'event'}-${suffix}`,
   ).replaceAll(
     /['()*]/gu,
     (character) =>

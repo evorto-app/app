@@ -43,6 +43,14 @@
           />
           <span>Download CSV</span>
         </a>
+        <a download mat-menu-item [href]="registrationsWithAnswersExportUrl()">
+          <fa-duotone-icon
+            matMenuItemIcon
+            class="mat-icon"
+            [icon]="faFileCsv"
+          />
+          <span>Download CSV with registration answers</span>
+        </a>
       </mat-menu>
     }
   </div>

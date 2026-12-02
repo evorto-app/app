@@ -6,5 +6,5 @@ default: patch
 
 - let organizers download an event's registrations as a CSV file from the organize page,
 - serve it on demand from an authenticated download URL with the same access rule as the organize overview,
-- include name, email, registration option, organizer flag, status, check-in state and time, and one column per registration question,
+- include name, email, registration option, organizer flag, status, check-in state and time, with a separate download option that includes registration answers,
 - escape cells that spreadsheet programs would run as formulas.

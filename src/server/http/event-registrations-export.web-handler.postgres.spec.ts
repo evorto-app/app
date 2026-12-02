@@ -114,11 +114,17 @@ const handlerLayer = databaseLayer.pipe(
   ),
 );
 
-const download = (targetEventId: string, context: RequestContext) =>
+const download = (
+  targetEventId: string,
+  context: RequestContext,
+  includeRegistrationAnswers?: boolean,
+) =>
   Effect.runPromise(
-    handleEventRegistrationsExportWebRequest(targetEventId, context).pipe(
-      Effect.provide(handlerLayer),
-    ),
+    handleEventRegistrationsExportWebRequest(
+      targetEventId,
+      context,
+      includeRegistrationAnswers,
+    ).pipe(Effect.provide(handlerLayer)),
   );
 
 const readBody = async (response: Response) => {
@@ -449,10 +455,35 @@ describe('event registrations CSV export', () => {
     expect(unknown.status).toBe(404);
   });
 
-  it('exports the overview rows for events:organizeAll', async () => {
+  it('exports the roster and check-ins without registration questions by default', async () => {
     const response = await download(
       eventId,
       createContext({ permissions: ['events:organizeAll'] }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toBe(
+      `attachment; filename="spring-hike-registrations.csv"; filename*=UTF-8''Spring%20Hike-registrations.csv`,
+    );
+    const { hasBom, text } = await readBody(response);
+    expect(hasBom).toBe(true);
+    expect(text).toBe(
+      [
+        '﻿sep=,',
+        'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time',
+        'organizer,Viewer,organizer.contact@example.com,Crew,Yes,Confirmed,No,',
+        'pia,Viewer,pia.contact@example.com,Applicants,No,Pending,No,',
+        'anna,Viewer,anna.contact@example.com,Hikers,No,Confirmed,Yes,2026-09-15 12:05',
+        'bert,Viewer,bert.contact@example.com,Hikers,No,Confirmed,No,',
+        '',
+      ].join('\r\n'),
+    );
+  });
+
+  it('includes question headers and answers when the organizer opts in', async () => {
+    const response = await download(
+      eventId,
+      createContext({ permissions: ['events:organizeAll'] }),
+      true,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe(
@@ -460,14 +491,15 @@ describe('event registrations CSV export', () => {
     );
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(response.headers.get('Content-Disposition')).toBe(
-      `attachment; filename="spring-hike-registrations.csv"; filename*=UTF-8''Spring%20Hike-registrations.csv`,
+      `attachment; filename="spring-hike-registrations-with-answers.csv"; filename*=UTF-8''Spring%20Hike-registrations-with-answers.csv`,
     );
 
     const { hasBom, text } = await readBody(response);
     expect(hasBom).toBe(true);
     expect(text).toBe(
       [
-        '﻿First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Task,Shirt size',
+        '﻿sep=,',
+        'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Task,Shirt size',
         'organizer,Viewer,organizer.contact@example.com,Crew,Yes,Confirmed,No,,"Gate, ""north""",',
         'pia,Viewer,pia.contact@example.com,Applicants,No,Pending,No,,,',
         "anna,Viewer,anna.contact@example.com,Hikers,No,Confirmed,Yes,2026-09-15 12:05,,'=1+1",
@@ -492,8 +524,15 @@ describe('event registrations CSV export', () => {
     expect(text).toContain('organizer.contact@example.com');
   });
 
-  it('denies a registered non-organizer participant', async () => {
-    const response = await download(eventId, createContext({ user: 'anna' }));
-    expect(response.status).toBe(403);
-  });
+  it.each([false, true])(
+    'denies a registered non-organizer participant with includeRegistrationAnswers=%s',
+    async (includeRegistrationAnswers) => {
+      const response = await download(
+        eventId,
+        createContext({ user: 'anna' }),
+        includeRegistrationAnswers,
+      );
+      expect(response.status).toBe(403);
+    },
+  );
 });

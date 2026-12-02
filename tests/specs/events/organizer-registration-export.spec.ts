@@ -4,19 +4,23 @@ import { readFile } from 'node:fs/promises';
 
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
 import { tenants } from '../../../src/db/schema';
-import { localTestTenantDomainHeader } from '../../../src/shared/request-routing';
+import {
+  includeRegistrationAnswersParam,
+  localTestTenantDomainHeader,
+} from '../../../src/shared/request-routing';
 import { expect, test as axeTest } from '../../support/fixtures/axe-test';
 import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
 import { seedOrganizerRegistrationExportScenario } from '../../support/utils/organizer-registration-export-scenario';
 import { stopTenantRequestRouting } from '../../support/utils/tenant-request-routing';
 
-const exportPath = (eventId: string): string =>
-  `/exports/events/${eventId}/registrations.csv`;
+const exportPath = (eventId: string, includeAnswers = false): string =>
+  `/exports/events/${eventId}/registrations.csv${includeAnswers ? `?${includeRegistrationAnswersParam}=true` : ''}`;
 
 const csvLines = (content: string): string[] => {
-  expect(content.codePointAt(0)).toBe(0xfe_ff);
+  const preamble = '\uFEFFsep=,\r\n';
+  expect(content.startsWith(preamble)).toBe(true);
   return content
-    .slice(1)
+    .slice(preamble.length)
     .split('\r\n')
     .filter((line) => line.length > 0);
 };
@@ -83,71 +87,81 @@ test('organizer downloads the registrations CSV from the event actions menu', as
   await expect(
     page.getByRole('heading', { exact: true, level: 2, name: 'Overview' }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Open event actions' }).click();
-  const downloadItem = page.getByRole('menuitem', {
-    exact: true,
-    name: 'Download CSV of registrations',
-  });
-  await expect(downloadItem).toBeVisible();
-  await expect(downloadItem).toHaveAttribute(
-    'href',
-    exportPath(scenario.event.id),
-  );
-  await expect(downloadItem).toHaveAttribute('download', '');
+  const menu = page.getByRole('button', { name: 'Open event actions' });
+  await menu.click();
 
   const accessibility = await makeAxeBuilder()
     .include('.mat-mdc-menu-panel')
     .analyze();
   expect(accessibility.violations).toEqual([]);
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    downloadItem.click(),
-  ]);
-  expect(download.suggestedFilename()).toBe(
-    `${scenario.event.title}-registrations.csv`,
-  );
-  const downloadPath = testInfo.outputPath('registrations.csv');
-  await download.saveAs(downloadPath);
+  const downloadCsv = async (
+    label: string,
+    filename: string,
+    includeAnswers: boolean,
+  ) => {
+    const item = page.getByRole('menuitem', { exact: true, name: label });
+    await expect(item).toHaveAttribute(
+      'href',
+      exportPath(scenario.event.id, includeAnswers),
+    );
+    await expect(item).toHaveAttribute('download', '');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      item.click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(
+      `${scenario.event.title}-${filename}`,
+    );
+    const path = testInfo.outputPath(filename);
+    await download.saveAs(path);
+    return csvLines(await readFile(path, 'utf8'));
+  };
 
-  const lines = csvLines(await readFile(downloadPath, 'utf8'));
-  expect(lines[0]).toBe(
-    `First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,${scenario.questionTitle}`,
+  const roster = await downloadCsv(
+    'Download CSV of registrations',
+    'registrations.csv',
+    false,
   );
-  const dataLines = lines.slice(1);
-  expect(dataLines).toHaveLength(2);
+  await menu.click();
+  const withAnswers = await downloadCsv(
+    'Download CSV with registration answers',
+    'registrations-with-answers.csv',
+    true,
+  );
 
   const checkInText = DateTime.fromJSDate(scenario.checkInTime, {
     zone: scenario.tenant.timezone,
   }).toFormat('yyyy-MM-dd HH:mm');
-  const { checkedIn, questionAnswer, cancelled } = scenario;
-  expect(dataLines).toContain(
-    [
-      checkedIn.firstName,
-      checkedIn.lastName,
-      checkedIn.communicationEmail,
-      scenario.optionTitle,
-      'No',
-      'Confirmed',
-      'Yes',
-      checkInText,
-      '',
-    ].join(','),
+  const { checkedIn, questionAnswer } = scenario;
+  const header =
+    'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time';
+  const checkedInRow = [
+    checkedIn.firstName,
+    checkedIn.lastName,
+    checkedIn.communicationEmail,
+    `"${scenario.optionTitle}"`,
+    'No',
+    'Confirmed',
+    'Yes',
+    checkInText,
+  ].join(',');
+  const answerRow = [
+    questionAnswer.firstName,
+    questionAnswer.lastName,
+    questionAnswer.communicationEmail,
+    `"${scenario.optionTitle}"`,
+    'No',
+    'Confirmed',
+    'No',
+    '',
+  ].join(',');
+  expect(roster[0]).toBe(header);
+  expect(roster.slice(1).sort()).toEqual([checkedInRow, answerRow].sort());
+  expect(withAnswers[0]).toBe(`${header},${scenario.questionTitle}`);
+  expect(withAnswers.slice(1).sort()).toEqual(
+    [`${checkedInRow},`, `${answerRow},'${scenario.formulaAnswer}`].sort(),
   );
-  expect(dataLines).toContain(
-    [
-      questionAnswer.firstName,
-      questionAnswer.lastName,
-      questionAnswer.communicationEmail,
-      scenario.optionTitle,
-      'No',
-      'Confirmed',
-      'No',
-      '',
-      `'${scenario.formulaAnswer}`,
-    ].join(','),
-  );
-  expect(lines.join('\n')).not.toContain(cancelled.communicationEmail);
 });
 
 test('registrations CSV rejects anonymous and non-organizer requests', async ({

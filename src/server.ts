@@ -122,7 +122,10 @@ import { validateRuntimeRoleConfiguration } from './server/runtime/runtime-role'
 import { stripeClientLayer } from './server/stripe-client';
 import { runTenantBrandAssetCleanupWorker } from './server/tenant-brand-assets';
 import { sanitizeRelativeRedirectPath } from './shared/auth-redirect';
-import { attachSsrRpcCapability } from './shared/request-routing';
+import {
+  attachSsrRpcCapability,
+  includeRegistrationAnswersParam,
+} from './shared/request-routing';
 
 const angularApp = new AngularAppEngine({
   trustProxyHeaders: ['x-forwarded-proto'],
@@ -615,6 +618,9 @@ const eventRegistrationsExportRouteLayer = HttpLayerRouter.add(
       const webResponse = yield* handleEventRegistrationsExportWebRequest(
         eventId,
         requestContextOption.value,
+        toAbsoluteRequestUrl(request).searchParams.get(
+          includeRegistrationAnswersParam,
+        ) === 'true',
       );
 
       return HttpServerResponse.fromWeb(webResponse);

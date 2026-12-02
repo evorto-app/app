@@ -32,6 +32,7 @@ const databaseEffect = <A, E>(
 export const handleEventRegistrationsExportWebRequest = (
   eventId: string,
   requestContext: RequestContext,
+  includeRegistrationAnswers = false,
 ) =>
   Effect.gen(function* () {
     yield* Effect.logDebug('Exporting event registrations as CSV').pipe(
@@ -73,17 +74,19 @@ export const handleEventRegistrationsExportWebRequest = (
         where: { eventId: event.id },
       }),
     );
-    const questions = yield* databaseEffect((database) =>
-      database.query.eventRegistrationQuestions.findMany({
-        columns: {
-          id: true,
-          registrationOptionId: true,
-          sortOrder: true,
-          title: true,
-        },
-        where: { eventId: event.id },
-      }),
-    );
+    const questions = includeRegistrationAnswers
+      ? yield* databaseEffect((database) =>
+          database.query.eventRegistrationQuestions.findMany({
+            columns: {
+              id: true,
+              registrationOptionId: true,
+              sortOrder: true,
+              title: true,
+            },
+            where: { eventId: event.id },
+          }),
+        )
+      : [];
     const registrationRecords = yield* databaseEffect((database) =>
       database.query.eventRegistrations.findMany({
         columns: {
@@ -97,7 +100,9 @@ export const handleEventRegistrationsExportWebRequest = (
           tenantId,
         },
         with: {
-          questionAnswers: { columns: { answer: true, questionId: true } },
+          questionAnswers: includeRegistrationAnswers
+            ? { columns: { answer: true, questionId: true } }
+            : undefined,
           registrationOption: { columns: { registrationMode: true } },
           user: {
             columns: {
@@ -127,7 +132,7 @@ export const handleEventRegistrationsExportWebRequest = (
         }
         return [
           {
-            answers: record.questionAnswers,
+            answers: record.questionAnswers ?? [],
             checkInTime: record.checkInTime,
             email: registrant.communicationEmail,
             firstName: registrant.firstName,
@@ -146,12 +151,16 @@ export const handleEventRegistrationsExportWebRequest = (
         registrations,
         timeZone: requestContext.tenant.timezone,
       }),
+      { declareSeparator: true },
     );
 
     return new Response(csv, {
       headers: {
         'Cache-Control': 'private, no-store',
-        'Content-Disposition': registrationsContentDisposition(event.title),
+        'Content-Disposition': registrationsContentDisposition(
+          event.title,
+          includeRegistrationAnswers,
+        ),
         'Content-Type': 'text/csv; charset=utf-8',
       },
       status: 200,

@@ -2911,6 +2911,16 @@ describe('EventOrganize registrations CSV download', () => {
     );
     expect(item?.hasAttribute('download')).toBe(true);
     expect(item?.textContent?.trim()).toBe('Download CSV');
+    const withAnswers = [
+      ...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]'),
+    ].find(
+      (link) =>
+        link.textContent?.trim() === 'Download CSV with registration answers',
+    );
+    expect(withAnswers?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.csv?includeRegistrationAnswers=true',
+    );
+    expect(withAnswers?.hasAttribute('download')).toBe(true);
   });
 
   it('hides the event actions menu while the overview is pending', async () => {

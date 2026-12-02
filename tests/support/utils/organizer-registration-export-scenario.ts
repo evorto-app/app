@@ -101,7 +101,7 @@ export const seedOrganizerRegistrationExportScenario = async ({
   const optionId = createId();
   const questionId = createId();
   const title = 'Registration export workshop';
-  const optionTitle = 'Export guest';
+  const optionTitle = 'Export guest; Standard';
   const questionTitle = 'Dietary needs';
   const formulaAnswer = '=SUM(A1)';
   const eventWindow = futureServerEventWindow();
