@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M8VTTQSFRBMDYHKJ82YBR2X4",
+  "session_id": "01a2144b-7cff-72c2-8b9b-32b68ae16c32",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-02T16:53:59.556464Z",
+  "branch": "main",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "src/server/http/stripe-webhook.web-handler.ts",
+    "src/server/registrations/expired-checkout-cleanup.postgres.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "f626c0fc574a",
+  "checkpoint_transcript_start": 912,
+  "transcript_lines_at_start": 912,
+  "compact_transcript_start": 132,
+  "token_usage": {
+    "input_tokens": 644282,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 82416128,
+    "output_tokens": 88416,
+    "api_call_count": 347,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 249,
+    "layers": {
+      "betterleaks": 161,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 57,
+      "credentialed_uri": 70,
+      "entropy": 71,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 18
+  }
+}
