@@ -233,6 +233,11 @@ rebuilds and seeds the database again.
 The production workflow and Terraform roots remain dormant future configuration.
 Do not dispatch production or enable it as part of staging delivery.
 
+The production schema plan allows new non-unique indexes on existing tables.
+Standard PostgreSQL index creation allows reads and blocks writes to the affected
+table until the build finishes. Measure the build on representative data and
+schedule a maintenance window that accounts for the write pause.
+
 Both the managed database instance and the application database declare
 `prevent_destroy`. This blocks Terraform destruction or replacement while their
 resource blocks remain in the configuration; removing a resource block also
