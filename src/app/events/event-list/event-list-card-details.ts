@@ -74,8 +74,7 @@ const availability = (
 
 const price = (
   signUp: NonNullable<EventsEventListRecord['participantSignUp']>,
-): EventListCardPrice | null => {
-  if (signUp.lowestPrice === null || signUp.highestPrice === null) return null;
+): EventListCardPrice => {
   if (signUp.highestPrice === 0) {
     return { amountCents: 0, kind: 'free', prefix: '' };
   }

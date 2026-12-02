@@ -338,8 +338,8 @@ const eventListCardWindow = (
 /**
  * Aggregates the already-visible options of ONE event into the list card
  * summaries. Availability, spots and the window cover the options the card
- * describes at `now`. Prices cover options accepting direct sign-ups or
- * applications now. Applications can remain open when all places are taken.
+ * describes at `now`. Prices cover all visible participant options.
+ * Applications can remain open when all places are taken.
  * Members only get a coarse fill level for open sign-up with places remaining.
  * Exact spot counts (`exactSpots`) are sent only when the viewer sees an
  * organizer option, i.e. may organize the event (same condition as
@@ -382,7 +382,7 @@ export const eventListSignUpSummary = (
     cardWindow.state === 'open' && acceptingOptions.length === 0
       ? 'full'
       : cardWindow.state;
-  const prices = acceptingOptions.map((option) => priceForOption(option));
+  const prices = participantOptions.map((option) => priceForOption(option));
   const fillLevel = (): EventsEventListFillLevel | null => {
     if (availability !== 'open' || spotsLeft === 0) return null;
     const quota = (capacity - spotsLeft) / capacity;
@@ -417,8 +417,8 @@ export const eventListSignUpSummary = (
             exactSpots:
               organizerOptions.length === 0 ? null : { capacity, spotsLeft },
             fillLevel: fillLevel(),
-            highestPrice: prices.length > 0 ? Math.max(...prices) : null,
-            lowestPrice: prices.length > 0 ? Math.min(...prices) : null,
+            highestPrice: Math.max(...prices),
+            lowestPrice: Math.min(...prices),
             opensAt: new Date(
               Math.min(
                 ...windowOptions.map((option) =>

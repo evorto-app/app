@@ -400,9 +400,8 @@ export type EventsEventListExactSpots = Schema.Schema.Type<
 
 /**
  * Participant sign-up summary over the registration options the viewer may
- * see. Prices are in cents after eligible discounts for options accepting
- * sign-ups or applications now. Both prices are null when no option is accepting
- * either. Fill levels require remaining places. Exact counts are restricted
+ * see. Prices are in cents after eligible discounts across all of those
+ * participant options. Fill levels require remaining places. Exact counts are restricted
  * to viewers with organizer options.
  */
 export const EventsEventListParticipantSignUp = Schema.Struct({
@@ -410,8 +409,8 @@ export const EventsEventListParticipantSignUp = Schema.Struct({
   closesAt: Schema.NonEmptyString,
   exactSpots: Schema.NullOr(EventsEventListExactSpots),
   fillLevel: Schema.NullOr(EventsEventListFillLevel),
-  highestPrice: Schema.NullOr(nonNegativeNumber),
-  lowestPrice: Schema.NullOr(nonNegativeNumber),
+  highestPrice: nonNegativeNumber,
+  lowestPrice: nonNegativeNumber,
   opensAt: Schema.NonEmptyString,
 });
 

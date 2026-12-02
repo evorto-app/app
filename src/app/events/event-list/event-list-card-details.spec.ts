@@ -121,17 +121,17 @@ describe('eventListCardDetails', () => {
     });
   });
 
-  it('omits the price when no participant option accepts sign-ups', () => {
+  it('shows the starting price when sign-up is closed', () => {
     expect(
       eventListCardDetails(
         record({
           ...signUp,
-          availability: 'full',
-          highestPrice: null,
-          lowestPrice: null,
+          availability: 'closed',
+          highestPrice: 2000,
+          lowestPrice: 500,
         }),
       ).price,
-    ).toBeNull();
+    ).toEqual({ amountCents: 500, kind: 'from', prefix: 'From ' });
   });
 
   it('labels free, single-price and from-price events', () => {

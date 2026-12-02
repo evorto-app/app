@@ -398,37 +398,42 @@ describe('eventListSignUpSummary', () => {
       closesAt: '2026-07-10T00:00:00.000Z',
       exactSpots: null,
       fillLevel: null,
-      highestPrice: null,
-      lowestPrice: null,
+      highestPrice: 800,
+      lowestPrice: 0,
       opensAt: '2026-07-02T00:00:00.000Z',
     });
   });
 
-  it('prices only open choices with places or an application route', () => {
-    const summary = eventListSignUpSummary(listNow, [
-      option({
-        closeRegistrationTime: new Date('2026-07-05T00:00:00Z'),
-        price: 200,
-      }),
+  it.each([
+    [
+      'upcoming',
       option({
         openRegistrationTime: new Date('2026-07-07T00:00:00Z'),
-        price: 400,
+        price: 500,
       }),
-      option({ confirmedSpots: 10, price: 500 }),
+    ],
+    [
+      'closed',
       option({
-        confirmedSpots: 10,
-        price: 1200,
-        registrationMode: 'application',
+        closeRegistrationTime: new Date('2026-07-05T00:00:00Z'),
+        price: 500,
       }),
-      option({ price: 2000 }),
-    ]);
-
-    expect(summary.participantSignUp).toMatchObject({
-      availability: 'open',
-      highestPrice: 2000,
-      lowestPrice: 1200,
-    });
-  });
+    ],
+    ['full', option({ confirmedSpots: 10, price: 500 })],
+  ])(
+    'includes an eligible %s choice in the price without changing availability',
+    (_state, cheaper) => {
+      const summary = eventListSignUpSummary(listNow, [
+        cheaper,
+        option({ price: 2000 }),
+      ]);
+      expect(summary.participantSignUp).toMatchObject({
+        availability: 'open',
+        highestPrice: 2000,
+        lowestPrice: 500,
+      });
+    },
+  );
 
   it('keeps applications open at capacity without advertising free spots', () => {
     const summary = eventListSignUpSummary(listNow, [

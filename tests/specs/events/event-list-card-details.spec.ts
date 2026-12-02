@@ -8,7 +8,10 @@ import { organizerStateFile, userStateFile } from '../../../helpers/user-data';
 import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { seedFreeAddonRegistrationEvent } from '../../support/utils/seed-registration-addons';
-import { futureServerEventWindow } from '../../support/utils/server-test-clock';
+import {
+  earliestServerOrWallNow,
+  futureServerEventWindow,
+} from '../../support/utils/server-test-clock';
 
 const eventCard = (page: Page, title: string) =>
   page.locator('app-event-list nav a').filter({ hasText: title });
@@ -87,6 +90,38 @@ test.describe('Event list card sign-up details', () => {
     await openEventList(page);
     const card = eventCard(page, title);
     await expect(card).toContainText('Sign-up open');
+    await expect(card).toContainText('Free');
+  });
+
+  test('keeps the price visible when sign-up is closed', async ({
+    database,
+    page,
+    registerDatabaseCleanup,
+    seeded,
+    tenant,
+  }) => {
+    const title = `Closed card ${getId().slice(0, 8)}`;
+    const earliestNow = DateTime.fromJSDate(earliestServerOrWallNow());
+    const { eventId } = await seedFreeAddonRegistrationEvent({
+      database,
+      registerDatabaseCleanup,
+      sourceEventId: seeded.scenario.events.freeOpen.eventId,
+      sourceOptionId: seeded.scenario.events.freeOpen.optionId,
+      tenantId: tenant.id,
+      window: {
+        ...futureServerEventWindow({ startInDays: 1 }),
+        closeRegistrationTime: earliestNow.minus({ days: 1 }).toJSDate(),
+        openRegistrationTime: earliestNow.minus({ days: 2 }).toJSDate(),
+      },
+    });
+    await database
+      .update(schema.eventInstances)
+      .set({ title })
+      .where(eq(schema.eventInstances.id, eventId));
+
+    await openEventList(page);
+    const card = eventCard(page, title);
+    await expect(card).toContainText('Sign-up closed');
     await expect(card).toContainText('Free');
   });
 

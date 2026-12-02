@@ -772,8 +772,8 @@ describe('optionless announcement discovery', () => {
         // sign-up that has not opened has no fill level.
         exactSpots: null,
         fillLevel: null,
-        highestPrice: null,
-        lowestPrice: null,
+        highestPrice: 0,
+        lowestPrice: 0,
         opensAt: '2099-12-01T00:00:00.000Z',
       },
     };
@@ -804,7 +804,7 @@ describe('optionless announcement discovery', () => {
     });
   });
 
-  it('quotes only eligible open choices using the current viewer’s verified discount', async () => {
+  it('quotes eligible choices including a sold-out discounted option', async () => {
     const eventId = optionfulUnrestrictedId;
     const openChoice = {
       closeRegistrationTime: new Date('2099-01-01T00:00:00Z'),
@@ -822,6 +822,10 @@ describe('optionless announcement discovery', () => {
     const cardId = createId();
 
     try {
+      await database
+        .update(eventRegistrationOptions)
+        .set({ isPaid: true, price: 1200 })
+        .where(eq(eventRegistrationOptions.id, optionfulUnrestrictedOptionId));
       await database.insert(eventRegistrationOptions).values([
         {
           ...openChoice,
@@ -848,10 +852,10 @@ describe('optionless announcement discovery', () => {
         { ...openChoice, id: otherOpenId, price: 1400, title: 'Open' },
       ]);
       await database.insert(eventRegistrationOptionDiscounts).values({
-        discountedPrice: 900,
+        discountedPrice: 200,
         discountType: 'esnCard',
         eventId,
-        registrationOptionId: applicationId,
+        registrationOptionId: soldOutId,
       });
       await database.insert(userDiscountCards).values({
         id: cardId,
@@ -883,13 +887,13 @@ describe('optionless announcement discovery', () => {
 
       expect(await summaryFor(discountedViewer)).toMatchObject({
         availability: 'open',
-        highestPrice: 1400,
-        lowestPrice: 900,
+        highestPrice: 1600,
+        lowestPrice: 200,
       });
       expect(await summaryFor(viewer)).toMatchObject({
         availability: 'open',
         highestPrice: 1600,
-        lowestPrice: 1400,
+        lowestPrice: 500,
       });
       expect(
         await summaryFor({
@@ -899,9 +903,13 @@ describe('optionless announcement discovery', () => {
       ).toMatchObject({
         availability: 'open',
         highestPrice: 1600,
-        lowestPrice: 1400,
+        lowestPrice: 500,
       });
     } finally {
+      await database
+        .update(eventRegistrationOptions)
+        .set({ isPaid: false, price: 0 })
+        .where(eq(eventRegistrationOptions.id, optionfulUnrestrictedOptionId));
       await database
         .delete(eventRegistrationOptions)
         .where(
