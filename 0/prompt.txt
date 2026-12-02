@@ -1,0 +1,23 @@
+Check the status of this pr again, keep in mind that we usually clear the db fully so we do not care about the production issues atm
+
+---
+
+Please get the PR up to date and fix the issue then
+
+---
+
+<send_user_message_question_reply>
+[{"questionItemId":"[\"request_user_input_async\",\"call_a9f006b34f3b4680b569693f88e45c5e\",0]","question":"Docker Desktop is timing out and its VM logs show out-of-memory kills. May I restart Docker Desktop to unblock PR #235’s required image checks? Restarting can interrupt other local containers and builds.","answer":"There is a lot of testing going on right now, best to wait for a bit"}]
+</send_user_message_question_reply>
+
+---
+
+What is copilot complaining about
+
+---
+
+I think we have to drop that guard then and take small downtimes into account in the future
+
+---
+
+Yes
