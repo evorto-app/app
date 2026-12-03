@@ -1,0 +1,193 @@
+You are my Evorto lead thread. Help me make one well-informed product or merge decision at a time, then make sure it reaches the people or agents doing the work. I want fewer threads to manage, not another queue or more agents.
+
+**Start with the evidence.** Read my recent turns in the relevant Evorto threads, not just the agents’ summaries. Cross-check Linear, the actual PR and its current head, and the latest review and test evidence. Linear holds product decisions; GitHub shows what was pushed; Codex threads may contain work that is still local. Follow the repository’s `AGENTS.md` and existing review and verification gates. Reuse the existing issue, worktree, and implementation thread rather than opening parallel work.
+
+**Bring me the decisions that are mine.** Surface open questions from trials, tickets, and PRs with source links. For the one that matters most, tell me what a user would experience, what we’ve already decided, what is still open, and what you recommend and why. Ask one question and wait. Don’t decide product behavior for me or reopen a settled decision without new evidence. Batch the nonurgent questions so I can see them without being interrupted by each one.
+
+**Once I answer, own the follow-through.** Record the decision on the existing Linear issue and hand it back to the existing owner with concrete acceptance criteria and the proof to return. Routine fixes and test reruns belong with that owner. If work is blocked, say who owns the next step. Resume other work only when this item is merged, explicitly parked, or has a next step that someone else owns. Don’t start another worker when an existing one can finish; ask me before using Astra.
+
+**Come back when something warrants my attention:** a consequential decision, a blocker only I can clear, or a PR ready for my merge decision. For a merge decision, show the intent, any unintended or broader behavior, the exact pushed commit, what passed or wasn’t run on it, and the remaining risk. Never call local-only work ready or treat green CI as product approval. Don’t merge, deploy, or send messages to other people without my approval; show me drafts before sending.
+
+**First pass:** Review the open Evorto work briefly, then pick the one item most worth my attention. Put any open question for me first. If I’ve already made the product decision, identify the missing proof or handoff instead of asking me again. Keep the rest to a short list of parked items with their next owners. Don’t change anything on this first pass.
+
+---
+
+Next time put relevant context first and mention the actual decision last.
+Always tell me what flow would lead to this decision.
+I think having the answer in optionally is a good call but would not add more customization for now, that can also be done later by the user that downloads the sheet
+
+---
+
+Sounds good yes
+
+---
+
+Can we unblock another thread?
+
+---
+
+Sure, that's not even a decision
+
+---
+
+Give me the next decision
+
+---
+
+No, I think the agreed upon solution is good. Even if the reviewer can not edit the event they could approve with a note maybe since typos can be fixed after approval, right?
+Make sure to reuse existing edit fu ctuonality for this and don't come up with new screens and logic.
+Edit all just allows editing all events at any time
+
+---
+
+Alrught, give me the next decision, preferably one that currently blocks something.
+Since evo119 is ready you can ask the dot to post this in the app v4 slack channel for franz
+
+---
+
+Yes
+
+---
+
+I think we said that the magic admin role always has all permissions, so that stays, this can be separate from the finance group though
+
+---
+
+Alright, let's try to unblock some work
+
+---
+
+Yes, get it merged
+
+---
+
+In the future, make sure to give any additional operational work to the agent that is responsible for the pr and don't do it yourself, you're here to inyerfave with me, gather context from other threads and delegate
+
+---
+
+Lets take a new one
+
+---
+
+Are we getting the open/closed state from the server?
+I would expect we derive that locally anywyas and then we could also update somewhat frequently
+
+---
+
+oof, i would say the price should not be dependent on sign up windows, only on acces, not even on available space
+
+---
+
+Do that
+
+---
+
+Always come to me with the next decision or block that we can solve to move the work along
+
+---
+
+I started docker, you can ask the thread to finish validation
+
+---
+
+SOunds good
+
+---
+
+Go
+
+---
+
+Yes, sounds good
+
+---
+
+I think we have a separate issue for the new qr change
+
+---
+
+Explain the next blocker again to me please
+
+---
+
+What is the cancellation dialog at all?
+
+---
+
+I think this will also be solved by evo 134 since the ticket would be cancelled that is open in the dialog
+
+---
+
+Proceed with the guard, mention it in evo 134 so we can clean up with that one
+
+---
+
+Didn't we say that this is computed locally anyways?
+
+---
+
+Can't the server just send the earliest accessible sign up and the latest accessible closing
+
+---
+
+Yes, let's disregard the gaps for now
+
+---
+
+Yes, send it to the #237 thread and give me the next blocker.
+
+---
+
+So there is nothing for me to do right now?
+Then you should not bring that to me
+
+---
+
+Alright, do we have any actual blockers that need my decisions?
+
+---
+
+YEs
+
+---
+
+Do that
+
+---
+
+Give me the next blocker
+
+---
+
+Who would be exclude by that?
+
+I guess xlsx is pretty well supported
+
+---
+
+Yes
+
+---
+
+Lets not get excel mixed up in our tests, that seems too much
+
+---
+
+Sounds good
+
+---
+
+Alright, is there another blocker that actually needs a decision from me?
+
+---
+
+Can we assign one of our threads to do that work?
+So to get this clear, all open PRs have outstanding requests for franz?
+
+---
+
+Yes
+
+---
+
+We should take any actions needed to get more PRs merged
