@@ -12,12 +12,14 @@ import { createNodePgPoolConfig } from '../../../../../db/pg-connection-config';
 import { relations } from '../../../../../db/relations';
 import {
   eventInstances,
+  eventRegistrationOptionDiscounts,
   eventRegistrationOptions,
   eventTemplateCategories,
   eventTemplates,
   roles,
   rolesToTenantUsers,
   tenants,
+  userDiscountCards,
   users,
   usersToTenants,
 } from '../../../../../db/schema';
@@ -758,6 +760,174 @@ describe('optionless announcement discovery', () => {
         '2100-01-02T11:59:00.000Z',
       ),
     ).toEqual([]);
+  });
+
+  it('summarizes only the registration options the viewer may see', async () => {
+    const expectedSummary = {
+      organizerSlots: null,
+      participantSignUp: {
+        availability: 'opens',
+        closesAt: '2100-01-01T23:00:00.000Z',
+        // Neither viewer sees an organizer option: no exact spots, and a
+        // sign-up that has not opened has no fill level.
+        exactSpots: null,
+        fillLevel: null,
+        highestPrice: 0,
+        lowestPrice: 0,
+        opensAt: '2099-12-01T00:00:00.000Z',
+      },
+    };
+    const findListed = (
+      days: Awaited<ReturnType<typeof runEventList>>,
+      id: string,
+    ) => days.flatMap((day) => day.events).find((event) => event.id === id);
+
+    const anonymous = await runEventList(anonymousContext);
+    expect(findListed(anonymous, optionfulUnrestrictedId)).toMatchObject(
+      expectedSummary,
+    );
+
+    const matching = await runEventList(
+      authenticatedContext({
+        roleIds: [matchingRoleId],
+        userId: matchingUserId,
+      }),
+    );
+    expect(findListed(matching, optionfulMatchingId)).toMatchObject(
+      expectedSummary,
+    );
+    // Announcement-only event: no options, so no sign-up summaries.
+    expect(findListed(matching, matchingAnnouncementId)).toMatchObject({
+      hasRegistrationOptions: false,
+      organizerSlots: null,
+      participantSignUp: null,
+    });
+  });
+
+  it('quotes eligible choices including a sold-out discounted option', async () => {
+    const eventId = optionfulUnrestrictedId;
+    const openChoice = {
+      closeRegistrationTime: new Date('2099-01-01T00:00:00Z'),
+      eventId,
+      isPaid: true,
+      openRegistrationTime: new Date('2000-01-01T00:00:00Z'),
+      organizingRegistration: false,
+      registrationMode: 'fcfs' as const,
+      spots: 4,
+    };
+    const applicationId = createId();
+    const soldOutId = createId();
+    const restrictedId = createId();
+    const otherOpenId = createId();
+    const cardId = createId();
+
+    try {
+      await database
+        .update(eventRegistrationOptions)
+        .set({ isPaid: true, price: 1200 })
+        .where(eq(eventRegistrationOptions.id, optionfulUnrestrictedOptionId));
+      await database.insert(eventRegistrationOptions).values([
+        {
+          ...openChoice,
+          confirmedSpots: 4,
+          id: applicationId,
+          price: 1600,
+          registrationMode: 'application',
+          title: 'Application',
+        },
+        {
+          ...openChoice,
+          confirmedSpots: 4,
+          id: soldOutId,
+          price: 500,
+          title: 'Sold out',
+        },
+        {
+          ...openChoice,
+          closeRegistrationTime: new Date('2101-01-01T00:00:00Z'),
+          id: restrictedId,
+          openRegistrationTime: new Date('1999-01-01T00:00:00Z'),
+          price: 100,
+          roleIds: [nonmatchingRoleId],
+          title: 'Restricted',
+        },
+        { ...openChoice, id: otherOpenId, price: 1400, title: 'Open' },
+      ]);
+      await database.insert(eventRegistrationOptionDiscounts).values({
+        discountedPrice: 200,
+        discountType: 'esnCard',
+        eventId,
+        registrationOptionId: soldOutId,
+      });
+      await database.insert(userDiscountCards).values({
+        id: cardId,
+        identifier: cardId,
+        status: 'verified',
+        type: 'esnCard',
+        userId: matchingUserId,
+        validFrom: new Date('2099-01-01T00:00:00Z'),
+        validTo: new Date('2101-01-01T00:00:00Z'),
+      });
+
+      const viewer = authenticatedContext({
+        roleIds: [matchingRoleId],
+        userId: matchingUserId,
+      });
+      const discountedViewer: RpcRequestContextShape = {
+        ...viewer,
+        tenant: {
+          ...tenantContext,
+          discountProviders: { esnCard: { config: {}, status: 'enabled' } },
+        },
+      };
+      const summaryFor = async (context: RpcRequestContextShape) => {
+        const days = await runEventList(context);
+        return days
+          .flatMap((day) => day.events)
+          .find((event) => event.id === eventId)?.participantSignUp;
+      };
+
+      expect(await summaryFor(discountedViewer)).toMatchObject({
+        availability: 'open',
+        highestPrice: 1600,
+        lowestPrice: 200,
+      });
+      expect(await summaryFor(viewer)).toMatchObject({
+        availability: 'open',
+        closesAt: '2100-01-01T23:00:00.000Z',
+        highestPrice: 1600,
+        lowestPrice: 500,
+        opensAt: '2000-01-01T00:00:00.000Z',
+      });
+      expect(
+        await summaryFor({
+          ...anonymousContext,
+          tenant: discountedViewer.tenant,
+        }),
+      ).toMatchObject({
+        availability: 'open',
+        highestPrice: 1600,
+        lowestPrice: 500,
+      });
+    } finally {
+      await database
+        .update(eventRegistrationOptions)
+        .set({ isPaid: false, price: 0 })
+        .where(eq(eventRegistrationOptions.id, optionfulUnrestrictedOptionId));
+      await database
+        .delete(eventRegistrationOptions)
+        .where(
+          inArray(eventRegistrationOptions.id, [
+            applicationId,
+            soldOutId,
+            restrictedId,
+            otherOpenId,
+          ]),
+        );
+      await database
+        .delete(userDiscountCards)
+        .where(eq(userDiscountCards.id, cardId));
+    }
   });
 
   it('keeps announcement targeting separate from option eligibility and preserves direct links', async () => {
