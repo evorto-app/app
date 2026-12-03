@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { readFile } from 'node:fs/promises';
 
+import { readRegistrationWorkbook } from '../../../src/server/exports/registration-workbook.test-utils';
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
 import { tenants } from '../../../src/db/schema';
 import {
@@ -14,16 +15,7 @@ import { seedOrganizerRegistrationExportScenario } from '../../support/utils/org
 import { stopTenantRequestRouting } from '../../support/utils/tenant-request-routing';
 
 const exportPath = (eventId: string, includeAnswers = false): string =>
-  `/exports/events/${eventId}/registrations.csv${includeAnswers ? `?${includeRegistrationAnswersParam}=true` : ''}`;
-
-const csvLines = (content: string): string[] => {
-  const preamble = '\uFEFFsep=,\r\n';
-  expect(content.startsWith(preamble)).toBe(true);
-  return content
-    .slice(preamble.length)
-    .split('\r\n')
-    .filter((line) => line.length > 0);
-};
+  `/exports/events/${eventId}/registrations.xlsx${includeAnswers ? `?${includeRegistrationAnswersParam}=true` : ''}`;
 
 const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
   nativeDownloadOrigin: async ({ baseURL, database, page, seeded }, use) => {
@@ -67,7 +59,7 @@ const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
 test.use({ storageState: adminStateFile, trace: 'on-first-retry' });
 test.setTimeout(120_000);
 
-test('organizer downloads the registrations CSV from the event actions menu', async ({
+test('organizer downloads both registration workbooks from the event actions menu', async ({
   database,
   makeAxeBuilder,
   nativeDownloadOrigin,
@@ -95,7 +87,7 @@ test('organizer downloads the registrations CSV from the event actions menu', as
     .analyze();
   expect(accessibility.violations).toEqual([]);
 
-  const downloadCsv = async (
+  const downloadWorkbook = async (
     label: string,
     filename: string,
     includeAnswers: boolean,
@@ -115,18 +107,18 @@ test('organizer downloads the registrations CSV from the event actions menu', as
     );
     const path = testInfo.outputPath(filename);
     await download.saveAs(path);
-    return csvLines(await readFile(path, 'utf8'));
+    return readRegistrationWorkbook(await readFile(path));
   };
 
-  const roster = await downloadCsv(
-    'Download CSV of registrations',
-    'registrations.csv',
+  const roster = await downloadWorkbook(
+    'Download roster',
+    'registrations.xlsx',
     false,
   );
   await menu.click();
-  const withAnswers = await downloadCsv(
-    'Download CSV with registration answers',
-    'registrations-with-answers.csv',
+  const withAnswers = await downloadWorkbook(
+    'Download roster with registration answers',
+    'registrations-with-answers.xlsx',
     true,
   );
 
@@ -134,41 +126,58 @@ test('organizer downloads the registrations CSV from the event actions menu', as
     zone: scenario.tenant.timezone,
   }).toFormat('yyyy-MM-dd HH:mm');
   const { checkedIn, questionAnswer } = scenario;
-  const header =
-    'First name,Last name,Email,Registration option,Organizer,Status,Checked in,Check-in time,Guests booked,Guests checked in';
+  const header = [
+    'First name',
+    'Last name',
+    'Email',
+    'Registration option',
+    'Organizer',
+    'Status',
+    'Checked in',
+    'Check-in time',
+    'Guests booked',
+    'Guests checked in',
+  ];
   const checkedInRow = [
     checkedIn.firstName,
     checkedIn.lastName,
     checkedIn.communicationEmail,
-    `"${scenario.optionTitle}"`,
+    scenario.optionTitle,
     'No',
     'Confirmed',
     'Yes',
     checkInText,
-    '2',
-    '1',
-  ].join(',');
+    2,
+    1,
+  ];
   const answerRow = [
     questionAnswer.firstName,
     questionAnswer.lastName,
     questionAnswer.communicationEmail,
-    `"${scenario.optionTitle}"`,
+    scenario.optionTitle,
     'No',
     'Confirmed',
     'No',
     '',
-    '0',
-    '0',
-  ].join(',');
-  expect(roster[0]).toBe(header);
-  expect(roster.slice(1).sort()).toEqual([checkedInRow, answerRow].sort());
-  expect(withAnswers[0]).toBe(`${header},${scenario.questionTitle}`);
-  expect(withAnswers.slice(1).sort()).toEqual(
-    [`${checkedInRow},`, `${answerRow},'${scenario.formulaAnswer}`].sort(),
+    0,
+    0,
+  ];
+  expect(roster[0]).toEqual(header);
+  expect(roster.slice(1)).toHaveLength(2);
+  expect(roster.slice(1)).toEqual(
+    expect.arrayContaining([checkedInRow, answerRow]),
+  );
+  expect(withAnswers[0]).toEqual([...header, scenario.questionTitle]);
+  expect(withAnswers.slice(1)).toHaveLength(2);
+  expect(withAnswers.slice(1)).toEqual(
+    expect.arrayContaining([
+      [...checkedInRow, ''],
+      [...answerRow, scenario.formulaAnswer],
+    ]),
   );
 });
 
-test('registrations CSV rejects anonymous and non-organizer requests', async ({
+test('registration workbook rejects anonymous and non-organizer requests', async ({
   baseURL,
   browser,
   database,

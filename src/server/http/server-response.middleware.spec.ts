@@ -550,9 +550,9 @@ describe('server response middleware', () => {
     ).toBe('/qr/registration/:registrationId');
     expect(
       safeServerRequestRoute(
-        '/exports/events/sensitive-event-id/registrations.csv?x=1',
+        '/exports/events/sensitive-event-id/registrations.xlsx?x=1',
       ),
-    ).toBe('/exports/events/:eventId/registrations.csv');
+    ).toBe('/exports/events/:eventId/registrations.xlsx');
     expect(
       safeServerRequestRoute('/tenant-assets/tenant-1/logo/file-name.png'),
     ).toBe('/tenant-assets/:tenantId/:kind/:fileName');

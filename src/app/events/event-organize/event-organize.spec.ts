@@ -2683,7 +2683,7 @@ describe('EventOrganize email list copying', () => {
   });
 });
 
-describe('EventOrganize registrations CSV download', () => {
+describe('EventOrganize registration workbook downloads', () => {
   type Client = ReturnType<typeof AppRpc.injectClient>;
   type EventOptions = ReturnType<Client['events']['findOne']['queryOptions']>;
   type OverviewOptions = ReturnType<
@@ -2714,7 +2714,6 @@ describe('EventOrganize registrations CSV download', () => {
     title: 'Export workshop',
     userIsCreator: true,
   };
-  const downloadName = 'Download CSV of registrations';
   let queryClient: QueryClient | undefined;
   let fixture: ComponentFixture<EventOrganize> | undefined;
 
@@ -2879,10 +2878,10 @@ describe('EventOrganize registrations CSV download', () => {
       'button[aria-label="Open event actions"]',
     );
 
-  const downloadMenuItem = () =>
-    document.querySelector<HTMLAnchorElement>(
-      `a[role="menuitem"][aria-label="${CSS.escape(downloadName)}"]`,
-    );
+  const downloadMenuItem = (label = 'Download roster') =>
+    [
+      ...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]'),
+    ].find((link) => link.textContent?.trim() === label);
 
   afterEach(() => {
     fixture?.destroy();
@@ -2892,33 +2891,30 @@ describe('EventOrganize registrations CSV download', () => {
     TestBed.resetTestingModule();
   });
 
-  it('offers the registrations CSV download in the event actions menu once the overview loaded', async () => {
+  it('offers both registration workbooks once the overview loads', async () => {
     const root = await render('success');
     const trigger = actionsTrigger(root);
 
     expect(trigger).not.toBeNull();
-    expect(downloadMenuItem()).toBeNull();
+    expect(downloadMenuItem()).toBeUndefined();
 
     trigger?.click();
     await vi.waitFor(() => {
       fixture?.detectChanges();
-      expect(downloadMenuItem()).not.toBeNull();
+      expect(downloadMenuItem()).toBeDefined();
     });
     const item = downloadMenuItem();
 
     expect(item?.getAttribute('href')).toBe(
-      '/exports/events/event-1/registrations.csv',
+      '/exports/events/event-1/registrations.xlsx',
     );
     expect(item?.hasAttribute('download')).toBe(true);
-    expect(item?.textContent?.trim()).toBe('Download CSV');
-    const withAnswers = [
-      ...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]'),
-    ].find(
-      (link) =>
-        link.textContent?.trim() === 'Download CSV with registration answers',
+    expect(item?.textContent?.trim()).toBe('Download roster');
+    const withAnswers = downloadMenuItem(
+      'Download roster with registration answers',
     );
     expect(withAnswers?.getAttribute('href')).toBe(
-      '/exports/events/event-1/registrations.csv?includeRegistrationAnswers=true',
+      '/exports/events/event-1/registrations.xlsx?includeRegistrationAnswers=true',
     );
     expect(withAnswers?.hasAttribute('download')).toBe(true);
   });

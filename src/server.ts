@@ -263,7 +263,7 @@ const decodePathSegment = (value: string): string | undefined => {
 };
 
 const extractExportEventId = (request: HttpServerRequest.HttpServerRequest) => {
-  const match = /^\/exports\/events\/([^/]+)\/registrations\.csv$/.exec(
+  const match = /^\/exports\/events\/([^/]+)\/registrations\.xlsx$/.exec(
     toAbsoluteRequestUrl(request).pathname,
   );
   return match?.[1] ? decodePathSegment(match[1]) : undefined;
@@ -593,7 +593,7 @@ const qrCodeRouteLayer = HttpLayerRouter.add(
 
 const eventRegistrationsExportRouteLayer = HttpLayerRouter.add(
   'GET',
-  '/exports/events/:eventId/registrations.csv',
+  '/exports/events/:eventId/registrations.xlsx',
   (request) =>
     Effect.gen(function* () {
       const authSession = yield* loadAuthSession(request);

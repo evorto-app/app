@@ -23,7 +23,7 @@ import {
   faArrowLeft,
   faCopy,
   faEllipsisVertical,
-  faFileCsv,
+  faFileExcel,
 } from '@fortawesome/duotone-regular-svg-icons';
 import {
   RpcForbiddenError,
@@ -327,7 +327,7 @@ export class EventOrganize {
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly faCopy = faCopy;
   protected readonly faEllipsisVertical = faEllipsisVertical;
-  protected readonly faFileCsv = faFileCsv;
+  protected readonly faFileExcel = faFileExcel;
   protected readonly organizerOverviewQuery = injectQuery(() =>
     this.rpc.events.getOrganizeOverview.queryOptions({
       eventId: this.eventId(),
@@ -374,7 +374,7 @@ export class EventOrganize {
   protected readonly receiptUploadPending = signal(false);
   protected readonly registrationsExportUrl = computed(
     () =>
-      `/exports/events/${encodeURIComponent(this.eventId())}/registrations.csv`,
+      `/exports/events/${encodeURIComponent(this.eventId())}/registrations.xlsx`,
   );
   protected readonly registrationsWithAnswersExportUrl = computed(
     () =>

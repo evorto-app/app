@@ -4,12 +4,15 @@ import type { Context as RequestContext } from '../../types/custom/context';
 
 import { Database, type DatabaseClient } from '../../db';
 import { canOrganizeEvent } from '../effect/rpc/handlers/events/events-query.handlers';
-import { encodeCsv } from '../exports/csv';
 import {
-  buildEventRegistrationsCsvRows,
-  type EventRegistrationsCsvRegistration,
+  buildEventRegistrationsSpreadsheetRows,
+  type EventRegistrationsSpreadsheetRegistration,
   registrationsContentDisposition,
-} from '../exports/event-registrations-csv';
+} from '../exports/event-registrations-spreadsheet';
+import {
+  encodeRegistrationWorkbook,
+  registrationWorkbookContentType,
+} from '../exports/registration-workbook';
 
 const textResponse = (body: string, status: number): Response =>
   new Response(body, {
@@ -25,7 +28,7 @@ const databaseEffect = <A, E>(
 ) => Database.use((database) => operation(database));
 
 /**
- * Per-event registrations CSV download for organizers. Access mirrors the
+ * Per-event registration workbook download for organizers. Access mirrors the
  * organize overview (`events.getOrganizeOverview`), and the rows are the
  * registrations that overview lists.
  */
@@ -35,7 +38,7 @@ export const handleEventRegistrationsExportWebRequest = (
   includeRegistrationAnswers = false,
 ) =>
   Effect.gen(function* () {
-    yield* Effect.logDebug('Exporting event registrations as CSV').pipe(
+    yield* Effect.logDebug('Exporting event registrations as XLSX').pipe(
       Effect.annotateLogs({ eventId }),
     );
 
@@ -118,7 +121,7 @@ export const handleEventRegistrationsExportWebRequest = (
     );
 
     const registrations = registrationRecords.flatMap(
-      (record): EventRegistrationsCsvRegistration[] => {
+      (record): EventRegistrationsSpreadsheetRegistration[] => {
         const { registrationOption, user: registrant } = record;
         if (!registrationOption || !registrant) {
           return [];
@@ -148,24 +151,23 @@ export const handleEventRegistrationsExportWebRequest = (
       },
     );
 
-    const csv = encodeCsv(
-      buildEventRegistrationsCsvRows({
+    const workbook = encodeRegistrationWorkbook(
+      buildEventRegistrationsSpreadsheetRows({
         options,
         questions,
         registrations,
         timeZone: requestContext.tenant.timezone,
       }),
-      { declareSeparator: true },
     );
 
-    return new Response(csv, {
+    return new Response(workbook, {
       headers: {
         'Cache-Control': 'private, no-store',
         'Content-Disposition': registrationsContentDisposition(
           event.title,
           includeRegistrationAnswers,
         ),
-        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Type': registrationWorkbookContentType,
       },
       status: 200,
     });

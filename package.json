@@ -93,6 +93,7 @@
     "consola": "^3.4.2",
     "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.1.5",
+    "fflate": "0.8.3",
     "html-to-text": "^10.0.1",
     "inter-ui": "^4.1.1",
     "luxon": "^3.7.2",

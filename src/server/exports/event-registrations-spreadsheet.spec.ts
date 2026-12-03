@@ -1,24 +1,24 @@
 import { describe, expect, it } from '@effect/vitest';
 
 import {
-  buildEventRegistrationsCsvRows,
-  type EventRegistrationsCsvOption,
-  type EventRegistrationsCsvQuestion,
-  type EventRegistrationsCsvRegistration,
+  buildEventRegistrationsSpreadsheetRows,
+  type EventRegistrationsSpreadsheetOption,
+  type EventRegistrationsSpreadsheetQuestion,
+  type EventRegistrationsSpreadsheetRegistration,
   formatCheckInTime,
   registrationsContentDisposition,
   slugifyFileName,
-} from './event-registrations-csv';
+} from './event-registrations-spreadsheet';
 
-const options: EventRegistrationsCsvOption[] = [
+const options: EventRegistrationsSpreadsheetOption[] = [
   { id: 'o-part-b', organizingRegistration: false, title: 'Participant B' },
   { id: 'o-part-a', organizingRegistration: false, title: 'Participant A' },
   { id: 'o-org', organizingRegistration: true, title: 'Zeta organizers' },
 ];
 
 const registration = (
-  overrides: Partial<EventRegistrationsCsvRegistration>,
-): EventRegistrationsCsvRegistration => ({
+  overrides: Partial<EventRegistrationsSpreadsheetRegistration>,
+): EventRegistrationsSpreadsheetRegistration => ({
   answers: [],
   checkedInGuestCount: 0,
   checkInTime: null,
@@ -32,9 +32,11 @@ const registration = (
 });
 
 const build = (
-  input: Partial<Parameters<typeof buildEventRegistrationsCsvRows>[0]> = {},
+  input: Partial<
+    Parameters<typeof buildEventRegistrationsSpreadsheetRows>[0]
+  > = {},
 ) =>
-  buildEventRegistrationsCsvRows({
+  buildEventRegistrationsSpreadsheetRows({
     options,
     questions: [],
     registrations: [],
@@ -42,7 +44,7 @@ const build = (
     ...input,
   });
 
-describe('buildEventRegistrationsCsvRows', () => {
+describe('buildEventRegistrationsSpreadsheetRows', () => {
   it('emits only the fixed header without registrations or questions', () => {
     expect(build()).toEqual([
       [
@@ -84,8 +86,8 @@ describe('buildEventRegistrationsCsvRows', () => {
       'Confirmed',
       'Yes',
       '2026-09-15 12:05',
-      '2',
-      '1',
+      2,
+      1,
     ]);
     expect(rows[2]).toEqual([
       'Bob',
@@ -96,8 +98,8 @@ describe('buildEventRegistrationsCsvRows', () => {
       'Pending',
       'No',
       '',
-      '0',
-      '0',
+      0,
+      0,
     ]);
   });
 
@@ -141,7 +143,7 @@ describe('buildEventRegistrationsCsvRows', () => {
   });
 
   it('adds one column per question in option, sortOrder, title order with answers', () => {
-    const questions: EventRegistrationsCsvQuestion[] = [
+    const questions: EventRegistrationsSpreadsheetQuestion[] = [
       {
         id: 'q-b2',
         registrationOptionId: 'o-part-b',
@@ -286,7 +288,7 @@ describe('file names', () => {
 
   it('builds an attachment disposition with ASCII and UTF-8 names', () => {
     expect(registrationsContentDisposition('Erstsemester Käse-Abend')).toBe(
-      `attachment; filename="erstsemester-kase-abend-registrations.csv"; filename*=UTF-8''Erstsemester%20K%C3%A4se-Abend-registrations.csv`,
+      `attachment; filename="erstsemester-kase-abend-registrations.xlsx"; filename*=UTF-8''Erstsemester%20K%C3%A4se-Abend-registrations.xlsx`,
     );
   });
 
@@ -294,7 +296,7 @@ describe('file names', () => {
     const header = registrationsContentDisposition(`Bob's "Party" (*)\r\n`);
     expect(header).not.toMatch(/[\r\n]/u);
     expect(header).toContain(
-      `filename*=UTF-8''Bob%27s%20%22Party%22%20%28%2A%29-registrations.csv`,
+      `filename*=UTF-8''Bob%27s%20%22Party%22%20%28%2A%29-registrations.xlsx`,
     );
   });
 });

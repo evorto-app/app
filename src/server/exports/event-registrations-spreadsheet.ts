@@ -1,19 +1,17 @@
-import { guardCsvCell } from './csv';
-
-export interface EventRegistrationsCsvOption {
+export interface EventRegistrationsSpreadsheetOption {
   id: string;
   organizingRegistration: boolean;
   title: string;
 }
 
-export interface EventRegistrationsCsvQuestion {
+export interface EventRegistrationsSpreadsheetQuestion {
   id: string;
   registrationOptionId: string;
   sortOrder: number;
   title: string;
 }
 
-export interface EventRegistrationsCsvRegistration {
+export interface EventRegistrationsSpreadsheetRegistration {
   answers: readonly { answer: string; questionId: string }[];
   checkedInGuestCount: number;
   checkInTime: Date | null;
@@ -29,7 +27,7 @@ const statusLabels = {
   CONFIRMED: 'Confirmed',
   PENDING: 'Pending',
 } as const satisfies Record<
-  EventRegistrationsCsvRegistration['status'],
+  EventRegistrationsSpreadsheetRegistration['status'],
   string
 >;
 
@@ -37,8 +35,8 @@ const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
 /** Organizer options first, then by title; id keeps equal titles stable. */
 const compareOptions = (
-  a: EventRegistrationsCsvOption,
-  b: EventRegistrationsCsvOption,
+  a: EventRegistrationsSpreadsheetOption,
+  b: EventRegistrationsSpreadsheetOption,
 ) => {
   if (a.organizingRegistration !== b.organizingRegistration) {
     return a.organizingRegistration ? -1 : 1;
@@ -66,17 +64,17 @@ export const formatCheckInTime = (instant: Date, timeZone: string): string => {
  * Header row plus one row per registration. Question columns follow the fixed
  * columns, one per registration question of the event.
  */
-export const buildEventRegistrationsCsvRows = ({
+export const buildEventRegistrationsSpreadsheetRows = ({
   options,
   questions,
   registrations,
   timeZone,
 }: {
-  options: readonly EventRegistrationsCsvOption[];
-  questions: readonly EventRegistrationsCsvQuestion[];
-  registrations: readonly EventRegistrationsCsvRegistration[];
+  options: readonly EventRegistrationsSpreadsheetOption[];
+  questions: readonly EventRegistrationsSpreadsheetQuestion[];
+  registrations: readonly EventRegistrationsSpreadsheetRegistration[];
   timeZone: string;
-}): string[][] => {
+}): (number | string)[][] => {
   const sortedOptions = options.toSorted(compareOptions);
   const optionById = new Map(options.map((option) => [option.id, option]));
   const optionRank = new Map(
@@ -129,11 +127,11 @@ export const buildEventRegistrationsCsvRows = ({
         : question.title;
     let label = base;
     let suffix = 2;
-    while (usedHeaders.has(guardCsvCell(label))) {
+    while (usedHeaders.has(label)) {
       label = `${base} (${suffix})`;
       suffix += 1;
     }
-    usedHeaders.add(guardCsvCell(label));
+    usedHeaders.add(label);
     header.push(label);
   }
 
@@ -153,8 +151,8 @@ export const buildEventRegistrationsCsvRows = ({
       registration.checkInTime
         ? formatCheckInTime(registration.checkInTime, timeZone)
         : '',
-      String(registration.guestCount),
-      String(registration.checkedInGuestCount),
+      registration.guestCount,
+      registration.checkedInGuestCount,
       ...sortedQuestions.map(
         (question) => answersByQuestion.get(question.id) ?? '',
       ),
@@ -181,8 +179,8 @@ export const registrationsContentDisposition = (
   includeRegistrationAnswers = false,
 ): string => {
   const suffix = includeRegistrationAnswers
-    ? 'registrations-with-answers.csv'
-    : 'registrations.csv';
+    ? 'registrations-with-answers.xlsx'
+    : 'registrations.xlsx';
   const asciiName = `${slugifyFileName(eventTitle)}-${suffix}`;
   const encodedName = encodeURIComponent(
     `${eventTitle.trim() || 'event'}-${suffix}`,

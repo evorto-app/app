@@ -30,26 +30,21 @@
         <fa-duotone-icon [icon]="faEllipsisVertical" />
       </button>
       <mat-menu #eventActionsMenu="matMenu">
-        <a
-          aria-label="Download CSV of registrations"
-          download
-          mat-menu-item
-          [href]="registrationsExportUrl()"
-        >
+        <a download mat-menu-item [href]="registrationsExportUrl()">
           <fa-duotone-icon
             matMenuItemIcon
             class="mat-icon"
-            [icon]="faFileCsv"
+            [icon]="faFileExcel"
           />
-          <span>Download CSV</span>
+          <span>Download roster</span>
         </a>
         <a download mat-menu-item [href]="registrationsWithAnswersExportUrl()">
           <fa-duotone-icon
             matMenuItemIcon
             class="mat-icon"
-            [icon]="faFileCsv"
+            [icon]="faFileExcel"
           />
-          <span>Download CSV with registration answers</span>
+          <span>Download roster with registration answers</span>
         </a>
       </mat-menu>
     }

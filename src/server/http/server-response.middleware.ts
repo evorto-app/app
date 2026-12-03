@@ -24,7 +24,7 @@ const notFoundServerResponse = HttpServerResponse.empty({ status: 404 });
 const requestIdPattern = /^[a-zA-Z0-9_-]{1,64}$/u;
 const qrRegistrationPath = /^\/qr\/registration\/[^/]+$/u;
 const eventRegistrationsExportPath =
-  /^\/exports\/events\/[^/]+\/registrations\.csv$/u;
+  /^\/exports\/events\/[^/]+\/registrations\.xlsx$/u;
 const tenantBrandAssetPath = /^\/tenant-assets\/[^/]+\/[^/]+\/[^/]+$/u;
 
 export const safeServerRequestRoute = (requestUrl: string): string => {
@@ -34,7 +34,7 @@ export const safeServerRequestRoute = (requestUrl: string): string => {
     return '/qr/registration/:registrationId';
   }
   if (eventRegistrationsExportPath.test(pathname)) {
-    return '/exports/events/:eventId/registrations.csv';
+    return '/exports/events/:eventId/registrations.xlsx';
   }
   if (tenantBrandAssetPath.test(pathname)) {
     return '/tenant-assets/:tenantId/:kind/:fileName';
