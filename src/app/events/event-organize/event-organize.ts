@@ -40,7 +40,7 @@ import {
   type QueryFilters,
 } from '@tanstack/angular-query-experimental';
 import { consola } from 'consola/browser';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 
 import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
@@ -53,6 +53,11 @@ import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
 } from '../registration-cancellation-confirmation-dialog.component';
+import {
+  ManualCheckInDialogComponent,
+  type ManualCheckInDialogData,
+  type ManualCheckInDialogResult,
+} from './manual-check-in-dialog.component';
 import {
   ReceiptSubmitDialogComponent,
   type ReceiptSubmitDialogData,
@@ -232,7 +237,9 @@ export interface EventOrganizeParticipant {
   paymentPending: boolean;
   paymentSetupRequired: boolean;
   registrationId: string;
+  remainingGuestCount: number;
   status: EventsRegistrationStatus;
+  userId: string;
 }
 
 export const organizerRegistrationActionDisabled = ({
@@ -242,6 +249,62 @@ export const organizerRegistrationActionDisabled = ({
   checkedIn: boolean;
   mutationPending: boolean;
 }): boolean => checkedIn || mutationPending;
+
+export const manualCheckInSuccessMessage = ({
+  attendeeName,
+  mode,
+  result,
+}: {
+  attendeeName: string;
+  mode: ManualCheckInDialogData['mode'];
+  result: ManualCheckInDialogResult;
+}): string => {
+  if (result.checkedInGuestCount === 0) {
+    return result.alreadyCheckedIn
+      ? `${attendeeName} was already checked in`
+      : `${attendeeName} is checked in`;
+  }
+  if (mode === 'attendee' && !result.alreadyCheckedIn) {
+    return result.checkedInGuestCount === 1
+      ? `${attendeeName} and 1 guest are checked in`
+      : `${attendeeName} and ${result.checkedInGuestCount} guests are checked in`;
+  }
+  return result.checkedInGuestCount === 1
+    ? `1 guest of ${attendeeName} is checked in`
+    : `${result.checkedInGuestCount} guests of ${attendeeName} are checked in`;
+};
+
+export type OrganizerManualCheckInAction =
+  'checkIn' | 'checkInGuests' | 'viewCheckInHistory';
+
+export const organizerManualCheckInAction = ({
+  canCheckInManually,
+  checkedIn,
+  remainingGuestCount,
+  selfUserId,
+  status,
+  userId,
+}: {
+  canCheckInManually: boolean;
+  checkedIn: boolean;
+  remainingGuestCount: number;
+  selfUserId: null | string;
+  status: EventsRegistrationStatus;
+  userId: string;
+}): null | OrganizerManualCheckInAction => {
+  if (
+    !canCheckInManually ||
+    status !== 'CONFIRMED' ||
+    selfUserId === null ||
+    selfUserId === userId
+  ) {
+    return null;
+  }
+  if (!checkedIn) {
+    return 'checkIn';
+  }
+  return remainingGuestCount > 0 ? 'checkInGuests' : 'viewCheckInHistory';
+};
 
 export const organizerRegistrationApprovalDisabled = ({
   manualApprovalAvailable,
@@ -317,6 +380,9 @@ export class EventOrganize {
   );
   protected readonly event = computed(() => this.eventQuery.data());
   protected readonly faArrowLeft = faArrowLeft;
+  protected readonly maybeSelfQuery = injectQuery(() =>
+    this.rpc.users.maybeSelf.queryOptions(),
+  );
   protected readonly faCopy = faCopy;
   protected readonly organizerOverviewQuery = injectQuery(() =>
     this.rpc.events.getOrganizeOverview.queryOptions({
@@ -561,6 +627,81 @@ export class EventOrganize {
         },
       },
     );
+  }
+
+  protected async checkInRegistration(
+    registration: Pick<
+      EventOrganizeParticipant,
+      'firstName' | 'lastName' | 'registrationId' | 'userId'
+    >,
+    mode: ManualCheckInDialogData['mode'],
+  ): Promise<void> {
+    const attendeeName = `${registration.firstName} ${registration.lastName}`;
+    const queryKey = this.rpc.events.getOrganizeOverview.queryKey({
+      eventId: this.eventId(),
+    });
+    const dialogRef = this.dialog.open<
+      ManualCheckInDialogComponent,
+      ManualCheckInDialogData,
+      ManualCheckInDialogResult
+    >(ManualCheckInDialogComponent, {
+      data: {
+        attendeeName,
+        mode,
+        registrationId: registration.registrationId,
+        userId: registration.userId,
+      },
+      width: 'min(32rem, calc(100vw - 2rem))',
+    });
+    const { result, unconfirmed } = await firstValueFrom(
+      dialogRef.beforeClosed().pipe(
+        map((result) => ({
+          result,
+          unconfirmed: dialogRef.componentInstance.checkInUnconfirmed(),
+        })),
+      ),
+    );
+    if (!result && !unconfirmed) {
+      return;
+    }
+
+    if (result) {
+      this.notifications.showSuccess(
+        manualCheckInSuccessMessage({ attendeeName, mode, result }),
+      );
+    }
+    try {
+      await this.queryClient.invalidateQueries(
+        { exact: true, queryKey },
+        { throwOnError: true },
+      );
+    } catch (error) {
+      consola
+        .withTag('app/event-organize')
+        .error('The organizer view could not refresh after check-in', error);
+      this.notifications.showError(
+        'The page could not be updated. Load the page again to check the current sign-up details.',
+      );
+    }
+  }
+
+  protected manualCheckInAction(
+    user: Pick<
+      EventOrganizeParticipant,
+      'checkedIn' | 'remainingGuestCount' | 'status'
+    > & {
+      userId: string;
+    },
+    registrationOption: { readonly canCheckInManually: boolean },
+  ): null | OrganizerManualCheckInAction {
+    return organizerManualCheckInAction({
+      canCheckInManually: registrationOption.canCheckInManually,
+      checkedIn: user.checkedIn,
+      remainingGuestCount: user.remainingGuestCount,
+      selfUserId: this.maybeSelfQuery.data()?.id ?? null,
+      status: user.status,
+      userId: user.userId,
+    });
   }
 
   protected copyEmailList(group: EventOrganizeEmailListGroup): void {
