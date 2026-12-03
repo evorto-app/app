@@ -28,10 +28,22 @@ describe('encodeRegistrationWorkbook', () => {
   });
 
   it('escapes spreadsheet control characters and preserves literal escape markers', () => {
-    const workbook = encodeRegistrationWorkbook([['_x000D_', 'left\rright']]);
+    const values = ['_x000D_', 'left\rright', '_x0041\r', '_x0041\n'];
+    const workbook = encodeRegistrationWorkbook([values]);
+    const [encoded] = readRegistrationWorkbook(workbook);
 
-    expect(readRegistrationWorkbook(workbook)).toEqual([
-      ['_x005F_x000D_', 'left_x000D_right'],
+    expect(encoded).toEqual([
+      '_x005F_x000D_',
+      'left_x000D_right',
+      '_x005F_x0041_x000D_',
+      '_x0041\n',
     ]);
+    expect(
+      encoded.map((cell) =>
+        String(cell).replaceAll(/_x([\da-f]{4})_/giu, (_, hex: string) =>
+          String.fromCodePoint(Number.parseInt(hex, 16)),
+        ),
+      ),
+    ).toEqual(values);
   });
 });

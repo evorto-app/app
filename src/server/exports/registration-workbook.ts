@@ -52,11 +52,16 @@ const columnName = (index: number) => {
 // Preserve XML-forbidden characters and carriage returns using ST_Xstring.
 const escapedSpreadsheetCharacters =
   /(?![\t\n])[\p{Cc}\p{Cs}\u{FFFE}\u{FFFF}]/gu;
+// A character encoded below also introduces a leading underscore.
+const literalSpreadsheetEscapeStart = new RegExp(
+  String.raw`_(?=x[\da-f]{4}(?:_|${escapedSpreadsheetCharacters.source}))`,
+  'giu',
+);
 
 const escapeText = (value: string) =>
   value
     // Reserve SpreadsheetML's escape syntax for characters we encode.
-    .replaceAll(/_(?=x[\da-f]{4}_)/giu, '_x005F_')
+    .replaceAll(literalSpreadsheetEscapeStart, '_x005F_')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
