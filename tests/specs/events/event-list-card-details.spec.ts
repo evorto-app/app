@@ -198,10 +198,16 @@ test.describe('Event list card sign-up details', () => {
       .update(schema.eventInstances)
       .set({ title })
       .where(eq(schema.eventInstances.id, eventId));
+    const secondOptionId = getId();
+    registerDatabaseCleanup(async (cleanupDatabase) => {
+      await cleanupDatabase
+        .delete(schema.eventRegistrationOptions)
+        .where(eq(schema.eventRegistrationOptions.id, secondOptionId));
+    });
     await database.insert(schema.eventRegistrationOptions).values({
       closeRegistrationTime: at(150),
       eventId,
-      id: getId(),
+      id: secondOptionId,
       isPaid: false,
       openRegistrationTime: at(120),
       organizingRegistration: false,
