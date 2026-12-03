@@ -542,7 +542,7 @@ describe('documentation publishing', () => {
         '',
         '### What paid transfers add',
         '',
-        'Continue with [Finish a paid ticket transfer](/docs/finish-a-paid-transfer-and-resolve-a-refund-problem).',
+        'Continue with [Finish a paid ticket transfer](/docs/finish-a-paid-transfer-and-check-the-refund-status).',
         'Start with [Transfer your ticket privately](/docs/transfer-your-ticket-privately).',
         'Learn how to [manage categories](/docs/manage-template-categories).',
         'Review [Cancel a ticket](/docs/cancel-a-ticket).',
@@ -574,7 +574,7 @@ describe('documentation publishing', () => {
       expect(page).toContain('](/docs/create-an-event-template)');
       expect(page).toContain('](/docs/manage-your-organization)');
       expect(page).not.toMatch(
-        /\/docs\/(?:finish-a-paid-transfer-and-resolve-a-refund-problem|transfer-your-ticket-privately|manage-template-categories|cancel-a-ticket|about-permissions)/u,
+        /\/docs\/(?:finish-a-paid-transfer-and-check-the-refund-status|transfer-your-ticket-privately|manage-template-categories|cancel-a-ticket|about-permissions)/u,
       );
       expect(page).toContain(
         '```md\n# Example source heading\n[Example source link](/docs/example-only)\n```',
