@@ -54,6 +54,15 @@
           </li>
         }
       </ul>
+      @if (
+        showHistoryTimezone() &&
+        (scanResult.checkInHistory?.attendeeCheckedInAt ||
+          scanResult.checkInHistory?.guestArrivals.length)
+      ) {
+        <p class="body-small text-on-surface-variant">
+          Times shown in {{ historyTimezone }}.
+        </p>
+      }
     }
     @let timingIssue =
       scanCheckInTimingIssueCopy(scanResult.checkInTimingIssue);
@@ -185,7 +194,7 @@
 <mat-dialog-actions align="end">
   <button
     mat-button
-    mat-dialog-close
+    [mat-dialog-close]="undefined"
     type="button"
     [disabled]="checkInMutation.isPending()"
   >

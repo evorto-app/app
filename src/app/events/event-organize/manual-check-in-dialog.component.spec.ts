@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DEFAULT_OPTIONS,
@@ -14,7 +15,9 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DeviceTimezoneService } from '../../core/device-timezone.service';
 import { APP_RPC_CLIENT } from '../../core/effect-rpc-angular-client';
+import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import {
   ManualCheckInDialogComponent,
   type ManualCheckInDialogData,
@@ -27,8 +30,6 @@ const attendeeData: ManualCheckInDialogData = {
   registrationId: 'registration-1',
   userId: 'attendee-1',
 };
-
-import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 
 const baseScanResult = {
   allowCheckin: true,
@@ -48,10 +49,12 @@ const baseScanResult = {
 describe('ManualCheckInDialogComponent', () => {
   const checkIn = vi.fn();
   const loadScan = vi.fn();
+  const deviceTimezone = signal<null | string>(null);
   let queryClient: QueryClient;
 
   beforeEach(async () => {
     checkIn.mockReset();
+    deviceTimezone.set(null);
     loadScan.mockReset().mockResolvedValue(baseScanResult);
     queryClient = new QueryClient({
       defaultOptions: {
@@ -64,6 +67,10 @@ describe('ManualCheckInDialogComponent', () => {
       providers: [
         provideTanStackQuery(queryClient),
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        {
+          provide: DeviceTimezoneService,
+          useValue: { timezone: deviceTimezone },
+        },
         {
           provide: MAT_DIALOG_DEFAULT_OPTIONS,
           useValue: {
@@ -150,44 +157,63 @@ describe('ManualCheckInDialogComponent', () => {
     };
     const guestInput = () =>
       overlay.querySelector<HTMLInputElement>('input[type="number"]');
-    return { button, closedResults, guestInput, overlay, settle, text };
+    return {
+      button,
+      closedResults,
+      dialogRef,
+      guestInput,
+      overlay,
+      settle,
+      text,
+    };
   };
 
-  it('shows the attendee and guest history for a completed check-in', async () => {
-    const attendeeTime = '2026-11-10T17:42:00.000Z';
-    const guestTime = '2026-11-10T17:57:00.000Z';
-    loadScan.mockResolvedValue({
-      ...baseScanResult,
-      allowCheckin: false,
-      alreadyCheckedInIssue: true,
-      attendeeCheckedIn: true,
-      checkedInGuestCount: 2,
-      checkInHistory: {
-        attendeeCheckedInAt: attendeeTime,
-        guestArrivals: [{ checkedInAt: guestTime, guestCount: 1 }],
-      },
-      remainingGuestCount: 0,
-    });
-    const { overlay, settle, text } = await openDialog(
-      { ...attendeeData, mode: 'history' },
-      'Check-in history for Alex Able',
-    );
+  it.each([
+    { device: null, showLabel: true },
+    { device: 'America/New_York', showLabel: true },
+    { device: 'Europe/Berlin', showLabel: false },
+  ])(
+    'shows completed check-in history in tenant time for device $device',
+    async ({ device, showLabel }) => {
+      deviceTimezone.set(device);
+      const attendeeTime = '2026-11-10T17:42:00.000Z';
+      const guestTime = '2026-11-10T17:57:00.000Z';
+      loadScan.mockResolvedValue({
+        ...baseScanResult,
+        allowCheckin: false,
+        alreadyCheckedInIssue: true,
+        attendeeCheckedIn: true,
+        checkedInGuestCount: 2,
+        checkInHistory: {
+          attendeeCheckedInAt: attendeeTime,
+          guestArrivals: [{ checkedInAt: guestTime, guestCount: 1 }],
+        },
+        remainingGuestCount: 0,
+      });
+      const { overlay, settle, text } = await openDialog(
+        { ...attendeeData, mode: 'history' },
+        'Check-in history for Alex Able',
+      );
 
-    await settle(() => {
-      expect(
-        [...overlay.querySelectorAll('time')].map((time) =>
-          time.getAttribute('datetime'),
-        ),
-      ).toEqual([attendeeTime, guestTime]);
-      expect(text()).toContain('1 guest checked in · Time unavailable');
-      expect(text()).toContain('2 checked in');
-      expect(
-        [...overlay.querySelectorAll('button')].map((button) =>
-          button.textContent?.trim(),
-        ),
-      ).toEqual(['Close']);
-    });
-  });
+      await settle(() => {
+        expect(
+          [...overlay.querySelectorAll('time')].map((time) =>
+            time.getAttribute('datetime'),
+          ),
+        ).toEqual([attendeeTime, guestTime]);
+        expect(text()).toContain('1 guest checked in · Time unavailable');
+        expect(text()).toContain('2 checked in');
+        expect(text().includes('Times shown in Europe/Berlin.')).toBe(
+          showLabel,
+        );
+        expect(
+          [...overlay.querySelectorAll('button')].map((button) =>
+            button.textContent?.trim(),
+          ),
+        ).toEqual(['Close']);
+      });
+    },
+  );
 
   it('hides the guest field when no guests remain', async () => {
     loadScan.mockResolvedValue({
@@ -381,6 +407,29 @@ describe('ManualCheckInDialogComponent', () => {
     });
     expect(checkIn).toHaveBeenCalledTimes(2);
     expect(checkIn.mock.calls[1]?.[0]).toEqual(checkIn.mock.calls[0]?.[0]);
+  });
+
+  it('reports uncertainty before a submitted check-in is dismissed', async () => {
+    checkIn.mockRejectedValue({
+      _tag: 'EventRegistrationInternalError',
+      message: 'Internal detail',
+    });
+    const { button, closedResults, dialogRef, settle, text } =
+      await openDialog();
+    const beforeClose = vi.fn();
+    dialogRef
+      .beforeClosed()
+      .subscribe(() =>
+        beforeClose(dialogRef.componentInstance.checkInUnconfirmed()),
+      );
+
+    await settle(() => expect(button('Confirm check-in').disabled).toBe(false));
+    button('Confirm check-in').click();
+    await settle(() => expect(text()).toContain('Check-in not confirmed'));
+    button('Cancel').click();
+
+    await settle(() => expect(closedResults).toEqual([undefined]));
+    expect(beforeClose).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('sends a new operation key for each new confirmation', async () => {

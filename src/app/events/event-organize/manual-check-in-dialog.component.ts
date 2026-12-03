@@ -34,12 +34,19 @@ import {
   QueryClient,
 } from '@tanstack/angular-query-experimental';
 
+import {
+  DeviceTimezoneService,
+  shouldShowTimezone,
+} from '../../core/device-timezone.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import {
   rpcTransportRetry,
   rpcTransportRetryDelay,
 } from '../../core/rpc-transport-retry';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  TENANT_DATE_PIPE_TIMEZONE,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 import {
   createScanCheckInOperationKey,
   scanCheckInActionDisabled,
@@ -127,6 +134,11 @@ export const manualCheckInErrorMessage = (
 })
 export class ManualCheckInDialogComponent {
   protected readonly data = inject<ManualCheckInDialogData>(MAT_DIALOG_DATA);
+  private readonly deviceTimezone = inject(DeviceTimezoneService);
+  protected readonly historyTimezone = inject(TENANT_DATE_PIPE_TIMEZONE);
+  protected readonly showHistoryTimezone = computed(() =>
+    shouldShowTimezone(this.historyTimezone, this.deviceTimezone.timezone()),
+  );
   private readonly dialogRef =
     inject<
       MatDialogRef<ManualCheckInDialogComponent, ManualCheckInDialogResult>
@@ -169,10 +181,13 @@ export class ManualCheckInDialogComponent {
       isSuccess: this.checkInMutation.isSuccess(),
     }),
   );
+  readonly checkInUnconfirmed = computed(
+    () => this.checkInState() === 'notConfirmed',
+  );
   /** The server answered, but could not confirm whether the write was saved. */
   protected readonly checkInServerUnconfirmed = computed(
     () =>
-      this.checkInState() === 'notConfirmed' &&
+      this.checkInUnconfirmed() &&
       hasErrorTag(
         this.checkInMutation.error(),
         'EventRegistrationInternalError',

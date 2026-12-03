@@ -40,7 +40,7 @@ import {
   type QueryFilters,
 } from '@tanstack/angular-query-experimental';
 import { consola } from 'consola/browser';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 
 import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
@@ -637,39 +637,48 @@ export class EventOrganize {
     mode: ManualCheckInDialogData['mode'],
   ): Promise<void> {
     const attendeeName = `${registration.firstName} ${registration.lastName}`;
-    const result = await firstValueFrom(
-      this.dialog
-        .open<
-          ManualCheckInDialogComponent,
-          ManualCheckInDialogData,
-          ManualCheckInDialogResult
-        >(ManualCheckInDialogComponent, {
-          data: {
-            attendeeName,
-            mode,
-            registrationId: registration.registrationId,
-            userId: registration.userId,
-          },
-          width: 'min(32rem, calc(100vw - 2rem))',
-        })
-        .afterClosed(),
+    const queryKey = this.rpc.events.getOrganizeOverview.queryKey({
+      eventId: this.eventId(),
+    });
+    const dialogRef = this.dialog.open<
+      ManualCheckInDialogComponent,
+      ManualCheckInDialogData,
+      ManualCheckInDialogResult
+    >(ManualCheckInDialogComponent, {
+      data: {
+        attendeeName,
+        mode,
+        registrationId: registration.registrationId,
+        userId: registration.userId,
+      },
+      width: 'min(32rem, calc(100vw - 2rem))',
+    });
+    const { result, unconfirmed } = await firstValueFrom(
+      dialogRef.beforeClosed().pipe(
+        map((result) => ({
+          result,
+          unconfirmed: dialogRef.componentInstance.checkInUnconfirmed(),
+        })),
+      ),
     );
-    if (result === undefined) {
+    if (!result && !unconfirmed) {
       return;
     }
 
-    this.notifications.showSuccess(
-      manualCheckInSuccessMessage({ attendeeName, mode, result }),
-    );
+    if (result) {
+      this.notifications.showSuccess(
+        manualCheckInSuccessMessage({ attendeeName, mode, result }),
+      );
+    }
     try {
-      await this.invalidateOrganizerState();
+      await this.queryClient.invalidateQueries(
+        { exact: true, queryKey },
+        { throwOnError: true },
+      );
     } catch (error) {
       consola
         .withTag('app/event-organize')
-        .error(
-          'Check-in succeeded but the organizer view could not refresh',
-          error,
-        );
+        .error('The organizer view could not refresh after check-in', error);
       this.notifications.showError(
         'The page could not be updated. Load the page again to check the current sign-up details.',
       );

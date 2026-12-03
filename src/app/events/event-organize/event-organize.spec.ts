@@ -221,11 +221,18 @@ describe('event organizer error notifications', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens the manual check-in dialog and confirms a completed check-in', async () => {
+  const mockManualCheckInClose = (
+    result?: { alreadyCheckedIn: boolean; checkedInGuestCount: number },
+    unconfirmed = false,
+  ) => {
     dialogOpen.mockReturnValue({
-      afterClosed: () =>
-        of({ alreadyCheckedIn: false, checkedInGuestCount: 0 }),
+      beforeClosed: () => of(result),
+      componentInstance: { checkInUnconfirmed: () => unconfirmed },
     });
+  };
+
+  it('opens the manual check-in dialog and confirms a completed check-in', async () => {
+    mockManualCheckInClose({ alreadyCheckedIn: false, checkedInGuestCount: 0 });
     clickAction('Check in registration');
 
     await vi.waitFor(() => {
@@ -242,7 +249,7 @@ describe('event organizer error notifications', () => {
         userId: 'attendee-1',
       },
     });
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
+    expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
       { exact: true, queryKey: ['organizer-overview'] },
       { throwOnError: true },
     );
@@ -255,9 +262,9 @@ describe('event organizer error notifications', () => {
   ])(
     'opens the guest check-in and reports $count guests',
     async ({ count, message }) => {
-      dialogOpen.mockReturnValue({
-        afterClosed: () =>
-          of({ alreadyCheckedIn: true, checkedInGuestCount: count }),
+      mockManualCheckInClose({
+        alreadyCheckedIn: true,
+        checkedInGuestCount: count,
       });
       clickAction('Check in guests registration');
 
@@ -272,7 +279,7 @@ describe('event organizer error notifications', () => {
           userId: 'attendee-1',
         },
       });
-      expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
+      expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
         { exact: true, queryKey: ['organizer-overview'] },
         { throwOnError: true },
       );
@@ -281,10 +288,7 @@ describe('event organizer error notifications', () => {
   );
 
   it('reports a refresh failure after a completed manual check-in', async () => {
-    dialogOpen.mockReturnValue({
-      afterClosed: () =>
-        of({ alreadyCheckedIn: false, checkedInGuestCount: 0 }),
-    });
+    mockManualCheckInClose({ alreadyCheckedIn: false, checkedInGuestCount: 0 });
     vi.mocked(queryClient.invalidateQueries).mockRejectedValue(
       new Error('Private refresh detail'),
     );
@@ -301,9 +305,7 @@ describe('event organizer error notifications', () => {
   });
 
   it('reports an already checked-in ticket', async () => {
-    dialogOpen.mockReturnValue({
-      afterClosed: () => of({ alreadyCheckedIn: true, checkedInGuestCount: 0 }),
-    });
+    mockManualCheckInClose({ alreadyCheckedIn: true, checkedInGuestCount: 0 });
     clickAction('Check in registration');
 
     await vi.waitFor(() => {
@@ -314,7 +316,7 @@ describe('event organizer error notifications', () => {
   });
 
   it('shows nothing when the manual check-in dialog is cancelled', async () => {
-    dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
+    mockManualCheckInClose(undefined);
     clickAction('Check in registration');
 
     await vi.waitFor(() => {
@@ -323,6 +325,20 @@ describe('event organizer error notifications', () => {
     expect(showSuccess).not.toHaveBeenCalled();
     expect(showError).not.toHaveBeenCalled();
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('reads back only the event overview after an unconfirmed dismissal', async () => {
+    mockManualCheckInClose(undefined, true);
+    clickAction('Check in registration');
+
+    await vi.waitFor(() => {
+      expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
+        { exact: true, queryKey: ['organizer-overview'] },
+        { throwOnError: true },
+      );
+    });
+    expect(showSuccess).not.toHaveBeenCalled();
+    expect(showError).not.toHaveBeenCalled();
   });
 
   it('offers manual check-in from the option capability and the current user', async () => {
