@@ -136,15 +136,15 @@
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-perfectionist": "^5.14.0",
-    "eslint-plugin-unicorn": "^76.0.0",
+    "eslint-plugin-unicorn": "^80.0.0",
     "eslint-plugin-unused-imports": "^4.4.1",
     "happy-dom": "^21.0.4",
     "playwright-core": "1.65.1",
     "postcss": "^8.5.33",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.73.0",
-    "vitest": "^5.1.1",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
     "yaml-eslint-parser": "2.1.0"
   },
   "patchedDependencies": {
