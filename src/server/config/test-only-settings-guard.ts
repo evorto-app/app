@@ -1,5 +1,6 @@
 import { Config, ConfigProvider, Effect, Option } from 'effect';
 
+import { serverLoggerLayer } from '../effect/server-logger.layer';
 import { optionalTrimmedString } from './config-string';
 import { applicationEnvironmentConfig } from './deployment-config';
 
@@ -11,6 +12,7 @@ import { applicationEnvironmentConfig } from './deployment-config';
 export const testOnlySettingNames = [
   'E2E_NOW_ISO',
   'E2E_RUNTIME_MODE',
+  'E2E_SEED_KEY',
   'TENANT_DOMAIN',
 ] as const;
 
@@ -18,6 +20,7 @@ const testOnlySettingsConfig = Config.all({
   APP_ENVIRONMENT: Config.option(applicationEnvironmentConfig),
   E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
   E2E_RUNTIME_MODE: optionalTrimmedString('E2E_RUNTIME_MODE'),
+  E2E_SEED_KEY: optionalTrimmedString('E2E_SEED_KEY'),
   TENANT_DOMAIN: optionalTrimmedString('TENANT_DOMAIN'),
 });
 
@@ -39,17 +42,22 @@ export const findIgnoredTestOnlySettings = (
 export const logIgnoredTestOnlySettings = (
   provider: ConfigProvider.ConfigProvider,
 ) =>
-  findIgnoredTestOnlySettings(provider).pipe(
-    Effect.flatMap((ignoredSettings) =>
-      Effect.forEach(
-        ignoredSettings,
-        (name) =>
-          Effect.logError(
-            `Misconfiguration: test-only setting ${name} is set outside APP_ENVIRONMENT=local. It is ignored; the real clock and normal configuration apply. Remove it from this environment.`,
-          ),
-        { discard: true },
-      ),
-    ),
-    // A malformed environment is reported by the regular config validation.
-    Effect.catch(() => Effect.void),
-  );
+  Effect.gen(function* () {
+    // Regular deployment validation reports malformed environment settings.
+    const ignoredSettings = yield* findIgnoredTestOnlySettings(provider).pipe(
+      Effect.orElseSucceed(() => []),
+    );
+    if (ignoredSettings.length === 0) return;
+
+    yield* Effect.forEach(
+      ignoredSettings,
+      (name) =>
+        Effect.logError(
+          `Misconfiguration: test-only setting ${name} is set outside APP_ENVIRONMENT=local. It is ignored; the real clock and normal configuration apply. Remove it from this environment.`,
+        ),
+      { discard: true },
+    ).pipe(
+      Effect.provide(serverLoggerLayer),
+      Effect.provide(ConfigProvider.layer(provider)),
+    );
+  });
