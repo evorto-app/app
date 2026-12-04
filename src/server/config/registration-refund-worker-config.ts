@@ -16,9 +16,7 @@ const disabledForPlaywrightMode: RegistrationRefundWorkerRuntimeMode =
 export const registrationRefundWorkerRuntimeModeConfig = Config.all({
   APP_ENVIRONMENT: Config.option(applicationEnvironmentConfig),
   E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
-  E2E_RUNTIME_MODE: Config.option(
-    Config.Literal('playwright', 'E2E_RUNTIME_MODE'),
-  ),
+  E2E_RUNTIME_MODE: Config.option(Config.String('E2E_RUNTIME_MODE')),
   LOCAL_DATABASE: Config.Boolean('LOCAL_DATABASE').pipe(
     Config.withDefault(false),
   ),
@@ -39,6 +37,11 @@ export const registrationRefundWorkerRuntimeModeConfig = Config.all({
         Option.getOrUndefined(APP_ENVIRONMENT) !== 'local'
       ) {
         return Effect.succeed(enabledMode);
+      }
+      if (E2E_RUNTIME_MODE.value !== 'playwright') {
+        return Effect.fail(
+          configFailure('Expected E2E_RUNTIME_MODE to be "playwright"'),
+        );
       }
 
       const validatedLocalPlaywrightRuntime =

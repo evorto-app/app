@@ -1,6 +1,6 @@
 import { Config, ConfigProvider, Effect, Option } from 'effect';
 
-import { serverLoggerLayer } from '../effect/server-logger.layer';
+import { serverDiagnosticLoggerLayer } from '../effect/server-logger.layer';
 import { optionalTrimmedString } from './config-string';
 import { applicationEnvironmentConfig } from './deployment-config';
 
@@ -57,7 +57,7 @@ export const logIgnoredTestOnlySettings = (
         ),
       { discard: true },
     ).pipe(
-      Effect.provide(serverLoggerLayer),
+      Effect.provide(serverDiagnosticLoggerLayer),
       Effect.provide(ConfigProvider.layer(provider)),
     );
   });

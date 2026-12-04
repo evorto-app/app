@@ -34,6 +34,14 @@ describe('registration-refund-worker-config', () => {
 
   it.effect('disables only the validated local Playwright runtime', () =>
     Effect.gen(function* () {
+      for (const mode of ['disabled', '']) {
+        expect(
+          yield* readRuntimeMode([
+            ['APP_ENVIRONMENT', 'production'],
+            ['E2E_RUNTIME_MODE', mode],
+          ]),
+        ).toBe('enabled');
+      }
       expect(
         yield* readRuntimeMode([
           ['E2E_NOW_ISO', '2026-07-12T12:00:00.000Z'],

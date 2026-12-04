@@ -48,6 +48,7 @@ describe('test-only-settings-guard', () => {
                 APP_IMAGE_DIGEST: 'sha256:fixture',
                 APP_REVISION: 'fixture-revision',
                 APP_ROLE: role,
+                SERVER_LOG_LEVEL: 'off',
                 WORKER_TRIGGER_MODE: 'http',
               },
             }),
