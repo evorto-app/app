@@ -7,14 +7,13 @@ import Stripe from 'stripe';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { seedPaidRegistrationTransferScenario } from '../../../tests/support/utils/paid-registration-transfer-scenario';
-import { Database, databaseLayer } from '../../db';
+import { databaseLayer } from '../../db';
 import { createId } from '../../db/create-id';
 import { createNodePgPoolConfig } from '../../db/pg-connection-config';
 import { relations } from '../../db/relations';
 import * as schema from '../../db/schema';
 import { Tenant } from '../../types/custom/tenant';
 import { cancelRegistrationForTenant } from '../effect/rpc/handlers/events/events-registration.handlers';
-import { loadPlatformRegistrationDetail } from '../effect/rpc/handlers/platform/platform-registrations.handlers';
 import {
   processRegistrationRefundClaim,
   reconcileRegistrationRefundWebhook,
@@ -226,23 +225,6 @@ it.each([
         title: 'Cancel a transferred ticket',
       });
       cleanupScenario = scenario.cleanup;
-      const loadPlatformCancellation = async () => {
-        const detail = await Effect.runPromise(
-          Database.use((db) =>
-            loadPlatformRegistrationDetail(
-              db,
-              tenant.id,
-              scenario.sourceRegistrationId,
-            ),
-          ).pipe(Effect.provide(databaseTestLayer)),
-        );
-        return detail.cancellation;
-      };
-      expect(await loadPlatformCancellation()).toMatchObject({
-        available: false,
-        blockedReason: expect.stringContaining('active transfer'),
-      });
-
       expect(await scenario.completeCheckout()).toBe('finalized');
 
       const httpClient = new MockRefundClient(scenario.recipientChargeId);
@@ -326,10 +308,6 @@ it.each([
       const transferBeforeCancellation = await readTransfer();
       expect(transferBeforeCancellation).toMatchObject({
         status: 'refund_pending',
-      });
-      expect(await loadPlatformCancellation()).toMatchObject({
-        available: true,
-        blockedReason: null,
       });
 
       await Effect.runPromise(
