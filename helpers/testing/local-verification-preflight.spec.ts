@@ -104,32 +104,63 @@ describe('local verification preflight', () => {
       id: 'verified',
       name: 'other-stripe-1',
       project: 'other',
+      worktree: '/evorto/worktree',
       service: 'stripe',
       ports: '',
       command: '"/bin/sh /usr/local/bin/stripe-listen-docker"',
     };
     const verify = (id: string) => id === 'verified';
-    expect(blockingContainers([row], 'selected', verify)).toEqual([]);
-    expect(blockingContainers([row], 'other', verify)).toEqual([row.name]);
+    const worktrees = new Set(['/evorto/worktree']);
+    expect(blockingContainers([row], 'selected', worktrees, verify)).toEqual(
+      [],
+    );
+    expect(blockingContainers([row], 'other', worktrees, verify)).toEqual([
+      row.name,
+    ]);
     expect(
-      blockingContainers([{ ...row, id: 'unknown' }], 'selected', verify),
+      blockingContainers(
+        [{ ...row, id: 'unknown' }],
+        'selected',
+        worktrees,
+        verify,
+      ),
     ).toEqual([row.name]);
     expect(
       blockingContainers(
         [{ ...row, ports: '0.0.0.0:1212->1212/tcp' }],
         'selected',
+        worktrees,
         verify,
       ),
     ).toEqual([row.name]);
+    const unrelated = {
+      ...row,
+      id: 'outside',
+      name: 'wild-agent-searxng-1',
+      project: 'wild-agent',
+      worktree: '/wild-agent',
+      service: 'searxng',
+      ports: '127.0.0.1:8088->8080/tcp',
+    };
+    expect(
+      blockingContainers([unrelated], 'selected', worktrees, verify),
+    ).toEqual([]);
+    expect(
+      blockingContainers(
+        [{ ...unrelated, project: 'evorto-verify-another-run' }],
+        'selected',
+        worktrees,
+        verify,
+      ),
+    ).toEqual([unrelated.name]);
     const peer = {
       ...row,
       id: 'app',
       name: 'other-evorto-1',
       service: 'evorto',
     };
-    expect(blockingContainers([row, peer], 'selected', verify)).toEqual([
-      row.name,
-      peer.name,
-    ]);
+    expect(
+      blockingContainers([row, peer], 'selected', worktrees, verify),
+    ).toEqual([row.name, peer.name]);
   });
 });

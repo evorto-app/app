@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import net from 'node:net';
 
 const devIssuer = 'https://tumi-dev.eu.auth0.com';
@@ -49,6 +49,7 @@ interface ContainerRow {
   name: string;
   service: string;
   project: string;
+  worktree: string;
   ports: string;
   command: string;
 }
@@ -77,22 +78,31 @@ const isEvortoStripeListener = (id: string): boolean => {
 export function blockingContainers(
   rows: readonly ContainerRow[],
   selectedProject: string,
+  evortoWorktrees: ReadonlySet<string>,
   verifyListener: (id: string) => boolean,
 ): string[] {
-  return rows.flatMap(({ id, name, service, project, ports, command }) => {
-    // Only an isolated, unexposed Evorto listener in a different project can
-    // be left alone. Anything in this run's project could be removed at teardown.
-    const orphanedListener =
-      service === 'stripe' &&
-      Boolean(project) &&
-      project !== selectedProject &&
-      name === project + '-stripe-1' &&
-      !ports &&
-      command === '"/bin/sh ' + listenerPath + '"' &&
-      rows.filter((row) => row.project === project).length === 1 &&
-      verifyListener(id);
-    return orphanedListener ? [] : [name];
-  });
+  return rows.flatMap(
+    ({ id, name, service, project, worktree, ports, command }) => {
+      if (
+        project !== selectedProject &&
+        !project.startsWith('evorto-verify-') &&
+        !evortoWorktrees.has(worktree)
+      )
+        return [];
+      // Only an isolated, unexposed Evorto listener in a different project can
+      // be left alone. Anything in this run's project could be removed at teardown.
+      const orphanedListener =
+        service === 'stripe' &&
+        Boolean(project) &&
+        project !== selectedProject &&
+        name === project + '-stripe-1' &&
+        !ports &&
+        command === '"/bin/sh ' + listenerPath + '"' &&
+        rows.filter((row) => row.project === project).length === 1 &&
+        verifyListener(id);
+      return orphanedListener ? [] : [name];
+    },
+  );
 }
 
 export function disposableIntegrationUrl(
@@ -153,7 +163,7 @@ function checkPort(host: string, port: number): Promise<void> {
     server.once('error', () =>
       reject(
         new Error(
-          'Port 4200 is not available. Leave the existing app running and wait for the local verification slot.',
+          `Port ${port} is not available. Leave the existing service running and retry when the port is free.`,
         ),
       ),
     );
@@ -172,13 +182,41 @@ async function preflight(): Promise<void> {
   const env = resolveInvocationEnvironment(process.cwd(), process.env);
   await checkPort('127.0.0.1', 4200);
   await checkPort('::1', 4200);
+  for (const name of [
+    'POSTGRES_HOST_PORT',
+    'MAILPIT_HOST_PORT',
+    'MINIO_HOST_PORT',
+    'MINIO_CONSOLE_HOST_PORT',
+  ])
+    await checkPort('127.0.0.1', Number(env[name]));
+
+  const canonicalPath = (path: string) => {
+    if (!path) return path;
+    try {
+      return realpathSync(path);
+    } catch {
+      return path;
+    }
+  };
+  const git = spawnSync('git', ['worktree', 'list', '--porcelain', '-z'], {
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  if (git.status !== 0) throw new Error('Could not inspect Evorto worktrees.');
+  const evortoWorktrees = new Set(
+    git.stdout
+      .split('\0')
+      .flatMap((record) =>
+        record.startsWith('worktree ') ? [canonicalPath(record.slice(9))] : [],
+      ),
+  );
   const docker = spawnSync(
     'docker',
     [
       'ps',
       '--no-trunc',
       '--format',
-      '{{.ID}}\t{{.Names}}\t{{.Label "com.docker.compose.service"}}\t{{.Label "com.docker.compose.project"}}\t{{.Ports}}\t{{.Command}}',
+      '{{.ID}}\t{{.Names}}\t{{.Label "com.docker.compose.service"}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Ports}}\t{{.Command}}',
     ],
     { encoding: 'utf8', timeout: 5000 },
   );
@@ -194,19 +232,29 @@ async function preflight(): Promise<void> {
         name = '',
         service = '',
         project = '',
+        worktree = '',
         ports = '',
         command = '',
       ] = line.split('\t');
-      return { id, name, service, project, ports, command };
+      return {
+        id,
+        name,
+        service,
+        project,
+        worktree: canonicalPath(worktree),
+        ports,
+        command,
+      };
     });
   const busy = blockingContainers(
     containers,
     env.COMPOSE_PROJECT_NAME ?? '',
+    evortoWorktrees,
     isEvortoStripeListener,
   );
   if (busy.length) {
     throw new Error(
-      `Running Docker containers occupy this Mac: ${busy.join(', ')}. Wait for their owner; nothing was stopped.`,
+      `Evorto Docker work is already running: ${busy.join(', ')}. Wait for their owner; nothing was stopped.`,
     );
   }
   const url = auth0ProbeUrl(
