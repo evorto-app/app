@@ -3,8 +3,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import net from 'node:net';
 
-import { resolveInvocationEnvironment } from './runtime-environment';
-
 const devIssuer = 'https://tumi-dev.eu.auth0.com';
 
 export function localDockerHost(
@@ -169,6 +167,8 @@ function checkPort(host: string, port: number): Promise<void> {
 }
 
 async function preflight(): Promise<void> {
+  const { resolveInvocationEnvironment } =
+    await import('./runtime-environment');
   const env = resolveInvocationEnvironment(process.cwd(), process.env);
   await checkPort('127.0.0.1', 4200);
   await checkPort('::1', 4200);

@@ -92,11 +92,15 @@ verify_project_removed() {
 
 teardown_compose_project() {
   local down_status
+  local -a down=(docker compose down --timeout 60 --remove-orphans --volumes)
+  if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]]; then
+    down+=(--rmi local)
+  fi
 
   bun "${wall_clock_timeout_script}" \
     "${teardown_attempt_timeout_seconds}" \
     "${timeout_termination_grace_seconds}" \
-    docker compose down --timeout 60 --remove-orphans --volumes
+    "${down[@]}"
   down_status="$?"
   if [[ "${down_status}" -ne 0 ]]; then
     printf 'Docker Compose teardown failed (status %s).\n' \
