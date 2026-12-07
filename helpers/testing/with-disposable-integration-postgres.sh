@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Run through env:run and the worktree project lease. Reuse the pinned Compose
+# image but never attach this temporary server to a worktree's retained volume.
+image="$(docker compose config --images db)"
+readonly image
+[[ -n "$image" && "$image" != *$'\n'* ]] || { echo 'Expected one pinned PostgreSQL image.' >&2; exit 1; }
+scratch="$(mktemp -d)"
+# ShellCheck does not resolve this EXIT trap as a call.
+# shellcheck disable=SC2329
+cleanup() {
+  local result=$?
+  if [[ -s "$scratch/cid" ]]; then
+    docker stop --time 5 "$(cat "$scratch/cid")" >/dev/null || result=1
+  fi
+  rm -f "$scratch/cid"
+  rmdir "$scratch"
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+docker run --rm --detach --cidfile "$scratch/cid" \
+  --publish "127.0.0.1:${POSTGRES_HOST_PORT}:5432" \
+  --tmpfs /var/lib/postgresql/data:rw \
+  --env POSTGRES_USER --env POSTGRES_PASSWORD \
+  --env POSTGRES_DB=evorto_postgres_integration "$image" >/dev/null
+container="$(cat "$scratch/cid")"
+for ((attempt = 0; attempt < 30; attempt++)); do
+  if docker exec "$container" pg_isready -h 127.0.0.1 -q -U "$POSTGRES_USER" -d evorto_postgres_integration; then
+    POSTGRES_INTEGRATION_DISPOSABLE=true bun helpers/testing/run-postgres-integration.ts --local
+    exit
+  fi
+  sleep 1
+done
+echo 'Disposable integration PostgreSQL did not become ready.' >&2
+exit 1

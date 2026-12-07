@@ -109,6 +109,23 @@ bun run build:app
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
+## Shared Mac verification slot
+
+Use `bun run verify:local` for the full gate on macOS, or
+`bun run verify:local:baseline` for the complete browser baseline alone. Both
+reserve the same per-user slot across worktrees and use the registered dev
+Auth0 origin at `http://localhost:4200`. Keep the generated ports for other
+work. The wrapper provisions disposable PostgreSQL for the full gate without
+reusing a retained worktree database. It checks the port, Docker and the dev
+callback before building or seeding. If busy, wait or switch to non-Docker
+work; do not stop another job or restart Docker. The lower-level commands
+below do not take the shared slot by themselves.
+
+In Conductor, add a local-only, manual **Run full local gate** action with
+`bun run verify:local`. Leave action run mode Concurrent; Nonconcurrent stops
+actions in other workspaces rather than waiting. In Codex, call the same
+command from the PR worktree. Do not start Docker from either setup hook.
+
 ## Mandatory local CI gate
 
 Formatting uses Bun's built-in `bun fmt` through `format:write` and

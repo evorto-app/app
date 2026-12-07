@@ -139,6 +139,10 @@ More specific guidance may exist deeper in some subtrees.
 
 ## Local Environment
 
+On macOS, use the [shared local verification slot](README.md#shared-mac-verification-slot)
+for heavyweight verification in Codex and Conductor. If it is occupied,
+switch to non-Docker work or report the blocker; do not interrupt the owner.
+
 Codex environment setup refreshes a clean worktree to the parent/source branch
 tip before installing dependencies and generating `.env.dev`. If local changes
 already exist, setup skips branch refresh rather than overwriting work.
