@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M97WSQXQ0Y49N2MBNEP4TZ67",
+  "session_id": "01a21440-1d3d-7ef3-b7b7-2349b90c5c6c",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-07T09:19:16.938022Z",
+  "branch": "main",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".neon_local/.branches",
+    "AGENTS.md",
+    "README.md",
+    "helpers/setup-worktree.sh",
+    "helpers/testing/codex-environment-setup.spec.ts",
+    "helpers/testing/worktree-environment-setup.spec.ts",
+    "t3.json"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "cb219a9eb72d",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 457345,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 37376640,
+    "output_tokens": 39459,
+    "api_call_count": 210
+  },
+  "redaction": {
+    "replacements": 389,
+    "layers": {
+      "betterleaks": 359,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 71,
+      "credentialed_uri": 109,
+      "entropy": 60,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
