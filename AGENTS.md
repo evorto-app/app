@@ -143,11 +143,16 @@ On macOS, use the [shared local verification slot](README.md#shared-mac-verifica
 for heavyweight verification in Codex and Conductor. If it is occupied,
 switch to non-Docker work or report the blocker; do not interrupt the owner.
 
-Codex environment setup refreshes a clean worktree to the parent/source branch
-tip before installing dependencies and generating `.env.dev`. If local changes
-already exist, setup skips branch refresh rather than overwriting work.
-For a new linked worktree, setup also copies a missing `.env` from the primary
-checkout with owner-only permissions. An existing worktree `.env` is preserved.
+Codex and T3 Code use `bash helpers/setup-worktree.sh` to install frozen
+dependencies. In a linked worktree, it copies a missing `.env` from the primary
+checkout with owner-only permissions and leaves an existing `.env` untouched.
+Font Awesome registry access can come from `.env` or an exported
+`FONT_AWESOME_TOKEN`.
+
+Codex refreshes a clean worktree to the source branch tip before the shared
+setup; it skips branch refresh for a dirty worktree. T3 Code preserves its
+selected commit. Neither setup generates `.env.dev`; local commands resolve
+ports at launch. See README.md for the T3 Code project action.
 
 Supported local env files:
 

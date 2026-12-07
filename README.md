@@ -20,9 +20,17 @@ This repo uses three local env files:
 - `.env.dev.local` — tracked shared default dev config
 - `.env.dev` — generated worktree-specific overrides via `bun run env:runtime`
 
-When Codex initializes a new linked worktree, it copies a missing `.env` from
-the primary checkout with owner-only permissions. It leaves an existing
-worktree `.env` unchanged, while `.env.dev` remains generated per worktree.
+Codex and T3 Code share a dependency setup script. It installs frozen
+dependencies, copies a missing `.env` from the primary checkout with
+owner-only permissions, and leaves an existing `.env` untouched. Set
+`FONT_AWESOME_TOKEN` in the primary checkout's `.env` or export it for package
+registry access. Setup does not start Docker or generate `.env.dev`.
+
+In T3 Code, open **Settings → Code → Projects → Actions** for Evorto and import
+the **Setup Worktree** action from `t3.json`. It runs after worktree creation and
+finishes before the agent starts. If the worktree predates the setup script,
+the action runs the copy from the project checkout. Run the same action
+manually to set up an existing worktree.
 
 Local package commands use `bun run env:run -- <command>` to resolve their own
 environment instead of reading `.env.dev`. Each command retains caller-provided
