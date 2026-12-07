@@ -1,11 +1,50 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import net from 'node:net';
 
 import { resolveInvocationEnvironment } from './runtime-environment';
 
 const devIssuer = 'https://tumi-dev.eu.auth0.com';
+
+export function localDockerHost(
+  environment: NodeJS.ProcessEnv,
+  inspectContext: (name: string) => string,
+  isSocket: (path: string) => boolean,
+): string {
+  // Docker gives an explicit context precedence over DOCKER_HOST.
+  const context = environment['DOCKER_CONTEXT'];
+  const host = context
+    ? inspectContext(context)
+    : environment['DOCKER_HOST'] || inspectContext('');
+  const socketPath = host.startsWith('unix:///') ? host.slice(7) : '';
+  if (!socketPath || /[\r\n]/u.test(socketPath) || !isSocket(socketPath))
+    throw new Error(
+      'Local verification requires a local Docker Unix socket; remote Docker contexts are not supported.',
+    );
+  return host;
+}
+
+function resolveLocalDockerHost(): string {
+  return localDockerHost(
+    process.env,
+    (name) => {
+      const result = spawnSync(
+        'docker',
+        [
+          'context',
+          'inspect',
+          ...(name ? [name] : []),
+          '--format',
+          '{{.Endpoints.docker.Host}}',
+        ],
+        { encoding: 'utf8', timeout: 5000 },
+      );
+      return result.status === 0 ? result.stdout.trim() : '';
+    },
+    (path) => statSync(path, { throwIfNoEntry: false })?.isSocket() === true,
+  );
+}
 
 interface ContainerRow {
   id: string;
@@ -192,7 +231,12 @@ async function preflight(): Promise<void> {
 }
 
 if (import.meta.main) {
-  preflight().catch((error: unknown) => {
+  const command = async () => {
+    if (process.argv[2] === 'docker-host')
+      console.log(resolveLocalDockerHost());
+    else await preflight();
+  };
+  command().catch((error: unknown) => {
     console.error(
       error instanceof Error
         ? error.message

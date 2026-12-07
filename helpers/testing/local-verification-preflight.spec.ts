@@ -5,12 +5,48 @@ import {
   auth0ProbeUrl,
   blockingContainers,
   disposableIntegrationUrl,
+  localDockerHost,
 } from './local-verification-preflight';
 
 const devIssuer = 'https://tumi-dev.eu.auth0.com';
 const origin = 'http://localhost:4200';
 
 describe('local verification preflight', () => {
+  it('pins the selected local socket without falling back from a remote context', () => {
+    const socket = '/tmp/evorto-docker.sock';
+    const local = 'unix://' + socket;
+    const inspect = (name: string) => {
+      if (name === 'remote') return 'ssh://other-machine';
+      return local;
+    };
+    const isSocket = (path: string) => path === socket;
+    expect(localDockerHost({}, inspect, isSocket)).toBe(local);
+    expect(localDockerHost({ DOCKER_HOST: local }, inspect, isSocket)).toBe(
+      local,
+    );
+    expect(() =>
+      localDockerHost(
+        { DOCKER_CONTEXT: 'remote', DOCKER_HOST: local },
+        inspect,
+        isSocket,
+      ),
+    ).toThrow('local Docker Unix socket');
+    expect(() =>
+      localDockerHost(
+        { DOCKER_HOST: 'tcp://localhost:2375' },
+        inspect,
+        isSocket,
+      ),
+    ).toThrow('local Docker Unix socket');
+    expect(() =>
+      localDockerHost(
+        { DOCKER_HOST: 'unix:///not-a-socket' },
+        inspect,
+        isSocket,
+      ),
+    ).toThrow('local Docker Unix socket');
+  });
+
   it('uses the exact registered callback without sending a secret', () => {
     const url = auth0ProbeUrl(devIssuer, 'test-client', origin);
     expect(url.origin).toBe(devIssuer);

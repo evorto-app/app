@@ -22,11 +22,17 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 docker run --rm --detach --cidfile "$scratch/cid" \
-  --publish "127.0.0.1:${POSTGRES_HOST_PORT}:5432" \
+  --publish '127.0.0.1::5432' \
   --tmpfs /var/lib/postgresql/data:rw \
   --env POSTGRES_USER --env POSTGRES_PASSWORD \
   --env POSTGRES_DB=evorto_postgres_integration "$image" >/dev/null
 container="$(cat "$scratch/cid")"
+binding="$(docker port "$container" 5432/tcp)"
+if [[ ! "$binding" =~ ^127\.0\.0\.1:([0-9]{1,5})$ ]]; then
+  echo 'Expected exactly one published IPv4 loopback port for disposable PostgreSQL.' >&2
+  exit 1
+fi
+export POSTGRES_HOST_PORT="${BASH_REMATCH[1]}"
 for ((attempt = 0; attempt < 30; attempt++)); do
   if docker exec "$container" pg_isready -h 127.0.0.1 -q -U "$POSTGRES_USER" -d evorto_postgres_integration; then
     # Do not let an inherited URL redirect the reset to another local server.
@@ -37,6 +43,31 @@ for ((attempt = 0; attempt < 30; attempt++)); do
       ));
     ')"
     export POSTGRES_INTEGRATION_DATABASE_URL POSTGRES_INTEGRATION_DISPOSABLE=true
+    # Check that the host port really reaches the same PostgreSQL cluster before
+    # invoking the destructive runner. Local sockets can also proxy Docker.
+    identity="$(docker exec "$container" psql -X -Atq -v ON_ERROR_STOP=1 \
+      -U "$POSTGRES_USER" -d evorto_postgres_integration \
+      -c 'SELECT system_identifier::text FROM pg_control_system()')"
+    [[ "$identity" =~ ^[0-9]+$ ]] || { echo 'Could not identify disposable PostgreSQL.' >&2; exit 1; }
+    bun --no-env-file -e '
+      import { Client } from "pg";
+      const client = new Client({
+        connectionString: process.env.POSTGRES_INTEGRATION_DATABASE_URL,
+        connectionTimeoutMillis: 3000,
+        query_timeout: 3000,
+      });
+      try {
+        await client.connect();
+        const result = await client.query("SELECT system_identifier::text FROM pg_control_system()");
+        if (result.rows[0]?.system_identifier !== process.argv.at(-1))
+          throw new Error("The published port does not lead to the owned disposable PostgreSQL.");
+      } catch {
+        console.error("Could not verify the owned disposable PostgreSQL at its published port; no reset was attempted.");
+        process.exitCode = 1;
+      } finally {
+        await client.end();
+      }
+    ' "$identity"
     bun helpers/testing/run-postgres-integration.ts --local
     exit
   fi

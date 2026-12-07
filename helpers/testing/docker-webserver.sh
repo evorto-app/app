@@ -266,6 +266,12 @@ if [[ "${ownership_status}" -ne 0 ]]; then
   exit "${ownership_status}"
 fi
 
+# The verification project must be empty before we arm volume-removing cleanup.
+if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]] && ! verify_project_removed; then
+  printf '%s\n' 'Refusing to start: the verification Compose project is not empty or could not be inspected.' >&2
+  exit 3
+fi
+
 export E2E_RUNTIME_MODE=playwright
 
 trap 'cleanup "$?"' EXIT

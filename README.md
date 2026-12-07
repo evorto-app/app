@@ -116,7 +116,8 @@ Use `bun run verify:local` for the full gate on macOS, or
 reserve the same per-user slot across worktrees and use the registered dev
 Auth0 origin at `http://localhost:4200`. Keep the generated ports for other
 work. The wrapper provisions disposable PostgreSQL for the full gate without
-reusing a retained worktree database. It checks the port, Docker and the dev
+reusing a retained worktree database and uses a fresh Compose project for each
+browser run. It requires a local Unix Docker endpoint and checks the port and dev
 callback before building or seeding. If busy, wait or switch to non-Docker
 work; do not stop another job or restart Docker. An interrupted run keeps the
 slot while its owned processes and Docker stack settle. The lower-level commands
