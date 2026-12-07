@@ -118,7 +118,8 @@ Auth0 origin at `http://localhost:4200`. Keep the generated ports for other
 work. The wrapper provisions disposable PostgreSQL for the full gate without
 reusing a retained worktree database. It checks the port, Docker and the dev
 callback before building or seeding. If busy, wait or switch to non-Docker
-work; do not stop another job or restart Docker. The lower-level commands
+work; do not stop another job or restart Docker. An interrupted run keeps the
+slot while its owned processes and Docker stack settle. The lower-level commands
 below do not take the shared slot by themselves.
 
 In Conductor, add a local-only, manual **Run full local gate** action with

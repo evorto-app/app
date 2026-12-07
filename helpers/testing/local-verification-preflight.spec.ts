@@ -4,6 +4,7 @@ import {
   acceptsDevLogin,
   auth0ProbeUrl,
   blockingContainers,
+  disposableIntegrationUrl,
 } from './local-verification-preflight';
 
 const devIssuer = 'https://tumi-dev.eu.auth0.com';
@@ -41,11 +42,58 @@ describe('local verification preflight', () => {
     ).toBe(false);
   });
 
-  it('ignores retained Stripe listeners but detects running app and other containers', () => {
+  it('accepts equivalent dev issuers without permitting other paths', () => {
+    expect(
+      auth0ProbeUrl(devIssuer + ':443/', 'test-client', origin).origin,
+    ).toBe(devIssuer);
+    expect(() =>
+      auth0ProbeUrl(devIssuer + '/other', 'test-client', origin),
+    ).toThrow('development');
+  });
+
+  it('points to the disposable container IPv4 port with encoded credentials', () => {
+    const url = new URL(
+      disposableIntegrationUrl('55331', 'user@local', 'colon:pass'),
+    );
+    expect(url.hostname).toBe('127.0.0.1');
+    expect(url.port).toBe('55331');
+    expect(url.username).toBe('user%40local');
+    expect(url.password).toBe('colon%3Apass');
+    expect(url.pathname).toBe('/evorto_postgres_integration');
+    expect(url.searchParams.get('sslmode')).toBe('disable');
+  });
+
+  it('exempts only a verified orphaned listener in a different project', () => {
+    const row = {
+      id: 'verified',
+      name: 'other-stripe-1',
+      project: 'other',
+      service: 'stripe',
+      ports: '',
+      command: '"/bin/sh /usr/local/bin/stripe-listen-docker"',
+    };
+    const verify = (id: string) => id === 'verified';
+    expect(blockingContainers([row], 'selected', verify)).toEqual([]);
+    expect(blockingContainers([row], 'other', verify)).toEqual([row.name]);
+    expect(
+      blockingContainers([{ ...row, id: 'unknown' }], 'selected', verify),
+    ).toEqual([row.name]);
     expect(
       blockingContainers(
-        'project-stripe-1\tstripe\nproject-app-1\tevorto\nsome-other-job\t\n',
+        [{ ...row, ports: '0.0.0.0:1212->1212/tcp' }],
+        'selected',
+        verify,
       ),
-    ).toEqual(['project-app-1', 'some-other-job']);
+    ).toEqual([row.name]);
+    const peer = {
+      ...row,
+      id: 'app',
+      name: 'other-evorto-1',
+      service: 'evorto',
+    };
+    expect(blockingContainers([row, peer], 'selected', verify)).toEqual([
+      row.name,
+      peer.name,
+    ]);
   });
 });

@@ -1,21 +1,69 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import net from 'node:net';
 
 import { resolveInvocationEnvironment } from './runtime-environment';
 
 const devIssuer = 'https://tumi-dev.eu.auth0.com';
 
-export function blockingContainers(rows: string): string[] {
-  return rows
-    .split('\n')
-    .filter(Boolean)
-    .flatMap((row) => {
-      const [name, service] = row.split('\t');
-      // Evorto deliberately retains its idle Stripe CLI listener after tests.
-      return service === 'stripe' && name?.endsWith('-stripe-1')
-        ? []
-        : [name ?? row];
-    });
+interface ContainerRow {
+  id: string;
+  name: string;
+  service: string;
+  project: string;
+  ports: string;
+  command: string;
+}
+
+const listenerPath = '/usr/local/bin/stripe-listen-docker';
+const sha256 = (data: Uint8Array) =>
+  createHash('sha256').update(data).digest('hex');
+const isEvortoStripeListener = (id: string): boolean => {
+  const script = spawnSync('docker', ['exec', id, 'cat', listenerPath], {
+    timeout: 5000,
+    maxBuffer: 64 * 1024,
+  });
+  if (script.status !== 0) return false;
+  const digest = sha256(script.stdout);
+  // Accept our current script and the legacy Evorto listener from 4b376659f5f.
+  return (
+    digest ===
+      sha256(
+        readFileSync(new URL('./stripe-listen-docker.sh', import.meta.url)),
+      ) ||
+    digest ===
+      'e1a232decea393f1c2e0af08de0c52624cf51ec1eda00a7b1703fb803fafc88e'
+  );
+};
+
+export function blockingContainers(
+  rows: readonly ContainerRow[],
+  selectedProject: string,
+  verifyListener: (id: string) => boolean,
+): string[] {
+  return rows.flatMap(({ id, name, service, project, ports, command }) => {
+    // Only an isolated, unexposed Evorto listener in a different project can
+    // be left alone. Anything in this run's project could be removed at teardown.
+    const orphanedListener =
+      service === 'stripe' &&
+      Boolean(project) &&
+      project !== selectedProject &&
+      name === project + '-stripe-1' &&
+      !ports &&
+      command === '"/bin/sh ' + listenerPath + '"' &&
+      rows.filter((row) => row.project === project).length === 1 &&
+      verifyListener(id);
+    return orphanedListener ? [] : [name];
+  });
+}
+
+export function disposableIntegrationUrl(
+  port: string,
+  user: string,
+  password: string,
+): string {
+  return `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@127.0.0.1:${port}/evorto_postgres_integration?sslmode=disable`;
 }
 
 export function auth0ProbeUrl(
@@ -23,7 +71,14 @@ export function auth0ProbeUrl(
   clientId: string,
   baseUrl: string,
 ): URL {
-  if (issuer !== devIssuer || !clientId) {
+  const configuredIssuer = issuer.trim();
+  if (
+    !/^https:\/\/tumi-dev\.eu\.auth0\.com(?::443)?\/?$/iu.test(
+      configuredIssuer,
+    ) ||
+    URL.parse(configuredIssuer)?.origin !== devIssuer ||
+    !clientId.trim()
+  ) {
     throw new Error(
       'Local verification requires the Evorto development Auth0 application.',
     );
@@ -33,9 +88,9 @@ export function auth0ProbeUrl(
       'Local verification requires the registered http://localhost:4200 origin.',
     );
   }
-  const url = new URL('/authorize', issuer);
+  const url = new URL('/authorize', devIssuer);
   url.search = new URLSearchParams({
-    client_id: clientId,
+    client_id: clientId.trim(),
     redirect_uri: new URL('/callback', baseUrl).href,
     response_type: 'code',
     scope: 'openid',
@@ -80,12 +135,36 @@ async function preflight(): Promise<void> {
   await checkPort('::1', 4200);
   const docker = spawnSync(
     'docker',
-    ['ps', '--format', '{{.Names}}\t{{.Label "com.docker.compose.service"}}'],
+    [
+      'ps',
+      '--no-trunc',
+      '--format',
+      '{{.ID}}\t{{.Names}}\t{{.Label "com.docker.compose.service"}}\t{{.Label "com.docker.compose.project"}}\t{{.Ports}}\t{{.Command}}',
+    ],
     { encoding: 'utf8', timeout: 5000 },
   );
   if (docker.status !== 0)
     throw new Error('Docker is unavailable; not starting or restarting it.');
-  const busy = blockingContainers(docker.stdout);
+  const containers = docker.stdout
+    .trimEnd()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [
+        id = '',
+        name = '',
+        service = '',
+        project = '',
+        ports = '',
+        command = '',
+      ] = line.split('\t');
+      return { id, name, service, project, ports, command };
+    });
+  const busy = blockingContainers(
+    containers,
+    env.COMPOSE_PROJECT_NAME ?? '',
+    isEvortoStripeListener,
+  );
   if (busy.length) {
     throw new Error(
       `Running Docker containers occupy this Mac: ${busy.join(', ')}. Wait for their owner; nothing was stopped.`,

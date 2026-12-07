@@ -29,7 +29,15 @@ docker run --rm --detach --cidfile "$scratch/cid" \
 container="$(cat "$scratch/cid")"
 for ((attempt = 0; attempt < 30; attempt++)); do
   if docker exec "$container" pg_isready -h 127.0.0.1 -q -U "$POSTGRES_USER" -d evorto_postgres_integration; then
-    POSTGRES_INTEGRATION_DISPOSABLE=true bun helpers/testing/run-postgres-integration.ts --local
+    # Do not let an inherited URL redirect the reset to another local server.
+    POSTGRES_INTEGRATION_DATABASE_URL="$(bun -e '
+      import { disposableIntegrationUrl } from "./helpers/testing/local-verification-preflight";
+      process.stdout.write(disposableIntegrationUrl(
+        process.env.POSTGRES_HOST_PORT, process.env.POSTGRES_USER, process.env.POSTGRES_PASSWORD,
+      ));
+    ')"
+    export POSTGRES_INTEGRATION_DATABASE_URL POSTGRES_INTEGRATION_DISPOSABLE=true
+    bun helpers/testing/run-postgres-integration.ts --local
     exit
   fi
   sleep 1
