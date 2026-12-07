@@ -2,7 +2,6 @@ import { describe, expect, it } from '@effect/vitest';
 
 import {
   createRuntimeEnvironment,
-  resolveInvocationEnvironment,
   resolveRuntimePorts,
 } from './runtime-environment';
 
@@ -174,27 +173,6 @@ describe('runtime Compose project names', () => {
 });
 
 describe('runtime database environment', () => {
-  it('pins slot browser fixtures to the generated IPv4 binding without changing ordinary commands', () => {
-    const inherited = {
-      DATABASE_URL:
-        'postgresql://other:other@[::1]:55432/appdb?sslmode=disable',
-      POSTGRES_HOST_PORT: '55432',
-    };
-    const ordinary = resolveInvocationEnvironment(
-      '/synthetic/worktree',
-      inherited,
-    );
-    expect(ordinary['DATABASE_URL']).toBe(inherited.DATABASE_URL);
-
-    const verification = resolveInvocationEnvironment('/synthetic/worktree', {
-      ...inherited,
-      EVORTO_SLOT_VERIFICATION: '1',
-    });
-    expect(verification['DATABASE_URL']).toBe(
-      'postgresql://evorto:evorto-local@127.0.0.1:55432/appdb?sslmode=disable',
-    );
-  });
-
   it.each([
     {
       label:

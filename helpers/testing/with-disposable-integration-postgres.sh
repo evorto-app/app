@@ -10,7 +10,7 @@ scratch="$(mktemp -d)"
 # ShellCheck does not resolve this EXIT trap as a call.
 # shellcheck disable=SC2329
 cleanup() {
-  local result=$? container remaining
+  local result=$? container remaining attempt removed=false
   # The supervisor signals the entire group. Finish the bounded owned cleanup
   # even if cancellation arrives after the EXIT handler has started.
   trap - EXIT
@@ -18,8 +18,16 @@ cleanup() {
   if [[ -s "$scratch/cid" ]]; then
     container="$(cat "$scratch/cid")"
     perl -e 'alarm shift; exec @ARGV' 20 docker stop --time 5 "$container" >/dev/null || true
-    if ! remaining="$(perl -e 'alarm shift; exec @ARGV' 10 docker ps -aq --filter "id=$container")" ||
-       [[ -n "$remaining" ]]; then
+    # Docker can acknowledge stop before its asynchronous --rm completes.
+    for ((attempt = 0; attempt < 5; attempt++)); do
+      if remaining="$(perl -e 'alarm shift; exec @ARGV' 3 docker ps -aq --filter "id=$container")" &&
+         [[ -z "$remaining" ]]; then
+        removed=true
+        break
+      fi
+      sleep 1
+    done
+    if [[ "$removed" != true ]]; then
       printf 'Could not verify removal of disposable PostgreSQL container %s.\n' "$container" >&2
       result=1
     fi
