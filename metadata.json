@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M97WSRF9A665JGY3BCSZBZJX",
+  "strategy": "manual-commit",
+  "branch": "main",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".changeset/show-event-list-card-sign-up-details.md",
+    "src/app/events/event-list/event-list-card-details.spec.ts",
+    "src/app/events/event-list/event-list-card-details.ts",
+    "src/app/events/event-list/event-list.component.html",
+    "src/app/events/event-list/event-list.component.spec.ts",
+    "src/app/events/event-list/event-list.component.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.ts",
+    "src/server/effect/rpc/handlers/events/events-rpcs.schema.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts",
+    "tests/specs/events/event-list-card-details.spec.ts",
+    "tests/test-inventory.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 1021152,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 69386240,
+    "output_tokens": 79097,
+    "api_call_count": 311
+  },
+  "redaction": {
+    "replacements": 1437,
+    "layers": {
+      "betterleaks": 185,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 15,
+      "credentialed_uri": 68,
+      "entropy": 1497,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

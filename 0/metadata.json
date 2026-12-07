@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M97WSRF9A665JGY3BCSZBZJX",
+  "session_id": "01a21440-732f-7f03-86ee-c1eb8c43ad99",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-07T09:19:17.659672Z",
+  "branch": "main",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".changeset/show-event-list-card-sign-up-details.md",
+    "src/app/events/event-list/event-list-card-details.spec.ts",
+    "src/app/events/event-list/event-list-card-details.ts",
+    "src/app/events/event-list/event-list.component.html",
+    "src/app/events/event-list/event-list.component.spec.ts",
+    "src/app/events/event-list/event-list.component.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.ts",
+    "src/server/effect/rpc/handlers/events/events-rpcs.schema.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts",
+    "tests/specs/events/event-list-card-details.spec.ts",
+    "tests/test-inventory.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "1857f523f15f",
+  "checkpoint_transcript_start": 1807,
+  "transcript_lines_at_start": 1807,
+  "compact_transcript_start": 249,
+  "token_usage": {
+    "input_tokens": 1021152,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 69386240,
+    "output_tokens": 79097,
+    "api_call_count": 311
+  },
+  "redaction": {
+    "replacements": 1437,
+    "layers": {
+      "betterleaks": 185,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 15,
+      "credentialed_uri": 68,
+      "entropy": 1497,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 9
+  }
+}
