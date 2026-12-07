@@ -3,7 +3,8 @@ set -euo pipefail
 
 SOURCE_ROOT=${CODEX_SOURCE_ROOT:-$(pwd -P)}
 # Keep setup available if a detached refresh selects a branch predating it.
-WORKTREE_SETUP=$(cat helpers/setup-worktree.sh)
+SETUP_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+WORKTREE_SETUP=$(cat "$SETUP_DIR/../../helpers/setup-worktree.sh")
 
 echo "[setup] Refreshing git branch content"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

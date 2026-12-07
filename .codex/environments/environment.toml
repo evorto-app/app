@@ -3,4 +3,10 @@ version = 1
 name = "evorto"
 
 [setup]
-script = "bash .codex/environments/setup.sh"
+script = '''
+if [ -f .codex/environments/setup.sh ]; then
+  bash .codex/environments/setup.sh
+else
+  bash "${CODEX_SOURCE_ROOT:-.}/.codex/environments/setup.sh"
+fi
+'''
