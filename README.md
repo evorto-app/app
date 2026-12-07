@@ -23,8 +23,8 @@ This repo uses three local env files:
 Codex and T3 Code share a dependency setup script. It installs frozen
 dependencies, copies a missing `.env` from the primary checkout with
 owner-only permissions, and leaves an existing `.env` untouched. Set
-`FONT_AWESOME_TOKEN` in the primary checkout's `.env` or export it for package
-registry access. Setup does not start Docker or generate `.env.dev`.
+`FONT_AWESOME_TOKEN` in the primary checkout's `.env` before creating a worktree. For an existing worktree, add
+it to that worktree's `.env` or export it for registry access. Setup does not start Docker or generate `.env.dev`.
 
 In T3 Code, open **Settings → Code → Projects → Actions** for Evorto and import
 the **Setup Worktree** action from `t3.json`. It runs after worktree creation and
@@ -126,11 +126,15 @@ Auth0 origin at `http://localhost:4200`. Keep the generated ports for other
 work. The wrapper provisions disposable PostgreSQL for the full gate without
 reusing a retained worktree database and uses a fresh Compose project for each
 browser run. It requires a local Unix Docker endpoint and checks the port and dev
-callback before building or seeding. Other Docker projects can keep running
-unless they occupy a required port. If busy, wait or switch to non-Docker work;
+callback before building or seeding. Running Evorto worktree or verification
+containers can block the gate even without a port conflict (except the recognized
+Stripe listener). Other Docker projects can keep running unless they occupy a
+required port. If busy, wait or switch to non-Docker work;
 do not stop another job or restart Docker. An interrupted run keeps the slot
-while its owned processes and Docker stack settle. The lower-level commands
-below do not take the shared slot by themselves.
+while its owned processes and Docker stack settle, up to 310 seconds. If the
+timeout is reached, the process group is killed and Docker resources may remain;
+check for owned leftovers before retrying. The lower-level commands below do not
+take the shared slot by themselves.
 
 In Conductor, add a local-only, manual **Run full local gate** action with
 `bun run verify:local`. Leave action run mode Concurrent; Nonconcurrent stops

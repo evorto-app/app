@@ -89,12 +89,16 @@ describe('local verification lifecycle', () => {
     ['binding mismatch', 1, false],
     ['cluster mismatch', 21, false],
     ['readiness timeout', 1, false],
-  ])('stops only its disposable container after %s', (mode, code, runs) => {
-    const { root, cleanup, env } = fixture();
-    try {
-      fs.writeFileSync(
-        path.join(root, 'docker'),
-        `#!/bin/bash
+    ['leftover container', 1, true],
+    ['cancel during cleanup', 0, true],
+  ])(
+    'stops only its disposable container after %s',
+    async (mode, code, runs) => {
+      const { root, cleanup, env } = fixture();
+      try {
+        fs.writeFileSync(
+          path.join(root, 'docker'),
+          `#!/bin/bash
 case "$1" in
   compose) echo postgres:17 ;;
   run) echo owned-container > "$5" ;;
@@ -102,18 +106,26 @@ case "$1" in
     if [[ "$MODE" == 'binding mismatch' ]]; then echo 0.0.0.0:55331; else echo 127.0.0.1:55331; fi ;;
   exec)
     if [[ "$3" == psql ]]; then echo 234567; else [[ "$MODE" != 'readiness timeout' ]]; fi ;;
-  stop) echo "$*" > "$FIXTURE/stopped" ;;
+  stop)
+    if [[ "$MODE" == 'cancel during cleanup' ]]; then
+      touch "$FIXTURE/stopping"
+      until [[ -e "$FIXTURE/release" ]]; do /bin/sleep .04; done
+    fi
+    echo "$*" > "$FIXTURE/stopped" ;;
+  ps)
+    printf '%s\n' "$*" > "$FIXTURE/verified"
+    if [[ "$MODE" == 'leftover container' || ! -e "$FIXTURE/stopped" ]]; then echo owned-container; fi ;;
   *) exit 98 ;;
 esac
 `,
-        { mode: 0o700 },
-      );
-      fs.writeFileSync(path.join(root, 'sleep'), '#!/bin/sh\nexit 0\n', {
-        mode: 0o700,
-      });
-      fs.writeFileSync(
-        path.join(root, 'bun'),
-        `#!/bin/bash
+          { mode: 0o700 },
+        );
+        fs.writeFileSync(path.join(root, 'sleep'), '#!/bin/sh\nexit 0\n', {
+          mode: 0o700,
+        });
+        fs.writeFileSync(
+          path.join(root, 'bun'),
+          `#!/bin/bash
 case "$1" in
   -e) printf 'postgresql://fixture:fixture-password@127.0.0.1:%s/evorto_postgres_integration' "$POSTGRES_HOST_PORT" ;;
   --no-env-file) [[ "$MODE" != 'cluster mismatch' ]] || exit 21 ;;
@@ -123,26 +135,55 @@ case "$1" in
   *) exit 99 ;;
 esac
 `,
-        { mode: 0o700 },
-      );
-      const result = spawnSync(
-        'bash',
-        [helpers + '/with-disposable-integration-postgres.sh'],
-        { env: { ...env, MODE: mode }, encoding: 'utf8', timeout: 5000 },
-      );
-      expect(result.status, result.stderr).toBe(code);
-      expect(fs.readFileSync(path.join(root, 'stopped'), 'utf8').trim()).toBe(
-        'stop --time 5 owned-container',
-      );
-      expect(fs.existsSync(path.join(root, 'runner'))).toBe(runs);
-      if (runs)
-        expect(fs.readFileSync(path.join(root, 'runner'), 'utf8')).toContain(
-          '@127.0.0.1:55331/evorto_postgres_integration',
+          { mode: 0o700 },
         );
-    } finally {
-      cleanup();
-    }
-  });
+        const args = [helpers + '/with-disposable-integration-postgres.sh'];
+        if (mode === 'cancel during cleanup') {
+          const child = spawn('bash', args, {
+            detached: true,
+            env: { ...env, MODE: mode },
+            stdio: 'ignore',
+          });
+          const exit = new Promise<number | null>((resolve, reject) => {
+            child.once('error', reject);
+            child.once('close', resolve);
+          });
+          try {
+            await waitForFile(path.join(root, 'stopping'));
+            if (!child.pid) throw new Error('Missing fixture process ID');
+            process.kill(-child.pid, 'SIGTERM');
+            fs.writeFileSync(path.join(root, 'release'), '');
+            expect(await exit).toBe(code);
+          } finally {
+            fs.writeFileSync(path.join(root, 'release'), '');
+            await exit;
+          }
+        } else {
+          const result = spawnSync('bash', args, {
+            env: { ...env, MODE: mode },
+            encoding: 'utf8',
+            timeout: 5000,
+          });
+          expect(result.status, result.stderr).toBe(code);
+          if (mode === 'leftover container')
+            expect(result.stderr).toContain('Could not verify removal');
+        }
+        expect(
+          fs.readFileSync(path.join(root, 'verified'), 'utf8').trim(),
+        ).toBe('ps -aq --filter id=owned-container');
+        expect(fs.readFileSync(path.join(root, 'stopped'), 'utf8').trim()).toBe(
+          'stop --time 5 owned-container',
+        );
+        expect(fs.existsSync(path.join(root, 'runner'))).toBe(runs);
+        if (runs)
+          expect(fs.readFileSync(path.join(root, 'runner'), 'utf8')).toContain(
+            '@127.0.0.1:55331/evorto_postgres_integration',
+          );
+      } finally {
+        cleanup();
+      }
+    },
+  );
 
   it('refuses retained Compose volumes without arming teardown', () => {
     const { root, cleanup, env } = fixture();

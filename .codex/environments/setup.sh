@@ -2,6 +2,8 @@
 set -euo pipefail
 
 SOURCE_ROOT=${CODEX_SOURCE_ROOT:-$(pwd -P)}
+# Keep setup available if a detached refresh selects a branch predating it.
+WORKTREE_SETUP=$(cat helpers/setup-worktree.sh)
 
 echo "[setup] Refreshing git branch content"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -37,4 +39,4 @@ if [ ! -e .npmrc ] && [ ! -L .npmrc ] && [ -f "$SOURCE_ROOT/.npmrc" ]; then
   (umask 077; cp -n "$SOURCE_ROOT/.npmrc" .npmrc)
 fi
 
-exec bash helpers/setup-worktree.sh
+exec bash -c "$WORKTREE_SETUP"

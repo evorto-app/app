@@ -98,7 +98,7 @@ const createFixture = () => {
     const bunStub = path.join(stubBin, 'bun');
     fs.writeFileSync(
       bunStub,
-      '#!/bin/sh\ncase " $* " in\n  *" -e "*) PATH="$SETUP_ORIGINAL_PATH" exec bun "$@" ;;\nesac\nprintf "%s\n" "$*"\n',
+      '#!/bin/sh\ncase " $* " in\n  *" env:runtime "*|*" runtime-environment.ts "*|*"/runtime-environment.ts "*) exit 97 ;;\n  *" -e "*) PATH="$SETUP_ORIGINAL_PATH" exec bun "$@" ;;\nesac\nprintf "%s\n" "$*"\n',
     );
     fs.chmodSync(bunStub, 0o755);
 
@@ -235,6 +235,30 @@ describe('Worktree environment setup', () => {
       expect(fs.existsSync(path.join(fixture.worktree, '.env.dev'))).toBe(
         false,
       );
+    } finally {
+      fs.rmSync(fixture.fixtureRoot, { force: true, recursive: true });
+    }
+  }, 15_000);
+
+  it('installs after Codex refreshes onto a branch without the shared helper', () => {
+    const fixture = createFixture();
+    try {
+      runGit(fixture.worktree, 'switch', '--detach');
+      runGit(fixture.mainCheckout, 'rm', 'helpers/setup-worktree.sh');
+      runGit(
+        fixture.mainCheckout,
+        'commit',
+        '--no-gpg-sign',
+        '-m',
+        'Remove helper',
+      );
+      const output = fixture.runSetup();
+      expect(output.stdout).toContain(
+        'install --no-env-file --frozen-lockfile',
+      );
+      expect(
+        fs.existsSync(path.join(fixture.worktree, 'helpers/setup-worktree.sh')),
+      ).toBe(false);
     } finally {
       fs.rmSync(fixture.fixtureRoot, { force: true, recursive: true });
     }

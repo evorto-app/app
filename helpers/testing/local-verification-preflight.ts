@@ -248,7 +248,7 @@ async function preflight(): Promise<void> {
     });
   const busy = blockingContainers(
     containers,
-    env.COMPOSE_PROJECT_NAME ?? '',
+    env['COMPOSE_PROJECT_NAME'] ?? '',
     evortoWorktrees,
     isEvortoStripeListener,
   );
@@ -258,9 +258,9 @@ async function preflight(): Promise<void> {
     );
   }
   const url = auth0ProbeUrl(
-    env.ISSUER_BASE_URL ?? '',
-    env.CLIENT_ID ?? '',
-    env.BASE_URL ?? '',
+    env['ISSUER_BASE_URL'] ?? '',
+    env['CLIENT_ID'] ?? '',
+    env['BASE_URL'] ?? '',
   );
   let response: Response;
   try {

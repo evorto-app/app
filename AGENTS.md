@@ -149,8 +149,9 @@ checkout with owner-only permissions and leaves an existing `.env` untouched.
 Font Awesome registry access can come from `.env` or an exported
 `FONT_AWESOME_TOKEN`.
 
-Codex refreshes a clean worktree to the source branch tip before the shared
-setup; it skips branch refresh for a dirty worktree. T3 Code preserves its
+Codex refreshes a clean attached worktree from its own branch and uses the
+primary checkout’s branch for a clean detached worktree. Dirty worktrees skip
+refresh. T3 Code preserves its
 selected commit. Neither setup generates `.env.dev`; local commands resolve
 ports at launch. See README.md for the T3 Code project action.
 

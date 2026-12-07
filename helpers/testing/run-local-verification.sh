@@ -18,7 +18,9 @@ run_baseline() {
 }
 if [[ $1 == full ]]; then
   test -z "$(git status --porcelain=v1)" || { echo 'Commit the changes before running the full local gate.' >&2; exit 1; }
-  bun install --frozen-lockfile
+  bun_env=(--no-env-file)
+  [[ ! -f .env ]] || bun_env+=(--env-file=.env)
+  bun install "${bun_env[@]}" --frozen-lockfile
 fi
 bun helpers/testing/local-verification-preflight.ts
 case "${1:-}" in
