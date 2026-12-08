@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Manual re-runs must not cancel (or replace a queued) current-event run.
-  group: quality-${{ github.ref }}${{ github.run_attempt != 1 && format('-rerun-{0}-{1}', github.run_id, github.run_attempt) || '' }}
+  # Pushes, PR events, and manual starts share one lane per source branch.
+  group: quality-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
