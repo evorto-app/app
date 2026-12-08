@@ -1,0 +1,58 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9B5JGY4SEFVFB7QHWPEDEQS",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/evo-129-cookie",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "helpers/testing/host-e2e-webserver.sh",
+    "src/server/config/playwright-runtime-config.ts",
+    "src/server/config/registration-refund-worker-config.spec.ts",
+    "src/server/config/registration-refund-worker-config.ts",
+    "src/server/config/runtime-config.ts",
+    "src/server/context/http-request-context.ts",
+    "src/server/http/seo-metadata.web-handler.spec.ts",
+    "src/shared/request-routing.ts",
+    "src/shared/tenant-origin.ts",
+    "tests/docs/admin/general-settings.doc.ts",
+    "tests/setup/authentication.setup.ts",
+    "tests/specs/admin/home-page.spec.ts",
+    "tests/specs/events/private-location.spec.ts",
+    "tests/specs/scanning/scanner.test.ts",
+    "tests/specs/smoke/local-tenant-isolation.test.ts",
+    "tests/support/fixtures/base-test.ts",
+    "tests/support/utils/application-page-cleanup.ts",
+    "tests/support/utils/authenticated-test-page.ts",
+    "tests/support/utils/local-tenant-cookie.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 220840,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 8659600,
+    "output_tokens": 23801,
+    "api_call_count": 52
+  },
+  "redaction": {
+    "replacements": 47,
+    "layers": {
+      "betterleaks": 42,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 7,
+      "credentialed_uri": 13,
+      "entropy": 7,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
