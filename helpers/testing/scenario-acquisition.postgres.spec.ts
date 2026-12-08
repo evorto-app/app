@@ -481,30 +481,37 @@ describe('scenario acquisition rollback in PostgreSQL', () => {
       async (database, { recipient, seeded, source, templateId }) => {
         const before = await readScenarioGraph(database, seeded.tenant.id);
         const marker = 'paid-transfer-scenario-final-insert';
-        await withLateFailureTrigger(
-          database,
-          {
-            marker,
-            table: schema.registrationTransferEvents,
-            tenantId: seeded.tenant.id,
-            timing: 'AFTER INSERT',
-          },
-          async () => {
-            await expectLateFailure(async () => {
-              await seedPaidRegistrationTransferScenario({
-                database,
-                recipient,
-                source,
-                templateId,
-                tenant: seeded.tenant,
-                title: 'Paid transfer rollback proof',
-              });
-            }, marker);
-            expect(await readScenarioGraph(database, seeded.tenant.id)).toEqual(
-              before,
-            );
-          },
-        );
+        const cleanups: Cleanup[] = [];
+        const proveRollback = () =>
+          withLateFailureTrigger(
+            database,
+            {
+              marker,
+              table: schema.registrationTransferEvents,
+              tenantId: seeded.tenant.id,
+              timing: 'AFTER INSERT',
+            },
+            async () => {
+              await expectLateFailure(async () => {
+                await seedPaidRegistrationTransferScenario({
+                  database,
+                  recipient,
+                  registerDatabaseCleanup: (cleanup) => {
+                    cleanups.push(cleanup);
+                  },
+                  source,
+                  templateId,
+                  tenant: seeded.tenant,
+                  title: 'Paid transfer rollback proof',
+                });
+              }, marker);
+              expect(cleanups).toHaveLength(1);
+              expect(
+                await readScenarioGraph(database, seeded.tenant.id),
+              ).toEqual(before);
+            },
+          );
+        await withCleanups(proveRollback, cleanups);
       },
     );
   });
