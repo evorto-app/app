@@ -265,11 +265,11 @@ when the listed output remains readable.
 
 ## Commands
 
-The commands below support focused diagnosis and iteration. Forwarded file,
-filter, project, shard, `--changed`, or reporter arguments make a run partial;
-that result never satisfies the mandatory local CI gate. Before any
-CI-triggering action, use the canonical unfiltered command set in the root
-`README.md` and require every collected test to pass.
+Use these commands for relevant local verification. Forwarded file, filter,
+project, shard, `--changed`, or reporter arguments produce targeted evidence,
+not a complete suite. Record the scope and result under the
+[PR verification rules](../QUALITY.md#pr-verification). Keep the canonical
+unfiltered suite for full baselines and release certification.
 
 `bun run test:e2e:docs` always enables the documentation exporter, including
 with `CI=true`, alongside protected-value redaction and completeness checks.
@@ -304,8 +304,8 @@ tests or invent substitute values.
 validates its disposable target and verifies PostgreSQL major version 17
 through the server's `postgres` maintenance database, then creates the reserved
 integration database if missing. It resets only that database's `public` schema,
-applies the current Drizzle schema, and runs the database tests serially. It is part of the mandatory local-first CI gate and must finish with
-every collected test passing. Keep `fileParallelism: false` and `maxWorkers: 1`
+applies the current Drizzle schema, and runs the database tests serially. The
+complete suite runs in hosted PR Quality and must pass every collected test. Keep `fileParallelism: false` and `maxWorkers: 1`
 in `vitest.postgres.config.ts`: the files share one disposable database. Review
 collection and isolation changes with the configuration and full suite results.
 
