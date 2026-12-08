@@ -1,0 +1,35 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/belo-horizonte directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/belo-horizonte/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Own and finish existing #255 EVO-104 (Trail 71), per approved Linear handoff. Preserve existing branch/PR, merge current main cleanly, target transitive minimatch refresh within existing compatible ranges using Bun; verify no affected copies for both GHSA-g3hv-75wg-m249 and GHSA-3924-r96c-gp9w. Keep existing change file accurate, avoid unrelated churn, registry changes, and Unicorn 80. Check actually generated URLs and private icons, clean frozen install, public audit baseline vs candidate, full lint. Resolve routine blockers. Coordinate with Luanda #259 session 69486daa-558e-49ae-9d71-9a7ba838f614 for lockfile overlap, and Paramaribo #249 8296d4e5-42d3-4453-9ce4-3765a9fd0eb1 for next slot after its scheduled turn. Do lightweight work immediately. Preserve other checkouts. Run full local CI equivalents before normal push to #255, then request fresh Copilot and separate independent exact-commit review including Neon to check scope. Address substantive findings only. No merge, closure or deployment. Tell Lead the exact resolved versions, verified checks, any real scope decision, and when ready for Lukas.
+
+---
+
+My #259 candidate is `44ec84848caaaeae1c2824287a05f487de89b380` on `origin/main` `c4058d55f607af90fdee5418e1ecfd7dbdcc8499`. It changes Tiptap to 3.35.2, axe-core to 4.14.1, Maps types to 3.67.1, React types to 19.3.3, PostCSS to 8.5.34 with its override, `source-map-js` resolutions from PostCSS, `ws` to 8.23.1, and `cross-spawn` to 7.1.2. It adds its own Knope file. Bun audit leaves the three existing minimatch advisories for #255. The currently published #255 head `c9700cae7db13f0457b32bcec32de6b85b993d9d` shares `bun.lock` with #259 but has no overlapping changed resolution keys, and a Git merge-tree comparison reports no conflicts. I’d keep both based on main and have whichever lands second refresh, verify the combined lockfile and rerun its gate. #259 is in its assigned local gate window now. Please send the generated #255 head or lock diff when ready.
