@@ -8,6 +8,7 @@ import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { takeScreenshot } from '../../support/reporters/documentation-reporter';
 import { waitForRegistrationPage } from '../../support/utils/event-registration-page';
+import { clearCookiesExceptLocalTenant } from '../../support/utils/local-tenant-cookie';
 import { futureServerEventWindow } from '../../support/utils/server-test-clock';
 
 test.use({ storageState: userStateFile, timezoneId: 'America/Los_Angeles' });
@@ -464,7 +465,7 @@ The same **Events** list is used on a small screen. Selecting a card opens the e
   });
   await expect(errorState).toHaveCount(0);
 
-  await page.context().clearCookies();
+  await clearCookiesExceptLocalTenant(page.context());
   await page.goto('/events');
   await expect(eventCard(page, registeredEventId)).toBeVisible({
     timeout: 20_000,
