@@ -240,6 +240,7 @@ export interface EventOrganizeParticipant {
   paymentSetupRequired: boolean;
   registrationId: string;
   status: EventsRegistrationStatus;
+  userId: string;
 }
 
 export const organizerRegistrationActionDisabled = ({
@@ -481,10 +482,12 @@ export class EventOrganize {
       | 'paymentPending'
       | 'registrationId'
       | 'status'
+      | 'userId'
     >,
   ): Promise<void> {
     const expectedPaymentPending = registration.paymentPending;
     const expectedStatus = registration.status;
+    const expectedUserId = registration.userId;
     if (expectedStatus === 'CANCELLED') {
       return;
     }
@@ -535,6 +538,7 @@ export class EventOrganize {
         eventId: this.eventId(),
         expectedPaymentPending,
         expectedStatus,
+        expectedUserId,
         registrationId: registration.registrationId,
       },
       {

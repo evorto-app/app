@@ -111,7 +111,8 @@ describe('event organizer error notifications', () => {
         template: `
           <button type="button" (click)="cancelRegistration({
             checkedIn: false, firstName: 'Alex', lastName: 'Able',
-            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED'
+            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED',
+            userId: 'attendee-1'
           })">Cancel registration</button>
           <button type="button" (click)="approveRegistration({
             manualApprovalAvailable: true, paymentSetupRequired: false,
@@ -529,6 +530,7 @@ class OrganizerCancellationTestComponent extends EventOrganize {
       paymentPending: expectedPaymentPending,
       registrationId: 'registration-1',
       status: expectedStatus,
+      userId: 'attendee-1',
     });
   }
 }
@@ -684,6 +686,7 @@ describe('organizer cancellation outcome feedback', () => {
           eventId: 'event-1',
           expectedPaymentPending,
           expectedStatus,
+          expectedUserId: 'attendee-1',
           registrationId: 'registration-1',
         },
         expect.anything(),
