@@ -954,6 +954,7 @@ for (const { cleanupMode, method } of [
     const started = Promise.withResolvers<void>();
     const pageErrors: Error[] = [];
     const errors: unknown[] = [];
+    const teardownEvents: string[] = [];
     let response: ServerResponse | undefined;
     let heldRequests = 0;
     const received: {
@@ -1011,25 +1012,25 @@ for (const { cleanupMode, method } of [
     });
     try {
       context = await browser.newContext();
-      if (exposeDuringSettlement) {
-        const registerRoute = context.route.bind(context);
-        context.route = async (pattern, handler, options) => {
-          await registerRoute(
-            pattern,
-            async (route, request) => {
-              const abort = route.abort.bind(route);
-              route.abort = async (errorCode) => {
-                pageInventoryExposed = true;
-                await abort(errorCode);
-                await delay(50);
-              };
-              await handler(route, request);
-            },
-            options,
-          );
-        };
-        await context.newPage();
-      }
+      const registerRoute = context.route.bind(context);
+      context.route = async (pattern, handler, options) => {
+        await registerRoute(
+          pattern,
+          async (route, request) => {
+            const abort = route.abort.bind(route);
+            route.abort = async (errorCode) => {
+              if (exposeDuringSettlement) pageInventoryExposed = true;
+              await abort(errorCode);
+              if (exposeDuringSettlement) await delay(50);
+              if (new URL(request.url()).pathname === '/held-page-request')
+                teardownEvents.push(`request aborted: ${errorCode}`);
+            };
+            await handler(route, request);
+          },
+          options,
+        );
+      };
+      if (exposeDuringSettlement) await context.newPage();
       await routeLocalTenantRequests({
         baseUrl: local.origin,
         context,
@@ -1040,6 +1041,13 @@ for (const { cleanupMode, method } of [
         pageErrors.push(error);
       });
       await page.goto(local.origin);
+      if (cleanupMode === 'context') {
+        const closePage = page.close.bind(page);
+        page.close = async (options) => {
+          teardownEvents.push('page close requested');
+          await closePage(options);
+        };
+      }
       if (cleanupMode === 'pages') {
         await page
           .getByRole('button', { name: 'Start application work' })
@@ -1104,25 +1112,20 @@ for (const { cleanupMode, method } of [
         ),
       ]);
       await started.promise;
-      const failedRequest =
-        cleanupMode === 'context'
-          ? page.waitForEvent('requestfailed', {
-              predicate: (request) =>
-                request.url() === `${local.origin}/held-page-request`,
-              timeout: 10_000,
-            })
-          : undefined;
       const pageClosed = page.waitForEvent('close', { timeout: 10_000 });
       closing = Promise.allSettled([
         cleanupMode === 'pages'
           ? closeApplicationPages(context)
           : closeTenantRequestContext(context),
       ]);
-      if (failedRequest)
-        expect((await failedRequest).failure()?.errorText).toBe(
-          'net::ERR_ABORTED',
-        );
       await pageClosed;
+      // Chromium can dispose of a page before reporting its aborted request, so
+      // assert the order cleanup owns instead of waiting for `requestfailed`.
+      if (cleanupMode === 'context')
+        expect(teardownEvents).toEqual([
+          'request aborted: aborted',
+          'page close requested',
+        ]);
       expect(page.isClosed()).toBe(true);
       expect(context.isClosed()).toBe(false);
       expect(response?.writableEnded).toBe(false);
@@ -1214,6 +1217,7 @@ for (const cleanupMode of ['pages', 'context'] as const) {
     const releaseHeaders = Promise.withResolvers<void>();
     const errors: unknown[] = [];
     const pageErrors: Error[] = [];
+    const teardownEvents: string[] = [];
     let canceledRequests = 0;
     let context: BrowserContext | undefined;
     let closing: Promise<PromiseSettledResult<void>[]> | undefined;
@@ -1243,12 +1247,22 @@ for (const cleanupMode of ['pages', 'context'] as const) {
             await releaseHeaders.promise;
             return headers;
           };
+          const abort = route.abort.bind(route);
+          route.abort = async (reason) => {
+            await abort(reason);
+            teardownEvents.push(`request aborted: ${reason}`);
+          };
           await route.fallback();
         },
       );
       const page = await context.newPage();
       page.on('pageerror', (error) => pageErrors.push(error));
       await page.goto(local.origin);
+      const closePage = page.close.bind(page);
+      page.close = async (options) => {
+        teardownEvents.push('page close requested');
+        await closePage(options);
+      };
       evaluation = Promise.allSettled([
         page.evaluate(async () => {
           try {
@@ -1264,19 +1278,19 @@ for (const cleanupMode of ['pages', 'context'] as const) {
       ]);
       await headersReady.promise;
       expect(canceledRequests).toBe(0);
-      const failed = page.waitForEvent('requestfailed', {
-        predicate: (request) =>
-          request.url() === `${local.origin}/headers-pending-request`,
-        timeout: 10_000,
-      });
       const pageClosed = page.waitForEvent('close', { timeout: 10_000 });
       closing = Promise.allSettled([
         cleanupMode === 'pages'
           ? closeTenantRequestPages(context)
           : closeTenantRequestContext(context),
       ]);
-      expect((await failed).failure()?.errorText).toBe('net::ERR_ABORTED');
       await pageClosed;
+      // Headers are still held. Chromium can dispose of a page before reporting
+      // its aborted request, so assert the order cleanup owns instead.
+      expect(teardownEvents).toEqual([
+        'request aborted: aborted',
+        'page close requested',
+      ]);
       expect(page.isClosed()).toBe(true);
       expect(context.isClosed()).toBe(false);
       releaseHeaders.resolve();
@@ -1344,8 +1358,8 @@ for (const cleanupMode of ['pages', 'context'] as const) {
     const releaseAbort = Promise.withResolvers<void>();
     const errors: unknown[] = [];
     const pageErrors: Error[] = [];
+    const teardownEvents: string[] = [];
     let lateRequests = 0;
-    let secondCloseStarted = false;
     let context: BrowserContext | undefined;
     let restorePageClosers: (() => void) | undefined;
     let closing: Promise<PromiseSettledResult<void>[]> | undefined;
@@ -1372,6 +1386,7 @@ for (const cleanupMode of ['pages', 'context'] as const) {
             abortStarted.resolve();
             await releaseAbort.promise;
             await originalAbort(reason);
+            teardownEvents.push(`request aborted: ${reason}`);
           };
           await route.fallback();
         },
@@ -1395,7 +1410,7 @@ for (const cleanupMode of ['pages', 'context'] as const) {
         firstCloseFinished.resolve();
       };
       second.close = async (options) => {
-        secondCloseStarted = true;
+        teardownEvents.push('page close requested');
         await originalSecondClose(options);
       };
       closing = Promise.allSettled([
@@ -1423,18 +1438,18 @@ for (const cleanupMode of ['pages', 'context'] as const) {
       // Drain queued close continuations while the actual protocol abort is
       // held. This is an explicit barrier, not a request timing assumption.
       await setImmediate();
-      expect(secondCloseStarted).toBe(false);
+      expect(teardownEvents).toEqual([]);
       expect(second.isClosed()).toBe(false);
-      const failed = second.waitForEvent('requestfailed', {
-        predicate: (request) =>
-          request.url() === `${local.origin}/late-cleanup-request`,
-        timeout: 10_000,
-      });
       releaseAbort.resolve();
-      expect((await failed).failure()?.errorText).toBe('net::ERR_ABORTED');
       const [result] = await closing;
       if (!result) throw new Error('Missing late-request cleanup result');
       if (result.status === 'rejected') throw result.reason;
+      // Chromium can dispose of a page before reporting its aborted request, so
+      // assert the order cleanup owns instead of waiting for `requestfailed`.
+      expect(teardownEvents).toEqual([
+        'request aborted: aborted',
+        'page close requested',
+      ]);
       expect(second.isClosed()).toBe(true);
       expect(context.isClosed()).toBe(cleanupMode === 'context');
     } catch (error) {
