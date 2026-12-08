@@ -3,29 +3,24 @@
   "checkpoint_id": "01M9B17815R0Z2D6XA33TM6K1V",
   "session_id": "01a2560b-a198-7cf1-88fa-d20935374af0",
   "strategy": "manual-commit",
-  "created_at": "2026-12-08T14:34:17.364638Z",
+  "created_at": "2026-12-08T14:40:38.216981Z",
   "branch": "evo-48-cancel-after-transfer",
   "checkpoints_count": 1,
-  "save_step_count": 1,
   "files_touched": [
-    ".changeset/cancel-transferred-ticket-during-refund.md",
-    "src/app/events/event-organize/event-organize.spec.ts",
-    "src/app/events/event-organize/event-organize.ts",
-    "src/server/effect/rpc/handlers/events/events-registration.handlers.spec.ts",
-    "src/server/effect/rpc/handlers/events/events-registration.handlers.ts",
-    "src/server/registrations/registration-transfer-cancellation.postgres.spec.ts",
-    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts"
+    "tests/support/utils/paid-registration-transfer-scenario.ts"
   ],
   "agent": "Codex",
   "model": "gpt-6.2-sol",
   "turn_id": "258f060e5e92",
-  "compact_transcript_start": 0,
+  "checkpoint_transcript_start": 298,
+  "transcript_lines_at_start": 298,
+  "compact_transcript_start": 89,
   "token_usage": {
-    "input_tokens": 434,
+    "input_tokens": 19892,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 248465,
-    "output_tokens": 279,
-    "api_call_count": 1
+    "cache_read_tokens": 4651920,
+    "output_tokens": 6639,
+    "api_call_count": 18
   },
   "redaction": {
     "replacements": 27,

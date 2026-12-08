@@ -5,13 +5,7 @@
   "branch": "evo-48-cancel-after-transfer",
   "checkpoints_count": 1,
   "files_touched": [
-    ".changeset/cancel-transferred-ticket-during-refund.md",
-    "src/app/events/event-organize/event-organize.spec.ts",
-    "src/app/events/event-organize/event-organize.ts",
-    "src/server/effect/rpc/handlers/events/events-registration.handlers.spec.ts",
-    "src/server/effect/rpc/handlers/events/events-registration.handlers.ts",
-    "src/server/registrations/registration-transfer-cancellation.postgres.spec.ts",
-    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts"
+    "tests/support/utils/paid-registration-transfer-scenario.ts"
   ],
   "sessions": [
     {
@@ -19,15 +13,15 @@
       "transcript": "/0/full.jsonl",
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
-      "prompt": "/0/prompt.txt"
+      "prompt": ""
     }
   ],
   "token_usage": {
-    "input_tokens": 434,
+    "input_tokens": 19892,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 248465,
-    "output_tokens": 279,
-    "api_call_count": 1
+    "cache_read_tokens": 4651920,
+    "output_tokens": 6639,
+    "api_call_count": 18
   },
   "redaction": {
     "replacements": 27,
