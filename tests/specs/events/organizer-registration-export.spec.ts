@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { readFile } from 'node:fs/promises';
 
@@ -18,7 +18,10 @@ const exportPath = (eventId: string, includeAnswers = false): string =>
   `/exports/events/${eventId}/registrations.xlsx${includeAnswers ? `?${includeRegistrationAnswersParam}=true` : ''}`;
 
 const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
-  nativeDownloadOrigin: async ({ baseURL, database, page, seeded }, use) => {
+  nativeDownloadOrigin: async (
+    { baseURL, database, page, registerDatabaseCleanup, seeded },
+    use,
+  ) => {
     if (!baseURL) {
       throw new Error('Expected a configured Playwright baseURL.');
     }
@@ -26,19 +29,23 @@ const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
     // host allowed by SSR until this test restores its tenant's original host.
     const tenantUrl = new URL(baseURL);
     tenantUrl.hostname = '127.0.0.1';
-    const setDomain = (domain: string) =>
-      database
+    const changeDomain = async (from: string, to: string) => {
+      await database
         .update(tenants)
-        .set({ domain })
-        .where(eq(tenants.id, seeded.tenant.id));
+        .set({ domain: to })
+        .where(and(eq(tenants.id, seeded.tenant.id), eq(tenants.domain, from)));
+    };
+    const restoreDomain = () =>
+      changeDomain(tenantUrl.hostname, seeded.tenant.domain);
     await database.transaction(async (transaction) => {
       await transaction.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`evorto:test:registration-export-host:${tenantUrl.hostname}`}, 0))`,
       );
       // Commit both domain changes outside the lock transaction so the app
       // can see the temporary domain during its independent requests.
-      await setDomain(tenantUrl.hostname);
+      registerDatabaseCleanup(restoreDomain);
       try {
+        await changeDomain(seeded.tenant.domain, tenantUrl.hostname);
         const context = page.context();
         await stopTenantRequestRouting(context);
         const sessionCookies = await context.cookies(baseURL);
@@ -50,7 +57,7 @@ const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
         );
         await use(tenantUrl);
       } finally {
-        await setDomain(seeded.tenant.domain);
+        await restoreDomain();
       }
     });
   },
