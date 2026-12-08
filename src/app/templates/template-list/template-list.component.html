@@ -7,7 +7,12 @@
 >
   <div twoColumnHeader class="flex w-full flex-col gap-2">
     @if (searchOpen()) {
-      <div class="flex w-full flex-row items-center gap-2 pt-2 lg:pt-0">
+      <!-- Escape bubbles from the focused search controls. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
+      <div
+        class="flex w-full flex-row items-center gap-2 pt-2 lg:pt-0"
+        (keydown.escape)="onSearchEscape($event)"
+      >
         <button
           mat-icon-button
           type="button"
@@ -29,7 +34,6 @@
             autocomplete="off"
             [value]="templateSearch()"
             (input)="updateTemplateSearch($event)"
-            (keydown.escape)="onSearchEscape($event)"
           />
           @if (templateSearch()) {
             <button

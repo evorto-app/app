@@ -128,6 +128,37 @@ test('search narrows templates by title and keeps category grouping', async ({
   await expect(searchButton).toBeFocused();
 });
 
+test('Escape closes search from both focused search buttons', async ({
+  page,
+  templateCategories,
+  templates,
+}) => {
+  const { clearButton, closeButton, searchButton, searchField } = locators(
+    page,
+    pickTemplates(templateCategories, templates),
+  );
+
+  await page.goto('/templates');
+  await waitForHydration(page, searchButton);
+
+  await searchButton.click();
+  await expect(searchField).toBeFocused();
+  await searchField.fill('trip');
+  await page.keyboard.press('Tab');
+  await expect(clearButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(searchField).toBeHidden();
+  await expect(searchButton).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(searchField).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(searchField).toBeHidden();
+  await expect(searchButton).toBeFocused();
+});
+
 test('restores the list scroll position when search closes', async ({
   page,
   templateCategories,
