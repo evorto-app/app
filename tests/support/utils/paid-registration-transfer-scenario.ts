@@ -11,7 +11,7 @@ import { createRegistrationTransferClaimCode } from '@server/registrations/regis
 import { StripeClient } from '@server/stripe-client';
 import { deriveTenantPublicOrigin } from '@shared/tenant-origin';
 import { registrationTransferAddonAllocationKey } from '@shared/registration-transfer';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, like, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ConfigProvider, Effect, Layer } from 'effect';
 
@@ -178,6 +178,7 @@ type TestDatabase = NodePgDatabase<typeof relations>;
 
 interface PaidRegistrationTransferScenarioInput {
   readonly database: TestDatabase;
+  readonly registerDatabaseCleanup: (cleanup: () => Promise<void>) => void;
   readonly recipient: {
     readonly communicationEmail?: null | string;
     readonly email: string;
@@ -222,7 +223,6 @@ export interface PaidRegistrationTransferScenario {
     'alreadyCompleted' | 'alreadyFinalized' | 'compensationQueued' | 'finalized'
   >;
   failSourceRefund: () => Promise<string>;
-  cleanup: () => Promise<void>;
 }
 
 const effectDatabaseLayer = databaseLayer.pipe(
@@ -325,6 +325,8 @@ export const seedPaidRegistrationTransferScenario = async (
     stripeAccountId,
     stripeFeeAmount: recipientStripeFee,
   });
+
+  input.registerDatabaseCleanup(cleanup);
 
   await input.database.transaction(async (transaction) => {
     await transaction.insert(schema.eventInstances).values({
@@ -1105,13 +1107,19 @@ export const seedPaidRegistrationTransferScenario = async (
     return refundTransactionId;
   };
 
-  const cleanup = async () => {
+  async function cleanup() {
     await input.database
       .delete(schema.emailOutbox)
       .where(
-        like(
-          schema.emailOutbox.idempotencyKey,
-          `registration-transferred/${input.tenant.id}/${recipientRegistrationId}/%`,
+        or(
+          like(
+            schema.emailOutbox.idempotencyKey,
+            `registration-transferred/${input.tenant.id}/${recipientRegistrationId}/%`,
+          ),
+          eq(
+            schema.emailOutbox.idempotencyKey,
+            `registration-cancelled/${input.tenant.id}/${recipientRegistrationId}`,
+          ),
         ),
       );
     await input.database
@@ -1243,12 +1251,11 @@ export const seedPaidRegistrationTransferScenario = async (
     await input.database
       .delete(schema.eventInstances)
       .where(eq(schema.eventInstances.id, eventId));
-  };
+  }
 
   return {
     cancelInheritedAddon,
     claimCode: claimCredential.claimCode,
-    cleanup,
     completeCheckout,
     eventId,
     failSourceRefund,

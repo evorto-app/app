@@ -746,12 +746,12 @@ test('completes a paid transfer and keeps its failed refund needing attention', 
   const scenario = await seedPaidRegistrationTransferScenario({
     database,
     recipient,
+    registerDatabaseCleanup,
     source,
     templateId: template.id,
     tenant,
     title: 'Paid transfer recovery scenario',
   });
-  registerDatabaseCleanup(() => scenario.cleanup());
 
   expect(scenario.recipientRegistrationId).toBe(scenario.sourceRegistrationId);
   const registrationBefore = await database.query.eventRegistrations.findFirst({
@@ -1377,12 +1377,12 @@ test('refunds an inherited add-on from the recipient Checkout through its persis
   const scenario = await seedPaidRegistrationTransferScenario({
     database,
     recipient,
+    registerDatabaseCleanup,
     source,
     templateId: template.id,
     tenant,
     title: 'Inherited add-on refund scenario',
   });
-  registerDatabaseCleanup(() => scenario.cleanup());
   expect(scenario.sourceStripeAccountId).toBe(scenario.stripeAccountId);
   const sourceAcquisitionBefore =
     await database.query.registrationAcquisitions.findFirst({
@@ -1635,13 +1635,13 @@ for (const previousOwnerRefund of [
     const scenario = await seedPaidRegistrationTransferScenario({
       database,
       recipient,
+      registerDatabaseCleanup,
       source,
       sourceCheckedIn: false,
       templateId: template.id,
       tenant,
       title: `Transferred ticket cancellation (${previousOwnerRefund})`,
     });
-    registerDatabaseCleanup(() => scenario.cleanup());
 
     expect(await scenario.completeCheckout()).toBe('finalized');
     if (previousOwnerRefund === 'refund_failed') {

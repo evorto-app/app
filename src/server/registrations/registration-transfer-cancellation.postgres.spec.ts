@@ -1,6 +1,14 @@
+import {
+  RpcRequestContext,
+  RpcRequestContextMiddleware,
+  type RpcRequestContextShape,
+} from '@shared/rpc-contracts/app-rpcs';
+import { EventsCancelEventRegistration } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { ConfigProvider, Effect, Layer, Schema } from 'effect';
+import { Headers } from 'effect/http';
+import { Rpc, RpcMessage } from 'effect/rpc';
 import assert from 'node:assert/strict';
 import { Pool } from 'pg';
 import Stripe from 'stripe';
@@ -13,7 +21,11 @@ import { createNodePgPoolConfig } from '../../db/pg-connection-config';
 import { relations } from '../../db/relations';
 import * as schema from '../../db/schema';
 import { Tenant } from '../../types/custom/tenant';
-import { cancelRegistrationForTenant } from '../effect/rpc/handlers/events/events-registration.handlers';
+import {
+  cancelRegistrationForTenant,
+  eventRegistrationHandlers,
+} from '../effect/rpc/handlers/events/events-registration.handlers';
+import { RpcAccess } from '../effect/rpc/handlers/shared/rpc-access.service';
 import {
   processRegistrationRefundClaim,
   reconcileRegistrationRefundWebhook,
@@ -127,9 +139,10 @@ const seedTenant = async () => {
   const templateId = createId();
   const sourceId = createId();
   const recipientId = createId();
-  const userIds = [sourceId, recipientId];
+  const organizerId = createId();
+  const userIds = [sourceId, recipientId, organizerId];
   const icon = { iconColor: 0, iconName: 'circle' };
-  await database.transaction(async (tx) => {
+  const tenant = await database.transaction(async (tx) => {
     await tx.insert(schema.tenants).values({
       currency: 'EUR',
       domain: `${tenantId}.example.test`,
@@ -171,10 +184,10 @@ const seedTenant = async () => {
       stripeTaxRateId: 'txr_synthetic',
       tenantId,
     });
+    return Schema.decodeUnknownSync(Tenant)(
+      await tx.query.tenants.findFirst({ where: { id: tenantId } }),
+    );
   });
-  const tenant = Schema.decodeUnknownSync(Tenant)(
-    await database.query.tenants.findFirst({ where: { id: tenantId } }),
-  );
   return {
     async cleanup() {
       await database.transaction(async (tx) => {
@@ -197,6 +210,7 @@ const seedTenant = async () => {
         await tx.delete(schema.tenants).where(eq(schema.tenants.id, tenantId));
       });
     },
+    organizerId,
     recipientId,
     sourceId,
     templateId,
@@ -212,19 +226,21 @@ it.each([
   async (lateStatus, expectedTransferStatus) => {
     const { database } = connection;
     const fixture = await seedTenant();
-    const { recipientId, sourceId, templateId, tenant } = fixture;
+    const { organizerId, recipientId, sourceId, templateId, tenant } = fixture;
     let cleanupScenario: (() => Promise<void>) | undefined;
     try {
       const scenario = await seedPaidRegistrationTransferScenario({
         database,
         recipient: { email: `${recipientId}@example.test`, id: recipientId },
+        registerDatabaseCleanup: (cleanup) => {
+          cleanupScenario = cleanup;
+        },
         source: { id: sourceId },
         sourceCheckedIn: false,
         templateId,
         tenant,
         title: 'Cancel a transferred ticket',
       });
-      cleanupScenario = scenario.cleanup;
       expect(await scenario.completeCheckout()).toBe('finalized');
 
       const httpClient = new MockRefundClient(scenario.recipientChargeId);
@@ -269,7 +285,8 @@ it.each([
           where: { id: scenario.sourceRegistrationId, tenantId: tenant.id },
         });
 
-      expect(await readRegistration()).toMatchObject({
+      const registrationBeforeCancellation = await readRegistration();
+      expect(registrationBeforeCancellation).toMatchObject({
         status: 'CONFIRMED',
         userId: recipientId,
       });
@@ -309,6 +326,64 @@ it.each([
       expect(transferBeforeCancellation).toMatchObject({
         status: 'refund_pending',
       });
+
+      const organizerPermissions = [
+        'events:organizeAll',
+        'events:cancelRegistrations',
+      ] as const;
+      const organizerContext = {
+        authData: { sub: `auth0|${organizerId}` },
+        authenticated: true,
+        permissions: organizerPermissions,
+        tenant,
+        user: {
+          auth0Id: `auth0|${organizerId}`,
+          communicationEmail: `${organizerId}@example.test`,
+          email: `${organizerId}@example.test`,
+          firstName: 'Synthetic',
+          homeTenantId: undefined,
+          homeTenantName: undefined,
+          iban: undefined,
+          id: organizerId,
+          lastName: 'Organizer',
+          paypalEmail: undefined,
+          permissions: organizerPermissions,
+          roleIds: [],
+        },
+        userAssigned: true,
+      } satisfies RpcRequestContextShape;
+      const staleConfirmation = await Effect.runPromise(
+        eventRegistrationHandlers['events.cancelEventRegistration'](
+          {
+            eventId: scenario.eventId,
+            expectedPaymentPending: false,
+            expectedStatus: 'CONFIRMED',
+            expectedUserId: sourceId,
+            registrationId: scenario.sourceRegistrationId,
+          },
+          {
+            client: new Rpc.ServerClient(1),
+            headers: Headers.empty,
+            requestId: RpcMessage.RequestId(1),
+            rpc: EventsCancelEventRegistration.middleware(
+              RpcRequestContextMiddleware,
+            ),
+          },
+        ).pipe(
+          Effect.flip,
+          Effect.provideService(RpcRequestContext, organizerContext),
+          Effect.provide(RpcAccess.Default),
+          Effect.provide(layer),
+        ),
+      );
+      expect(staleConfirmation).toMatchObject({
+        _tag: 'EventRegistrationNotFoundError',
+      });
+      expect(await readRegistration()).toEqual(registrationBeforeCancellation);
+      expect(await readRefunds()).toEqual(refundsBeforeCancellation);
+      expect(await readPlan()).toEqual(previousPlan);
+      expect(await readTransfer()).toEqual(transferBeforeCancellation);
+      expect(httpClient.requests).toEqual(previousOwnerRequests);
 
       await Effect.runPromise(
         cancelRegistrationForTenant({

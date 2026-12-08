@@ -2328,31 +2328,22 @@ export const cancelRegistrationForTenant = Effect.fn(
 });
 
 const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
-  eventId,
   expectedPaymentPending,
   expectedStatus,
+  organizer,
   registrationId,
-  requireOrganizerAccess = false,
 }: {
-  eventId?: string;
   expectedPaymentPending: boolean;
   expectedStatus: EventsCancellableRegistrationStatus;
+  organizer?: { eventId: string; expectedUserId: string };
   registrationId: string;
-  requireOrganizerAccess?: boolean;
 }) {
   yield* RpcAccess.ensureAuthenticated();
   const { tenant } = yield* RpcAccess.current();
   const user = yield* RpcAccess.requireUser();
-  if (requireOrganizerAccess) {
-    if (!eventId) {
-      return yield* Effect.fail(
-        new EventRegistrationNotFoundError({
-          message: 'Registration event not found',
-        }),
-      );
-    }
+  if (organizer) {
     yield* ensureCanScanEventRegistration({
-      eventId,
+      eventId: organizer.eventId,
       tenantId: tenant.id,
       user,
     });
@@ -2367,13 +2358,13 @@ const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
   }
 
   yield* cancelRegistrationForTenant({
-    cancelledBy: requireOrganizerAccess ? 'organizer' : 'participant',
-    enforceParticipantDeadline: !requireOrganizerAccess,
+    cancelledBy: organizer ? 'organizer' : 'participant',
+    enforceParticipantDeadline: !organizer,
     executiveUserId: user.id,
-    ...(eventId && { expectedEventId: eventId }),
+    ...(organizer && { expectedEventId: organizer.eventId }),
     expectedPaymentPending,
     expectedStatus,
-    ...(!requireOrganizerAccess && { expectedUserId: user.id }),
+    expectedUserId: organizer?.expectedUserId ?? user.id,
     registrationId,
     targetTenant: tenant,
   });
@@ -2409,15 +2400,20 @@ export const eventRegistrationHandlers = {
       });
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
   'events.cancelEventRegistration': (
-    { eventId, expectedPaymentPending, expectedStatus, registrationId },
-    _options,
-  ) =>
-    cancelRegistration({
+    {
       eventId,
       expectedPaymentPending,
       expectedStatus,
+      expectedUserId,
       registrationId,
-      requireOrganizerAccess: true,
+    },
+    _options,
+  ) =>
+    cancelRegistration({
+      expectedPaymentPending,
+      expectedStatus,
+      organizer: { eventId, expectedUserId },
+      registrationId,
     }),
   'events.cancelRegistration': (
     { expectedPaymentPending, expectedStatus, registrationId },
