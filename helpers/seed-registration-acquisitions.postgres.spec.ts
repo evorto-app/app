@@ -10,6 +10,10 @@ import { createNodePgPoolConfig } from '@db/pg-connection-config';
 import { relations } from '@db/relations';
 import * as schema from '@db/schema';
 import { lockCurrentRegistrationAcquisition } from '../src/server/registrations/registration-acquisition-write';
+import {
+  captureSeededRegistrationSnapshot,
+  deleteRegistrationsWithAcquisitionLedger,
+} from '../tests/support/utils/registration-acquisition-cleanup';
 import { addRegistrations } from './add-registrations';
 import {
   assertSeededRegistrationAcquisitions,
@@ -293,7 +297,7 @@ describe('seeded registration acquisitions in PostgreSQL', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('lets the real cancellation lock take a seeded CONFIRMED registration', async () => {
+  it('restores the acquisition ledger required to cancel a replaced seed registration', async () => {
     const registration = seeded.find(
       (candidate) => candidate.status === 'CONFIRMED',
     );
@@ -301,7 +305,32 @@ describe('seeded registration acquisitions in PostgreSQL', () => {
     if (!registration?.id) throw new Error('No seeded CONFIRMED registration');
     const registrationId = registration.id;
     const ownerUserId = registration.userId;
+    const originals = await database.query.eventRegistrations.findFirst({
+      where: { id: registrationId, tenantId },
+    });
+    const originalAcquisition =
+      await database.query.registrationAcquisitions.findFirst({
+        where: { registrationId, tenantId },
+      });
+    const originalComponents =
+      await database.query.registrationAcquisitionComponents.findMany({
+        where: { registrationId, tenantId },
+      });
+    const scope = { database, eventId, tenantId, userId: ownerUserId };
+    const snapshot = await captureSeededRegistrationSnapshot(scope);
+    await deleteRegistrationsWithAcquisitionLedger(scope);
+    expect(
+      await database.query.eventRegistrations.findFirst({
+        where: { id: registrationId, tenantId },
+      }),
+    ).toBeUndefined();
+    await snapshot.restore();
 
+    expect(
+      await database.query.eventRegistrations.findFirst({
+        where: { id: registrationId, tenantId },
+      }),
+    ).toEqual(originals);
     const locked = await Effect.runPromise(
       Database.use((effectDatabase) =>
         effectDatabase.transaction((tx) =>
@@ -316,8 +345,10 @@ describe('seeded registration acquisitions in PostgreSQL', () => {
 
     expect(locked.acquisition.ownerUserId).toBe(ownerUserId);
     expect(locked.acquisition.registrationId).toBe(registrationId);
+    expect(locked.acquisition).toEqual(originalAcquisition);
     expect(locked.payments).toEqual([]);
     expect(locked.components).toHaveLength(1);
+    expect(locked.components).toEqual(originalComponents);
   });
 
   it('reports CONFIRMED registrations with a missing or foreign current acquisition', async () => {

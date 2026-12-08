@@ -7,6 +7,51 @@ import * as schema from '../../../src/db/schema';
 
 type TestDatabase = NodePgDatabase<typeof relations>;
 
+/** Capture the free seed rows before a test replaces a user's registrations. */
+export const captureSeededRegistrationSnapshot = async ({
+  database,
+  eventId,
+  tenantId,
+  userId,
+}: {
+  database: TestDatabase;
+  eventId: string;
+  tenantId: string;
+  userId: string;
+}) => {
+  const registrations = await database.query.eventRegistrations.findMany({
+    where: { eventId, tenantId, userId },
+  });
+  if (registrations.length === 0) {
+    return { restore: async () => {} };
+  }
+
+  const where = {
+    registrationId: { in: registrations.map(({ id }) => id) },
+    tenantId,
+  };
+  const [acquisitions, components] = await Promise.all([
+    database.query.registrationAcquisitions.findMany({ where }),
+    database.query.registrationAcquisitionComponents.findMany({ where }),
+  ]);
+
+  return {
+    restore: async () => {
+      await database.transaction(async (tx) => {
+        await tx.insert(schema.eventRegistrations).values(registrations);
+        if (acquisitions.length > 0) {
+          await tx.insert(schema.registrationAcquisitions).values(acquisitions);
+        }
+        if (components.length > 0) {
+          await tx
+            .insert(schema.registrationAcquisitionComponents)
+            .values(components);
+        }
+      });
+    },
+  };
+};
+
 export const deleteRegistrationAcquisitionLedger = async ({
   database,
   registrationIds,
