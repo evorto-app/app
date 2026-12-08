@@ -1,67 +1,18 @@
-import { and, eq, sql } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { readFile } from 'node:fs/promises';
 
 import { readRegistrationWorkbook } from '../../../src/server/exports/registration-workbook.test-utils';
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
-import { tenants } from '../../../src/db/schema';
 import {
   includeRegistrationAnswersParam,
   localTestTenantDomainHeader,
 } from '../../../src/shared/request-routing';
-import { expect, test as axeTest } from '../../support/fixtures/axe-test';
+import { expect, test } from '../../support/fixtures/axe-test';
 import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
 import { seedOrganizerRegistrationExportScenario } from '../../support/utils/organizer-registration-export-scenario';
-import { stopTenantRequestRouting } from '../../support/utils/tenant-request-routing';
 
 const exportPath = (eventId: string, includeAnswers = false): string =>
   `/exports/events/${eventId}/registrations.xlsx${includeAnswers ? `?${includeRegistrationAnswersParam}=true` : ''}`;
-
-const test = axeTest.extend<{ nativeDownloadOrigin: URL }>({
-  nativeDownloadOrigin: async (
-    { baseURL, database, page, registerDatabaseCleanup, seeded },
-    use,
-  ) => {
-    if (!baseURL) {
-      throw new Error('Expected a configured Playwright baseURL.');
-    }
-    // Native downloads bypass interception. Reserve the alternate loopback
-    // host allowed by SSR until this test restores its tenant's original host.
-    const tenantUrl = new URL(baseURL);
-    tenantUrl.hostname = '127.0.0.1';
-    const changeDomain = async (from: string, to: string) => {
-      await database
-        .update(tenants)
-        .set({ domain: to })
-        .where(and(eq(tenants.id, seeded.tenant.id), eq(tenants.domain, from)));
-    };
-    const restoreDomain = () =>
-      changeDomain(tenantUrl.hostname, seeded.tenant.domain);
-    await database.transaction(async (transaction) => {
-      await transaction.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`evorto:test:registration-export-host:${tenantUrl.hostname}`}, 0))`,
-      );
-      // Commit both domain changes outside the lock transaction so the app
-      // can see the temporary domain during its independent requests.
-      registerDatabaseCleanup(restoreDomain);
-      try {
-        await changeDomain(seeded.tenant.domain, tenantUrl.hostname);
-        const context = page.context();
-        await stopTenantRequestRouting(context);
-        const sessionCookies = await context.cookies(baseURL);
-        await context.addCookies(
-          sessionCookies.map((cookie) => ({
-            ...cookie,
-            domain: tenantUrl.hostname,
-          })),
-        );
-        await use(tenantUrl);
-      } finally {
-        await restoreDomain();
-      }
-    });
-  },
-});
 
 test.use({ storageState: adminStateFile, trace: 'on-first-retry' });
 test.setTimeout(120_000);
@@ -69,7 +20,7 @@ test.setTimeout(120_000);
 test('organizer downloads both registration workbooks from the event actions menu', async ({
   database,
   makeAxeBuilder,
-  nativeDownloadOrigin,
+  baseURL,
   page,
   registerDatabaseCleanup,
   seeded,
@@ -80,9 +31,10 @@ test('organizer downloads both registration workbooks from the event actions men
     seeded,
   });
 
-  await page.goto(
-    new URL(`/events/${scenario.event.id}/organize`, nativeDownloadOrigin).href,
-  );
+  if (!baseURL) throw new Error('Expected the configured application origin');
+  const origin = new URL(baseURL).origin;
+  await page.goto(`/events/${scenario.event.id}/organize`);
+  expect(new URL(page.url()).origin).toBe(origin);
   await expect(
     page.getByRole('heading', { exact: true, level: 2, name: 'Overview' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -109,6 +61,7 @@ test('organizer downloads both registration workbooks from the event actions men
       page.waitForEvent('download'),
       item.click(),
     ]);
+    expect(new URL(download.url()).origin).toBe(origin);
     expect(download.suggestedFilename()).toBe(
       `${scenario.event.title}-${filename}`,
     );
@@ -182,6 +135,12 @@ test('organizer downloads both registration workbooks from the event actions men
       [...answerRow, scenario.formulaAnswer],
     ]),
   );
+  expect(
+    await database.query.tenants.findFirst({
+      columns: { domain: true },
+      where: { id: seeded.tenant.id },
+    }),
+  ).toEqual({ domain: seeded.tenant.domain });
 });
 
 test('registration workbook rejects anonymous and non-organizer requests', async ({
