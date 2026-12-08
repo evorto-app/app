@@ -76,7 +76,7 @@ This will:
 
 `bun run db:reset` uses the same invocation-private environment as `db:push` and validates seed configuration before resetting the schema. In this repo, the supported local files are `.env` for developer secrets, `.env.dev.local` for tracked shared defaults, and `.env.dev` for generated worktree overrides. `bun run db:push`, Docker's `db-setup` service, and `bun run db:studio` all consume the same local environment contract. The local Drizzle config refuses to connect unless `LOCAL_DATABASE=true`, the PostgreSQL URL has explicit credentials and a database name matching the required `POSTGRES_DB` exactly, and its host is loopback or the Compose `db` service. An exported remote or mismatched `DATABASE_URL` therefore fails before schema inspection or mutation.
 
-Docker Compose runs a pinned PostgreSQL 17 container plus one-shot `db-setup`
+Docker Compose runs a pinned PostgreSQL 19 container plus one-shot `db-setup`
 before `evorto` and the polling worker start. `bun run docker:start`,
 `bun run docker:start:foreground`, and `bun run docker:start:watch` run
 `docker compose down --timeout 60 --remove-orphans` first, then run the
@@ -87,6 +87,13 @@ exists directly through PostgreSQL, then drops and recreates the application's
 interactive confirmation. PostgreSQL data, Mailpit messages, and the Stripe
 signing secret use project-scoped named volumes; MinIO data is container-local
 for the disposable test stack. PostgreSQL startup has no host-file mount.
+
+An existing worktree should run `bun run docker:start` after upgrading from
+PostgreSQL 17. The `postgres-cluster-data` volume mounts at `/var/lib/postgresql`
+and starts fresh. The old PostgreSQL 17 volume can be removed when no longer
+needed. Local databases may be reset at any time. Put shared demo and baseline
+prerequisites in the seed, and have tests create and own any extra fixtures they
+need. A fresh stack must work without manually added local records.
 
 The MinIO server and client build their fixed upstream source releases through
 `helpers/testing/minio.Dockerfile`, using checksum-verified source archives

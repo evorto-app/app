@@ -70,7 +70,7 @@ describe('standalone PostgreSQL integration bootstrap', () => {
   const prepareRunner = async ({
     exists = false,
     local = false,
-    version = '170010',
+    version = '190000',
   } = {}) => {
     process.argv = [
       process.execPath,
@@ -270,9 +270,9 @@ describe('standalone PostgreSQL integration bootstrap', () => {
   });
 
   it('rejects an unsupported server version before creation, reset, or child commands', async () => {
-    const probe = await prepareRunner({ version: '160010' });
+    const probe = await prepareRunner({ version: '170011' });
     await expect(import('./run-postgres-integration')).rejects.toThrow(
-      'PostgreSQL 17 is required',
+      'PostgreSQL 19 is required',
     );
     expect(probe.creates).not.toHaveBeenCalled();
     expect(probe.schemaResets).toEqual([]);

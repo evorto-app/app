@@ -415,7 +415,8 @@ credentials must not be printed or committed.
   `bun run docker:start:foreground`
 - Start the local runtime stack in watch mode: `bun run docker:start:watch`
 - Stop the local runtime stack: `bun run docker:stop`
-- Local Docker runs use the pinned plain PostgreSQL 17 container.
+- Local Docker and the disposable CI integration service use the same pinned
+  PostgreSQL 19 image.
 - Mailpit captures local transactional email and the worker runs as a separate
   polling process from the same image as web.
 - Docker Compose includes a one-shot `db-setup` service that runs the equivalent of `db:reset` before `evorto` starts. It first drops and recreates the Docker database `public` schema so Drizzle does not require interactive confirmation inside the container.
