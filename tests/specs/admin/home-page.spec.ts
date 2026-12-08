@@ -1,6 +1,6 @@
 import { adminStateFile } from '../../../helpers/user-data';
 import { expect, test } from '../../support/fixtures/parallel-test';
-import { routeLocalTenantRequests } from '../../support/utils/tenant-request-routing';
+import { selectLocalTestTenant } from '../../support/utils/local-tenant-cookie';
 
 test.use({ storageState: adminStateFile });
 
@@ -56,7 +56,7 @@ test('publishes and removes an external Home link for members and server-rendere
     viewport: { width: 390, height: 844 },
   });
   try {
-    await routeLocalTenantRequests({
+    await selectLocalTestTenant({
       baseUrl,
       context: visitor,
       tenantDomain: tenant.domain,

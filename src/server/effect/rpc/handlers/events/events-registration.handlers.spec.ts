@@ -2666,7 +2666,11 @@ const cancellationTransactionValues = (
 ];
 
 type CancellationQueryScope =
-  | { readonly eventId: string; readonly kind: 'organizer' }
+  | {
+      readonly eventId: string;
+      readonly kind: 'organizer';
+      readonly userId: string;
+    }
   | { readonly kind: 'participant'; readonly userId: string }
   | { readonly kind: 'tenant' };
 
@@ -2690,7 +2694,7 @@ const expectCancellationOwnerQuery = ({
         );
       expect(
         statement.endsWith(
-          ` where (("d0"."${eventRegistrations.eventId.name}" = $7) and ("d0"."${eventRegistrations.id.name}" = $8) and (not ("d0"."${eventRegistrations.status.name}" = $9)) and ("d0"."${eventRegistrations.tenantId.name}" = $10)) limit $11`,
+          ` where (("d0"."${eventRegistrations.eventId.name}" = $7) and ("d0"."${eventRegistrations.id.name}" = $8) and (not ("d0"."${eventRegistrations.status.name}" = $9)) and ("d0"."${eventRegistrations.tenantId.name}" = $10) and ("d0"."${eventRegistrations.userId.name}" = $11)) limit $12`,
         ),
       ).toBe(true);
       expect(parameters).toEqual([
@@ -2699,6 +2703,7 @@ const expectCancellationOwnerQuery = ({
         registrationId,
         'CANCELLED',
         tenant.id,
+        scope.userId,
         1,
       ]);
       return;
@@ -2767,10 +2772,15 @@ const expectCancellationOwnerLock = ({
     case 'organizer': {
       expect(
         statement.endsWith(
-          ` where (("${table}"."${eventRegistrations.id.name}" = $1) and ("${table}"."${eventRegistrations.tenantId.name}" = $2) and ("${table}"."${eventRegistrations.eventId.name}" = $3)) for update`,
+          ` where (("${table}"."${eventRegistrations.id.name}" = $1) and ("${table}"."${eventRegistrations.tenantId.name}" = $2) and ("${table}"."${eventRegistrations.eventId.name}" = $3) and ("${table}"."${eventRegistrations.userId.name}" = $4)) for update`,
         ),
       ).toBe(true);
-      expect(parameters).toEqual([registrationId, tenant.id, scope.eventId]);
+      expect(parameters).toEqual([
+        registrationId,
+        tenant.id,
+        scope.eventId,
+        scope.userId,
+      ]);
       return;
     }
     case 'participant': {
@@ -2812,18 +2822,18 @@ const readCancellationPreflight = ({
     return;
   }
   if (statement.includes(` from "${getTableName(registrationTransfers)}"`)) {
+    // Only the open/Checkout ownership handoff blocks cancellation. A completed
+    // transfer whose previous-owner refund is pending or failed must not.
     expect(parameters).toEqual([
       registration.id,
       'open',
       'checkout_pending',
-      'refund_pending',
-      'refund_failed',
       tenant.id,
       1,
     ]);
     expect(
       statement.endsWith(
-        ` where ((("d0"."${registrationTransfers.status.name}" <> 'open' OR "d0"."${registrationTransfers.expiresAt.name}" > statement_timestamp())) and ("d0"."${registrationTransfers.sourceRegistrationId.name}" = $1) and ("d0"."${registrationTransfers.status.name}" in ($2, $3, $4, $5)) and ("d0"."${registrationTransfers.tenantId.name}" = $6)) limit $7`,
+        ` where ((("d0"."${registrationTransfers.status.name}" <> 'open' OR "d0"."${registrationTransfers.expiresAt.name}" > statement_timestamp())) and ("d0"."${registrationTransfers.sourceRegistrationId.name}" = $1) and ("d0"."${registrationTransfers.status.name}" in ($2, $3)) and ("d0"."${registrationTransfers.tenantId.name}" = $4)) limit $5`,
       ),
     ).toBe(true);
     return activeTransferId ? [[activeTransferId]] : [];
@@ -4609,7 +4619,11 @@ describe('event registration cancellation handlers', () => {
             registration: createCancellationRegistration({
               userId: 'attendee-1',
             }),
-            scope: { eventId: 'event-1', kind: 'organizer' },
+            scope: {
+              eventId: 'event-1',
+              kind: 'organizer',
+              userId: 'attendee-1',
+            },
           });
 
         yield* eventRegistrationHandlers['events.cancelEventRegistration'](
@@ -4617,6 +4631,7 @@ describe('event registration cancellation handlers', () => {
             eventId: 'event-1',
             expectedPaymentPending: false,
             expectedStatus: 'CONFIRMED',
+            expectedUserId: 'attendee-1',
             registrationId: 'registration-1',
           },
           handlerOptions('events.cancelEventRegistration'),
@@ -4665,6 +4680,7 @@ describe('event registration cancellation handlers', () => {
             eventId: 'event-1',
             expectedPaymentPending: false,
             expectedStatus: 'CONFIRMED',
+            expectedUserId: 'attendee-1',
             registrationId: 'registration-1',
           },
           handlerOptions('events.cancelEventRegistration'),

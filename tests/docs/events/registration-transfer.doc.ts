@@ -531,12 +531,12 @@ test('Finish a paid transfer and check the refund status', async ({
   const scenario = await seedPaidRegistrationTransferScenario({
     database,
     recipient,
+    registerDatabaseCleanup,
     source,
     templateId: template.id,
     tenant,
     title: 'Paid transfer refund guide',
   });
-  registerDatabaseCleanup(() => scenario.cleanup());
 
   const registrationBefore = await database.query.eventRegistrations.findFirst({
     columns: {

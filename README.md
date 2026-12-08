@@ -20,9 +20,17 @@ This repo uses three local env files:
 - `.env.dev.local` — tracked shared default dev config
 - `.env.dev` — generated worktree-specific overrides via `bun run env:runtime`
 
-When Codex initializes a new linked worktree, it copies a missing `.env` from
-the primary checkout with owner-only permissions. It leaves an existing
-worktree `.env` unchanged, while `.env.dev` remains generated per worktree.
+Codex and T3 Code share a dependency setup script. It installs frozen
+dependencies, copies a missing `.env` from the primary checkout with
+owner-only permissions, and leaves an existing `.env` untouched. Set
+`FONT_AWESOME_TOKEN` in the primary checkout's `.env` before creating a worktree. For an existing worktree, add
+it to that worktree's `.env` or export it for registry access. Setup does not start Docker or generate `.env.dev`.
+
+In T3 Code, open **Settings → Code → Projects → Actions** for Evorto and import
+the **Setup Worktree** action from `t3.json`. It runs after worktree creation and
+finishes before the agent starts. If the worktree predates the setup script,
+the action runs the copy from the project checkout. Run the same action
+manually to set up an existing worktree.
 
 Local package commands use `bun run env:run -- <command>` to resolve their own
 environment instead of reading `.env.dev`. Each command retains caller-provided
@@ -109,7 +117,31 @@ bun run build:app
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
-## Mandatory local CI gate
+## Shared Mac verification slot
+
+Use `bun run verify:local` for the full gate on macOS, or
+`bun run verify:local:baseline` for the complete browser baseline alone. Both
+reserve the same per-user slot across worktrees and use the registered dev
+Auth0 origin at `http://localhost:4200`. Keep the generated ports for other
+work. The wrapper provisions disposable PostgreSQL for the full gate without
+reusing a retained worktree database and uses a fresh Compose project for each
+browser run. It requires a local Unix Docker endpoint and checks the port and dev
+callback before building or seeding. Running Evorto worktree or verification
+containers can block the gate even without a port conflict (except the recognized
+Stripe listener). Other Docker projects can keep running unless they occupy a
+required port. If busy, wait or switch to non-Docker work;
+do not stop another job or restart Docker. An interrupted run keeps the slot
+while its owned processes and Docker stack settle, up to 310 seconds. If the
+timeout is reached, the process group is killed and Docker resources may remain;
+check for owned leftovers before retrying. The lower-level commands below do not
+take the shared slot by themselves.
+
+In Conductor, add a local-only, manual **Run full local gate** action with
+`bun run verify:local`. Leave action run mode Concurrent; Nonconcurrent stops
+actions in other workspaces rather than waiting. In Codex, call the same
+command from the PR worktree. Do not start Docker from either setup hook.
+
+## PR checks and the optional full local gate
 
 Formatting uses Bun's built-in `bun fmt` through `format:write` and
 `format:check`. Its Angular parser override and vendored-reference exclusions
@@ -117,9 +149,14 @@ live in `bunfig.toml`; shared indentation and quote preferences remain in
 `.editorconfig`. Standalone Prettier and its Tailwind plugin are not required.
 `eslint-config-prettier` only disables conflicting ESLint formatting rules.
 
-Before any push, PR update, or other action that can trigger CI, the exact local
-equivalent of every triggered CI suite must pass completely. Run the canonical,
-unfiltered commands below against the commit that will be pushed:
+Run relevant tests locally and record the results and any gaps. Keep a PR in
+draft during iteration. Marking it ready starts the full hosted PR Quality gate;
+the required `CI/gate` must pass before merge. Use auto-merge only after merge
+approval. The hosted gate does not include the full Playwright product baseline:
+run the affected browser cases locally when needed.
+
+For a full local run, use `bun run verify:local` on macOS. The equivalent
+canonical, unfiltered commands are:
 
 ```bash
 bun install --frozen-lockfile
@@ -138,11 +175,10 @@ bun run test:e2e:baseline
 ```
 
 Every collected test must pass with zero skips, todos, fixmes, expected
-failures, retries/flakes, interruptions, or focused tests. Missing services,
-credentials, environment variables, or local tools block the gate; they are not
-reasons to defer a suite to CI. Commands with forwarded file, filter, project,
-shard, `--changed`, or reporter arguments are useful diagnostics but never
-satisfy the final gate. See [QUALITY.md](QUALITY.md) for the done criteria and
+failures, retries/flakes, interruptions, or focused tests in a full run.
+Missing prerequisites mean that a full local run is incomplete. Focused
+commands with forwarded file, filter, project, shard, `--changed`, or reporter
+arguments are valid targeted evidence, not proof of a complete suite. See [QUALITY.md](QUALITY.md) for the done criteria and
 [tests/README.md](tests/README.md) for the disposable PostgreSQL prerequisite.
 The infrastructure commands validate and scan both Terraform roots, then build,
 inspect, inventory, and vulnerability-scan the real Linux/amd64 runtime image.
@@ -152,17 +188,14 @@ ops bundles. CI and the local gate use that build instead of compiling the same
 application again in the unit-test job. `bun run build:app` remains available
 for development. The existing CI job names are retained for check references.
 
-The block above is the normal pull-request baseline. `test:e2e:baseline` runs
+The optional full local run also includes `test:e2e:baseline`, which runs
 every functional and documentation baseline case together, sharing database
 and authentication setup and exporting the generated guides. The separate
 `test:e2e` and `test:e2e:docs` commands remain available for iteration.
-Any caller-forwarded
-selector beyond a canonical package script that reduces collection is
-diagnostic-only, including file arguments, `--filter`, `--grep`,
-`--grep-invert`, `--include`, `--last-failed`, `--related`, project, shard,
-`--changed`, or reporter overrides. Before any push, PR update, merge, or
-release that triggers provider certification, the local provider gate requires
-both commands, in this order:
+
+Before any push, PR update, merge, or release that triggers provider
+certification, the local provider gate requires both canonical commands, in
+this order:
 
 ```bash
 bun run test:e2e:integration
