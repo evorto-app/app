@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9AZESTV3173ZBMWF8RNGMF7",
+  "strategy": "manual-commit",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/shared-mac-verification-slot.md",
+    "AGENTS.md",
+    "README.md",
+    "helpers/setup-worktree.sh",
+    "helpers/testing/codex-environment-setup.spec.ts",
+    "helpers/testing/docker-webserver.sh",
+    "helpers/testing/local-verification-preflight.ts",
+    "helpers/testing/run-local-verification.sh",
+    "helpers/testing/runtime-environment.ts",
+    "helpers/testing/with-disposable-integration-postgres.sh",
+    "helpers/testing/with-local-verification-slot.sh",
+    "helpers/testing/with-verification-lock.sh",
+    "ops/scaleway/verify-image-security.sh",
+    "package.json",
+    "playwright.config.ts",
+    "t3.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 213144,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 415126,
+    "output_tokens": 2083,
+    "api_call_count": 5
+  },
+  "redaction": {
+    "replacements": 9,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 5,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
