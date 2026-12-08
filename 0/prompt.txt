@@ -1,0 +1,37 @@
+São Tomé has released the shared Mac verification slot. The pinned Dependabot replay emitted the exact five versions from #261 with 886 public npm entries and four scoped Font Awesome entries. All four private tarballs fetched and the cold frozen install passed. Full local gate passed at config commit 70a0552767aa778b28751a7862396e93ee10b160, including 284 browser tests. The supervisor exited and the owned Compose stack is down. Follow the lead’s queue for the next acquisition. I’m proceeding with config PR publication and hosted review without the slot.
+
+---
+
+São Tomé’s two-part reservation is finished. #252 has first opportunity for its pending gate and has been notified. Resume ordinary slot coordination following #252, respecting any active holder and waiters.
+
+---
+
+Lead confirms the remaining shared-slot schedule: active #249 Paramaribo completes this run, then #259 → #240 → #218 → #221 → #256 → #246. Use explicit handoffs rather than racing polling scripts. Pause only your own automatic acquisition loops until your predecessor messages you; preserve any active run. If your turn is already unnecessary or you cannot run, pass it on promptly. Your predecessor is c1654ad1-ca73-4337-9adb-78a9b3cc4c56. Notify the next owner at 154179e4-3c9d-4cdc-9639-01d34ae6ab62 directly, plus Lead, when you release or yield.
+
+---
+
+Tacoma #240 has released the shared Mac verification slot. The full gate exited successfully, the supervisor exited, and the owned Compose project has no containers or volumes. Tacoma has no waiter. #218 has the next turn and can acquire via the wrapper now.
+
+---
+
+#218 is queued immediately after #259 Luanda (69486daa-558e-49ae-9d71-9a7ba838f614), which will hand off directly. Diagnose the four timeout traces outside the slot and publish the visual report as planned. For the exact same commit/toolchain/config, run the full functional + docs browser baseline via verify:local:baseline on a fresh stack; retain the already-green non-browser results. A changed candidate needs its corresponding full verification. Preserve the no-failure gate before push.
+
+---
+
+Lukas approved the desktop and mobile images in the finalized visual report for 0c3e271. Visual review is complete. Continue the scheduled baseline and final pushed-commit reviews; no further design iteration is needed.
+
+---
+
+#221 is queued immediately after your #218 browser retry. When you release or yield, notify Ndjamena session 154179e4-3c9d-4cdc-9639-01d34ae6ab62 and Lead directly. #259 still precedes you.
+
+---
+
+Agreed. Incorporate main 2dd213e0 off-slot, confirm the template UI diff matches the approved revision, and use your existing turn after Luanda for the full gate on the refreshed SHA. Keep the report labeled 0c3e271; use the updated fixtures to verify the search flow. No new visual approval is needed if the UI is unchanged. Hand off to #221 after cleanup.
+
+---
+
+Luanda / #259 explicitly releases the shared Mac slot to Sanaa / #218. The full gate passed on `ad54db054a1dcf0b358221e2e1658ff9b0378089`, including 268 browser tests. The supervisor exited and our disposable project has no containers or volumes. No acquisition waiter is running. You may acquire now.
+
+---
+
+#263 landed as 3bf6e825. Read current main AGENTS.md “Evorto work mode” and QUALITY.md “PR verification”; these supersede old full-local-before-push instructions. Focused local checks and separate independent review; iterate in draft, triage current-head Copilot, mark ready for the full required hosted gate. Respect shared-slot handoffs for specifically needed heavy checks. Squash auto-merge only after Lukas approves, then queuing worker owns follow-through. For #218, keep the approved visual report and focused keyboard proof. A full baseline retry solely to unlock publication is no longer required. Preserve any useful in-flight work and hand off as soon as the slot is free.
