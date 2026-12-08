@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9B68V681E4KNCVNZRZK6R3E",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/evo-129-cookie",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "helpers/testing/host-e2e-webserver.spec.ts",
+    "helpers/testing/local-tenant-cookie.spec.ts",
+    "tests/README.md",
+    "tests/docs/events/event-discovery.doc.ts",
+    "tests/docs/users/create-account.doc.ts",
+    "tests/specs/profile/create-account.spec.ts",
+    "tests/specs/scanning/scanner.test.ts",
+    "tests/specs/smoke/tenant-request-routing.test.ts",
+    "tests/support/utils/application-page-cleanup.ts",
+    "tests/support/utils/local-tenant-cookie.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 27124,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 5705315,
+    "output_tokens": 11250,
+    "api_call_count": 21
+  },
+  "redaction": {
+    "replacements": 102,
+    "layers": {
+      "betterleaks": 94,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 7,
+      "credentialed_uri": 15,
+      "entropy": 12,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
