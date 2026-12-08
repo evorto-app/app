@@ -1,4 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 import { observeCleanupProgress } from './cleanup-progress';
 
@@ -6,24 +6,32 @@ export const closeApplicationPages = async (
   context: Pick<BrowserContext, 'pages'>,
 ): Promise<void> => {
   const errors: unknown[] = [];
-  for (const page of context.pages()) {
-    if (page.isClosed()) continue;
-    try {
-      // Chromium can acknowledge Target.closeTarget before the target closes
-      // if the replacement document has only reached commit.
-      await observeCleanupProgress('application document discard', () =>
-        page.goto('about:blank', { timeout: 30_000, waitUntil: 'load' }),
-      );
-    } catch (error) {
-      if (!page.isClosed()) errors.push(error);
-    }
-    if (page.isClosed()) continue;
-    try {
-      await observeCleanupProgress('browser page closure', () => page.close());
-      if (!page.isClosed())
-        errors.push(new Error('Application page remains open'));
-    } catch (error) {
-      errors.push(error);
+  const attempted = new Set<Page>();
+  for (;;) {
+    const pages = context.pages().filter((page) => !attempted.has(page));
+    if (pages.length === 0) break;
+    for (const page of pages) {
+      attempted.add(page);
+      if (page.isClosed()) continue;
+      try {
+        // Chromium can acknowledge Target.closeTarget before the target closes
+        // if the replacement document has only reached commit.
+        await observeCleanupProgress('application document discard', () =>
+          page.goto('about:blank', { timeout: 30_000, waitUntil: 'load' }),
+        );
+      } catch (error) {
+        if (!page.isClosed()) errors.push(error);
+      }
+      if (page.isClosed()) continue;
+      try {
+        await observeCleanupProgress('browser page closure', () =>
+          page.close(),
+        );
+        if (!page.isClosed())
+          errors.push(new Error('Application page remains open'));
+      } catch (error) {
+        errors.push(error);
+      }
     }
   }
   if (errors.length === 1) throw errors[0];

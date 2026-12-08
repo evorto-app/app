@@ -8,7 +8,10 @@ import {
   localTestTenantDomainHeader,
 } from '../../../src/shared/request-routing';
 import { closeApplicationPages } from '../../support/utils/application-page-cleanup';
-import { selectLocalTestTenant } from '../../support/utils/local-tenant-cookie';
+import {
+  clearCookiesExceptLocalTenant,
+  selectLocalTestTenant,
+} from '../../support/utils/local-tenant-cookie';
 
 interface ListeningServer {
   readonly close: () => Promise<void>;
@@ -74,6 +77,14 @@ test('shares the tenant cookie with popups and keeps it off a redirect to anothe
       context,
       tenantDomain,
     });
+    await context.addCookies([
+      {
+        name: 'synthetic-session',
+        url: applicationOrigin.href,
+        value: 'session',
+      },
+    ]);
+    await clearCookiesExceptLocalTenant(context);
     expect(await context.cookies(applicationOrigin.origin)).toEqual([
       expect.objectContaining({
         domain: 'localhost',
@@ -147,12 +158,14 @@ test('finishes loading the replacement document before closing its page', async 
     ]);
     expect(firstEvent).toBe('script requested');
     expect(events).not.toContain('close requested');
+    const latePage = await context.newPage();
     releaseScript.resolve();
     const [result] = await closing;
     if (!result) throw new Error('Application cleanup result is missing');
     if (result.status === 'rejected') throw result.reason;
     expect(events).toEqual(['loaded', 'close requested']);
     expect(page.isClosed()).toBe(true);
+    expect(latePage.isClosed()).toBe(true);
   } finally {
     releaseScript.resolve();
     if (closing) await closing;

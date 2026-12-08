@@ -94,7 +94,8 @@ localhost origin. Popups inherit the opener's context. Auth0 storage snapshots
 contain the authenticated session and each test selects its own tenant after
 restoring the snapshots. The standalone API request fixture can still select a
 local tenant with the explicit `x-evorto-local-test-tenant-domain` request
-header.
+header. Use `clearCookiesExceptLocalTenant` to sign out within a test context
+and continue browsing the same seeded tenant.
 
 Use the returned `close()` for `openAuthenticatedTestPage` and
 `closeApplicationContext` for separately owned application contexts.
@@ -217,6 +218,7 @@ verification without blanket certificate-error overrides.
   enabled by default. The web runtime uses the same validated local mode for the
   tenant cookie on loopback requests. When reusing a ready local test web server,
   start it with this mode enabled so browser contexts can select their fixtures.
+  Staging and production web use normal host resolution.
 
 ## Receipt Submission Coverage
 

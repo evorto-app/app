@@ -3,6 +3,13 @@ import type { BrowserContext } from '@playwright/test';
 import { localTestTenantDomainCookie } from '../../../src/shared/request-routing';
 import { isLoopbackHostname } from '../../../src/shared/tenant-origin';
 
+export const clearCookiesExceptLocalTenant = (
+  context: Pick<BrowserContext, 'clearCookies'>,
+): Promise<void> =>
+  context.clearCookies({
+    name: new RegExp(`^(?!${localTestTenantDomainCookie}$)`, 'u'),
+  });
+
 export const selectLocalTestTenant = async ({
   baseUrl,
   context,
