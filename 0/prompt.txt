@@ -1,0 +1,13 @@
+#255 local candidate d72dc19586b320fd0ec4d77783cf2b0558d77106, based on 6d9a682b8b36778ef86c8d7a143d51bd34860700. Comparing the changed resolution keys with your 44ec84848c produced zero overlap. git merge-tree exited 0 and emitted 775adf77169ae181929a05f551cb7f3cd5f69add. Published branch is still the old head while I await my slot. Cold frozen install, private duotone load, actual package registry routing, lint (3 existing warnings), formatting and unfiltered audit pass within scope.
+
+---
+
+Your refreshed #259 full gate is assigned immediately after #255 Belo Horizonte; they have been notified. Wait for explicit handoff. A time saver for subsequent failures: if only Playwright fails on an otherwise fully checked, unchanged commit/toolchain/config, diagnose first and run the existing verify:local:baseline for the complete browser suite instead of repeating passed suites. Record both run results against the same commit. This does not substitute for your refreshed-head verification.
+
+---
+
+#218 Sanaa is next after your scheduled #259 window. When you release or yield, hand off directly to a772058f-85be-470e-be42-eb38c6e9a740 and notify Lead. #255 still precedes you.
+
+---
+
+Merged #257 / main 2dd213e0bac into the original #255 branch. New candidate f1b29fa35ba995857c9e45306c2f22bcfd520452 retains the byte-identical lock/config. git merge-tree with your 5c5ac32327a4506d2ad509dae7314441a17dca00 exits 0 and produced 5ef9c179f4099921ac927c324b1360b64940e1d3. I’ll notify you and Lead directly on slot release or yield.
