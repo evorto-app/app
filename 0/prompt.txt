@@ -1,0 +1,39 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/sanaa directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/sanaa/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Own preparation of existing PR #218 EVO-78 Trail 17 (preserve Franz's work and PR). Lukas approved current main plus narrow Escape correction and one focused regression for Clear/Close focused, preserve IME and existing focus/scroll. Follow local workflow and verification slot; #252 has priority when ready. Obtain fresh Copilot and separate independent read-only review chat on exact pushed SHA, include Neon for unnecessary complexity. No merge or closure. Lukas specifically wants a visual report. Capture real seeded desktop/mobile before (current main header) and after (browse, open, trip, no matching, Clear + Escape focus restoration); record actual focus/scroll behavior by browser assertions. Store under .context. Provide and publish final self-contained visual report (read Conductor artifacts skill), compare by viewport/flow with labeled SHA and evidence. Send report embed and merge readiness to Lead. Lead will give Lukas an interim exhibit from existing PR screenshots now. Run all required local equivalents before pushing existing remote PR branch, without force, check final CI. Surface material blockers early.
+
+---
+
+Lukas approved the desktop and mobile appearance in the visual report for 5fa5507. Keep the layout as shown. Continue the agreed keyboard fix, final verification and independent/Copilot reviews. Reuse the approved visual report where applicable. Flag any visible difference from the approved design before changing it. This is visual approval only; Lukas retains the merge decision.
+
+---
+
+Shared Mac slot coordination: São Tomé / EVO-130 (session 13051520-e9d4-489c-86ab-32923ad141e5) has the next free window after the active verification, for its exact updater replay and config full gate. Let any active run finish normally. Please hold your next acquisition including automatic retry waiters until São Tomé finishes both or releases its turn. Continue independent work as available.
