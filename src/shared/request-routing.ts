@@ -1,4 +1,5 @@
 export const includeRegistrationAnswersParam = 'includeRegistrationAnswers';
+export const localTestTenantDomainCookie = 'evorto-local-test-tenant-domain';
 export const localTestTenantDomainHeader = 'x-evorto-local-test-tenant-domain';
 export const trustedSsrSourceHeader = 'x-forwarded-from';
 export const trustedSsrSourceValue = 'ssr';
