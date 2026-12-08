@@ -252,7 +252,7 @@
 		"publint": "^0.3.23",
 		"tsdown": "^0.22.3",
 		"typescript": "^5",
-		"vitest": "~2.1.9",
+		"vitest": "~4.1.11",
 		"wrangler": "^3.90.0"
 	}
 }

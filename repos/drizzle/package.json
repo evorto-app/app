@@ -30,7 +30,7 @@
 		"drizzle-orm": "workspace:./drizzle-orm/dist",
 		"drizzle-orm-old": "npm:drizzle-orm@^0.27.2",
 		"eslint-plugin-drizzle-internal": "link:eslint/eslint-plugin-drizzle-internal",
-		"glob": "^10.3.10",
+		"glob": "^14.0.6",
 		"husky": "^9.1.7",
 		"lint-staged": "^16.2.4",
 		"oxlint": "^1.28.0",
@@ -43,7 +43,7 @@
 		"turbo": "^2.2.3",
 		"typescript": "6.0.3",
 		"vite-tsconfig-paths": "^4.3.2",
-		"vitest": "5.0.0"
+		"vitest": "4.1.11"
 	},
 	"packageManager": "pnpm@12.18.0",
 	"engines": {
