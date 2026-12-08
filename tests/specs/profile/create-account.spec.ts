@@ -6,6 +6,7 @@ import * as schema from '../../../src/db/schema';
 import { hasAuth0ManagementEnvironment } from '../../support/config/environment';
 import { test } from '../../support/fixtures/base-test';
 import { fillProtectedValue } from '../../support/utils/fill-protected-value';
+import { clearCookiesExceptLocalTenant } from '../../support/utils/local-tenant-cookie';
 
 const hasManagementEnvironment = Effect.runSync(
   hasAuth0ManagementEnvironment.pipe(
@@ -136,7 +137,7 @@ test('creates tenant account for a new Auth0 user @needs-auth0-management', asyn
     createdUserId = accounts[0]?.id;
   });
   {
-    await page.context().clearCookies();
+    await clearCookiesExceptLocalTenant(page.context());
     await page.goto('/logout');
     await page.goto('.');
 

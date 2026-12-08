@@ -133,7 +133,7 @@ export S3_REGION="${S3_REGION:-us-east-1}"
 export S3_SECRET_ACCESS_KEY="${MINIO_ROOT_PASSWORD:-minioadmin}"
 
 printf 'Starting the host Playwright app with worktree-local object storage.\n'
-bun run dev:ng serve --port "${APP_HOST_PORT}" --allowed-hosts &
+E2E_RUNTIME_MODE=playwright bun run dev:ng serve --port "${APP_HOST_PORT}" --allowed-hosts &
 app_pid="$!"
 if wait "${app_pid}"; then
   app_status=0

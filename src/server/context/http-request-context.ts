@@ -6,7 +6,11 @@ import { Effect, Option, Schema } from 'effect';
 import type { AuthSession } from '../auth/auth-session';
 
 import { Database } from '../../db';
-import { localTestTenantDomainHeader } from '../../shared/request-routing';
+import {
+  localTestTenantDomainCookie,
+  localTestTenantDomainHeader,
+} from '../../shared/request-routing';
+import { isLoopbackHostname } from '../../shared/tenant-origin';
 import { Context as RequestContext } from '../../types/custom/context';
 import { isAuthenticated, resolveRequestOrigin } from '../auth/auth-session';
 import { RuntimeConfig } from '../config/runtime-config';
@@ -48,7 +52,7 @@ const resolveHttpRequestContextEffect = (
   Database | RuntimeConfig
 > =>
   Effect.gen(function* () {
-    const { deployment, testRuntime } = yield* RuntimeConfig;
+    const { deployment, localPlaywright, testRuntime } = yield* RuntimeConfig;
     const requestOrigin = resolveRequestOrigin(request);
     const authentication = resolveAuthenticationContext({
       isAuthenticated: isAuthenticated(authSession),
@@ -65,6 +69,10 @@ const resolveHttpRequestContextEffect = (
         applicationEnvironment: deployment.APP_ENVIRONMENT,
         localTestTenantDomain:
           resolveRequestHeader(request, localTestTenantDomainHeader) ??
+          (localPlaywright &&
+          isLoopbackHostname(new URL(requestOrigin.origin).hostname)
+            ? request.cookies[localTestTenantDomainCookie]
+            : undefined) ??
           Option.getOrUndefined(testRuntime.TENANT_DOMAIN),
         trustedTenantDomain: routing.trustedTenantDomain,
       }),
