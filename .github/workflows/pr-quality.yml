@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -15,6 +16,7 @@ concurrency:
 
 jobs:
   release-notes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Knope and change files
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -31,6 +33,7 @@ jobs:
         run: knope --validate
 
   postgres-integration:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: PostgreSQL integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -96,6 +99,7 @@ jobs:
         run: bun run test:integration:postgres
 
   code-quality:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Lint, unit tests, and build
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -159,6 +163,7 @@ jobs:
         run: bun run test:unit
 
   terraform:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Terraform validation and static scan
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -192,6 +197,7 @@ jobs:
           hide-progress: true
 
   image-security:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Linux image, SBOM, vulnerabilities, and size
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -286,8 +292,14 @@ jobs:
     steps:
       - name: Require every quality job to pass
         env:
+          DRAFT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
           QUALITY_RESULTS: ${{ join(needs.*.result, ',') }}
         run: |
+          # A skipped required check counts as success. Drafts must not publish a green gate.
+          if [ "${DRAFT_PR}" = "true" ]; then
+            echo "::error::Full CI is deferred while this PR is a draft. Mark it ready for review to run the gate."
+            exit 1
+          fi
           if [ "${QUALITY_RESULTS}" != "success,success,success,success,success" ]; then
             echo "::error::At least one required quality job did not succeed: ${QUALITY_RESULTS}"
             exit 1

@@ -28,9 +28,12 @@ the linked PR/check provider during migration; do not recreate the repository.
 - Record scope, decisions, verification and handoffs in the canonical issue and
   Trail intent. Use findings for agent questions/follow-ups as the CLI directs;
   do not impersonate people in human-only Trail discussion threads.
-- Creating a Trail can publish code and cause a linked GitHub PR to run CI.
-  Apply the full local-first verification gate before any such action. For
-  planning without publishing, use an intent-only Trail.
+- Creating a Trail can publish code and trigger GitHub automation. Use an
+  intent-only Trail for planning. Keep implementation PRs in draft while
+  iterating and run the [relevant local checks](QUALITY.md#pr-verification).
+  Mark a PR ready when the work and evidence are ready for review; that runs
+  the required GitHub gate. Ready is not merge approval. Enable auto-merge
+  only after Lukas approves that PR for merge; never bypass required checks.
 - Review both Entire gates and GitHub requirements. Disabled gates and a clean
   merge dry run do not establish approval. Never force a merge or weaken checks
   to complete migration. Keep required Copilot review until a verified
@@ -233,13 +236,10 @@ standalone inspection. Child commands preserve process environment values over
 
 ## Verification
 
-- Before any push, PR update, or other action that can trigger CI, run the full
-  local equivalent of every CI test suite that the change will trigger. Every
-  collected test must pass: zero failures, skips, todos, fixmes, expected
-  failures, retries/flakes, interrupted tests, or focused tests. Missing local
-  services, environment variables, or credentials are blockers to resolve, not
-  reasons to defer coverage to CI. CI confirms an already-green local result;
-  it is never the first full test run.
+- Run and report relevant local checks before handoff; do not mirror the full
+  hosted gate on the Mac by default. Keep the PR draft during iteration, then
+  mark it ready to run the required GitHub gate. Run targeted local product
+  checks for coverage missing in hosted CI. Keep release certification separate.
 - After every file edit, run `bun run lint` and `bun run format:write`.
 - Lint covers application, test, helper, and root TypeScript config sources
   while excluding vendored `repos/`. Node-side helper/config tooling uses the

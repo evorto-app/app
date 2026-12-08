@@ -289,35 +289,34 @@ the durable Playwright and generated-documentation coverage.
 
 ## Done Criteria
 
-### Local-first CI gate
+### PR verification
 
-Before any push, PR update, or other action that can trigger CI, run the full
-local equivalent of every CI test suite that the change will trigger. The local
-run must complete entirely: every collected test passes, with zero failures,
-skips, todos, fixmes, expected failures, retries/flakes, interrupted tests, or
-focused tests. A suite that omits tests because a database, external service,
-environment variable, or credential is unavailable does not satisfy this gate.
-Resolve the dependency and rerun locally before CI is attempted. CI is
-confirmation of an already-green local result, not the first place to discover
-whether the complete suite passes.
+Run focused local checks that prove the behavior your change touches. Record
+commands, results, and remaining gaps on the PR. Keep it in draft while iterating;
+the full hosted PR Quality workflow is deferred and the draft gate cannot pass.
+When ready for review, GitHub runs its full required `CI/gate`. Pushes to a ready
+PR trigger fresh checks. Do not duplicate the hosted gate on the Mac by default;
+use `bun run verify:local` when you specifically need a full local run.
 
-The canonical, unfiltered repository-owned Vitest and Playwright commands
-enforce completeness within each collected suite at runtime: skipped, todo,
-interrupted, expected-failure, retried/flaky, or focused tests make the run
-fail. Any caller-forwarded selector beyond a canonical package script that
-reduces collection is diagnostic-only and never counts as final gate evidence,
-including file arguments, `--filter`, `--grep`, `--grep-invert`, `--include`,
-`--last-failed`, `--related`, project, shard, `--changed`, or reporter
-overrides. Run the complete PR-equivalent command set documented in `README.md`;
-one selected suite or a clean source scan never replaces the complete runtime
-result. Before any push, PR update, merge, or release that triggers provider
-certification, run both `bun run test:e2e:integration` with the approved Auth0
-Management and Google Maps credentials and
-`bun run test:e2e:live-esncard:release` with the protected live-provider
-active and permanently expired identifiers. The live ESNcard provider portion
-is not the whole provider gate. Both commands must finish locally with
-every collected test passing and zero incomplete outcomes before CI is
-attempted. Cloudflare Images is being removed and is not a release gate.
+Cover important behavior the hosted gate does not exercise: for example, run
+targeted Playwright cases or show a browser walkthrough for affected flows.
+For permissions, payments, and capacity, choose tests that prove the invariant.
+On macOS, use the shared Evorto verification slot for heavyweight runs.
+The report must distinguish a focused pass from a complete suite. Canonical
+unfiltered Vitest and Playwright scripts still enforce completeness; selectors
+that reduce collection are not evidence of a complete run.
+
+Marking ready is not merge approval. After Lukas approves, auto-merge may wait
+for required checks and reviews on the current PR; do not bypass protections.
+
+### Production provider certification
+
+Before any operation that triggers production provider certification, run
+`bun run test:e2e:integration` with approved Auth0 Management and Google Maps
+credentials and `bun run test:e2e:live-esncard:release` with the protected
+active and permanently expired identifiers. Both must finish locally with
+every collected test passing and no incomplete outcomes. Focused runs do not
+replace certification. Cloudflare Images is not a release gate.
 
 Stripe tax-rate metadata has non-null account ownership in the fresh target
 schema. Event, template, tax-rate import, and first-account attachment writers
@@ -350,7 +349,7 @@ the disposable Playwright-owned stack removes its project volumes on exit.
 
 For a typical change, before finishing:
 
-- the local-first CI gate passes for every CI suite the change will trigger
+- relevant local checks are recorded, and required hosted checks pass before merge
 - lint/format expectations are satisfied
 - new or changed behavior has tests where practical
 - Browser walkthrough was performed for UI behavior changes
@@ -380,8 +379,7 @@ For a new feature:
 For a refactor:
 
 - keep behavior unchanged
-- run targeted tests during the edit loop, then the complete local-first CI
-  gate before any CI-triggering action
+- run targeted tests that prove the affected behavior is unchanged
 - avoid changing product behavior accidentally
 - mention if any product behavior changed intentionally
 
