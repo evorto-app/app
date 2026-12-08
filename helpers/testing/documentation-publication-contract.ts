@@ -43,7 +43,7 @@ export const documentationConsumerGuideCatalog = [
       'cancel-a-ticket',
       'cancel-an-attendee-as-an-organizer',
       'transfer-your-ticket-privately',
-      'finish-a-paid-transfer-and-resolve-a-refund-problem',
+      'finish-a-paid-transfer-and-check-the-refund-status',
     ],
     title: 'Manage your ticket',
   },

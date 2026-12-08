@@ -39,7 +39,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { Effect, Option, Result } from 'effect';
+import { Cause, Effect, Option, Result } from 'effect';
 
 import type { AppRpcHandlers } from '../shared/handler-types';
 
@@ -52,6 +52,7 @@ import {
   eventRegistrationAddonPurchaseLots,
   eventRegistrationAddonPurchaseOrders,
   eventRegistrationAddonPurchases,
+  eventRegistrationCheckIns,
   eventRegistrationOptions,
   eventRegistrations,
   registrationAcquisitionRefundAllocations,
@@ -573,21 +574,13 @@ const registrationCancellationStateChanged = ({
     (expectedPaymentPending !== undefined &&
       paymentPending !== expectedPaymentPending));
 
-const findActiveRegistrationTransfer = (
-  database: DatabaseClient,
-  input: { readonly registrationId: string; readonly tenantId: string },
-) =>
-  database.query.registrationTransfers.findFirst({
-    columns: { id: true },
-    where: {
-      RAW: registrationTransferOpenDeadlinePredicate,
-      sourceRegistrationId: input.registrationId,
-      status: { in: [...activeRegistrationTransferStatuses] },
-      tenantId: input.tenantId,
-    },
-  });
-
-const findCheckInBlockingRegistrationTransfer = (
+/**
+ * Non-authoritative cancellation preflight. It reads the same open/Checkout
+ * handoff statuses as the row-locked guard: a completed transfer whose source
+ * refund is still pending or failed belongs to the previous owner and does not
+ * block the current owner.
+ */
+const findMutationBlockingRegistrationTransfer = (
   database: DatabaseClient,
   input: { readonly registrationId: string; readonly tenantId: string },
 ) =>
@@ -684,6 +677,142 @@ const ensureRegistrationAddonFulfillmentAccess = Effect.fn(
   });
 });
 
+const loadRegistrationScan = Effect.fn('loadRegistrationScan')(function* ({
+  registrationId,
+  tenantId,
+  user,
+}: {
+  readonly registrationId: string;
+  readonly tenantId: string;
+  readonly user: {
+    readonly id: string;
+    readonly permissions: readonly Permission[];
+  };
+}) {
+  const registration = yield* databaseEffect((database) =>
+    database.query.eventRegistrations.findFirst({
+      columns: {
+        appliedDiscountedPrice: true,
+        appliedDiscountType: true,
+        basePriceAtRegistration: true,
+        checkedInGuestCount: true,
+        checkInTime: true,
+        discountAmount: true,
+        eventId: true,
+        guestCount: true,
+        status: true,
+        userId: true,
+      },
+      where: { id: registrationId, tenantId },
+      with: {
+        event: {
+          columns: {
+            end: true,
+            start: true,
+            title: true,
+          },
+        },
+        registrationOption: {
+          columns: {
+            title: true,
+          },
+        },
+        transactions: {
+          columns: {
+            status: true,
+            type: true,
+          },
+          where: {
+            type: 'registration',
+          },
+        },
+        user: {
+          columns: {
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    }),
+  );
+  if (
+    !registration ||
+    !registration.user ||
+    !registration.event ||
+    !registration.registrationOption
+  ) {
+    return yield* Effect.fail(
+      new EventRegistrationNotFoundError({
+        message:
+          'Ticket not found. Check the QR code or ask an organizer for help.',
+      }),
+    );
+  }
+
+  yield* ensureCanScanEventRegistration({
+    eventId: registration.eventId,
+    tenantId,
+    user,
+  });
+
+  const isSameUserIssue = registration.userId === user.id;
+  const isRegistrationStatusIssue = registration.status !== 'CONFIRMED';
+  const remainingGuestCount = Math.max(
+    0,
+    registration.guestCount - registration.checkedInGuestCount,
+  );
+  const isAlreadyCheckedInIssue =
+    registration.checkInTime !== null && remainingGuestCount === 0;
+  const now = yield* registrationHandlerNow;
+  const timingIssue = eventCheckInTimingIssue({
+    end: registration.event.end,
+    now,
+    start: registration.event.start,
+  });
+  const isAllowCheckin =
+    !isRegistrationStatusIssue &&
+    !isSameUserIssue &&
+    timingIssue === null &&
+    !isAlreadyCheckedInIssue;
+  const priceSnapshot = readRegistrationPriceSnapshot({
+    appliedDiscountedPrice: registration.appliedDiscountedPrice,
+    appliedDiscountType: registration.appliedDiscountType,
+    basePriceAtRegistration: registration.basePriceAtRegistration,
+    discountAmount: registration.discountAmount,
+    paymentPending: registration.transactions.some(
+      (transaction) =>
+        transaction.status === 'pending' && transaction.type === 'registration',
+    ),
+    registrationId,
+    status: registration.status,
+  });
+
+  return {
+    allowCheckin: isAllowCheckin,
+    alreadyCheckedInIssue: isAlreadyCheckedInIssue,
+    appliedDiscountType: priceSnapshot.appliedDiscountType,
+    attendeeCheckedIn: registration.checkInTime !== null,
+    checkedInGuestCount: registration.checkedInGuestCount,
+    checkInTimingIssue: timingIssue,
+    event: {
+      start: registration.event.start.toISOString(),
+      title: registration.event.title,
+    },
+    guestCount: registration.guestCount,
+    registrationOption: {
+      title: registration.registrationOption.title,
+    },
+    registrationStatus: registration.status,
+    registrationStatusIssue: isRegistrationStatusIssue,
+    remainingGuestCount,
+    sameUserIssue: isSameUserIssue,
+    user: {
+      firstName: registration.user.firstName,
+      lastName: registration.user.lastName,
+    },
+  };
+});
+
 export interface CancelRegistrationForTenantArguments {
   readonly cancelledBy: RegistrationCancellationActor;
   readonly enforceParticipantDeadline: boolean;
@@ -697,10 +826,6 @@ export interface CancelRegistrationForTenantArguments {
     readonly stripeAccountId: string;
     readonly transactionId: string;
   };
-  readonly onCancelled?: (
-    tx: Pick<DatabaseClient, 'insert' | 'select' | 'update'>,
-    transition: RegistrationCancellationTransition,
-  ) => Effect.Effect<void, unknown, never>;
   readonly registrationId: string;
   readonly targetTenant: Tenant;
 }
@@ -709,19 +834,6 @@ export interface RegistrationCancellationOutcome {
   readonly refundClaimId: null | string;
   readonly refundTransactionId: null | string;
   readonly status: 'alreadyCancelled' | 'cancelled';
-}
-
-export interface RegistrationCancellationTransition {
-  readonly checkInTime: Date | null;
-  readonly eventId: string;
-  readonly guestCount: number;
-  readonly refundTransactionId: null | string;
-  readonly refundTransactionStatus: 'pending' | null;
-  readonly registrationId: string;
-  readonly registrationOptionId: string;
-  readonly statusAfter: 'CANCELLED';
-  readonly statusBefore: 'CONFIRMED' | 'PENDING' | 'WAITLIST';
-  readonly userId: string;
 }
 
 type CancelRegistrationForTenantError =
@@ -740,7 +852,6 @@ export const cancelRegistrationForTenant = Effect.fn(
   expectedStatus,
   expectedUserId,
   expiredCheckout,
-  onCancelled = () => Effect.void,
   registrationId,
   targetTenant: tenant,
 }: CancelRegistrationForTenantArguments): Effect.fn.Return<
@@ -888,7 +999,7 @@ export const cancelRegistrationForTenant = Effect.fn(
   }
 
   const activeTransfer = yield* databaseEffect((database) =>
-    findActiveRegistrationTransfer(database, {
+    findMutationBlockingRegistrationTransfer(database, {
       registrationId: registration.id,
       tenantId: tenant.id,
     }),
@@ -2080,18 +2191,6 @@ export const cancelRegistrationForTenant = Effect.fn(
             }
           }
 
-          yield* onCancelled(tx, {
-            checkInTime: lockedRegistration.checkInTime,
-            eventId: lockedRegistration.eventId,
-            guestCount: lockedRegistration.guestCount,
-            refundTransactionId,
-            refundTransactionStatus: refundTransactionId ? 'pending' : null,
-            registrationId: lockedRegistration.id,
-            registrationOptionId: lockedRegistration.registrationOptionId,
-            statusAfter: 'CANCELLED',
-            statusBefore: lockedRegistration.status,
-            userId: lockedRegistration.userId,
-          });
           return {
             refundClaimId: stripeRefundClaimId,
             refundTransactionId,
@@ -2202,7 +2301,6 @@ export const cancelRegistrationForTenant = Effect.fn(
         stripeAccountId,
         transactionId,
       },
-      onCancelled,
       registrationId,
       targetTenant: tenant,
     });
@@ -2230,31 +2328,22 @@ export const cancelRegistrationForTenant = Effect.fn(
 });
 
 const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
-  eventId,
   expectedPaymentPending,
   expectedStatus,
+  organizer,
   registrationId,
-  requireOrganizerAccess = false,
 }: {
-  eventId?: string;
   expectedPaymentPending: boolean;
   expectedStatus: EventsCancellableRegistrationStatus;
+  organizer?: { eventId: string; expectedUserId: string };
   registrationId: string;
-  requireOrganizerAccess?: boolean;
 }) {
   yield* RpcAccess.ensureAuthenticated();
   const { tenant } = yield* RpcAccess.current();
   const user = yield* RpcAccess.requireUser();
-  if (requireOrganizerAccess) {
-    if (!eventId) {
-      return yield* Effect.fail(
-        new EventRegistrationNotFoundError({
-          message: 'Registration event not found',
-        }),
-      );
-    }
+  if (organizer) {
     yield* ensureCanScanEventRegistration({
-      eventId,
+      eventId: organizer.eventId,
       tenantId: tenant.id,
       user,
     });
@@ -2269,13 +2358,13 @@ const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
   }
 
   yield* cancelRegistrationForTenant({
-    cancelledBy: requireOrganizerAccess ? 'organizer' : 'participant',
-    enforceParticipantDeadline: !requireOrganizerAccess,
+    cancelledBy: organizer ? 'organizer' : 'participant',
+    enforceParticipantDeadline: !organizer,
     executiveUserId: user.id,
-    ...(eventId && { expectedEventId: eventId }),
+    ...(organizer && { expectedEventId: organizer.eventId }),
     expectedPaymentPending,
     expectedStatus,
-    ...(!requireOrganizerAccess && { expectedUserId: user.id }),
+    expectedUserId: organizer?.expectedUserId ?? user.id,
     registrationId,
     targetTenant: tenant,
   });
@@ -2311,15 +2400,20 @@ export const eventRegistrationHandlers = {
       });
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
   'events.cancelEventRegistration': (
-    { eventId, expectedPaymentPending, expectedStatus, registrationId },
-    _options,
-  ) =>
-    cancelRegistration({
+    {
       eventId,
       expectedPaymentPending,
       expectedStatus,
+      expectedUserId,
       registrationId,
-      requireOrganizerAccess: true,
+    },
+    _options,
+  ) =>
+    cancelRegistration({
+      expectedPaymentPending,
+      expectedStatus,
+      organizer: { eventId, expectedUserId },
+      registrationId,
     }),
   'events.cancelRegistration': (
     { expectedPaymentPending, expectedStatus, registrationId },
@@ -2368,7 +2462,13 @@ export const eventRegistrationHandlers = {
       });
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
   'events.checkInRegistration': (
-    { guestCheckInCount, registrationId },
+    {
+      expectedAttendeeCheckedIn,
+      expectedCheckedInGuestCount,
+      guestCheckInCount,
+      operationKey,
+      registrationId,
+    },
     _options,
   ) =>
     Effect.gen(function* () {
@@ -2379,6 +2479,16 @@ export const eventRegistrationHandlers = {
         return yield* Effect.fail(
           new EventRegistrationConflictError({
             message: 'Enter a whole number of guests, starting at zero.',
+          }),
+        );
+      }
+      if (
+        !Number.isInteger(expectedCheckedInGuestCount) ||
+        expectedCheckedInGuestCount < 0
+      ) {
+        return yield* Effect.fail(
+          new EventRegistrationConflictError({
+            message: 'Reload the ticket and try again.',
           }),
         );
       }
@@ -2425,36 +2535,6 @@ export const eventRegistrationHandlers = {
         );
       }
 
-      const activeTransfer = yield* databaseEffect((database) =>
-        findCheckInBlockingRegistrationTransfer(database, {
-          registrationId: registration.id,
-          tenantId: tenant.id,
-        }),
-      );
-      if (activeTransfer) {
-        return yield* Effect.fail(activeRegistrationTransferConflict());
-      }
-
-      if (registration.status !== 'CONFIRMED') {
-        return yield* Effect.fail(
-          new EventRegistrationConflictError({
-            message: 'This ticket is not ready for check-in.',
-          }),
-        );
-      }
-
-      const remainingGuestCount = Math.max(
-        0,
-        registration.guestCount - registration.checkedInGuestCount,
-      );
-      if (guestCheckInCount > remainingGuestCount) {
-        return yield* Effect.fail(
-          new EventRegistrationConflictError({
-            message: guestCheckInLimitMessage(remainingGuestCount),
-          }),
-        );
-      }
-
       const checkedInRegistration = yield* Database.use((database) =>
         database.transaction((tx) =>
           Effect.gen(function* () {
@@ -2493,6 +2573,54 @@ export const eventRegistrationHandlers = {
                 }),
               );
             }
+            // A recorded operation is replayed before any state check: the
+            // retry must succeed after the window closed or after another
+            // operation changed the counts.
+            const recordedCheckIns = yield* tx
+              .select({
+                actorUserId: eventRegistrationCheckIns.actorUserId,
+                attendeeCheckedIn: eventRegistrationCheckIns.attendeeCheckedIn,
+                checkInTime: eventRegistrationCheckIns.checkInTime,
+                expectedAttendeeCheckedIn:
+                  eventRegistrationCheckIns.expectedAttendeeCheckedIn,
+                expectedCheckedInGuestCount:
+                  eventRegistrationCheckIns.expectedCheckedInGuestCount,
+                guestCheckInCount: eventRegistrationCheckIns.guestCheckInCount,
+              })
+              .from(eventRegistrationCheckIns)
+              .where(
+                and(
+                  eq(eventRegistrationCheckIns.registrationId, registration.id),
+                  eq(eventRegistrationCheckIns.operationKey, operationKey),
+                  eq(eventRegistrationCheckIns.tenantId, tenant.id),
+                ),
+              );
+            const recordedCheckIn = recordedCheckIns[0];
+            if (recordedCheckIn) {
+              if (
+                recordedCheckIn.guestCheckInCount !== guestCheckInCount ||
+                recordedCheckIn.expectedCheckedInGuestCount !==
+                  expectedCheckedInGuestCount ||
+                recordedCheckIn.expectedAttendeeCheckedIn !==
+                  expectedAttendeeCheckedIn ||
+                recordedCheckIn.actorUserId !== user.id
+              ) {
+                return yield* Effect.fail(
+                  new EventRegistrationConflictError({
+                    message:
+                      'This check-in request does not match the one already recorded. Reload the ticket and confirm again.',
+                  }),
+                );
+              }
+              return {
+                _tag: 'CheckedIn' as const,
+                alreadyCheckedIn:
+                  !recordedCheckIn.attendeeCheckedIn &&
+                  recordedCheckIn.guestCheckInCount === 0,
+                checkInTime: recordedCheckIn.checkInTime,
+              };
+            }
+
             if (lockedRegistration.status !== 'CONFIRMED') {
               return yield* Effect.fail(
                 new EventRegistrationConflictError({
@@ -2560,6 +2688,31 @@ export const eventRegistrationHandlers = {
                 }),
               );
             }
+            if (
+              lockedRegistration.checkedInGuestCount !==
+              expectedCheckedInGuestCount
+            ) {
+              return yield* Effect.fail(
+                new EventRegistrationConflictError({
+                  message:
+                    'This ticket changed on another device. Review the current check-in count, then confirm again.',
+                }),
+              );
+            }
+            const lockedAttendeeCheckedIn =
+              lockedRegistration.checkInTime !== null;
+            if (
+              (lockedAttendeeCheckedIn !== expectedAttendeeCheckedIn &&
+                guestCheckInCount > 0) ||
+              (!lockedAttendeeCheckedIn && expectedAttendeeCheckedIn)
+            ) {
+              return yield* Effect.fail(
+                new EventRegistrationConflictError({
+                  message:
+                    'This ticket changed on another device. Review the current check-in count, then confirm again.',
+                }),
+              );
+            }
             const lockedRemainingGuestCount =
               lockedRegistration.guestCount -
               lockedRegistration.checkedInGuestCount;
@@ -2583,6 +2736,18 @@ export const eventRegistrationHandlers = {
               };
             }
             if (lockedRegistration.checkInTime && guestCheckInCount === 0) {
+              // Stored so a lost response can be replayed after the window.
+              yield* tx.insert(eventRegistrationCheckIns).values({
+                actorUserId: user.id,
+                attendeeCheckedIn: false,
+                checkInTime: lockedRegistration.checkInTime,
+                expectedAttendeeCheckedIn,
+                expectedCheckedInGuestCount,
+                guestCheckInCount: 0,
+                operationKey,
+                registrationId: lockedRegistration.id,
+                tenantId: tenant.id,
+              });
               return {
                 _tag: 'CheckedIn' as const,
                 alreadyCheckedIn: true,
@@ -2670,6 +2835,18 @@ export const eventRegistrationHandlers = {
               );
             }
 
+            yield* tx.insert(eventRegistrationCheckIns).values({
+              actorUserId: user.id,
+              attendeeCheckedIn: !lockedRegistration.checkInTime,
+              checkInTime: updatedRegistration.checkInTime,
+              expectedAttendeeCheckedIn,
+              expectedCheckedInGuestCount,
+              guestCheckInCount,
+              operationKey,
+              registrationId: lockedRegistration.id,
+              tenantId: tenant.id,
+            });
+
             return {
               _tag: 'CheckedIn' as const,
               alreadyCheckedIn: false,
@@ -2684,30 +2861,36 @@ export const eventRegistrationHandlers = {
           checkInUnavailableError(checkedInRegistration.reason),
         );
       }
-      return {
-        alreadyCheckedIn: checkedInRegistration.alreadyCheckedIn,
-        checkInTime: checkedInRegistration.checkInTime.toISOString(),
-      };
-    }).pipe(Effect.catch(mapCheckInMutationInternalError)),
-  'events.getRegistrationAddonFulfillment': ({ registrationId }, _options) =>
-    Effect.gen(function* () {
-      yield* RpcAccess.ensureAuthenticated();
-      const { tenant } = yield* RpcAccess.current();
-      const user = yield* RpcAccess.requireUser();
-      yield* ensureRegistrationAddonFulfillmentAccess({
+      // The check-in is committed. A failed ticket read must not turn it into
+      // an error: the helper would retry and could not tell what happened.
+      const scannedRegistration = yield* loadRegistrationScan({
         registrationId,
         tenantId: tenant.id,
         user,
-      });
-      return yield* getRegistrationAddonFulfillment({
-        canCancel: includesPermission(
-          'events:cancelRegistrations',
-          user.permissions,
+      }).pipe(
+        // An interrupted request stays interrupted; only a failed read is
+        // reported as a check-in without fresh ticket details.
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.failCause(cause)
+            : Effect.logError(
+                'Ticket read failed after a committed check-in',
+              ).pipe(
+                Effect.annotateLogs({
+                  cause: Cause.pretty(cause),
+                  registrationId,
+                  tenantId: tenant.id,
+                }),
+                Effect.as(null),
+              ),
         ),
-        registrationId,
-        tenantId: tenant.id,
-      });
-    }).pipe(Effect.catch(mapRegistrationScanInternalError)),
+      );
+      return {
+        alreadyCheckedIn: checkedInRegistration.alreadyCheckedIn,
+        checkInTime: checkedInRegistration.checkInTime.toISOString(),
+        registration: scannedRegistration,
+      };
+    }).pipe(Effect.catch(mapCheckInMutationInternalError)),
   'events.getRegistrationStatus': ({ eventId }, _options) =>
     Effect.gen(function* () {
       const { tenant } = yield* RpcAccess.current();
@@ -3492,130 +3675,66 @@ export const eventRegistrationHandlers = {
       yield* RpcAccess.ensureAuthenticated();
       const { tenant } = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
-
-      const registration = yield* databaseEffect((database) =>
-        database.query.eventRegistrations.findFirst({
-          columns: {
-            appliedDiscountedPrice: true,
-            appliedDiscountType: true,
-            basePriceAtRegistration: true,
-            checkedInGuestCount: true,
-            checkInTime: true,
-            discountAmount: true,
-            eventId: true,
-            guestCount: true,
-            status: true,
-            userId: true,
-          },
-          where: { id: registrationId, tenantId: tenant.id },
-          with: {
-            event: {
-              columns: {
-                end: true,
-                start: true,
-                title: true,
-              },
-            },
-            registrationOption: {
-              columns: {
-                title: true,
-              },
-            },
-            transactions: {
-              columns: {
-                status: true,
-                type: true,
-              },
-              where: {
-                type: 'registration',
-              },
-            },
-            user: {
-              columns: {
-                firstName: true,
-                lastName: true,
-              },
-            },
-          },
-        }),
-      );
-      if (
-        !registration ||
-        !registration.user ||
-        !registration.event ||
-        !registration.registrationOption
-      ) {
-        return yield* Effect.fail(
-          new EventRegistrationNotFoundError({
-            message:
-              'Ticket not found. Check the QR code or ask an organizer for help.',
-          }),
-        );
-      }
-
-      yield* ensureCanScanEventRegistration({
-        eventId: registration.eventId,
+      return yield* loadRegistrationScan({
+        registrationId,
         tenantId: tenant.id,
         user,
       });
-
-      const isSameUserIssue = registration.userId === user.id;
-      const isRegistrationStatusIssue = registration.status !== 'CONFIRMED';
-      const remainingGuestCount = Math.max(
-        0,
-        registration.guestCount - registration.checkedInGuestCount,
-      );
-      const isAlreadyCheckedInIssue =
-        registration.checkInTime !== null && remainingGuestCount === 0;
-      const now = yield* registrationHandlerNow;
-      const timingIssue = eventCheckInTimingIssue({
-        end: registration.event.end,
-        now,
-        start: registration.event.start,
+    }).pipe(Effect.catch(mapRegistrationScanInternalError)),
+  'events.scanTicket': ({ registrationId }, _options) =>
+    Effect.gen(function* () {
+      yield* RpcAccess.ensureAuthenticated();
+      const { tenant } = yield* RpcAccess.current();
+      const user = yield* RpcAccess.requireUser();
+      const registration = yield* loadRegistrationScan({
+        registrationId,
+        tenantId: tenant.id,
+        user,
       });
-      const isAllowCheckin =
-        !isRegistrationStatusIssue &&
-        !isSameUserIssue &&
-        timingIssue === null &&
-        !isAlreadyCheckedInIssue;
-      const priceSnapshot = readRegistrationPriceSnapshot({
-        appliedDiscountedPrice: registration.appliedDiscountedPrice,
-        appliedDiscountType: registration.appliedDiscountType,
-        basePriceAtRegistration: registration.basePriceAtRegistration,
-        discountAmount: registration.discountAmount,
-        paymentPending: registration.transactions.some(
-          (transaction) =>
-            transaction.status === 'pending' &&
-            transaction.type === 'registration',
+      // The ticket stays readable when only its add-ons cannot be shown, for
+      // example during an open transfer. Defects and interrupts still fail.
+      const addOns = yield* getRegistrationAddonFulfillment({
+        canCancel: includesPermission(
+          'events:cancelRegistrations',
+          user.permissions,
         ),
         registrationId,
-        status: registration.status,
-      });
-
-      return {
-        allowCheckin: isAllowCheckin,
-        alreadyCheckedInIssue: isAlreadyCheckedInIssue,
-        appliedDiscountType: priceSnapshot.appliedDiscountType,
-        attendeeCheckedIn: registration.checkInTime !== null,
-        checkedInGuestCount: registration.checkedInGuestCount,
-        checkInTimingIssue: timingIssue,
-        event: {
-          start: registration.event.start.toISOString(),
-          title: registration.event.title,
-        },
-        guestCount: registration.guestCount,
-        registrationOption: {
-          title: registration.registrationOption.title,
-        },
-        registrationStatus: registration.status,
-        registrationStatusIssue: isRegistrationStatusIssue,
-        remainingGuestCount,
-        sameUserIssue: isSameUserIssue,
-        user: {
-          firstName: registration.user.firstName,
-          lastName: registration.user.lastName,
-        },
-      };
+        tenantId: tenant.id,
+      }).pipe(
+        Effect.map((fulfillment) => ({
+          _tag: 'Available' as const,
+          items: fulfillment.addOns,
+        })),
+        Effect.catchTags({
+          EventRegistrationConflictError: (error) =>
+            Effect.succeed({
+              _tag: 'Unavailable' as const,
+              message: error.message,
+            }),
+          // Not every internal add-on failure is logged by the service, and
+          // its wording is meant for administrators: log it here and show the
+          // helper a plain message.
+          EventRegistrationInternalError: (error) =>
+            Effect.logError('Ticket add-ons could not be read for a scan').pipe(
+              Effect.annotateLogs({
+                message: error.message,
+                registrationId,
+                tenantId: tenant.id,
+              }),
+              Effect.as({
+                _tag: 'Unavailable' as const,
+                message:
+                  'Add-ons cannot be shown right now. Contact an Evorto administrator.',
+              }),
+            ),
+          EventRegistrationNotFoundError: (error) =>
+            Effect.succeed({
+              _tag: 'Unavailable' as const,
+              message: error.message,
+            }),
+        }),
+      );
+      return { addOns, registration };
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
   'events.undoRegistrationAddonRedemption': (
     { operationKey, redemptionEventId, registrationAddonId, registrationId },

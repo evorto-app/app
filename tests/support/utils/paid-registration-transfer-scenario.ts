@@ -6,20 +6,12 @@ import { relations } from '@db/relations';
 import * as schema from '@db/schema';
 import { completePaidRegistrationCheckout } from '@server/registrations/registration-checkout-completion';
 import { cancelRegistrationAddon } from '@server/registrations/addon-fulfillment.service';
-import {
-  type RegistrationTransferRefundRequeueStatus,
-  markRegistrationTransferRefundRequeued,
-  reconcileRegistrationTransferRefund,
-} from '@server/registrations/registration-transfer-refund-reconciliation';
+import { reconcileRegistrationTransferRefund } from '@server/registrations/registration-transfer-refund-reconciliation';
 import { createRegistrationTransferClaimCode } from '@server/registrations/registration-transfer-claim-code';
 import { StripeClient } from '@server/stripe-client';
-import {
-  type RegistrationRefundRequeueState,
-  requeueRegistrationRefundClaim,
-} from '@server/payments/registration-refund';
 import { deriveTenantPublicOrigin } from '@shared/tenant-origin';
 import { registrationTransferAddonAllocationKey } from '@shared/registration-transfer';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, like, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ConfigProvider, Effect, Layer } from 'effect';
 
@@ -186,6 +178,7 @@ type TestDatabase = NodePgDatabase<typeof relations>;
 
 interface PaidRegistrationTransferScenarioInput {
   readonly database: TestDatabase;
+  readonly registerDatabaseCleanup: (cleanup: () => Promise<void>) => void;
   readonly recipient: {
     readonly communicationEmail?: null | string;
     readonly email: string;
@@ -194,6 +187,8 @@ interface PaidRegistrationTransferScenarioInput {
   readonly source: {
     readonly id: string;
   };
+  /** Seed the source registration as already checked in (default true). */
+  readonly sourceCheckedIn?: boolean;
   readonly templateId: string;
   readonly tenant: {
     readonly domain: string;
@@ -227,33 +222,12 @@ export interface PaidRegistrationTransferScenario {
   completeCheckout: () => Promise<
     'alreadyCompleted' | 'alreadyFinalized' | 'compensationQueued' | 'finalized'
   >;
-  completeSourceRefunds: () => Promise<readonly string[]>;
   failSourceRefund: () => Promise<string>;
-  requeueSourceRefund: () => Promise<{
-    readonly refundAfter: RegistrationRefundRequeueState;
-    readonly recoveryMode: 'newGeneration' | 'resumeGeneration';
-    readonly transferStatus: 'alreadyPending' | 'notTransfer' | 'requeued';
-  }>;
-  cleanup: () => Promise<void>;
 }
 
 const effectDatabaseLayer = databaseLayer.pipe(
   Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv())),
 );
-const requireRefundRequeueStatus = (
-  status: string,
-): RegistrationTransferRefundRequeueStatus => {
-  switch (status) {
-    case 'alreadyPending':
-    case 'notTransfer':
-    case 'requeued':
-      return status;
-    default:
-      throw new Error(
-        `Unexpected registration transfer refund requeue status: ${status}`,
-      );
-  }
-};
 
 export const seedPaidRegistrationTransferScenario = async (
   input: PaidRegistrationTransferScenarioInput,
@@ -295,6 +269,7 @@ export const seedPaidRegistrationTransferScenario = async (
   const sourceAddonPaymentIntentId = `pi_transfer_addon_${sourceAddonTransactionId}`;
   const priorAddonRefundId = `re_transfer_prior_${sourceAddonTransactionId}`;
   const terminalRefundId = `re_transfer_${sourceTransactionId}`;
+  const sourceCheckedIn = input.sourceCheckedIn ?? true;
   const eventWindow = futureServerEventWindow();
   const startsAt = eventWindow.start;
   const checkoutExpiresAt = new Date(
@@ -351,6 +326,8 @@ export const seedPaidRegistrationTransferScenario = async (
     stripeFeeAmount: recipientStripeFee,
   });
 
+  input.registerDatabaseCleanup(cleanup);
+
   await input.database.transaction(async (transaction) => {
     await transaction.insert(schema.eventInstances).values({
       creatorId: input.source.id,
@@ -388,8 +365,8 @@ export const seedPaidRegistrationTransferScenario = async (
       appliedDiscountedPrice: sourceDiscountedUnitPrice,
       appliedDiscountType: 'esnCard',
       basePriceAtRegistration: sourceUnitPrice,
-      checkedInGuestCount: 1,
-      checkInTime,
+      checkedInGuestCount: sourceCheckedIn ? 1 : 0,
+      checkInTime: sourceCheckedIn ? checkInTime : null,
       discountAmount: sourceUnitPrice - sourceDiscountedUnitPrice,
       eventId,
       guestCount: 1,
@@ -1130,108 +1107,19 @@ export const seedPaidRegistrationTransferScenario = async (
     return refundTransactionId;
   };
 
-  const requeueSourceRefund = async () => {
-    const plan =
-      await input.database.query.registrationTransferRefundPlanItems.findFirst({
-        columns: { refundTransactionId: true },
-        where: {
-          sourceTransactionId,
-          tenantId: input.tenant.id,
-          transferId,
-        },
-      });
-    const refundTransactionId = plan?.refundTransactionId;
-    if (!refundTransactionId) {
-      throw new Error('Expected a source refund claim for operator requeue');
-    }
-    return runDatabaseEffect(
-      Database.use((database) =>
-        database.transaction((tx) =>
-          Effect.gen(function* () {
-            const recovery = yield* requeueRegistrationRefundClaim(tx, {
-              reason: 'Playwright verifies deterministic refund recovery',
-              refundClaimId: refundTransactionId,
-              tenantId: input.tenant.id,
-            });
-            const transferStatus =
-              yield* markRegistrationTransferRefundRequeued(tx, {
-                expectedTransfer: { kind: 'source', transferId },
-                reason: recovery.reason,
-                refundTransactionId,
-                tenantId: input.tenant.id,
-              });
-            return {
-              refundAfter: recovery.after,
-              recoveryMode: recovery.mode,
-              transferStatus: requireRefundRequeueStatus(transferStatus),
-            };
-          }),
-        ),
-      ),
-    );
-  };
-
-  const completeSourceRefunds = async () => {
-    const plans =
-      await input.database.query.registrationTransferRefundPlanItems.findMany({
-        columns: { refundTransactionId: true },
-        orderBy: { sourceTransactionId: 'asc' },
-        where: {
-          tenantId: input.tenant.id,
-          transferId,
-        },
-      });
-    const refundTransactionIds = plans.flatMap((plan) =>
-      plan.refundTransactionId ? [plan.refundTransactionId] : [],
-    );
-    if (
-      refundTransactionIds.length === 0 ||
-      refundTransactionIds.length !== plans.length
-    ) {
-      throw new Error('Expected every source refund claim before completion');
-    }
-
-    for (const refundTransactionId of refundTransactionIds) {
-      await input.database
-        .update(schema.transactions)
-        .set({
-          status: 'successful',
-          stripeRefundClaimLeaseExpiresAt: null,
-          stripeRefundClaimLeaseId: null,
-          stripeRefundId: `re_transfer_complete_${refundTransactionId}`,
-          stripeRefundLastError: null,
-          stripeRefundNextAttemptAt: null,
-          stripeRefundStatus: 'succeeded',
-        })
-        .where(
-          and(
-            eq(schema.transactions.id, refundTransactionId),
-            eq(schema.transactions.tenantId, input.tenant.id),
-            eq(schema.transactions.type, 'refund'),
-          ),
-        );
-      await runDatabaseEffect(
-        Database.use((database) =>
-          database.transaction((tx) =>
-            reconcileRegistrationTransferRefund(tx, {
-              refundTransactionId,
-              stripeRefundStatus: 'succeeded',
-            }),
-          ),
-        ),
-      );
-    }
-
-    return refundTransactionIds;
-  };
-
-  const cleanup = async () => {
+  async function cleanup() {
     await input.database
       .delete(schema.emailOutbox)
       .where(
-        like(
-          schema.emailOutbox.idempotencyKey,
-          `registration-transferred/${input.tenant.id}/${recipientRegistrationId}/%`,
+        or(
+          like(
+            schema.emailOutbox.idempotencyKey,
+            `registration-transferred/${input.tenant.id}/${recipientRegistrationId}/%`,
+          ),
+          eq(
+            schema.emailOutbox.idempotencyKey,
+            `registration-cancelled/${input.tenant.id}/${recipientRegistrationId}`,
+          ),
         ),
       );
     await input.database
@@ -1363,14 +1251,12 @@ export const seedPaidRegistrationTransferScenario = async (
     await input.database
       .delete(schema.eventInstances)
       .where(eq(schema.eventInstances.id, eventId));
-  };
+  }
 
   return {
     cancelInheritedAddon,
     claimCode: claimCredential.claimCode,
-    cleanup,
     completeCheckout,
-    completeSourceRefunds,
     eventId,
     failSourceRefund,
     optionId,
@@ -1380,7 +1266,6 @@ export const seedPaidRegistrationTransferScenario = async (
     recipientPaymentIntentId: paymentIntentId,
     recipientRegistrationId,
     recipientTransactionId,
-    requeueSourceRefund,
     freePurchaseLotId,
     sourceAcquisitionId,
     sourceRegistrationId,
