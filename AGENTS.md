@@ -31,8 +31,8 @@ the linked PR/check provider during migration; do not recreate the repository.
 - Creating a Trail can publish code and trigger GitHub automation. Use an
   intent-only Trail for planning. Keep implementation PRs in draft while
   iterating and run the [relevant local checks](QUALITY.md#pr-verification).
-  Mark a PR ready when the work and evidence are ready for review; that runs
-  the required GitHub gate. Ready is not merge approval. Enable auto-merge
+  Finish Copilot review on the current draft head before marking the PR ready;
+  marking it ready runs the required GitHub gate. Enable auto-merge
   only after Lukas approves that PR for merge; never bypass required checks.
 - Review both Entire gates and GitHub requirements. Disabled gates and a clean
   merge dry run do not establish approval. Never force a merge or weaken checks
@@ -272,8 +272,11 @@ standalone inspection. Child commands preserve process environment values over
 - For multi-phase work, use [GitHub stacked PRs](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests)
   with one reviewable branch per phase. The optional `gh stack` extension can
   manage local stacks; keep each PR based on its immediate predecessor.
-- Request Copilot review on every PR and address actionable comments before
-  treating the reviewed head as ready.
+- When the draft and focused verification are ready, request Copilot review
+  before marking the PR ready in GitHub. Triage its findings, fix actionable
+  ones, and request a fresh review after changes. Verify the review is for the
+  current head; if Copilot is unavailable, report the blocker rather than
+  advancing the PR. Copilot review is not Lukas's merge approval.
 - Commit messages should be imperative and concise.
 - PRs should include purpose, scope, schema/runtime impact, and UI evidence where relevant.
 - Every PR needs a new Knope change file in `.changeset/*.md`, including

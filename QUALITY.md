@@ -294,9 +294,12 @@ the durable Playwright and generated-documentation coverage.
 Run focused local checks that prove the behavior your change touches. Record
 commands, results, and remaining gaps on the PR. Keep it in draft while iterating;
 the full hosted PR Quality workflow is deferred and the draft gate cannot pass.
-When ready for review, GitHub runs its full required `CI/gate`. Pushes to a ready
-PR trigger fresh checks. Do not duplicate the hosted gate on the Mac by default;
-use `bun run verify:local` when you specifically need a full local run.
+Request and triage Copilot review on the draft. Re-request it after fixes and
+verify the current head was reviewed before marking the PR ready. Marking it
+ready triggers the full required `CI/gate`; pushes to a ready PR trigger fresh
+checks. If retrying CI, use the latest run for the current PR head. Do not
+duplicate the hosted gate on the Mac by default; use `bun run verify:local`
+when you specifically need a full local run.
 
 Cover important behavior the hosted gate does not exercise: for example, run
 targeted Playwright cases or show a browser walkthrough for affected flows.
