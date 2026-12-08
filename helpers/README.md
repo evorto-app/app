@@ -88,14 +88,31 @@ interactive confirmation. PostgreSQL data, Mailpit messages, and the Stripe
 signing secret use project-scoped named volumes; MinIO data is container-local
 for the disposable test stack. PostgreSQL startup has no host-file mount.
 
-An existing worktree should run `bun run docker:start` after upgrading from
-PostgreSQL 17. The `postgres-cluster-data` volume mounts at `/var/lib/postgresql`
-and starts fresh. The old PostgreSQL 17 volume can be removed when no longer
-needed. Before reusing that Compose project for disposable Playwright tests,
-remove its old `postgres-data` volume or set `COMPOSE_PROJECT_NAME` to a fresh
-project name. Playwright's teardown checks all volumes with the project label,
-including the old volume. The shared Mac verification wrapper already creates
-a fresh project for each run.
+After upgrading an existing worktree from PostgreSQL 17, `bun run docker:start`
+seeds a fresh cluster in `postgres-cluster-data` at `/var/lib/postgresql`.
+If you plan to reuse the worktree's Compose project for disposable Playwright
+tests, remove the legacy volume once you no longer need its local data.
+Playwright's teardown checks all volumes with the project label, including the
+legacy volume. From that worktree, run:
+
+```sh
+bun run docker:stop
+bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume-cleanup -- sh -eu -c '
+  legacy_volume=$(docker volume ls --quiet \
+    --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter "label=com.docker.compose.volume=postgres-data")
+  if [ "$legacy_volume" = "${COMPOSE_PROJECT_NAME}_postgres-data" ]; then
+    docker volume rm "$legacy_volume"
+  elif [ -n "$legacy_volume" ]; then
+    printf "%s\n" "Unexpected legacy PostgreSQL volume. Inspect the selected Compose project." >&2
+    exit 1
+  fi
+'
+```
+
+To retain the old volume, set `COMPOSE_PROJECT_NAME` to a fresh project name
+for disposable Playwright runs. The shared Mac verification wrapper already
+creates a fresh project for each run.
 
 Local databases may be reset at any time. Put shared demo and baseline
 prerequisites in the seed, and have tests create and own any extra fixtures they
