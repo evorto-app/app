@@ -91,7 +91,13 @@ for the disposable test stack. PostgreSQL startup has no host-file mount.
 An existing worktree should run `bun run docker:start` after upgrading from
 PostgreSQL 17. The `postgres-cluster-data` volume mounts at `/var/lib/postgresql`
 and starts fresh. The old PostgreSQL 17 volume can be removed when no longer
-needed. Local databases may be reset at any time. Put shared demo and baseline
+needed. Before reusing that Compose project for disposable Playwright tests,
+remove its old `postgres-data` volume or set `COMPOSE_PROJECT_NAME` to a fresh
+project name. Playwright's teardown checks all volumes with the project label,
+including the old volume. The shared Mac verification wrapper already creates
+a fresh project for each run.
+
+Local databases may be reset at any time. Put shared demo and baseline
 prerequisites in the seed, and have tests create and own any extra fixtures they
 need. A fresh stack must work without manually added local records.
 

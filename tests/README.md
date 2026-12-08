@@ -301,7 +301,7 @@ tests or invent substitute values.
 ## PostgreSQL Integration Suite
 
 `bun run test:integration:postgres` owns every `*.postgres.spec.ts` test. It
-validates its disposable target and verifies PostgreSQL major version 17
+validates its disposable target and verifies PostgreSQL major version 19
 through the server's `postgres` maintenance database, then creates the reserved
 integration database if missing. It resets only that database's `public` schema,
 applies the current Drizzle schema, and runs the database tests serially. The
