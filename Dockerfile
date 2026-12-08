@@ -1,5 +1,7 @@
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS base
 
+# Remove the upstream image's node-to-Bun symlink so build commands cannot use it.
+RUN rm -f /usr/local/bun-node-fallback-bin/node
 USER bun
 WORKDIR /app
 
@@ -22,6 +24,7 @@ RUN --mount=type=cache,id=bun-install-cache-${TARGETPLATFORM},target=/home/bun/.
 
 FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build-dependencies
 ARG BUILDPLATFORM
+RUN rm -f /usr/local/bun-node-fallback-bin/node
 USER bun
 WORKDIR /app
 ENV NG_BUILD_PARTIAL_SSR=1

@@ -13,6 +13,7 @@ readonly excluded_paths=(
   .git/HEAD .angular/fixture.ts node_modules/fixture.js
   .agent/rules/fixture.md .agents/hooks.json .agents/skills/fixture.md
   .air/settings.json .claude/settings.local.json .codex/hooks.json
+  .context/verification/output.log
   .entire/settings.local.json .entire/logs/session.jsonl
   .entire/brain/memory.json .entire/graph/index .entire/redactors/local/config.json
   .gemini/settings.json .idea/workspace.xml .vscode/settings.json
