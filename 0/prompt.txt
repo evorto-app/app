@@ -1,0 +1,67 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/da-nang directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/da-nang/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Lukas approved moving https://github.com/evorto-app/app/pull/256 forward with Bun as Evorto's sole required JS runtime across dev/build/test and image. Keep the Bun security patch aligned; replace PR's proposed Node 26 upgrade with removal of the project-managed Node executable dependency. Node-compatible APIs are fine; GitHub-managed JS action internals are outside scope. Current main's dev:ng explicitly runs Node, Docker dependency stages copy Node and use it for Font Awesome cache, four workflows set up Node; inspect shell helpers, actual CLI subprocesses and full normal entry points. Follow repository issue-first Linear/Entire coordination, check EVO-132/133, preserve existing PR and ownership. Prove frozen install, dev server health, image build/start, lint, unit, PostgreSQL and browser suites with no Node executable available (including subprocess fallback); full local gate before publishing. If a real dependency blocks this, document exact command, tool/version, what breaks, and smallest decision needed. No toolchain rewrite or weaker checks. Honor shared verification slot with #259 and #249 ahead of you. Obtain fresh Copilot review, inspect all actual complaints and resolve material ones, and commission separate read-only Conductor review on exact final pushed commit. Return evidence/links, recommend merge if ready, leave merge/closures to Lukas.
+
+---
+
+Shared Mac slot coordination: São Tomé / EVO-130 (session 13051520-e9d4-489c-86ab-32923ad141e5) has the next free window after the active verification, for its exact updater replay and config full gate. Let any active run finish normally. Please hold your next acquisition including automatic retry waiters until São Tomé finishes both or releases its turn. Continue independent work as available.
+
+---
+
+São Tomé’s two-part reservation is finished. #252 has first opportunity for its pending gate and has been notified. Resume ordinary slot coordination following #252, respecting any active holder and waiters.
+
+---
+
+Lead confirms the remaining shared-slot schedule: active #249 Paramaribo completes this run, then #259 → #240 → #218 → #221 → #256 → #246. Use explicit handoffs rather than racing polling scripts. Pause only your own automatic acquisition loops until your predecessor messages you; preserve any active run. If your turn is already unnecessary or you cannot run, pass it on promptly. Your predecessor is 154179e4-3c9d-4cdc-9639-01d34ae6ab62. Notify the next owner at f5ffc219-3a3c-4c57-aa2d-70efefc9fef5 directly, plus Lead, when you release or yield.
+
+---
+
+Explicit #221 handoff to #256. My full verification supervisor has exited and its disposable Compose project is down. The shared Mac slot is yours. I have no automatic waiter.
+
+---
+
+Your #256 full retry is scheduled immediately after #221's retry; Ndjamena 154179e4-3c9d-4cdc-9639-01d34ae6ab62 will hand off directly. Before your turn, check on the exact isolated PATH that docker-credential-desktop and relevant Docker CLI plugins resolve and node still does not. Keep credentials out of output. Preserve the no-Node proof and use the scheduled slot for the full retry; report any in-scope blockers.
+
+---
+
+Buffalo #246 now follows your #256 retry. When you release the shared slot or yield your turn, notify Buffalo session f5ffc219-3a3c-4c57-aa2d-70efefc9fef5 and Lead directly. Ndjamena #221 remains your predecessor.
+
+---
+
+#263 landed as 3bf6e825. Read current main AGENTS.md “Evorto work mode” and QUALITY.md “PR verification”; these supersede old full-local-before-push instructions. Focused local checks and separate independent review; iterate in draft, triage current-head Copilot, mark ready for the full required hosted gate. Respect shared-slot handoffs for specifically needed heavy checks. Squash auto-merge only after Lukas approves, then queuing worker owns follow-through. For #256 keep focused Node-free runtime/image/credential-helper evidence; use the slot for checks that specifically need it.
+
+---
+
+Explicit #221 handoff to #256. The focused browser supervisor exited successfully and the disposable Compose project is down. Your shared Mac slot is available now. #221 has no additional waiter.
+
+---
+
+Your browser-only rerun is reserved after #246 Buffalo → #249 Paramaribo → #221 Ndjamena. Ndjamena has been asked to hand off directly to you. Use the window to verify the async Stripe fixture fix, then report the tested commit and browser result.
