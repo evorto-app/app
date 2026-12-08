@@ -12,7 +12,10 @@ import { ConnectionError, SqlError } from 'effect/sql/SqlError';
 import { Database } from '../../db';
 import { relations } from '../../db/relations';
 import { tenantPrivacyPolicyVersions, tenants } from '../../db/schema';
-import { localTestTenantDomainHeader } from '../../shared/request-routing';
+import {
+  localTestTenantDomainCookie,
+  localTestTenantDomainHeader,
+} from '../../shared/request-routing';
 import * as authSession from '../auth/auth-session';
 import { RuntimeConfig } from '../config/runtime-config';
 import { resolveRequestBoundary } from './request-boundary';
@@ -225,6 +228,7 @@ const makeSeoHandler = (input: {
   ) => Effect.Effect<TenantReadResult | undefined, SqlError>;
   nodeEnvironment?: string;
   onFailure?: (cause: Cause.Cause<unknown>) => void;
+  playwrightRuntime?: boolean;
   tenantDomain?: string;
 }) => {
   const config = ConfigProvider.layer(
@@ -242,6 +246,11 @@ const makeSeoHandler = (input: {
         PUBLIC_GOOGLE_MAPS_API_KEY: 'seo-fixture-maps-key',
         SECRET: 'seo-fixture-session-secret-at-least-32-bytes',
         WORKER_TRIGGER_MODE: 'poll',
+        ...(input.playwrightRuntime && {
+          E2E_NOW_ISO: '2026-07-01T12:00:00.000Z',
+          E2E_RUNTIME_MODE: 'playwright',
+          LOCAL_DATABASE: 'true',
+        }),
         ...(input.tenantDomain !== undefined && {
           TENANT_DOMAIN: input.tenantDomain,
         }),
@@ -478,3 +487,75 @@ describe('SEO metadata tenant boundary', () => {
     );
   }
 });
+
+it.effect.each([
+  {
+    environment: 'local',
+    host: 'localhost',
+    playwrightRuntime: true,
+    selected: 'cookie',
+  },
+  {
+    environment: 'local',
+    host: 'localhost',
+    playwrightRuntime: true,
+    selected: 'header',
+  },
+  {
+    environment: 'local',
+    host: 'localhost',
+    playwrightRuntime: false,
+    selected: 'host',
+  },
+  {
+    environment: 'local',
+    host: 'tenant-one.example.test',
+    playwrightRuntime: true,
+    selected: 'host',
+  },
+  {
+    environment: 'staging',
+    host: 'localhost',
+    playwrightRuntime: true,
+    selected: 'host',
+  },
+  {
+    environment: 'production',
+    host: 'localhost',
+    playwrightRuntime: true,
+    selected: 'host',
+  },
+] as const)(
+  'selects the $selected tenant in $environment on $host with Playwright mode $playwrightRuntime',
+  ({ environment, host, playwrightRuntime, selected }) =>
+    Effect.gen(function* () {
+      const cookieTenant = 'tenant-two.example.test';
+      const headerTenant = 'tenant-three.example.test';
+      const lookedUp: string[] = [];
+      const handler = makeSeoHandler({
+        applicationEnvironment: environment,
+        findTenant: (domain) =>
+          Effect.sync(() => {
+            lookedUp.push(domain);
+            return createTenant(domain);
+          }),
+        nodeEnvironment: 'development',
+        playwrightRuntime,
+      });
+      yield* Effect.addFinalizer(() => Effect.promise(handler.dispose));
+      const response = yield* Effect.promise(() =>
+        handler.handler(
+          seoRequest(host, '/robots.txt', 'GET', {
+            cookie: `${localTestTenantDomainCookie}=${cookieTenant}`,
+            ...(selected === 'header' && {
+              [localTestTenantDomainHeader]: headerTenant,
+            }),
+          }),
+        ),
+      );
+      expect(response.status).toBe(200);
+      expect(lookedUp).toEqual([
+        { cookie: cookieTenant, header: headerTenant, host }[selected],
+      ]);
+    }),
+);
