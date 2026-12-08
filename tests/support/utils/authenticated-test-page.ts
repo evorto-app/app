@@ -3,10 +3,8 @@ import type { DateTime } from 'luxon';
 
 import { resolveStorageState } from './storage-state';
 
-import {
-  closeApplicationContext,
-  routeLocalTenantRequests,
-} from './tenant-request-routing';
+import { closeApplicationContext } from './application-page-cleanup';
+import { selectLocalTestTenant } from './local-tenant-cookie';
 
 export interface AuthenticatedTestPage {
   close: () => Promise<void>;
@@ -36,7 +34,7 @@ export const openAuthenticatedTestPage = async ({
   });
 
   try {
-    await routeLocalTenantRequests({
+    await selectLocalTestTenant({
       baseUrl: resolvedBaseUrl.origin,
       context,
       tenantDomain,

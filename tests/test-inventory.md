@@ -111,6 +111,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/smoke/load-application.test.ts
   - specs/smoke/semantic-theme-colors.test.ts
   - specs/smoke/tenant-request-routing.test.ts
+  - specs/smoke/local-tenant-isolation.test.ts
   - specs/template-categories/template-categories.test.ts
   - specs/templates/event-discount-snapshot.spec.ts
   - specs/templates/paid-option-requires-tax-rate.spec.ts [finance]
@@ -254,9 +255,11 @@ component regressions retain retry recovery for temporary failures.
     wiring, reusable template add-ons, scenario handles, confirmed
     registrations, and checked-in scanner aggregates.
   - `specs/smoke/load-application.test.ts`
-  - `specs/smoke/tenant-request-routing.test.ts` verifies local tenant headers
-    stay on the application origin, including when the browser follows an
-    external redirect.
+  - `specs/smoke/tenant-request-routing.test.ts` verifies the host-scoped test
+    cookie with popups and cross-host redirects, document disposal, and project
+    connection defaults.
+  - `specs/smoke/local-tenant-isolation.test.ts` verifies tenant isolation in SSR
+    and browser RPC across concurrent contexts on the same local origin.
   - `specs/smoke/semantic-theme-colors.test.ts` verifies the rendered success
     and warning role pairs for Evorto and ESN themes in light, dark, and
     increased-contrast modes.
