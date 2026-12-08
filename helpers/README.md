@@ -125,7 +125,10 @@ or volume verification call has a 10-second watchdog.
 Playwright allows five minutes for teardown, watchdog termination grace,
 verification, removal, and an additional shutdown buffer. When it reuses
 a stack that was already serving the app, it never starts that wrapper and the
-user-owned stack remains running. Resume an initialized stopped project with
+user-owned stack remains running. Send SIGINT or SIGTERM to the running
+Playwright test CLI to interrupt a Docker-backed suite. The CLI handles the
+first termination request as an interrupt and waits for webserver teardown.
+Resume an initialized stopped project with
 `bun run docker:resume`, or use `bun run docker:start` for an intentional reset.
 
 `run-with-wall-clock-timeout.ts` keeps `TIMEOUT GRACE COMMAND [ARGS...]`,
@@ -387,8 +390,8 @@ The `demo` profile adds these named, deterministic examples alongside the varied
 
 Use `user@evorto.app` for attendee states, `organizer@evorto.app` for the
 confirmed organizer tickets, and `admin@evorto.app` for event review, templates,
-roles, and finance. `global-admin@evorto.app` can open organizations and use
-payment support. Credentials remain in the ignored local environment.
+roles, and finance. `global-admin@evorto.app` can open organizations and
+their overview. Credentials remain in the ignored local environment.
 The existing calendar includes drafts and events in review; Members Hub shows
 small admin, event-manager, treasurer, helper, and first-aid groups; broad membership groups remain hidden. Finance includes submitted
 receipts and approved reimbursements. Local CLI/Docker seeding writes actual

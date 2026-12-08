@@ -1,5 +1,15 @@
 # Repository Guidelines
 
+## Codebase ownership
+
+This codebase is yours, how it is built is your call and you are the one that
+keeps building on it.
+
+Act as its long-term maintainer. Take responsibility for technical decisions,
+choose architecture and implementation deliberately, and carry work through to
+a verified result. Keep the code understandable and maintainable for the next
+change, and improve the shared guidance as you learn.
+
 ## Entire workflow for every development agent
 
 Codex, Claude, Gemini CLI and Google Antigravity use the same repository rules.
@@ -129,11 +139,21 @@ More specific guidance may exist deeper in some subtrees.
 
 ## Local Environment
 
-Codex environment setup refreshes a clean worktree to the parent/source branch
-tip before installing dependencies and generating `.env.dev`. If local changes
-already exist, setup skips branch refresh rather than overwriting work.
-For a new linked worktree, setup also copies a missing `.env` from the primary
-checkout with owner-only permissions. An existing worktree `.env` is preserved.
+On macOS, use the [shared local verification slot](README.md#shared-mac-verification-slot)
+for heavyweight verification in Codex and Conductor. If it is occupied,
+switch to non-Docker work or report the blocker; do not interrupt the owner.
+
+Codex and T3 Code use `bash helpers/setup-worktree.sh` to install frozen
+dependencies. In a linked worktree, it copies a missing `.env` from the primary
+checkout with owner-only permissions and leaves an existing `.env` untouched.
+Font Awesome registry access can come from `.env` or an exported
+`FONT_AWESOME_TOKEN`.
+
+Codex refreshes a clean attached worktree from its own branch and uses the
+primary checkout’s branch for a clean detached worktree. Dirty worktrees skip
+refresh. T3 Code preserves its
+selected commit. Neither setup generates `.env.dev`; local commands resolve
+ports at launch. See README.md for the T3 Code project action.
 
 Supported local env files:
 
@@ -242,7 +262,6 @@ standalone inspection. Child commands preserve process environment values over
 - Prefer path aliases: `@app/*`, `@server/*`, `@db/*`, `@shared/*`, `@helpers/*`.
 - Import `src/types/**` directly; TypeScript reserves the `@types/*` package
   namespace and rejects that path form in production builds.
-- For Effect reference and usage patterns, consult the local Effect source at `/Users/hedde/code/effect` when behavior or recommended composition is unclear.
 
 ## Commit, PR, and Release Notes
 
