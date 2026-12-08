@@ -75,6 +75,25 @@ This workflow does not replace the verification, branching, release-note, or
 publication requirements below. Direct-to-main permission for one change is not
 standing permission for later changes.
 
+## Evorto work mode
+
+These repository instructions apply in any agent tool. A Conductor Lead prompt
+should link here, not maintain a separate copy of the workflow.
+
+- The lead checks GitHub and Linear and picks one existing PR to move before
+  starting new feature work. Recommend closing stale or superseded PRs, but
+  leave that decision to Lukas. Surface open product questions with source links
+  before handing off changes.
+- The lead coordinates; it does not edit code or run Docker. In Conductor, use
+  a dedicated workspace for the selected PR, with separate implementation and
+  review chats. Keep the issue, PR and Trail as the shared record.
+- Follow [PR verification](QUALITY.md#pr-verification): targeted local checks
+  and Copilot on the current draft head first, then mark the PR ready so GitHub
+  runs its full gate. No merge queue. Use squash auto-merge only after Lukas
+  approves that PR for merge.
+- In the handoff, summarize the PR's intent, any unintended behavior or scope,
+  what was verified on the pushed commit, and what still needs Lukas's judgment.
+
 ## Context Discipline
 
 - Keep repository knowledge in small, relevant files.
