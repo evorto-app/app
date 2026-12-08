@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9BAJ29AD73WZMWR8CS8KEY5",
+  "session_id": "01a25616-5775-7b12-b074-ceefe8e5bfd8",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T17:17:29.532339Z",
+  "branch": "evo-32-organizer-csv-export",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "tests/specs/events/organizer-registration-export.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "b3c8f70d3af8",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 2776,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1815798,
+    "output_tokens": 1858,
+    "api_call_count": 5
+  },
+  "redaction": {
+    "replacements": 78,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 58,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
