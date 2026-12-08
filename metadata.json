@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9B17815R0Z2D6XA33TM6K1V",
+  "strategy": "manual-commit",
+  "branch": "evo-48-cancel-after-transfer",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/cancel-transferred-ticket-during-refund.md",
+    "src/app/events/event-organize/event-organize.spec.ts",
+    "src/app/events/event-organize/event-organize.ts",
+    "src/server/effect/rpc/handlers/events/events-registration.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-registration.handlers.ts",
+    "src/server/registrations/registration-transfer-cancellation.postgres.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 434,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 248465,
+    "output_tokens": 279,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 27,
+    "layers": {
+      "betterleaks": 21,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 11,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
