@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9BDDMNR9QV1KN3W6YHN7G9P",
+  "strategy": "manual-commit",
+  "branch": "dependabot/docker_compose/docker-compose-images-452c32c0bc",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "helpers/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 11912,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4788195,
+    "output_tokens": 5806,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 260,
+    "layers": {
+      "betterleaks": 211,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 19,
+      "credentialed_uri": 21,
+      "entropy": 60,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
