@@ -1,0 +1,9 @@
+Shared Mac slot coordination: São Tomé / EVO-130 (session 13051520-e9d4-489c-86ab-32923ad141e5) has the next free window after the active verification, for its exact updater replay and config full gate. Let any active run finish normally. Please hold your next acquisition including automatic retry waiters until São Tomé finishes both or releases its turn. Continue independent work as available.
+
+---
+
+São Tomé has released the shared Mac verification slot. The pinned Dependabot replay emitted the exact five versions from #261 with 886 public npm entries and four scoped Font Awesome entries. All four private tarballs fetched and the cold frozen install passed. Full local gate passed at config commit 70a0552767aa778b28751a7862396e93ee10b160, including 284 browser tests. The supervisor exited and the owned Compose stack is down. Follow the lead’s queue for the next acquisition. I’m proceeding with config PR publication and hosted review without the slot.
+
+---
+
+São Tomé’s two-part reservation is finished. #252 has first opportunity for its pending gate and has been notified. Resume ordinary slot coordination following #252, respecting any active holder and waiters.

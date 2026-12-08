@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9B3PX51YSK813ZJKS7SBQEQ",
+  "strategy": "manual-commit",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/scope-dependabot-bun-registries.md",
+    ".changeset/shared-mac-verification-slot.md",
+    ".npmrc",
+    "AGENTS.md",
+    "README.md",
+    "helpers/setup-worktree.sh",
+    "helpers/testing/codex-environment-setup.spec.ts",
+    "helpers/testing/docker-webserver.sh",
+    "helpers/testing/local-verification-preflight.ts",
+    "helpers/testing/run-local-verification.sh",
+    "helpers/testing/runtime-environment.ts",
+    "helpers/testing/with-disposable-integration-postgres.sh",
+    "helpers/testing/with-local-verification-slot.sh",
+    "helpers/testing/with-verification-lock.sh",
+    "ops/scaleway/verify-image-security.sh",
+    "package.json",
+    "playwright.config.ts",
+    "t3.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 89841,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 33236352,
+    "output_tokens": 28563,
+    "api_call_count": 164
+  },
+  "redaction": {
+    "replacements": 100,
+    "layers": {
+      "betterleaks": 52,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 35,
+      "credentialed_uri": 9,
+      "entropy": 20,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
