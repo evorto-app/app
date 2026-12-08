@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9B1HNGG5CA82Z3Z0JFY9BGW",
+  "session_id": "01a25611-5085-7633-8d64-55ef0510112b",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T14:39:59.175963Z",
+  "branch": "heddendorp/evo-130-bun-updates",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/scope-dependabot-bun-registries.md",
+    ".npmrc"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "26da6f2c2ca1",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 265557,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 3639259,
+    "output_tokens": 13377,
+    "api_call_count": 24
+  },
+  "redaction": {
+    "replacements": 36,
+    "layers": {
+      "betterleaks": 32,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 5,
+      "entropy": 5,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
