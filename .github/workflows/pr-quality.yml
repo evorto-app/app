@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Pushes, PR events, and manual starts share one lane per source branch.
-  group: quality-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep each PR's transitions together without cancelling independent refs.
+  group: quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
