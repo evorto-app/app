@@ -91,6 +91,10 @@ should link here, not maintain a separate copy of the workflow.
   and Copilot on the current draft head first, then mark the PR ready so GitHub
   runs its full gate. No merge queue. Use squash auto-merge only after Lukas
   approves that PR for merge.
+- The worker who queues auto-merge owns follow-through until GitHub confirms the
+  merge or the lead explicitly takes over. Check CI, review threads, and merge
+  status. Fix routine blockers within scope; escalate only decisions or approvals
+  that need a human, with a link and a recommendation.
 - In the handoff, summarize the PR's intent, any unintended behavior or scope,
   what was verified on the pushed commit, and what still needs Lukas's judgment.
 
