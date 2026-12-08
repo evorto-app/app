@@ -4,8 +4,7 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Prerequisites
 
-- Bun 1.4.4 is the package manager, formatter and app runtime baseline.
-- Node 24.22.1 is required for Angular CLI package scripts.
+- Bun 1.4.5 runs the package manager, formatter, development tools, tests and application.
 - Docker Compose 2.24.0 or later is required for the local Docker-backed runtime and E2E flows.
 
 Docker image builds compile Angular and ops with native builder tools, then
@@ -178,7 +177,7 @@ satisfy the final gate. See [QUALITY.md](QUALITY.md) for the done criteria and
 [tests/README.md](tests/README.md) for the disposable PostgreSQL prerequisite.
 The infrastructure commands validate and scan both Terraform roots, then build,
 inspect, inventory, and vulnerability-scan the real Linux/amd64 runtime image.
-The required image check runs `build:app` inside Docker with the pinned Bun/Node
+The required image check runs `build:app` inside Docker with the pinned Bun
 toolchain and frozen dependencies, covering the production browser, server, and
 ops bundles. CI and the local gate use that build instead of compiling the same
 application again in the unit-test job. `bun run build:app` remains available

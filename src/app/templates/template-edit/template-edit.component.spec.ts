@@ -1101,10 +1101,13 @@ describe('TemplateEditComponent save outcomes', () => {
     expect(
       queryClient.getQueryState(detailKey({ id: 'template-1' }))?.status,
     ).toBe('error');
-    expect(
-      fixture.debugElement.query(By.directive(TemplateGraphEditorComponent)),
-    ).toBeNull();
-    expect(root.querySelector('form')).toBeNull();
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(
+        fixture.debugElement.query(By.directive(TemplateGraphEditorComponent)),
+      ).toBeNull();
+      expect(root.querySelector('form')).toBeNull();
+    });
     expect(save).toHaveBeenCalledOnce();
     expect(navigate).not.toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalledTimes(2);
