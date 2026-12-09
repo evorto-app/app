@@ -247,7 +247,7 @@ if [[ "$*" == 'compose build' ]]; then
   exit 0
 fi
 if [[ "$*" == 'compose up --no-build --abort-on-container-failure' && -n "$FAKE_READINESS_SCRIPT" ]]; then
-  exec node "$FAKE_READINESS_SCRIPT"
+  exec bun "$FAKE_READINESS_SCRIPT"
 fi
 ${waitBlock}if [[ "$*" == 'compose up --no-build --abort-on-container-failure' ]]; then
   exit "$FAKE_UP_STATUS"
@@ -1239,7 +1239,7 @@ module.exports = async () => {
       const acquireLease = () =>
         spawnSync('bash', [leaseScript, 'probe', '--', 'true'], { env }).status;
       const child = spawn(
-        'node',
+        'bun',
         [require.resolve('@playwright/test/cli'), 'test', '-c', config],
         { env },
       );

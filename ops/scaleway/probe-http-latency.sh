@@ -95,7 +95,7 @@ if [[ "${mode}" != 'report-only' && "${mode}" != 'enforce-critical' ]]; then
   echo "--mode must be report-only or enforce-critical" >&2
   exit 64
 fi
-for required_command in awk curl date dirname grep jq mkdir mktemp mv node rm; do
+for required_command in awk curl date dirname grep jq mkdir mktemp mv bun rm; do
   if ! command -v "${required_command}" >/dev/null; then
     echo "Missing required command: ${required_command}" >&2
     exit 69
@@ -104,7 +104,7 @@ done
 
 # Reject raw path/control syntax before URL parsing can normalize it away.
 # Use the standard URL parser for IPv6, ports and hostname validation.
-if ! origin="$(node - "${origin}" <<'NODE'
+if ! origin="$(bun - "${origin}" <<'BUN'
 const value = process.argv[2];
 try {
   if (
@@ -126,7 +126,7 @@ try {
 } catch {
   process.exit(64);
 }
-NODE
+BUN
 )"; then
   echo "--origin must be an absolute HTTP(S) origin without credentials, a path, a query or a fragment" >&2
   exit 64
