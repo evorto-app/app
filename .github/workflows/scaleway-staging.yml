@@ -360,6 +360,8 @@ jobs:
 
       - name: Scan exact deployed image digest
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IGNORE_POLICY: ops/scaleway/trivy-runtime-image-ignore.rego
         with:
           image-ref: ${{ steps.image.outputs.reference }}
           version: v0.70.0
@@ -367,7 +369,6 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           hide-progress: true
-          trivyignores: ops/scaleway/trivy-runtime-image-ignore.yaml
 
       - name: Reconcile role-scoped Secret Manager values
         env:

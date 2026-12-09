@@ -289,6 +289,8 @@ jobs:
 
       - name: Scan image vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IGNORE_POLICY: ops/scaleway/trivy-runtime-image-ignore.rego
         with:
           image-ref: evorto-ci:${{ github.sha }}
           version: v0.74.0
@@ -296,7 +298,6 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           hide-progress: true
-          trivyignores: ops/scaleway/trivy-runtime-image-ignore.yaml
 
       - name: Upload SBOM
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
