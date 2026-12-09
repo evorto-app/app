@@ -59,11 +59,12 @@ describe('local PostgreSQL integration database', () => {
 
 describe('standalone PostgreSQL integration bootstrap', () => {
   const originalArguments = process.argv;
+  const originalSpawn = Bun.spawn;
   afterEach(() => {
     process.argv = originalArguments;
     vi.doUnmock('pg');
     vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
+    Object.defineProperty(Bun, 'spawn', { value: originalSpawn });
     vi.resetModules();
   });
 
@@ -98,7 +99,7 @@ describe('standalone PostgreSQL integration bootstrap', () => {
         _options: { env: Readonly<Record<string, string>> },
       ) => ({ exited: Promise.resolve(0) }),
     );
-    vi.stubGlobal('Bun', { spawn });
+    Object.defineProperty(Bun, 'spawn', { value: spawn });
     vi.doMock('pg', async (importOriginal) => {
       const actual = await importOriginal<typeof import('pg')>();
       return {
