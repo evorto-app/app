@@ -1,0 +1,5 @@
+#263 landed as 3bf6e825. Read current main AGENTS.md “Evorto work mode” and QUALITY.md “PR verification”; these supersede old full-local-before-push instructions. Focused local checks and separate independent review; iterate in draft, triage current-head Copilot, mark ready for the full required hosted gate. Respect shared-slot handoffs for specifically needed heavy checks. Squash auto-merge only after Lukas approves, then queuing worker owns follow-through. For #259, refresh now and compare the dependency diff. Recheck the frozen install, lockfile routing and scoped audit at the new head. Use your complete ad54db0 run as prior-head evidence. No new full-gate slot reservation. Proceed on the existing PR through draft review and hosted CI.
+
+---
+
+#255 merged as c150efa881d27d4450743f56d6d68d8adb005234. Please move existing #259 next. Refresh against main, preserve #255’s minimatch fix and Bun 1.4.5, verify the frozen install and remaining ws/cross-spawn advisory results, and obtain the applicable current-head reviews and hosted gate. Report readiness for Lukas’s merge decision.
