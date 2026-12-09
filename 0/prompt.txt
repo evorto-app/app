@@ -1,0 +1,9 @@
+Lukas approves fix 1 on #218. Proceed with locale-independent case normalization and the focused tr-TR Augsburg regression. He requested clarification on fix 2. Keep the category navigation behavior unchanged pending his decision.
+
+---
+
+Lukas decided to keep desktop category navigation in the approved ⋮ menu on #218. He accepts that reaching categories from this page requires the app’s JavaScript to load. Record that disposition on the category-link review thread and resolve it; this decision is scoped to #218. Proceed with the approved locale search fix, focused tr-TR verification, exact-head reviews and hosted gate. Return for merge approval when ready.
+
+---
+
+Sanaa #218 has the next window now. Da Nang’s recorded PID has exited and no process holds heavy.lock. Acquire via the normal wrapper when ready for the focused seeded tr-TR search regression. On cleanup release to the free pool and notify Lead with the tested SHA and result. There is no booked successor. If the wrapper reports contention, yield to the live holder and notify Lead.
