@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9D97WG6J1GY0EGBN0E702XC",
+  "strategy": "manual-commit",
+  "branch": "dependabot/docker/docker-images-d9c0dd30c4",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".github/workflows/pr-quality.yml",
+    ".github/workflows/scaleway-production.yml",
+    ".github/workflows/scaleway-staging.yml",
+    "ops/scaleway/trivy-runtime-image-ignore.rego",
+    "ops/scaleway/trivy-runtime-image-ignore.yaml",
+    "ops/scaleway/verify-image-security.sh"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 19510,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 7402281,
+    "output_tokens": 10194,
+    "api_call_count": 23
+  },
+  "redaction": {
+    "replacements": 390,
+    "layers": {
+      "betterleaks": 295,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 52,
+      "credentialed_uri": 42,
+      "entropy": 65,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
