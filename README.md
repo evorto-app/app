@@ -4,8 +4,7 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Prerequisites
 
-- Bun 1.4.4 is the package manager, formatter and app runtime baseline.
-- Node 24.22.1 is required for Angular CLI package scripts.
+- Bun 1.4.5 runs the package manager, formatter, development tools, tests and application.
 - Docker Compose 2.24.0 or later is required for the local Docker-backed runtime and E2E flows.
 
 Docker image builds compile Angular and ops with native builder tools, then
@@ -141,7 +140,7 @@ In Conductor, add a local-only, manual **Run full local gate** action with
 actions in other workspaces rather than waiting. In Codex, call the same
 command from the PR worktree. Do not start Docker from either setup hook.
 
-## Mandatory local CI gate
+## PR checks and the optional full local gate
 
 Formatting uses Bun's built-in `bun fmt` through `format:write` and
 `format:check`. Its Angular parser override and vendored-reference exclusions
@@ -149,9 +148,14 @@ live in `bunfig.toml`; shared indentation and quote preferences remain in
 `.editorconfig`. Standalone Prettier and its Tailwind plugin are not required.
 `eslint-config-prettier` only disables conflicting ESLint formatting rules.
 
-Before any push, PR update, or other action that can trigger CI, the exact local
-equivalent of every triggered CI suite must pass completely. Run the canonical,
-unfiltered commands below against the commit that will be pushed:
+Run relevant tests locally and record the results and any gaps. Keep a PR in
+draft during iteration. Marking it ready starts the full hosted PR Quality gate;
+the required `CI/gate` must pass before merge. Use auto-merge only after merge
+approval. The hosted gate does not include the full Playwright product baseline:
+run the affected browser cases locally when needed.
+
+For a full local run, use `bun run verify:local` on macOS. The equivalent
+canonical, unfiltered commands are:
 
 ```bash
 bun install --frozen-lockfile
@@ -170,31 +174,27 @@ bun run test:e2e:baseline
 ```
 
 Every collected test must pass with zero skips, todos, fixmes, expected
-failures, retries/flakes, interruptions, or focused tests. Missing services,
-credentials, environment variables, or local tools block the gate; they are not
-reasons to defer a suite to CI. Commands with forwarded file, filter, project,
-shard, `--changed`, or reporter arguments are useful diagnostics but never
-satisfy the final gate. See [QUALITY.md](QUALITY.md) for the done criteria and
+failures, retries/flakes, interruptions, or focused tests in a full run.
+Missing prerequisites mean that a full local run is incomplete. Focused
+commands with forwarded file, filter, project, shard, `--changed`, or reporter
+arguments are valid targeted evidence, not proof of a complete suite. See [QUALITY.md](QUALITY.md) for the done criteria and
 [tests/README.md](tests/README.md) for the disposable PostgreSQL prerequisite.
 The infrastructure commands validate and scan both Terraform roots, then build,
 inspect, inventory, and vulnerability-scan the real Linux/amd64 runtime image.
-The required image check runs `build:app` inside Docker with the pinned Bun/Node
+The required image check runs `build:app` inside Docker with the pinned Bun
 toolchain and frozen dependencies, covering the production browser, server, and
 ops bundles. CI and the local gate use that build instead of compiling the same
 application again in the unit-test job. `bun run build:app` remains available
 for development. The existing CI job names are retained for check references.
 
-The block above is the normal pull-request baseline. `test:e2e:baseline` runs
+The optional full local run also includes `test:e2e:baseline`, which runs
 every functional and documentation baseline case together, sharing database
 and authentication setup and exporting the generated guides. The separate
 `test:e2e` and `test:e2e:docs` commands remain available for iteration.
-Any caller-forwarded
-selector beyond a canonical package script that reduces collection is
-diagnostic-only, including file arguments, `--filter`, `--grep`,
-`--grep-invert`, `--include`, `--last-failed`, `--related`, project, shard,
-`--changed`, or reporter overrides. Before any push, PR update, merge, or
-release that triggers provider certification, the local provider gate requires
-both commands, in this order:
+
+Before any push, PR update, merge, or release that triggers provider
+certification, the local provider gate requires both canonical commands, in
+this order:
 
 ```bash
 bun run test:e2e:integration
