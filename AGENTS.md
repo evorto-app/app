@@ -144,7 +144,7 @@ More specific guidance may exist deeper in some subtrees.
 - `bun run build:app` - build client + server bundles.
 - `bun run test:unit` - run unit tests.
 - `bun run test:unit:server` - run server unit tests.
-- `bun run test:integration:postgres` - run the fail-closed PostgreSQL 17 integration suite.
+- `bun run test:integration:postgres` - run the fail-closed PostgreSQL 19 integration suite.
 - `bun run test:integration:postgres:local` - run that suite with supported local dotenv configuration.
 - `bun run test:e2e` - run Playwright e2e.
 - `bun run test:e2e:baseline` - run complete functional and documentation baselines with shared setup and guide export.

@@ -41,7 +41,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 docker run --rm --detach --cidfile "$scratch/cid" \
   --publish '127.0.0.1::5432' \
-  --tmpfs /var/lib/postgresql/data:rw \
+  --tmpfs /var/lib/postgresql:rw \
   --env POSTGRES_USER --env POSTGRES_PASSWORD \
   --env POSTGRES_DB=evorto_postgres_integration "$image" >/dev/null
 container="$(cat "$scratch/cid")"

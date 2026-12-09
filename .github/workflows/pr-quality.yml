@@ -71,7 +71,7 @@ jobs:
       POSTGRES_INTEGRATION_DISPOSABLE: "true"
     services:
       postgres:
-        image: postgres:17.11-alpine3.23@sha256:9ea644da56f1a82283b173fa38a316636fe7c538991a8ae41998cd3765434991
+        image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
         env:
           POSTGRES_DB: evorto_postgres_integration
           POSTGRES_PASSWORD: integration
