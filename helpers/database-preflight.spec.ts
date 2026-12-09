@@ -113,7 +113,7 @@ mock.module(${JSON.stringify(path.join(repositoryRoot, 'src/db/setup-database.ts
   }
 
   const result = spawnSync(
-    playwright ? 'node' : 'bun',
+    'bun',
     playwright
       ? [
           path.join(repositoryRoot, 'node_modules/@playwright/test/cli.js'),
@@ -133,7 +133,7 @@ mock.module(${JSON.stringify(path.join(repositoryRoot, 'src/db/setup-database.ts
       encoding: 'utf8',
       env: {
         PATH: process.env['PATH'],
-        ...(playwright && { NODE_OPTIONS: `--import=${preloadPath}` }),
+        ...(playwright && { BUN_OPTIONS: `--preload=${preloadPath}` }),
         ...environment,
       },
       timeout: playwright ? 15_000 : 5000,

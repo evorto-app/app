@@ -973,7 +973,7 @@ export const seedPaidRegistrationTransferScenario = async (
     ]);
   });
 
-  const completeCheckout = () => {
+  const completeCheckout = async () => {
     const webhookSecret = 'whsec_paid_transfer_scenario';
     const payload = JSON.stringify({
       account: stripeAccountId,
@@ -1010,11 +1010,11 @@ export const seedPaidRegistrationTransferScenario = async (
       },
       type: 'checkout.session.completed',
     });
-    const signature = Stripe.webhooks.generateTestHeaderString({
+    const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
       payload,
       secret: webhookSecret,
     });
-    const event = Stripe.webhooks.constructEvent(
+    const event = await Stripe.webhooks.constructEventAsync(
       payload,
       signature,
       webhookSecret,
