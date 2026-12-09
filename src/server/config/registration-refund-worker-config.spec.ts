@@ -102,7 +102,7 @@ describe('registration-refund-worker-config', () => {
       ] satisfies readonly (readonly (readonly [string, string])[])[]) {
         const error = yield* Effect.flip(readRuntimeMode(entries));
         expect(error.message).toContain(
-          'E2E_RUNTIME_MODE=playwright may disable the registration refund worker only',
+          'E2E_RUNTIME_MODE=playwright requires NODE_ENV=development',
         );
       }
     }),

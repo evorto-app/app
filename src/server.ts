@@ -768,8 +768,11 @@ const getRequestHandler = () => {
     return cachedRequestHandler;
   }
 
+  const configProviderLayer = ConfigProvider.layer(
+    requestHandlerRuntimeConfigProvider,
+  );
   const configuredDatabaseLayer = databaseLayer.pipe(
-    Layer.provide(ConfigProvider.layer(requestHandlerRuntimeConfigProvider)),
+    Layer.provide(configProviderLayer),
   );
   const handlerRuntimeLayer = Layer.mergeAll(
     BunHttpServer.layerHttpServices,
@@ -783,8 +786,7 @@ const getRequestHandler = () => {
     stripeClientLayer,
     DeploymentRuntimeConfig.Default,
     RuntimeConfig.Default,
-    ConfigProvider.layer(requestHandlerRuntimeConfigProvider),
-  );
+  ).pipe(Layer.provideMerge(configProviderLayer));
   const requestRuntimeLayer = handlerRuntimeLayer.pipe(
     Layer.provideMerge(configuredDatabaseLayer),
   );

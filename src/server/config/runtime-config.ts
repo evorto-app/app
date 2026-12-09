@@ -7,6 +7,7 @@ import {
   type ObjectStorageConfigState,
   objectStorageStateConfig,
 } from './object-storage-config';
+import { playwrightRuntimeConfig } from './playwright-runtime-config';
 import { serverConfig, type ServerConfig } from './server-config';
 import { stripeConfig, type StripeConfig } from './stripe-config';
 
@@ -14,16 +15,21 @@ export interface RuntimeConfigShape {
   auth: AuthConfig;
   database: DatabaseConfig;
   deployment: DeploymentConfig;
+  localPlaywright: boolean;
   objectStorage: ObjectStorageConfigState;
   server: ServerConfig;
   stripe: StripeConfig;
 }
 
 const runtimeConfigEffect = Effect.gen(function* () {
+  const deployment = yield* deploymentConfig;
   return {
     auth: yield* authConfig,
     database: yield* databaseConfig,
-    deployment: yield* deploymentConfig,
+    deployment,
+    localPlaywright:
+      deployment.APP_ENVIRONMENT === 'local' &&
+      (yield* playwrightRuntimeConfig),
     objectStorage: yield* objectStorageStateConfig,
     server: yield* serverConfig,
     stripe: yield* stripeConfig,

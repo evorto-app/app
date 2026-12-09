@@ -76,7 +76,7 @@ export const deliverCompletedRegistrationCheckoutWebhook = async ({
     },
     type: 'checkout.session.completed',
   });
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -160,7 +160,7 @@ export const deliverRegistrationRefundWebhook = async ({
     },
     type: status === 'failed' ? 'refund.failed' : 'refund.updated',
   });
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });

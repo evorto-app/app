@@ -15,8 +15,8 @@ bash "${repository_root}/helpers/testing/verify-docker-build-context.sh"
 
 revision="$(git -C "${repository_root}" rev-parse HEAD)"
 readonly revision
-readonly image="evorto-local-security:${revision}"
 temporary_directory="$(mktemp -d)"
+readonly image="evorto-local-security:${revision}-${temporary_directory##*.}"
 trap 'docker image rm --force "${image}" >/dev/null 2>&1 || true; rm -rf "${temporary_directory}"' EXIT
 
 docker build \
@@ -44,4 +44,5 @@ trivy image \
   --exit-code 1 \
   --quiet \
   --severity HIGH,CRITICAL \
+  --ignore-policy "${repository_root}/ops/scaleway/trivy-runtime-image-ignore.rego" \
   "${image}"

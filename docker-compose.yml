@@ -1,13 +1,13 @@
 services:
   db:
-    image: postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     restart: unless-stopped
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-appdb}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-evorto-local}"
       POSTGRES_USER: "${POSTGRES_USER:-evorto}"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-cluster-data:/var/lib/postgresql
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432"
     healthcheck:
@@ -61,7 +61,7 @@ services:
     restart: "no"
 
   mailpit:
-    image: axllent/mailpit:v1.31.5@sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
     restart: unless-stopped
     environment:
       MP_DATABASE: /data/mailpit.db
@@ -239,5 +239,5 @@ secrets:
 
 volumes:
   mailpit-data:
-  postgres-data:
+  postgres-cluster-data:
   stripe-webhook:

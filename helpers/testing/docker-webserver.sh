@@ -92,11 +92,15 @@ verify_project_removed() {
 
 teardown_compose_project() {
   local down_status
+  local -a down=(docker compose down --timeout 60 --remove-orphans --volumes)
+  if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]]; then
+    down+=(--rmi local)
+  fi
 
   bun "${wall_clock_timeout_script}" \
     "${teardown_attempt_timeout_seconds}" \
     "${timeout_termination_grace_seconds}" \
-    docker compose down --timeout 60 --remove-orphans --volumes
+    "${down[@]}"
   down_status="$?"
   if [[ "${down_status}" -ne 0 ]]; then
     printf 'Docker Compose teardown failed (status %s).\n' \
@@ -264,6 +268,12 @@ ensure_disposable_project
 ownership_status="$?"
 if [[ "${ownership_status}" -ne 0 ]]; then
   exit "${ownership_status}"
+fi
+
+# The verification project must be empty before we arm volume-removing cleanup.
+if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]] && ! verify_project_removed; then
+  printf '%s\n' 'Refusing to start: the verification Compose project is not empty or could not be inspected.' >&2
+  exit 3
 fi
 
 export E2E_RUNTIME_MODE=playwright

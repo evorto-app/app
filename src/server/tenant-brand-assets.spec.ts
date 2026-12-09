@@ -70,11 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   if (originalBunRuntime) {
-    Object.defineProperty(originalBunRuntime, 'S3Client', {
-      configurable: true,
-      value: originalS3Client,
-      writable: true,
-    });
+    originalBunRuntime.S3Client = originalS3Client;
     return;
   }
 

@@ -5,16 +5,43 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.ref }}
+  # Keep each PR's transitions together without cancelling independent refs.
+  group: quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  pr-state:
+    name: Check current PR state
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      run-quality: ${{ steps.state.outputs.run-quality }}
+    steps:
+      - name: Read current draft status and head
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run_quality="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" \
+            --jq ".state == \"open\" and .draft == false and .head.sha == \"${EVENT_HEAD}\"")"
+          echo "run-quality=${run_quality}" >> "${GITHUB_OUTPUT}"
+
   release-notes:
+    needs: pr-state
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
     name: Knope and change files
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -31,6 +58,10 @@ jobs:
         run: knope --validate
 
   postgres-integration:
+    needs: pr-state
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
     name: PostgreSQL integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,7 +71,7 @@ jobs:
       POSTGRES_INTEGRATION_DISPOSABLE: "true"
     services:
       postgres:
-        image: postgres:17.11-alpine3.23@sha256:9ea644da56f1a82283b173fa38a316636fe7c538991a8ae41998cd3765434991
+        image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
         env:
           POSTGRES_DB: evorto_postgres_integration
           POSTGRES_PASSWORD: integration
@@ -68,12 +99,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24.22.1"
+          bun-version: "1.4.5"
 
       - name: Install dependencies
         env:
@@ -96,6 +122,10 @@ jobs:
         run: bun run test:integration:postgres
 
   code-quality:
+    needs: pr-state
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
     name: Lint, unit tests, and build
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -117,12 +147,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24.22.1"
+          bun-version: "1.4.5"
 
       - name: Install dependencies
         env:
@@ -142,7 +167,7 @@ jobs:
           done
 
       - name: Install Playwright browser for browser-backed security tests
-        run: bunx playwright install --with-deps chromium
+        run: bun run test:e2e:install --with-deps chromium
 
       - name: Check formatting
         run: bun run format:check
@@ -159,6 +184,10 @@ jobs:
         run: bun run test:unit
 
   terraform:
+    needs: pr-state
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
     name: Terraform validation and static scan
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -192,6 +221,10 @@ jobs:
           hide-progress: true
 
   image-security:
+    needs: pr-state
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
     name: Linux image, SBOM, vulnerabilities, and size
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -213,7 +246,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.4.5"
 
       - name: Verify Docker build context
         run: bash helpers/testing/verify-docker-build-context.sh
@@ -256,6 +289,8 @@ jobs:
 
       - name: Scan image vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IGNORE_POLICY: ops/scaleway/trivy-runtime-image-ignore.rego
         with:
           image-ref: evorto-ci:${{ github.sha }}
           version: v0.74.0
@@ -283,11 +318,25 @@ jobs:
       - image-security
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      pull-requests: read
     steps:
       - name: Require every quality job to pass
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
           QUALITY_RESULTS: ${{ join(needs.*.result, ',') }}
         run: |
+          # A skipped required check counts as success. Drafts must not publish a green gate.
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            current="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" \
+              --jq ".state == \"open\" and .draft == false and .head.sha == \"${EVENT_HEAD}\"")"
+            if [ "${current}" != "true" ]; then
+              echo "::error::This run does not match an open, ready PR at the current head. Use the latest PR run."
+              exit 1
+            fi
+          fi
           if [ "${QUALITY_RESULTS}" != "success,success,success,success,success" ]; then
             echo "::error::At least one required quality job did not succeed: ${QUALITY_RESULTS}"
             exit 1
