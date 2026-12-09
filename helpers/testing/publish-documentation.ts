@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,7 +24,7 @@ export const documentationPublishProjects = [
 export const resolveDocumentationPublishPlaywrightArguments = (
   environment: NodeJS.ProcessEnv,
 ): string[] => [
-  'playwright',
+  './node_modules/@playwright/test/cli.js',
   'test',
   ...documentationPublishProjects.map((project) => `--project=${project}`),
   resolvePlaywrightReporterArgument({
@@ -108,15 +108,19 @@ const runConsumerGit = (
   args: readonly string[],
 ): string => {
   const sshAuthSocket = process.env['SSH_AUTH_SOCK'];
-  const result = spawnSync('git', ['-C', repositoryRoot, ...args], {
-    encoding: 'utf8',
-    env: {
-      ...documentationConsumerEnvironment(process.env),
-      GIT_TERMINAL_PROMPT: '0',
-      ...(sshAuthSocket ? { SSH_AUTH_SOCK: sshAuthSocket } : {}),
+  const result = childProcess.spawnSync(
+    'git',
+    ['-C', repositoryRoot, ...args],
+    {
+      encoding: 'utf8',
+      env: {
+        ...documentationConsumerEnvironment(process.env),
+        GIT_TERMINAL_PROMPT: '0',
+        ...(sshAuthSocket ? { SSH_AUTH_SOCK: sshAuthSocket } : {}),
+      },
+      timeout: 30_000,
     },
-    timeout: 30_000,
-  });
+  );
   if (result.error) throw result.error;
   if (result.status !== 0) {
     throw new Error(
@@ -285,8 +289,8 @@ const runDocumentationGeneration = (
   imagesDirectory: string,
   environment: NodeJS.ProcessEnv,
 ): void => {
-  const result = spawnSync(
-    'bunx',
+  const result = childProcess.spawnSync(
+    'bun',
     resolveDocumentationPublishPlaywrightArguments(environment),
     {
       env: {
@@ -316,9 +320,9 @@ export const runDocumentationConsumerSync = (input: {
   // the only operation that mutates it instead of trusting the earlier check.
   assertTrustedDocumentationConsumer(input.repositoryRoot, input.syncScript);
 
-  const result = spawnSync(
-    'node',
-    [input.syncScript, '--source', input.sourceRoot],
+  const result = childProcess.spawnSync(
+    process.execPath,
+    ['--no-env-file', input.syncScript, '--source', input.sourceRoot],
     {
       cwd: input.repositoryRoot,
       env: documentationConsumerEnvironment(input.environment ?? process.env),

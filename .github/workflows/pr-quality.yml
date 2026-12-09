@@ -99,12 +99,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24.22.1"
+          bun-version: "1.4.5"
 
       - name: Install dependencies
         env:
@@ -152,12 +147,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24.22.1"
+          bun-version: "1.4.5"
 
       - name: Install dependencies
         env:
@@ -177,7 +167,7 @@ jobs:
           done
 
       - name: Install Playwright browser for browser-backed security tests
-        run: bunx playwright install --with-deps chromium
+        run: bun run test:e2e:install --with-deps chromium
 
       - name: Check formatting
         run: bun run format:check
@@ -256,7 +246,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.4.5"
 
       - name: Verify Docker build context
         run: bash helpers/testing/verify-docker-build-context.sh
@@ -299,6 +289,8 @@ jobs:
 
       - name: Scan image vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IGNORE_POLICY: ops/scaleway/trivy-runtime-image-ignore.rego
         with:
           image-ref: evorto-ci:${{ github.sha }}
           version: v0.74.0

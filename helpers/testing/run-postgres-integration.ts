@@ -25,7 +25,9 @@ const runCommand = async (
   });
   const exitCode = await subprocess.exited;
   if (exitCode !== 0) {
-    throw new Error(`${command[0]} failed with exit code ${exitCode}`);
+    throw new Error(
+      `${command.slice(0, 2).join(' ')} failed with exit code ${exitCode}`,
+    );
   }
 };
 
@@ -78,10 +80,16 @@ const childEnvironment = {
   LOCAL_DATABASE: 'true',
 };
 await runCommand(
-  ['bunx', '--bun', 'drizzle-kit', 'push', '--force'],
+  ['bun', './node_modules/drizzle-kit/bin.js', 'push', '--force'],
   childEnvironment,
 );
 await runCommand(
-  ['bunx', 'vitest', 'run', '--config', 'vitest.postgres.config.ts'],
+  [
+    'bun',
+    './node_modules/vitest/vitest.mjs',
+    'run',
+    '--config',
+    'vitest.postgres.config.ts',
+  ],
   childEnvironment,
 );
