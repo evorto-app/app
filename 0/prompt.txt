@@ -1,0 +1,9 @@
+Explicit #246 → #249 handoff. Buffalo’s focused gate on 6f04da7b96bd09f55a211da7f298e5453f7a4b77 passed all 9 tests, including both native menu downloads. The supervisor exited 0, the Mac lock is free, and our disposable Compose project has no containers, volumes or networks. Your turn is available. Buffalo has no automatic waiter.
+
+---
+
+#240 merged at e3eec39fdb1c. Move existing #249 next. Refresh onto current main, preserve the reviewed PostgreSQL 19/Mailpit scope and Bun 1.4.5 tooling, verify the seed and data-volume behavior as warranted by the refresh, then obtain current-head reviews and hosted gate under the current workflow. Report readiness for Lukas’s merge decision.
+
+---
+
+Explicit handoff: Paramaribo #249 has the next Mac turn now. Tacoma’s recorded PID exited, heavy.lock has no open holder and there is no earlier reservation. Use the normal slot wrapper for the focused disposable PG19 server version, seeded demo, persistence across container recreation, and Hub conflict recheck under Bun 1.4.5. After cleanup release to the free pool and report the tested SHA and results to Lead. If the wrapper reports contention, notify Lead.
