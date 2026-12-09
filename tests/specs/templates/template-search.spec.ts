@@ -128,6 +128,39 @@ test('search narrows templates by title and keeps category grouping', async ({
   await expect(searchButton).toBeFocused();
 });
 
+test.describe('Turkish browser locale', () => {
+  test.use({ locale: 'tr-TR' });
+
+  test('matches Augsburg Trip regardless of capitalization', async ({
+    page,
+    templateCategories,
+    templates,
+  }) => {
+    const { linkB, list, liveRegion, searchButton, searchField } = locators(
+      page,
+      pickTemplates(templateCategories, templates),
+    );
+    const augsburgTrip = list.getByRole('link', {
+      name: 'Augsburg Trip',
+    });
+
+    await page.goto('/templates');
+    await expect(augsburgTrip).toBeVisible();
+    await expect(linkB).toBeVisible();
+    await waitForHydration(page, searchButton);
+    expect(
+      await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().locale),
+    ).toBe('tr-TR');
+
+    await searchButton.click();
+    await searchField.fill('AUGSBURG TRIP');
+
+    await expect(liveRegion).toHaveText('1 matching template');
+    await expect(augsburgTrip).toBeVisible();
+    await expect(linkB).toBeHidden();
+  });
+});
+
 test('Escape closes search from both focused search buttons', async ({
   page,
   templateCategories,

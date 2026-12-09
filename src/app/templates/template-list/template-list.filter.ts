@@ -1,7 +1,7 @@
 import type { TemplatesByCategoryRecord } from '@shared/rpc-contracts/app-rpcs/templates.rpcs';
 
 export const normalizeTemplateSearch = (search: string): string =>
-  search.trim().toLocaleLowerCase();
+  search.trim().toLowerCase();
 
 export const filterTemplateCategories = (
   categories: readonly TemplatesByCategoryRecord[],
@@ -14,7 +14,7 @@ export const filterTemplateCategories = (
 
   return categories.flatMap((category) => {
     const templates = category.templates.filter((template) =>
-      template.title.toLocaleLowerCase().includes(normalizedSearch),
+      template.title.toLowerCase().includes(normalizedSearch),
     );
     return templates.length > 0 ? [{ ...category, templates }] : [];
   });
