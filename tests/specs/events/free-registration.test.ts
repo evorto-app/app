@@ -3,7 +3,11 @@ import { and, eq } from 'drizzle-orm';
 import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { waitForRegistrationPage } from '../../support/utils/event-registration-page';
-import { deleteRegistrationAcquisitionLedger } from '../../support/utils/registration-acquisition-cleanup';
+import {
+  captureSeededRegistrationSnapshot,
+  deleteRegistrationAcquisitionLedger,
+  deleteRegistrationsWithAcquisitionLedger,
+} from '../../support/utils/registration-acquisition-cleanup';
 import { futureServerEventWindow } from '../../support/utils/server-test-clock';
 
 const regularUser = usersToAuthenticate.find((user) => user.roles === 'user');
@@ -51,16 +55,12 @@ test('register for a free event as regular user', async ({
       'Expected seeded freeOpen event registration option for free registration flow',
     );
   }
-  const originalRegistrations = await database
-    .select()
-    .from(schema.eventRegistrations)
-    .where(
-      and(
-        eq(schema.eventRegistrations.eventId, targetEventId),
-        eq(schema.eventRegistrations.tenantId, tenant.id),
-        eq(schema.eventRegistrations.userId, user.id),
-      ),
-    );
+  const originalRegistrations = await captureSeededRegistrationSnapshot({
+    database,
+    eventId: targetEventId,
+    tenantId: tenant.id,
+    userId: user.id,
+  });
 
   registerDatabaseCleanup(async () => {
     await database
@@ -84,23 +84,14 @@ test('register for a free event as regular user', async ({
       })
       .where(eq(schema.eventRegistrationOptions.id, targetOptionId));
   });
+  registerDatabaseCleanup(originalRegistrations.restore);
   registerDatabaseCleanup(async () => {
-    if (originalRegistrations.length) {
-      await database
-        .insert(schema.eventRegistrations)
-        .values(originalRegistrations);
-    }
-  });
-  registerDatabaseCleanup(async () => {
-    await database
-      .delete(schema.eventRegistrations)
-      .where(
-        and(
-          eq(schema.eventRegistrations.eventId, targetEventId),
-          eq(schema.eventRegistrations.tenantId, tenant.id),
-          eq(schema.eventRegistrations.userId, user.id),
-        ),
-      );
+    await deleteRegistrationsWithAcquisitionLedger({
+      database,
+      eventId: targetEventId,
+      tenantId: tenant.id,
+      userId: user.id,
+    });
   });
   registerDatabaseCleanup(async () => {
     if (createdRegistrationId) {
@@ -133,15 +124,12 @@ test('register for a free event as regular user', async ({
     });
   });
   {
-    await database
-      .delete(schema.eventRegistrations)
-      .where(
-        and(
-          eq(schema.eventRegistrations.eventId, targetEventId),
-          eq(schema.eventRegistrations.tenantId, tenant.id),
-          eq(schema.eventRegistrations.userId, user.id),
-        ),
-      );
+    await deleteRegistrationsWithAcquisitionLedger({
+      database,
+      eventId: targetEventId,
+      tenantId: tenant.id,
+      userId: user.id,
+    });
     await database
       .update(schema.eventRegistrationOptions)
       .set({
