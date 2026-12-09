@@ -110,10 +110,12 @@ bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume
 '
 ```
 
-To retain either existing database volume, set `COMPOSE_PROJECT_NAME` to a
-fresh project name for disposable Playwright runs. Teardown removes the
-PostgreSQL 19 volume from the project it owns. The shared Mac verification
-wrapper already creates a fresh project for each run.
+To retain the existing database volumes, run `bun run docker:stop` with the
+existing Compose project selected. Then set `COMPOSE_PROJECT_NAME` to a fresh
+project name for disposable Playwright runs. A new name still uses the same
+ports, so Playwright can reuse the old stack if it is still running. Teardown
+removes the PostgreSQL 19 volume from the project it owns. The shared Mac
+verification wrapper already creates a fresh project for each run.
 
 Local databases may be reset at any time. Put shared demo and baseline
 prerequisites in the seed, and have tests create and own any extra fixtures they
