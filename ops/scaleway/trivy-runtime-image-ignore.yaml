@@ -1,0 +1,6 @@
+vulnerabilities:
+  - id: CVE-2026-136270
+    purls:
+      - pkg:deb/debian/libc6
+    expired_at: 2026-12-16
+    statement: Lukas approved this exception while distroless publishes the Debian fix. EVO-142 tracks the patched pin and removal.

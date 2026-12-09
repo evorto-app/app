@@ -267,6 +267,7 @@ jobs:
           ignore-unfixed: false
           exit-code: "1"
           hide-progress: true
+          trivyignores: ops/scaleway/trivy-runtime-image-ignore.yaml
 
       - name: Verify production infrastructure has no pending changes
         env:

@@ -44,4 +44,5 @@ trivy image \
   --exit-code 1 \
   --quiet \
   --severity HIGH,CRITICAL \
+  --ignorefile "${repository_root}/ops/scaleway/trivy-runtime-image-ignore.yaml" \
   "${image}"

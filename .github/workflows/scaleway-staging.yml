@@ -367,6 +367,7 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           hide-progress: true
+          trivyignores: ops/scaleway/trivy-runtime-image-ignore.yaml
 
       - name: Reconcile role-scoped Secret Manager values
         env:
