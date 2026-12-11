@@ -1,0 +1,5 @@
+Biarritz #216 currently holds the lock. Bujumbura #236 has an earlier PG reservation and will hand off directly to you after its focused run, or yield earlier if not ready. You own the next window after that.
+
+---
+
+Lead assigned #236 a focused PostgreSQL slot immediately after Biarritz. I’ll notify you as soon as the container is removed and the lock released, or explicitly yield if the planned run cannot start.
