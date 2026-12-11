@@ -329,6 +329,35 @@ describe('ManualCheckInDialogComponent', () => {
     });
   });
 
+  it('reports only the guest when the attendee was already checked in', async () => {
+    loadScan.mockResolvedValue({ ...baseScanResult, attendeeCheckedIn: true });
+    checkIn.mockResolvedValue({
+      alreadyCheckedIn: false,
+      checkInTime: '2026-11-10T10:00:00.000Z',
+      registration: null,
+    });
+    const { button, closedResults, guestInput, settle } = await openDialog();
+    await settle(() => {
+      expect(guestInput()).not.toBeNull();
+    });
+    const input = guestInput();
+    if (!input) {
+      throw new Error('Expected the guest input.');
+    }
+    input.value = '1';
+    input.dispatchEvent(new Event('input'));
+    await settle(() => {
+      expect(button('Confirm check-in').disabled).toBe(false);
+    });
+    button('Confirm check-in').click();
+
+    await settle(() => {
+      expect(closedResults).toEqual([
+        { alreadyCheckedIn: true, checkedInGuestCount: 1 },
+      ]);
+    });
+  });
+
   it('starts the guest check-in at one guest for a checked-in attendee', async () => {
     loadScan.mockResolvedValue({
       ...baseScanResult,

@@ -372,7 +372,8 @@ export class ManualCheckInDialogComponent {
       onSuccess: (result) => {
         this.dialogRef.disableClose = false;
         this.dialogRef.close({
-          alreadyCheckedIn: result.alreadyCheckedIn,
+          alreadyCheckedIn:
+            payload.expectedAttendeeCheckedIn || result.alreadyCheckedIn,
           checkedInGuestCount: payload.guestCheckInCount,
         });
         // Only this ticket changed. A missing read after the commit still

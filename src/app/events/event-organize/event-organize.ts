@@ -259,11 +259,9 @@ export const organizerRegistrationActionDisabled = ({
 
 export const manualCheckInSuccessMessage = ({
   attendeeName,
-  mode,
   result,
 }: {
   attendeeName: string;
-  mode: ManualCheckInDialogData['mode'];
   result: ManualCheckInDialogResult;
 }): string => {
   if (result.checkedInGuestCount === 0) {
@@ -271,7 +269,7 @@ export const manualCheckInSuccessMessage = ({
       ? `${attendeeName} was already checked in`
       : `${attendeeName} is checked in`;
   }
-  if (mode === 'attendee' && !result.alreadyCheckedIn) {
+  if (!result.alreadyCheckedIn) {
     return result.checkedInGuestCount === 1
       ? `${attendeeName} and 1 guest are checked in`
       : `${attendeeName} and ${result.checkedInGuestCount} guests are checked in`;
@@ -688,7 +686,7 @@ export class EventOrganize {
 
     if (result) {
       this.notifications.showSuccess(
-        manualCheckInSuccessMessage({ attendeeName, mode, result }),
+        manualCheckInSuccessMessage({ attendeeName, result }),
       );
     }
     try {

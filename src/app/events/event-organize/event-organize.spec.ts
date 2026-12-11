@@ -540,44 +540,32 @@ describe('manualCheckInSuccessMessage', () => {
   it.each([
     {
       expected: 'Alex Able is checked in',
-      mode: 'attendee',
       result: { alreadyCheckedIn: false, checkedInGuestCount: 0 },
     },
     {
       expected: 'Alex Able was already checked in',
-      mode: 'attendee',
       result: { alreadyCheckedIn: true, checkedInGuestCount: 0 },
     },
     {
       expected: 'Alex Able and 1 guest are checked in',
-      mode: 'attendee',
       result: { alreadyCheckedIn: false, checkedInGuestCount: 1 },
     },
     {
       expected: 'Alex Able and 2 guests are checked in',
-      mode: 'attendee',
       result: { alreadyCheckedIn: false, checkedInGuestCount: 2 },
     },
     {
       expected: '1 guest of Alex Able is checked in',
-      mode: 'guests',
       result: { alreadyCheckedIn: true, checkedInGuestCount: 1 },
     },
     {
       expected: '2 guests of Alex Able are checked in',
-      mode: 'guests',
       result: { alreadyCheckedIn: true, checkedInGuestCount: 2 },
     },
-    {
-      expected: 'Alex Able was already checked in',
-      mode: 'guests',
-      result: { alreadyCheckedIn: true, checkedInGuestCount: 0 },
-    },
-  ] as const)('says "$expected"', ({ expected, mode, result }) => {
+  ] as const)('says "$expected"', ({ expected, result }) => {
     expect(
       manualCheckInSuccessMessage({
         attendeeName: 'Alex Able',
-        mode,
         result,
       }),
     ).toBe(expected);
