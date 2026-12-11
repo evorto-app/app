@@ -1,8 +1,9 @@
 import { Config, ConfigProvider, Effect, Option } from 'effect';
 
 import { optionalTrimmedString } from './config-string';
+import { applicationEnvironmentConfig } from './deployment-config';
 
-export const playwrightRuntimeConfig = Config.all({
+const localPlaywrightRuntimeConfig = Config.all({
   E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
   E2E_RUNTIME_MODE: Config.option(
     Config.Literal('playwright', 'E2E_RUNTIME_MODE'),
@@ -31,5 +32,15 @@ export const playwrightRuntimeConfig = Config.all({
             ),
           );
     },
+  ),
+);
+
+export const playwrightRuntimeConfig = Config.option(
+  applicationEnvironmentConfig,
+).pipe(
+  Config.flatMap((environment) =>
+    Option.getOrUndefined(environment) === 'local'
+      ? localPlaywrightRuntimeConfig
+      : Config.succeed(false),
   ),
 );

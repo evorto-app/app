@@ -47,6 +47,7 @@ The seeding approach is deterministic, but not every profile has the same goal:
 3. **Pinned Clock + Seed Key**
    - `seed-clock.ts` honors `E2E_NOW_ISO` when provided.
    - `seed-falso.ts` honors `E2E_SEED_KEY` when provided.
+   - The database seed command uses both overrides only when `APP_ENVIRONMENT=local`. Staging uses the current UTC day and its daily seed.
    - Playwright defaults both values in code, so normal test runs do not need extra env wiring.
 
 4. **Deterministic Events**

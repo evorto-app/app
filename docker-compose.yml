@@ -41,6 +41,7 @@ services:
       minio-init:
         condition: service_completed_successfully
     environment:
+      APP_ENVIRONMENT: local
       DATABASE_TLS_REQUIRED: "false"
       DATABASE_URL: "${DOCKER_DATABASE_URL:?Run Docker through a supported bun package command}"
       E2E_NOW_ISO:
