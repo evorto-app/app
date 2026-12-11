@@ -110,7 +110,7 @@ days. It runs independently from deployment reconciliation and records the
 GitHub runner class as its vantage because GitHub does not expose a stable
 runner region.
 
-The probe requires Bash, Node.js (for standard URL parsing), curl, jq and the
+The probe requires Bash, Bun (for standard URL parsing), curl, jq and the
 listed POSIX utilities; it checks those commands before starting. Use a plain
 HTTP(S) origin, optionally ending in one slash. Paths, credentials, queries,
 fragments and malformed authorities are rejected before any network request.

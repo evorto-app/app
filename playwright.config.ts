@@ -49,7 +49,9 @@ const integrationOnlyTestTagPattern = /@needs-(auth0-management|google-maps)\b/;
 const externalServiceTestTagPattern =
   /@needs-(auth0-management|google-maps|live-esncard)\b/;
 const liveEsncardTestTagPattern = /@needs-live-esncard\b/;
-const safeUiBaseline = process.env['PLAYWRIGHT_SAFE_UI_BASELINE'] === '1';
+const ownsVerificationSlot = process.env['EVORTO_SLOT_VERIFICATION'] === '1';
+const safeUiBaseline =
+  !ownsVerificationSlot && process.env['PLAYWRIGHT_SAFE_UI_BASELINE'] === '1';
 const projectPolicy = resolvePlaywrightProjectPolicy(safeUiBaseline);
 
 const createModeProject = (
@@ -100,7 +102,8 @@ const webServer = (() => {
       signal: 'SIGTERM',
       timeout: 300_000,
     },
-    reuseExistingServer: environment.E2E_USE_DOCKER_STACK,
+    reuseExistingServer:
+      environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot,
     // Match CI's 12-minute build plus 5-minute startup bounds so a cold local
     // run can finish building, initialize its services, and reach readiness.
     timeout: 1_020_000,

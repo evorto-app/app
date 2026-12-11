@@ -1,0 +1,12 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Setup Worktree",
+      "command": "if [ -f helpers/setup-worktree.sh ]; then bash helpers/setup-worktree.sh; else bash \"${T3CODE_PROJECT_ROOT:-.}/helpers/setup-worktree.sh\"; fi",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}

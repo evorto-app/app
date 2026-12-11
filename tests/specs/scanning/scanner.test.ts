@@ -33,7 +33,6 @@ import {
   seedScannerFulfillmentAddon,
   seedScannerRegistrationAcquisition,
 } from '../../support/utils/seed-scanner-fulfillment';
-import { localTenantRequestHeaders } from '../../support/utils/tenant-request-routing';
 
 test.use({ storageState: adminStateFile });
 
@@ -1335,14 +1334,9 @@ test('scan check-in counts a retried check-in once when the first response is lo
         return;
       }
       interruptedRequests += 1;
-      // route.fetch() skips the context's tenant routing, so the seeded tenant
-      // header is added here; the server must commit before the response is
-      // dropped.
+      // The direct fetch must commit the check-in before the browser response is dropped.
       const response = await route.fetch({
-        headers: localTenantRequestHeaders(
-          await request.allHeaders(),
-          seeded.tenant.domain,
-        ),
+        headers: await request.allHeaders(),
         maxRedirects: 0,
       });
       firstResponseStatus = response.status();
