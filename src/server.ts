@@ -59,6 +59,7 @@ import {
   MAX_BROWSER_ERROR_TELEMETRY_BODY_SIZE_BYTES,
 } from './server/http/browser-error-telemetry.web-handler';
 import { applyDynamicSsrCacheControl } from './server/http/dynamic-ssr-cache-control';
+import { handleEventRegistrationsExportWebRequest } from './server/http/event-registrations-export.web-handler';
 import { handleHealthzWebRequest } from './server/http/healthz.web-handler';
 import { MAX_INTERNAL_TRIGGER_BODY_SIZE_BYTES } from './server/http/internal-trigger.web-handler';
 import { toNodeWebRequest } from './server/http/node-request-adapter';
@@ -122,7 +123,10 @@ import { validateRuntimeRoleConfiguration } from './server/runtime/runtime-role'
 import { stripeClientLayer } from './server/stripe-client';
 import { runTenantBrandAssetCleanupWorker } from './server/tenant-brand-assets';
 import { sanitizeRelativeRedirectPath } from './shared/auth-redirect';
-import { attachSsrRpcCapability } from './shared/request-routing';
+import {
+  attachSsrRpcCapability,
+  includeRegistrationAnswersParam,
+} from './shared/request-routing';
 
 const angularApp = new AngularAppEngine({
   trustProxyHeaders: ['x-forwarded-proto'],
@@ -257,6 +261,13 @@ const decodePathSegment = (value: string): string | undefined => {
   } catch {
     return;
   }
+};
+
+const extractExportEventId = (request: HttpServerRequest.HttpServerRequest) => {
+  const match = /^\/exports\/events\/([^/]+)\/registrations\.xlsx$/.exec(
+    toAbsoluteRequestUrl(request).pathname,
+  );
+  return match?.[1] ? decodePathSegment(match[1]) : undefined;
 };
 
 const extractTenantBrandAsset = (
@@ -581,6 +592,42 @@ const qrCodeRouteLayer = HttpLayerRouter.add(
     }),
 );
 
+const eventRegistrationsExportRouteLayer = HttpLayerRouter.add(
+  'GET',
+  '/exports/events/:eventId/registrations.xlsx',
+  (request) =>
+    Effect.gen(function* () {
+      const authSession = yield* loadAuthSession(request);
+      const requestContextOption = yield* resolveHttpRequestContext(
+        request,
+        authSession,
+      ).pipe(
+        Effect.map((context) => Option.fromNullishOr(context)),
+        Effect.catchTag('HttpRequestTenantNotFoundError', () =>
+          Effect.succeed(Option.none()),
+        ),
+      );
+      if (Option.isNone(requestContextOption)) {
+        return notFoundServerResponse;
+      }
+
+      const eventId = extractExportEventId(request);
+      if (!eventId) {
+        return HttpServerResponse.text('Event id missing', { status: 400 });
+      }
+
+      const webResponse = yield* handleEventRegistrationsExportWebRequest(
+        eventId,
+        requestContextOption.value,
+        toAbsoluteRequestUrl(request).searchParams.get(
+          includeRegistrationAnswersParam,
+        ) === 'true',
+      );
+
+      return HttpServerResponse.fromWeb(webResponse);
+    }),
+);
+
 const tenantBrandAssetRouteLayer = HttpLayerRouter.add(
   'GET',
   '/tenant-assets/:tenantId/:kind/:fileName',
@@ -715,6 +762,7 @@ const webApplicationRoutesLayer = Layer.mergeAll(
   logoutRouteLayer,
   forwardLoginRouteLayer,
   qrCodeRouteLayer,
+  eventRegistrationsExportRouteLayer,
   tenantBrandAssetRouteLayer,
   stripeWebhookRouteLayer,
   rpcRouteLayer,
