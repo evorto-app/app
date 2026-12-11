@@ -268,15 +268,14 @@ the durable Playwright and generated-documentation coverage.
    cancellation, ticket, and receipt states.
 3. **Organizer authoring and check-in:** create or edit a template/event,
    inspect event management, and exercise scanner feedback, add-on redemption
-   and undo, and guest check-in.
+   and undo, and guest check-in. For scanner review, prefer a deterministic
+   registration-result URL; emulate a camera only when that path is reliable.
 4. **Tenant administration and finance:** inspect settings, roles, finance
    navigation, receipt review, reimbursement recording, and tax-rate access.
-5. **Platform administration:** inspect tenant list/detail/create/edit behavior,
-   target-scoped event/template/registration, user-role, finance/refund, and tax
-   operations, plus the stated custom-domain and impersonation boundaries. For
-   scanner review, prefer a deterministic registration-result URL; emulate a
-   camera in Playwright only when the browser path is straightforward and
-   reliable.
+5. **Platform administration:** inspect organization overview and configuration,
+   email delivery outcomes, platform change history, and links into tenant
+   pages. Verify tenant operations there rather than in duplicate global
+   screens. Keep custom-domain and impersonation boundaries explicit.
 6. **Required production providers:** the Release workflow must complete the
    protected **Production Provider Certification** job. It runs the Auth0
    Management and Google Maps integration projects before active-card add,
@@ -295,11 +294,18 @@ Run focused local checks that prove the behavior your change touches. Record
 commands, results, and remaining gaps on the PR. Keep it in draft while iterating;
 the full hosted PR Quality workflow is deferred and the draft gate cannot pass.
 Request and triage Copilot review on the draft. Re-request it after fixes and
-verify the current head was reviewed before marking the PR ready. Marking it
+verify the current head was reviewed before marking the PR ready. If Copilot
+is unavailable, report the blocker instead of advancing the PR. Marking it
 ready triggers the full required `CI/gate`; pushes to a ready PR trigger fresh
 checks. If retrying CI, use the latest run for the current PR head. Do not
 duplicate the hosted gate on the Mac by default; use `bun run verify:local`
 when you specifically need a full local run.
+
+Run lint and formatting checks relevant to the completed change before handoff,
+not after every edit. Use `bun fmt --check <files>` for Markdown-only changes.
+`bun run lint` and `bun run format:write` can edit files: use them intentionally
+and review the diff. IDE diagnostics are optional when they add evidence.
+The full Playwright baseline runs on protected main, not as part of `CI/gate`.
 
 Cover important behavior the hosted gate does not exercise: for example, run
 targeted Playwright cases or show a browser walkthrough for affected flows.
@@ -360,7 +366,7 @@ For a typical change, before finishing:
 - generated docs were updated for relevant user/admin workflow changes
 - screenshots are provided for visual changes
 - the feature has a discoverable click path
-- release/change-file expectations are met when release-relevant
+- the PR includes its required change file
 - any unresolved design watchpoint is called out
 
 For a bug fix:
@@ -439,7 +445,14 @@ Use Playwright traces/videos when they help explain a failure or validate a comp
 
 ## Release and Change Files
 
-For release-relevant work, add a Knope change file in `.changeset/*.md`.
+Add a new Knope change file in `.changeset/*.md` for every PR, including
+CI-only, test-only and docs-only changes. Keep the entry proportional to
+what changed. The separate Knope Bot check enforces change documentation;
+`knope --validate` checks configuration and file validity, not whether the PR
+adds a file.
+
+Use the following criteria to decide what to highlight as release-relevant,
+not whether to include a change file.
 
 A change is release-relevant when it affects:
 

@@ -69,7 +69,7 @@ project dependency.
 
 We use Knope for release notes.
 
-- Always add a change file in `.changeset/*.md` for release-relevant work.
+- Include the [required change file](QUALITY.md#release-and-change-files) in every PR.
 - Target the single package as `default` in change-file frontmatter, followed by
   the appropriate `patch`, `minor`, or `major` change type.
 - Do not rely on conventional commits or PR titles as release documentation.

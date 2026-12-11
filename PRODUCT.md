@@ -600,9 +600,7 @@ Google Maps location search and place details are required production
 functionality. Production readiness therefore requires approved configuration,
 live provider verification, and fail-visible empty/error behavior.
 
-Cloudflare Images is being removed. It is not supported production scope and is
-not a release gate; removal work must not be replaced with new Cloudflare Images
-test obligations.
+Cloudflare Images is not a supported production dependency or release gate.
 
 ## Tenant Customization
 
