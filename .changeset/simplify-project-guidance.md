@@ -3,4 +3,5 @@ default: patch
 ---
 
 Simplify contributor guidance and clarify what to verify locally before review.
-No application, release, or GitHub protection behavior changes.
+Document the protected GitHub provider checks as the release gate without
+requiring a duplicate local run. No application or workflow changes.

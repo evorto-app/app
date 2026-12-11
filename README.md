@@ -192,26 +192,13 @@ every functional and documentation baseline case together, sharing database
 and authentication setup and exporting the generated guides. The separate
 `test:e2e` and `test:e2e:docs` commands remain available for iteration.
 
-Before any push, PR update, merge, or release that triggers provider
-certification, the local provider gate requires both canonical commands, in
-this order:
+The protected GitHub **Production Provider Certification** job runs Auth0,
+Google Maps and live ESNcard checks before publishing a release. Running the
+same checks locally is optional for provider changes or diagnosis. See the
+[certification policy](QUALITY.md#production-provider-certification) for the
+local commands.
 
-```bash
-bun run test:e2e:integration
-bun run test:e2e:live-esncard:release
-```
-
-The integration command requires the approved Auth0 Management and Google Maps
-credentials. The second command requires both protected ESNcard provider
-identifiers—one active and one permanently expired—and certifies only the
-ESNcard provider portion. Both runs must pass entirely with the same
-zero-failure, zero-skip, zero-todo, zero-fixme,
-zero-expected-failure, zero-retry/flake, zero-interruption, and zero-focused-test
-rule before CI is attempted.
-
-The **Production Provider Certification** workflow is configured to repeat both
-provider runs behind the `esncard-release-certification` GitHub environment once
-that environment is provisioned and protected. The baseline E2E secret set and
+The baseline E2E secret set and
 certification environment supply a test-mode `STRIPE_TEST_API_KEY`, which is
 mapped to the application's `STRIPE_API_KEY` name only inside test steps.
 Production Stripe credentials remain separate and must be exposed only to the

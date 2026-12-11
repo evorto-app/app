@@ -254,7 +254,9 @@ formatting guidance, Copilot review, the hosted gate and release certification.
 
 ## Commit, PR, and Release Notes
 
-- Use feature branches and GitHub PRs; do not push changes directly to `main`.
+- Publish every change through a GitHub PR, including documentation and
+  administrator-authored changes. Do not push directly to `main`. Include the
+  Linear identifier in the PR title and link the canonical issue in the body.
 - Fetch and inspect the current base before starting work and before proposing
   review. Preserve uncommitted work and coordinate overlapping branches.
 - Use ordinary Git and the GitHub CLI or website for branch and PR management.

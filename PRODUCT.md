@@ -489,11 +489,16 @@ The exact capability list may evolve with the product, but these areas are expec
 - manage tenant settings
 - manage registrations
 - cancel registrations
-- cancel registrations and add-on units unilaterally, with or without a refund
+- cancel whole registrations unilaterally, with or without a refund
 - check in attendees
 - review receipts
 - manage financial/reimbursement workflows
 - view unpublished or pending events where required by review/publishing duties
+
+Cancellation is scoped to the whole registration for attendees and organizers.
+The current organizer action for individual add-on units remains until
+[EVO-148](https://linear.app/evorto/issue/EVO-148) removes it. Do not add narrower
+cancellation without a separate product decision and explicit permission.
 
 Role and user management are essential tenant-admin workflows. Authorized
 administrators can assign and remove existing users' roles in the current

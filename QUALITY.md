@@ -186,7 +186,9 @@ High-value Playwright flows include:
 - checking in participants
 - checking in guest quantities
 - redeeming and immediately undoing registration add-ons from a scanned ticket
-- organizer cancellation of unredeemed add-on units with and without a refund
+- organizer whole-registration cancellation, including add-on refund and stock
+  handling; keep existing standalone add-on tests until
+  [EVO-148](https://linear.app/evorto/issue/EVO-148) removes that path
 - submitting a receipt
 - reviewing a receipt
 - managing roles/capabilities
@@ -280,11 +282,7 @@ the durable Playwright and generated-documentation coverage.
    protected **Production Provider Certification** job. It runs the Auth0
    Management and Google Maps integration projects before active-card add,
    refresh, remove, expired-card status, and provider-error UX. Use its manual
-   dispatch for rotation checks. Local ESNcard certification runs with
-   `E2E_LIVE_ESN_CARD_IDENTIFIER=... E2E_LIVE_ESN_CARD_EXPIRED_IDENTIFIER=... bun run test:e2e:live-esncard:release`
-   and must pass the same fail-closed credential preflight plus the provider
-   error unit check. A missing identifier fails the run; live-provider coverage
-   is never converted into a skipped test.
+   dispatch for rotation checks; see [the certification policy](#production-provider-certification).
 
 ## Done Criteria
 
@@ -320,12 +318,14 @@ for required checks and reviews on the current PR; do not bypass protections.
 
 ### Production provider certification
 
-Before any operation that triggers production provider certification, run
-`bun run test:e2e:integration` with approved Auth0 Management and Google Maps
-credentials and `bun run test:e2e:live-esncard:release` with the protected
-active and permanently expired identifiers. Both must finish locally with
-every collected test passing and no incomplete outcomes. Focused runs do not
-replace certification. Cloudflare Images is not a release gate.
+The protected GitHub **Production Provider Certification** job is the required
+live-provider gate. It must pass before release publication; missing credentials
+or failed/incomplete outcomes must block certification. Local provider runs are
+optional for diagnosing failures or verifying provider changes, not a prerequisite
+for GitHub. For a full local diagnostic, use the approved credentials and run
+`bun run test:e2e:integration` and `bun run test:e2e:live-esncard:release`.
+Missing credentials are errors, not skips. A local run never replaces the
+protected gate.
 
 Stripe tax-rate metadata has non-null account ownership in the fresh target
 schema. Event, template, tax-rate import, and first-account attachment writers
