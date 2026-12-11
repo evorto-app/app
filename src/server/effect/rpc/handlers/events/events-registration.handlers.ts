@@ -2619,6 +2619,13 @@ export const eventRegistrationHandlers = {
         user,
       });
 
+      if (
+        expectedUserId !== undefined &&
+        registration.userId !== expectedUserId
+      ) {
+        return yield* Effect.fail(checkInOwnerChangedConflict());
+      }
+
       if (registration.userId === user.id) {
         return yield* Effect.fail(
           new EventRegistrationConflictError({
@@ -2665,8 +2672,9 @@ export const eventRegistrationHandlers = {
                 }),
               );
             }
-            // A recorded operation is replayed before validating a new write:
-            // the ticket's owner, check-in window or counts may have changed.
+            // A recorded operation is replayed before any state check: the
+            // retry must succeed after the window closed or after another
+            // operation changed the counts.
             const recordedCheckIns = yield* tx
               .select({
                 actorUserId: eventRegistrationCheckIns.actorUserId,

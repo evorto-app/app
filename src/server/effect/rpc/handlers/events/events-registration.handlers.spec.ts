@@ -7868,65 +7868,6 @@ describe('manual check-in access', () => {
   );
 
   it.effect(
-    'returns the recorded manual check-in when a retry sees a different owner',
-    () =>
-      Effect.gen(function* () {
-        const checkInTime = new Date('2026-09-15T12:05:00.000Z');
-        const currentRegistration = {
-          ...checkInRegistration,
-          checkedInGuestCount: 2,
-          checkInTime,
-          guestCount: 2,
-          userId: 'transfer-recipient',
-        };
-        const { effect, fixture } = manualCheckIn({
-          expectedAttendeeCheckedIn: true,
-          expectedUserId: checkInRegistration.userId,
-          guestCheckInCount: 2,
-          permissions: ['events:checkInManually'],
-          steps: [
-            { operation: 'readRegistration', row: currentRegistration },
-            { operation: 'readOrganizerRegistration' },
-            { operation: 'BEGIN' },
-            { operation: 'lockRegistration', row: currentRegistration },
-            {
-              operation: 'readCheckInOperation',
-              row: {
-                actorUserId: 'scanner-1',
-                attendeeCheckedIn: false,
-                checkInTime,
-                expectedAttendeeCheckedIn: true,
-                expectedCheckedInGuestCount: 0,
-                guestCheckInCount: 2,
-              },
-            },
-            { operation: 'COMMIT' },
-            {
-              operation: 'readRegistrationScan',
-              row: checkInScanRow({
-                checkedInGuestCount: 2,
-                checkInTime,
-                guestCount: 2,
-                userId: currentRegistration.userId,
-              }),
-            },
-            { operation: 'readOrganizerRegistration' },
-            { operation: 'readGuestArrivals' },
-          ],
-        });
-
-        expect(yield* effect).toMatchObject({
-          alreadyCheckedIn: false,
-          checkInTime: checkInTime.toISOString(),
-          registration: { checkedInGuestCount: 2 },
-        });
-        expect(fixture.writes).toEqual([]);
-        expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
-        fixture.expectComplete();
-      }),
-  );
-
-  it.effect(
     'refuses a manual check-in after the ticket moved to someone else',
     () =>
       Effect.gen(function* () {
@@ -7936,10 +7877,6 @@ describe('manual check-in access', () => {
           steps: [
             { operation: 'readRegistration', row: checkInRegistration },
             { operation: 'readOrganizerRegistration' },
-            { operation: 'BEGIN' },
-            { operation: 'lockRegistration', row: checkInRegistration },
-            { operation: 'readCheckInOperation' },
-            { operation: 'ROLLBACK' },
           ],
         });
         const error = yield* effect.pipe(Effect.flip);
@@ -7948,7 +7885,7 @@ describe('manual check-in access', () => {
           'This ticket now belongs to someone else. No change was made. Check the sign-up list again.',
         );
         expect(fixture.writes).toEqual([]);
-        expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
+        expect(fixture.commands).toEqual([]);
         fixture.expectComplete();
       }),
   );

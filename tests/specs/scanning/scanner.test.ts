@@ -1210,12 +1210,71 @@ test('organizer checks in an attendee, then the guests who arrive later, from th
       guestCount: 1,
       includeAttendee: false,
     });
+
+    const rpcUrl = (url: URL) => url.pathname.replace(/\/+$/u, '') === '/rpc';
+    const checkInAttempts: unknown[] = [];
+    let deliverResponse = false;
+    let committedGuestState: null | Awaited<
+      ReturnType<typeof readCheckInState>
+    > = null;
+    await page.route(rpcUrl, async (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      const data: unknown = request.postDataJSON();
+      const messages: readonly unknown[] = Array.isArray(data) ? data : [data];
+      const checkIn = messages.find(
+        (message) =>
+          typeof message === 'object' &&
+          message !== null &&
+          'tag' in message &&
+          message.tag === 'events.checkInRegistration' &&
+          'payload' in message,
+      );
+      if (!checkIn) {
+        await route.fallback();
+        return;
+      }
+      checkInAttempts.push(checkIn.payload);
+      if (deliverResponse) {
+        await route.fallback();
+        return;
+      }
+      if (checkInAttempts.length === 1) {
+        await route.fetch({
+          headers: await request.allHeaders(),
+          maxRedirects: 0,
+        });
+        committedGuestState = await readCheckInState();
+      }
+      await route.abort('failed');
+    });
     await confirmFirstGuest.click();
+    await expect(guestsDialog.getByText('Check-in not confirmed')).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(committedGuestState).toEqual({
+      checkedInGuestCount: 1,
+      checkedInSpots: scannerFixture.optionBefore.checkedInSpots + 2,
+      checkInTime: attendeeCheckInTime,
+    });
+    deliverResponse = true;
+    await guestsDialog.getByRole('button', { name: 'Try again' }).click();
 
     await expect(guestsDialog).toBeHidden();
     await expect(
       page.getByText(`1 guest of ${attendeeName} is checked in`),
     ).toBeVisible();
+    expect(checkInAttempts.length).toBeGreaterThan(1);
+    expect(checkInAttempts[0]).toMatchObject({
+      operationKey: expect.any(String),
+    });
+    for (const attempt of checkInAttempts) {
+      expect(attempt).toEqual(checkInAttempts[0]);
+    }
+    await page.unroute(rpcUrl);
     await expect
       .poll(async () => {
         const state = await readCheckInState();

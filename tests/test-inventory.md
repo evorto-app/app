@@ -710,7 +710,9 @@ ESNcard provider credential path.
     guests through "Check in guests" (dialog starts at 1 guest, singular
     snackbar), asserting that the attendee check-in time stays unchanged, the
     guest count and option counter update, and the checked-in aggregate
-    matches. The active dialog shows prior arrivals, and a read-only history
+    matches. The first guest response is lost after commit. Try again uses
+    the same operation, confirms the guest, and leaves both counts unchanged.
+    The active dialog shows prior arrivals, and a read-only history
     stays available after the last check-in. A scanner-only organizer
     (confirmed organizing ticket, role without `events:checkInManually`) sees
     no manual check-in action, can still reach scanner confirmation, and gets
@@ -722,11 +724,10 @@ ESNcard provider credential path.
     checked in or guests left, not the viewer's own row), the dialog's guest
     bounds (Signal Forms field, locked while the write is pending), blocking
     states (a failed or offline-paused ticket reload, a ticket transferred
-    to someone else) and error copy. Server coverage refuses a new manual
-    check-in if ownership has changed, including while waiting for the
-    registration lock. A matching retry returns the recorded outcome without
-    another write. An omitted check-in method decodes as a scan. The dialog
-    sends EVO-26's operation key (kept across a retry
+    to someone else) and error copy. Server coverage refuses a manual
+    check-in whose expected attendee no longer owns the ticket, before and
+    under the registration lock, and decodes a payload without a method as
+    a scan. The dialog sends EVO-26's operation key (kept across a retry
     whose outcome is unknown) and the expected attendee and guest state it
     showed.
   - Ticket QR deep links (EVO-26): `specs/scanning/scanner.test.ts` proves a
