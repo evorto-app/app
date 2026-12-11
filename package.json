@@ -15,7 +15,7 @@
     "deps:update:angular": "bun run dev:ng update @angular/cli @angular/cdk @angular/core @angular/material angular-eslint --allow-dirty",
     "deps:update:drizzle": "bun add drizzle-orm@rc && bun add -D drizzle-seed@rc drizzle-kit@rc",
     "dev:ng": "bun ./node_modules/@angular/cli/bin/ng.js",
-    "dev:start": "bun run env:run -- sh -c 'bun run dev:ng serve --port \"$APP_HOST_PORT\"'",
+    "dev:start": "E2E_NOW_ISO=\"${E2E_NOW_ISO-}\" E2E_RUNTIME_MODE= bun run env:run -- sh -c 'bun run dev:ng serve --port \"$APP_HOST_PORT\"'",
     "docker:check": "bun run env:run -- bun helpers/testing/runtime-preflight.ts docker",
     "docker:ps": "bun run env:run -- bash helpers/testing/docker-stack.sh status",
     "docker:resume": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-resume -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-resume.sh'",

@@ -78,6 +78,8 @@ const addPackageScripts = (fixture: ReturnType<typeof createFixture>) => {
   for (const name of [
     'env:run',
     'db:reset',
+    'dev:ng',
+    'dev:start',
     'docker:start',
     'docker:start:foreground',
     'docker:start:watch',
@@ -628,6 +630,44 @@ printf 'mode=%s\nclock=%s\nruntime=%s\n' "$1" "$clock" "$runtime" \
           .trim()
           .split('\n'),
       ).toEqual([`mode=${mode}`, `clock=${clock}`, 'runtime=']);
+    },
+  );
+
+  it.each([
+    { callerClock: undefined, clock: '' },
+    { callerClock: DEFAULT_E2E_NOW_ISO, clock: DEFAULT_E2E_NOW_ISO },
+  ])(
+    'starts the host development server with clock "$clock" and no Playwright runtime mode',
+    ({ callerClock, clock }) => {
+      const fixture = createFixture();
+      addPackageScripts(fixture);
+      fs.writeFileSync(
+        path.join(fixture.cwd, '.env'),
+        'E2E_RUNTIME_MODE=playwright\nE2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
+      );
+      const cli = path.join(fixture.cwd, 'node_modules/@angular/cli/bin');
+      fs.mkdirSync(cli, { recursive: true });
+      fs.writeFileSync(
+        path.join(cli, 'ng.js'),
+        `console.log(JSON.stringify({
+          arguments: process.argv.slice(2),
+          clock: process.env.E2E_NOW_ISO,
+          runtime: process.env.E2E_RUNTIME_MODE,
+        }));`,
+      );
+
+      const result = spawnSync(bunExecutable, ['run', 'dev:start'], {
+        cwd: fixture.cwd,
+        encoding: 'utf8',
+        env: environmentFor(fixture, { E2E_NOW_ISO: callerClock }),
+        timeout: 10_000,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        arguments: ['serve', '--port', '4301'],
+        clock,
+        runtime: '',
+      });
     },
   );
 

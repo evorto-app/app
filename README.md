@@ -90,6 +90,9 @@ To start a local development server, run:
 bun run dev:start
 ```
 
+The dev server uses the live clock by default. If you seeded with an explicit
+`E2E_NOW_ISO`, pass the same value when starting it.
+
 Once the server is running, open the local URL printed by the Angular dev
 server. To inspect the resolved origin separately with the same environment
 overrides, run `bun run env:run -- printenv BASE_URL`; `.env.dev` may be absent
