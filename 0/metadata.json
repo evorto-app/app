@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9KBW622RR0XZGARNXQ5HV4X",
+  "session_id": "01a266b1-2bf7-7441-87e0-779614d35abf",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-11T20:14:24.589035Z",
+  "branch": "heddendorp/verify-pr-266-libc6-fix",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/retire-libc6-runtime-scan-exception.md",
+    ".github/workflows/pr-quality.yml",
+    ".github/workflows/scaleway-production.yml",
+    ".github/workflows/scaleway-staging.yml",
+    "ops/scaleway/trivy-runtime-image-ignore.rego",
+    "ops/scaleway/verify-image-security.sh"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "80bc4bb176b2",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 248890,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2050013,
+    "output_tokens": 7056,
+    "api_call_count": 15,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 19,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
