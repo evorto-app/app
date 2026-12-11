@@ -3163,6 +3163,11 @@ describe('EventOrganize registration workbook downloads', () => {
                 submit: { mutationOptions: () => unused('submit') },
               },
             },
+            users: {
+              maybeSelf: {
+                queryOptions: () => ({ enabled: false, queryKey: ['self'] }),
+              },
+            },
           },
         },
       ],
