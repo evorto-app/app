@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9KEYB08KTGMDAXPJM5ZP05C",
+  "session_id": "01a266eb-b567-7d41-aa60-e8be8426c6fc",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-11T21:08:01.103366Z",
+  "branch": "heddendorp/dependabot-vendored-exclusion",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/exclude-vendored-dependabot-updates.md",
+    ".github/dependabot.yml"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "fe9481b07623",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 240266,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2631934,
+    "output_tokens": 8126,
+    "api_call_count": 18
+  },
+  "redaction": {
+    "replacements": 11,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 7,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
