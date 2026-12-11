@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9KHZKA5YSGSGRPMQNR1PK02",
+  "session_id": "01a2670a-98bf-74b2-8750-96413770a4be",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-11T22:01:08.010665Z",
+  "branch": "evo-33-application-fee-helper",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "infrastructure/scaleway/README.md",
+    "src/server/context/request-context-resolver.spec.ts",
+    "src/server/http/seo-metadata.web-handler.spec.ts",
+    "src/server/registrations/addon-purchase.service.spec.ts",
+    "src/server/registrations/registration-transfer-finalization-limit.postgres.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "cbe18f1847ff",
+  "checkpoint_transcript_start": 369,
+  "transcript_lines_at_start": 369,
+  "compact_transcript_start": 115,
+  "token_usage": {
+    "input_tokens": 58189,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 23450783,
+    "output_tokens": 18986,
+    "api_call_count": 81
+  },
+  "redaction": {
+    "replacements": 67,
+    "layers": {
+      "betterleaks": 34,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 12,
+      "entropy": 33,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
