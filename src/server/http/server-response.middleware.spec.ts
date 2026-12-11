@@ -519,7 +519,7 @@ describe('server response middleware', () => {
     }),
   );
 
-  it('retires pooled Node client sockets through the real Bun HTTP server', async ({
+  it('retires pooled HTTP client sockets through the real Bun HTTP server', async ({
     signal,
   }) => {
     const { stderr, stdout } = await execFileAsync(

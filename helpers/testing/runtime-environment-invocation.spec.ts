@@ -258,20 +258,22 @@ const addPlaywrightDispatchProbe = (
   fixture: ReturnType<typeof createFixture>,
 ) => {
   const testingDirectory = addPackageScripts(fixture);
-  const binaryDirectory = path.join(fixture.directory, 'bin');
-  fs.mkdirSync(binaryDirectory);
+  const playwrightDirectory = path.join(
+    fixture.cwd,
+    'node_modules/@playwright/test',
+  );
+  fs.mkdirSync(playwrightDirectory, { recursive: true });
   const marker = path.join(fixture.directory, 'preflight-ran');
   fs.writeFileSync(
     path.join(testingDirectory, 'runtime-preflight.ts'),
     `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(marker)}, 'ran');\n`,
   );
-  const playwright = path.join(binaryDirectory, 'playwright');
+  const playwright = path.join(playwrightDirectory, 'cli.js');
   fs.writeFileSync(
     playwright,
-    `#!/usr/bin/env node\n${captureEnvironmentSource}\nprocess.stdout.write(JSON.stringify(capture()));\n`,
+    `${captureEnvironmentSource}\nprocess.stdout.write(JSON.stringify(capture()));\n`,
   );
-  fs.chmodSync(playwright, 0o700);
-  return { marker, path: `${binaryDirectory}:${process.env['PATH'] ?? ''}` };
+  return marker;
 };
 
 afterEach(async () => {
@@ -456,7 +458,6 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
         encoding: 'utf8',
         env: environmentFor(fixture, {
           APP_HOST_PORT: callerPort,
-          PATH: probe.path,
           POSTGRES_DB: undefined,
           POSTGRES_HOST_PORT: undefined,
         }),
@@ -474,7 +475,7 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
         sharedOnly: 'shared-value',
       });
       expect(captured).not.toHaveProperty('unsupportedAutoFile');
-      expect(fs.existsSync(probe.marker)).toBe(true);
+      expect(fs.existsSync(probe)).toBe(true);
     },
   );
 
@@ -532,14 +533,14 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
       const result = spawnSync(bunExecutable, ['run', 'test:e2e:check'], {
         cwd: fixture.cwd,
         encoding: 'utf8',
-        env: environmentFor(fixture, { ...environment, PATH: probe.path }),
+        env: environmentFor(fixture, environment),
         timeout: 5000,
       });
       expect(result.status, result.stderr).not.toBe(0);
       expect(result.stderr).toMatch(
         /DATABASE_URL|POSTGRES_DB|LOCAL_DATABASE|non-local database host/u,
       );
-      expect(fs.existsSync(probe.marker)).toBe(false);
+      expect(fs.existsSync(probe)).toBe(false);
       expect(
         fs.existsSync(path.join(leaseRoot, `${fixture.projectName}.owner`)),
       ).toBe(false);

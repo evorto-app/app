@@ -301,7 +301,7 @@ tests or invent substitute values.
 ## PostgreSQL Integration Suite
 
 `bun run test:integration:postgres` owns every `*.postgres.spec.ts` test. It
-validates its disposable target and verifies PostgreSQL major version 17
+validates its disposable target and verifies PostgreSQL major version 19
 through the server's `postgres` maintenance database, then creates the reserved
 integration database if missing. It resets only that database's `public` schema,
 applies the current Drizzle schema, and runs the database tests serially. The
@@ -364,7 +364,8 @@ credentials must not be printed or committed.
   `bun run docker:start:foreground`
 - Start the local runtime stack in watch mode: `bun run docker:start:watch`
 - Stop the local runtime stack: `bun run docker:stop`
-- Local Docker runs use the pinned plain PostgreSQL 17 container.
+- Local Docker and the disposable CI integration service use the same pinned
+  PostgreSQL 19 image.
 - Mailpit captures local transactional email and the worker runs as a separate
   polling process from the same image as web.
 - Docker Compose includes a one-shot `db-setup` service that runs the equivalent of `db:reset` before `evorto` starts. It first drops and recreates the Docker database `public` schema so Drizzle does not require interactive confirmation inside the container.
@@ -547,7 +548,7 @@ Install the browser binaries after dependency installation and whenever the Play
 bun run test:e2e:install
 ```
 
-CI runs `bunx playwright install --with-deps`, but local macOS/Linux development only needs the package script unless the host is missing OS-level browser dependencies.
+CI runs `bun run test:e2e:install --with-deps chromium`, but local macOS/Linux development only needs the package script unless the host is missing OS-level browser dependencies.
 
 Local runs use Playwright's bundled Chromium by default. For exploratory runs
 on a machine that already has Google Chrome installed, set
