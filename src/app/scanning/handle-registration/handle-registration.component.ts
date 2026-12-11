@@ -1,6 +1,6 @@
 import type { EventCheckInTimingIssue } from '@shared/event-check-in';
 import type {
-  EventCheckInMethod,
+  EventsCheckInRegistration,
   EventsRegistrationAddonCancellationBlockedReason,
   EventsRegistrationAddonFulfillmentRecord,
   EventsRegistrationAddonRefundStatus,
@@ -43,18 +43,6 @@ import {
   RegistrationAddonCancellationDialogResult,
 } from './registration-addon-cancellation-dialog.component';
 
-export interface ScanCheckInPayload {
-  /** How the ticket was reached; `scanCheckInPayload` always sends `scan`. */
-  checkInMethod: EventCheckInMethod;
-  /** Whether the helper saw the attendee as already checked in. */
-  expectedAttendeeCheckedIn: boolean;
-  expectedCheckedInGuestCount: number;
-  guestCheckInCount: number;
-  /** Unique per confirmed check-in; a resend keeps it so nobody counts twice. */
-  operationKey: string;
-  registrationId: string;
-}
-
 type RegistrationAddonOperationKeyInput =
   | {
       action: 'cancel';
@@ -73,6 +61,11 @@ type RegistrationAddonOperationKeyInput =
       action: 'undo';
       redemptionEventId: string;
     };
+
+type ScanCheckInPayload = Extract<
+  typeof EventsCheckInRegistration.payloadSchema.Type,
+  { readonly checkInMethod: 'scan' }
+>;
 
 export const registrationAddonOperationKey = (
   input: RegistrationAddonOperationKeyInput,
@@ -660,7 +653,7 @@ export class HandleRegistrationComponent {
       state,
       this.checkInMutation.variables(),
     );
-    if (resendPayload) {
+    if (resendPayload?.checkInMethod === 'scan') {
       // Resend the original request unchanged. The ticket may already show the
       // committed count after a reconnect refetch.
       if (!this.checkInMutation.isPending()) {

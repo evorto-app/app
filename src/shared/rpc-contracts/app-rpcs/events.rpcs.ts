@@ -190,13 +190,6 @@ const EventCheckInMethodInput = EventCheckInMethod.pipe(
   Schema.withDecodingDefaultTypeKey(Effect.succeed('scan' as const)),
 );
 
-/**
- * The attendee the organizer picked from the attendee list. A ticket
- * transfer keeps the registration but changes its owner, so a manual
- * check-in names the person it expects; the scanner has no such person.
- */
-const ExpectedCheckInUserIdInput = Schema.optionalKey(Schema.NonEmptyString);
-
 /** The ticket state a scanner sees: eligibility, counts and attendee details. */
 export const EventsRegistrationScanResult = Schema.Struct({
   allowCheckin: Schema.Boolean,
@@ -239,32 +232,46 @@ export type EventsRegistrationScanResult = Schema.Schema.Type<
   typeof EventsRegistrationScanResult
 >;
 
+const CheckInRegistrationFields = {
+  /**
+   * Whether the helper saw the attendee as already checked in. A new
+   * check-in that admits guests is applied only while the ticket still
+   * shows this state.
+   */
+  expectedAttendeeCheckedIn: Schema.Boolean,
+  /**
+   * The checked-in guest count the helper saw. A new check-in is applied
+   * only while the ticket still shows this count; otherwise another device
+   * changed the ticket and the helper reviews it again.
+   */
+  expectedCheckedInGuestCount: nonNegativeNumber,
+  guestCheckInCount: nonNegativeNumber,
+  /**
+   * Unique per confirmed check-in intent. A retry sends the same key and
+   * gets the stored outcome instead of counting anyone twice.
+   */
+  operationKey: CheckInOperationKey,
+  registrationId: Schema.NonEmptyString,
+};
+
 export const EventsCheckInRegistration = asRpcMutation(
   Rpc.make('events.checkInRegistration', {
     error: EventsCheckInRegistrationMutationError,
-    payload: Schema.Struct({
-      checkInMethod: EventCheckInMethodInput,
-      /**
-       * Whether the helper saw the attendee as already checked in. A new
-       * check-in that admits guests is applied only while the ticket still
-       * shows this state.
-       */
-      expectedAttendeeCheckedIn: Schema.Boolean,
-      /**
-       * The checked-in guest count the helper saw. A new check-in is applied
-       * only while the ticket still shows this count; otherwise another device
-       * changed the ticket and the helper reviews it again.
-       */
-      expectedCheckedInGuestCount: nonNegativeNumber,
-      expectedUserId: ExpectedCheckInUserIdInput,
-      guestCheckInCount: nonNegativeNumber,
-      /**
-       * Unique per confirmed check-in intent. A retry sends the same key and
-       * gets the stored outcome instead of counting anyone twice.
-       */
-      operationKey: CheckInOperationKey,
-      registrationId: Schema.NonEmptyString,
-    }),
+    payload: Schema.Union([
+      Schema.Struct({
+        ...CheckInRegistrationFields,
+        checkInMethod: Schema.Literal('manual'),
+        /** The attendee the organizer selected from the list. */
+        expectedUserId: Schema.NonEmptyString,
+      }),
+      Schema.Struct({
+        ...CheckInRegistrationFields,
+        checkInMethod: Schema.Literal('scan').pipe(
+          Schema.withDecodingDefaultTypeKey(Effect.succeed('scan' as const)),
+        ),
+        expectedUserId: Schema.optionalKey(Schema.NonEmptyString),
+      }),
+    ]),
     success: Schema.Struct({
       alreadyCheckedIn: Schema.Boolean,
       checkInTime: Schema.NonEmptyString,

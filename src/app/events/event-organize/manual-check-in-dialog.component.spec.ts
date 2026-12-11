@@ -704,7 +704,7 @@ describe('ManualCheckInDialogComponent', () => {
     expect(closedResults).toEqual([]);
   });
 
-  it('closes after a successful check-in without waiting for the refresh', async () => {
+  it('closes after success and refreshes the ticket instead of caching the mutation snapshot', async () => {
     let releaseRefresh: (() => void) | undefined;
     // Angular's browser target does not expose Promise.withResolvers.
     // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
@@ -712,9 +712,12 @@ describe('ManualCheckInDialogComponent', () => {
       releaseRefresh = resolve;
     });
     vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(pendingRefresh);
+    const cancelQueries = vi.spyOn(queryClient, 'cancelQueries');
+    const setQueryData = vi.spyOn(queryClient, 'setQueryData');
     checkIn.mockResolvedValue({
       alreadyCheckedIn: false,
       checkInTime: '2026-11-10T10:00:00.000Z',
+      registration: { ...baseScanResult, attendeeCheckedIn: true },
     });
     const { button, closedResults, settle } = await openDialog();
 
@@ -728,7 +731,17 @@ describe('ManualCheckInDialogComponent', () => {
         { alreadyCheckedIn: false, checkedInGuestCount: 0 },
       ]);
     });
-    expect(queryClient.invalidateQueries).toHaveBeenCalledOnce();
+    const ticketQuery = {
+      exact: true,
+      queryKey: ['registration-scanned', 'registration-1'],
+    };
+    await settle(() => {
+      expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
+        ticketQuery,
+      );
+    });
+    expect(cancelQueries).toHaveBeenCalledExactlyOnceWith(ticketQuery);
+    expect(setQueryData).not.toHaveBeenCalled();
     releaseRefresh?.();
   });
 

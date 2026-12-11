@@ -7596,7 +7596,7 @@ describe('manual check-in access', () => {
     checkInMethod = 'manual',
     expectedAttendeeCheckedIn = false,
     expectedCheckedInGuestCount = 0,
-    expectedUserId,
+    expectedUserId = checkInRegistration.userId,
     guestCheckInCount = 0,
     permissions,
     steps,
@@ -7612,8 +7612,9 @@ describe('manual check-in access', () => {
     const fixture = createCheckInDatabaseFixture(steps);
     const effect = eventRegistrationHandlers['events.checkInRegistration'](
       {
-        checkInMethod,
-        ...(expectedUserId !== undefined && { expectedUserId }),
+        ...(checkInMethod === 'manual'
+          ? { checkInMethod, expectedUserId }
+          : { checkInMethod }),
         expectedAttendeeCheckedIn,
         expectedCheckedInGuestCount,
         guestCheckInCount,

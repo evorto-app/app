@@ -494,6 +494,19 @@ describe('events RPC check-in payload schema', () => {
       }),
     ).toThrow();
   });
+
+  it('rejects a manual check-in without an expected attendee', () => {
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)({
+        checkInMethod: 'manual',
+        expectedAttendeeCheckedIn: false,
+        expectedCheckedInGuestCount: 0,
+        guestCheckInCount: 0,
+        operationKey: 'operation-1',
+        registrationId: 'registration-1',
+      }),
+    ).toThrow(/expectedUserId/);
+  });
 });
 
 describe('private registration transfer claim schema', () => {

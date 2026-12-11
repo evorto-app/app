@@ -1,4 +1,4 @@
-import type { EventCheckInMethod } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
+import type { EventsCheckInRegistration } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
 import {
   ChangeDetectionStrategy,
@@ -77,15 +77,10 @@ interface ManualCheckInGuestModel {
   guestCount: number;
 }
 
-interface ManualCheckInPayload {
-  readonly checkInMethod: EventCheckInMethod;
-  readonly expectedAttendeeCheckedIn: boolean;
-  readonly expectedCheckedInGuestCount: number;
-  readonly expectedUserId?: string;
-  readonly guestCheckInCount: number;
-  readonly operationKey: string;
-  readonly registrationId: string;
-}
+type ManualCheckInPayload = Extract<
+  typeof EventsCheckInRegistration.payloadSchema.Type,
+  { readonly checkInMethod: 'manual' }
+>;
 
 const hasErrorTag = (error: unknown, tag: string): boolean =>
   typeof error === 'object' &&
@@ -330,7 +325,7 @@ export class ManualCheckInDialogComponent {
       this.checkInState(),
       this.checkInMutation.variables(),
     );
-    if (resendPayload) {
+    if (resendPayload?.checkInMethod === 'manual') {
       // Resend the original request unchanged: the server recognizes its
       // operation key and never counts anyone twice.
       if (!this.checkInMutation.isPending()) {
@@ -376,13 +371,12 @@ export class ManualCheckInDialogComponent {
             payload.expectedAttendeeCheckedIn || result.alreadyCheckedIn,
           checkedInGuestCount: payload.guestCheckInCount,
         });
-        // Only this ticket changed. A missing read after the commit still
-        // means the check-in was recorded; the ticket is read again.
-        if (result.registration) {
-          this.queryClient.setQueryData(queryKey, result.registration);
-        } else {
-          void this.queryClient.invalidateQueries({ exact: true, queryKey });
-        }
+        // A lookup may have started before this write, and the mutation's
+        // snapshot may predate another check-in. Read the current ticket.
+        const ticketQuery = { exact: true, queryKey };
+        void this.queryClient
+          .cancelQueries(ticketQuery)
+          .then(() => this.queryClient.invalidateQueries(ticketQuery));
       },
     });
   }
