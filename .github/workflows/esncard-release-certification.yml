@@ -153,12 +153,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24.22.1"
+          bun-version: "1.4.5"
 
       - name: Install dependencies
         env:
@@ -188,7 +183,7 @@ jobs:
         run: bun helpers/testing/runtime-preflight.ts esncard-release
 
       - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium
+        run: bun run test:e2e:install --with-deps chromium
 
       - name: Pull and build Docker images
         env:
@@ -258,7 +253,6 @@ jobs:
           E2E_REGULAR_USER_PASSWORD: ${{ secrets.E2E_REGULAR_USER_PASSWORD }}
           E2E_SELECTED_PROJECTS: local-chrome-integration,docs-integration
           FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
-          PLAYWRIGHT_SELECTED_PROJECTS: local-chrome-integration,docs-integration
           PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.PUBLIC_GOOGLE_MAPS_API_KEY }}
           SECRET: ${{ secrets.SECRET }}
           STRIPE_API_KEY: ${{ secrets.STRIPE_TEST_API_KEY }}
@@ -280,7 +274,6 @@ jobs:
           E2E_LIVE_ESN_CARD_IDENTIFIER: ${{ secrets.E2E_LIVE_ESN_CARD_IDENTIFIER }}
           E2E_SELECTED_PROJECTS: docs-live-esncard
           FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
-          PLAYWRIGHT_SELECTED_PROJECTS: docs-live-esncard
           SECRET: ${{ secrets.SECRET }}
           STRIPE_API_KEY: ${{ secrets.STRIPE_TEST_API_KEY }}
         run: bun run test:e2e:live-esncard:release

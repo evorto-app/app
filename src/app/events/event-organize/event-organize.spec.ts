@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import {
   ChangeDetectionStrategy,
@@ -15,6 +16,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { createTestRpcQueryOptions } from '@app/testing/rpc-query-test-options';
 import {
   createRpcQueryFilter,
   createRpcQueryKey,
@@ -52,6 +54,7 @@ import { NotificationService } from '../../core/notification.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import { ReceiptFormFieldsComponent } from '../../finance/shared/receipt-form/receipt-form-fields.component';
 import {
+  buildEventOrganizeEmailLists,
   computeEventOrganizeStats,
   EventOrganize,
   groupEventOrganizeRegistrationOptions,
@@ -108,7 +111,8 @@ describe('event organizer error notifications', () => {
         template: `
           <button type="button" (click)="cancelRegistration({
             checkedIn: false, firstName: 'Alex', lastName: 'Able',
-            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED'
+            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED',
+            userId: 'attendee-1'
           })">Cancel registration</button>
           <button type="button" (click)="approveRegistration({
             manualApprovalAvailable: true, paymentSetupRequired: false,
@@ -526,6 +530,7 @@ class OrganizerCancellationTestComponent extends EventOrganize {
       paymentPending: expectedPaymentPending,
       registrationId: 'registration-1',
       status: expectedStatus,
+      userId: 'attendee-1',
     });
   }
 }
@@ -681,6 +686,7 @@ describe('organizer cancellation outcome feedback', () => {
           eventId: 'event-1',
           expectedPaymentPending,
           expectedStatus,
+          expectedUserId: 'attendee-1',
           registrationId: 'registration-1',
         },
         expect.anything(),
@@ -995,15 +1001,25 @@ describe('EventOrganize receipt submission outcomes', () => {
       },
     });
     cleanupClient = queryClient;
-    const byEventOptions = (input: { eventId: string }): ByEventOptions => ({
-      queryFn: findByEvent,
-      queryKey: byEventKey(input.eventId),
-    });
-    const myOptions = (): MyOptions => ({ queryFn: findMy, queryKey: myKey });
-    const approvalOptions = (): ApprovalOptions => ({
-      queryFn: findApproval,
-      queryKey: approvalKey,
-    });
+    const byEventOptions = (input: { eventId: string }): ByEventOptions =>
+      createTestRpcQueryOptions({
+        input,
+        keyPrefix: 'rpc',
+        pathSegments: ['finance', 'receipts', 'byEvent'],
+        queryFn: findByEvent,
+      });
+    const myOptions = (): MyOptions =>
+      createTestRpcQueryOptions({
+        keyPrefix: 'rpc',
+        pathSegments: ['finance', 'receipts', 'my'],
+        queryFn: findMy,
+      });
+    const approvalOptions = (): ApprovalOptions =>
+      createTestRpcQueryOptions({
+        keyPrefix: 'rpc',
+        pathSegments: ['finance', 'receipts', 'pendingApprovalGrouped'],
+        queryFn: findApproval,
+      });
     const tenant = new ClientTenantConfig({
       cancellationDeadlineHoursBeforeStart: 24,
       currency: 'EUR',
@@ -1099,28 +1115,25 @@ describe('EventOrganize receipt submission outcomes', () => {
                 }),
               },
               findOne: {
-                queryOptions: (input: { id: string }): EventOptions => ({
-                  queryFn: async () => ({ ...eventRecord, id: input.id }),
-                  queryKey: createRpcQueryKey(['events', 'findOne'], {
+                queryOptions: (input: { id: string }): EventOptions =>
+                  createTestRpcQueryOptions({
                     input,
                     keyPrefix: 'rpc',
-                    type: 'query',
+                    pathSegments: ['events', 'findOne'],
+                    queryFn: async () => ({ ...eventRecord, id: input.id }),
                   }),
-                }),
               },
               getOrganizeOverview: {
-                queryOptions: (input: {
-                  eventId: string;
-                }): OverviewOptions => ({
-                  queryFn: async () => ({
-                    registrationOptions: [],
-                    stats: { capacity: 0, checkedIn: 0, registered: 0 },
+                queryOptions: (input: { eventId: string }): OverviewOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'getOrganizeOverview'],
+                    queryFn: async () => ({
+                      registrationOptions: [],
+                      stats: { capacity: 0, checkedIn: 0, registered: 0 },
+                    }),
                   }),
-                  queryKey: createRpcQueryKey(
-                    ['events', 'getOrganizeOverview'],
-                    { input, keyPrefix: 'rpc', type: 'query' },
-                  ),
-                }),
               },
             },
             finance: {
@@ -2328,5 +2341,596 @@ describe('EventOrganize receipt submission outcomes', () => {
       context.expectSingleWrite();
       expect(context.successNotice).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('buildEventOrganizeEmailLists', () => {
+  const user = (
+    email: string,
+    overrides: { checkedIn?: boolean; status?: 'CONFIRMED' | 'PENDING' } = {},
+  ) => ({
+    checkedIn: overrides.checkedIn ?? false,
+    email,
+    status: overrides.status ?? ('CONFIRMED' as const),
+  });
+
+  it('returns empty lists without registration options', () => {
+    expect(buildEventOrganizeEmailLists([])).toEqual({
+      attendees: [],
+      checkedIn: [],
+      notCheckedIn: [],
+      organizers: [],
+    });
+  });
+
+  it('groups confirmed addresses by organizing registration and check-in state', () => {
+    expect(
+      buildEventOrganizeEmailLists([
+        {
+          organizingRegistration: true,
+          users: [user('helper@example.test', { checkedIn: true })],
+        },
+        {
+          organizingRegistration: false,
+          users: [
+            user('in@example.test', { checkedIn: true }),
+            user('out@example.test'),
+          ],
+        },
+      ]),
+    ).toEqual({
+      attendees: ['in@example.test', 'out@example.test'],
+      checkedIn: ['in@example.test'],
+      notCheckedIn: ['out@example.test'],
+      organizers: ['helper@example.test'],
+    });
+  });
+
+  it('excludes registrations that are not confirmed', () => {
+    const lists = buildEventOrganizeEmailLists([
+      {
+        organizingRegistration: false,
+        users: [
+          user('pending@example.test', { status: 'PENDING' }),
+          user('confirmed@example.test'),
+        ],
+      },
+      {
+        organizingRegistration: true,
+        users: [user('pending-helper@example.test', { status: 'PENDING' })],
+      },
+    ]);
+
+    expect(lists.attendees).toEqual(['confirmed@example.test']);
+    expect(lists.notCheckedIn).toEqual(['confirmed@example.test']);
+    expect(lists.organizers).toEqual([]);
+  });
+
+  it('trims, drops empty addresses and deduplicates case-insensitively across options', () => {
+    const lists = buildEventOrganizeEmailLists([
+      {
+        organizingRegistration: false,
+        users: [
+          user('  Anna@Example.test '),
+          user(' '.repeat(3)),
+          user('ben@example.test'),
+        ],
+      },
+      {
+        organizingRegistration: false,
+        users: [user('anna@example.TEST'), user('cleo@example.test')],
+      },
+    ]);
+
+    expect(lists.attendees).toEqual([
+      'Anna@Example.test',
+      'ben@example.test',
+      'cleo@example.test',
+    ]);
+  });
+});
+
+describe('EventOrganize email list copying', () => {
+  const copy = vi.fn<(text: string) => boolean>();
+  const showError = vi.fn<(message: string) => void>();
+  const showSuccess = vi.fn<(message: string) => void>();
+  type Client = ReturnType<typeof AppRpc.injectClient>;
+  type Overview = Awaited<
+    ReturnType<Client['events']['getOrganizeOverview']['call']>
+  >;
+  let queryClient: QueryClient;
+
+  const participant = (
+    email: string,
+    overrides: { checkedIn?: boolean } = {},
+  ): Overview['registrationOptions'][number]['users'][number] => ({
+    addonPurchases: [],
+    appliedDiscountedPrice: null,
+    appliedDiscountType: null,
+    basePriceAtRegistration: null,
+    checkedIn: overrides.checkedIn ?? false,
+    checkInTime: null,
+    discountAmount: null,
+    email,
+    firstName: 'Alex',
+    lastName: 'Attendee',
+    manualApprovalAvailable: false,
+    paymentPending: false,
+    paymentSetupRequired: false,
+    registrationId: `registration-${email}`,
+    status: 'CONFIRMED',
+    userId: `user-${email}`,
+  });
+  const option = (
+    id: string,
+    organizingRegistration: boolean,
+    users: Overview['registrationOptions'][number]['users'],
+  ): Overview['registrationOptions'][number] => ({
+    canApproveRegistrations: false,
+    canCancelRegistrations: false,
+    organizingRegistration,
+    registrationOptionId: id,
+    registrationOptionTitle: id,
+    users,
+  });
+
+  const render = async (
+    registrationOptions: Overview['registrationOptions'],
+  ) => {
+    const overview: Overview = {
+      registrationOptions,
+      stats: { capacity: 10, checkedIn: 0, registered: 0 },
+    };
+    await TestBed.configureTestingModule({
+      imports: [EventOrganize],
+      providers: [
+        provideRouter([]),
+        provideTanStackQuery(queryClient),
+        { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        { provide: Clipboard, useValue: { copy } },
+        { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
+        { provide: NotificationService, useValue: { showError, showSuccess } },
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            events: {
+              approveRegistration: {
+                mutationOptions: () => ({ mutationKey: ['approve'] }),
+              },
+              cancelEventRegistration: {
+                mutationOptions: () => ({ mutationKey: ['cancel'] }),
+              },
+              findOne: {
+                queryKey: () => ['event'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: {
+                    start: '2030-01-02T10:00:00.000Z',
+                    title: 'Synthetic event',
+                  },
+                  queryKey: ['event'],
+                }),
+              },
+              getOrganizeOverview: {
+                queryKey: () => ['organizer-overview'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: overview,
+                  queryKey: ['organizer-overview'],
+                }),
+              },
+            },
+            finance: {
+              receiptMedia: {
+                createUpload: {
+                  mutationOptions: () => ({ mutationKey: ['u'] }),
+                },
+                finalizeUpload: {
+                  mutationOptions: () => ({ mutationKey: ['f'] }),
+                },
+              },
+              receipts: {
+                byEvent: {
+                  queryKey: () => ['receipts'],
+                  queryOptions: () => ({
+                    enabled: false,
+                    initialData: [],
+                    queryKey: ['receipts'],
+                  }),
+                },
+                submit: { mutationOptions: () => ({ mutationKey: ['s'] }) },
+              },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(EventOrganize);
+    fixture.componentRef.setInput('eventId', 'event-1');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    return (label: string) => {
+      const result = [...root.querySelectorAll('button')].find(
+        (candidate) => candidate.getAttribute('aria-label') === label,
+      );
+      if (!result) throw new Error(`Expected the ${label} button.`);
+      return result;
+    };
+  };
+
+  beforeEach(() => {
+    copy.mockReset().mockReturnValue(true);
+    showError.mockReset();
+    showSuccess.mockReset();
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+    });
+  });
+
+  afterEach(() => {
+    queryClient.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('copies the attendee addresses as one comma-separated list and confirms the count', async () => {
+    const button = await render([
+      option('attendees', false, [
+        participant('anna@example.test'),
+        participant('ben@example.test', { checkedIn: true }),
+      ]),
+    ]);
+
+    button('Copy email addresses of attendees').click();
+
+    expect(copy).toHaveBeenCalledExactlyOnceWith(
+      'anna@example.test, ben@example.test',
+    );
+    expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+      '2 email addresses copied',
+    );
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('uses the singular in the confirmation for a single address', async () => {
+    const button = await render([
+      option('helpers', true, [participant('helper@example.test')]),
+    ]);
+
+    button('Copy email addresses of organizers').click();
+
+    expect(copy).toHaveBeenCalledExactlyOnceWith('helper@example.test');
+    expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+      '1 email address copied',
+    );
+  });
+
+  it('copies only the matching check-in group', async () => {
+    const button = await render([
+      option('attendees', false, [
+        participant('anna@example.test'),
+        participant('ben@example.test', { checkedIn: true }),
+      ]),
+    ]);
+
+    button('Copy email addresses of attendees checked in').click();
+    button('Copy email addresses of attendees not checked in').click();
+
+    expect(copy.mock.calls).toEqual([
+      ['ben@example.test'],
+      ['anna@example.test'],
+    ]);
+  });
+
+  it.each(['anna,other@example.test', 'anna;other@example.test'])(
+    'leaves the clipboard alone when a contact email contains a recipient delimiter (%s)',
+    async (invalidAddress) => {
+      const button = await render([
+        option('attendees', false, [
+          participant('ben@example.test'),
+          participant(invalidAddress),
+        ]),
+      ]);
+
+      button('Copy email addresses of attendees').click();
+
+      expect(copy).not.toHaveBeenCalled();
+      expect(showError).toHaveBeenCalledExactlyOnceWith(
+        'The list contains a contact email address that can’t be copied. Ask the person to check their contact email.',
+      );
+      expect(showSuccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports a failed copy without claiming success', async () => {
+    copy.mockReturnValue(false);
+    const button = await render([
+      option('attendees', false, [participant('anna@example.test')]),
+    ]);
+
+    button('Copy email addresses of attendees').click();
+
+    expect(showError).toHaveBeenCalledExactlyOnceWith(
+      'The email addresses could not be copied. Try again.',
+    );
+    expect(showSuccess).not.toHaveBeenCalled();
+  });
+
+  it('disables the button of a group without addresses', async () => {
+    const button = await render([
+      option('attendees', false, [participant('anna@example.test')]),
+    ]);
+
+    expect(button('Copy email addresses of organizers').disabled).toBe(true);
+    expect(
+      button('Copy email addresses of attendees checked in').disabled,
+    ).toBe(true);
+    expect(button('Copy email addresses of attendees').disabled).toBe(false);
+    button('Copy email addresses of organizers').click();
+    expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('shows a short visible label on each button', async () => {
+    const button = await render([
+      option('attendees', false, [participant('anna@example.test')]),
+    ]);
+
+    expect(
+      [
+        'Copy email addresses of organizers',
+        'Copy email addresses of attendees',
+        'Copy email addresses of attendees checked in',
+        'Copy email addresses of attendees not checked in',
+      ].map((name) => button(name).textContent?.trim()),
+    ).toEqual(['Organizers', 'Attendees', 'Checked in', 'Not checked in']);
+  });
+});
+
+describe('EventOrganize registration workbook downloads', () => {
+  type Client = ReturnType<typeof AppRpc.injectClient>;
+  type EventOptions = ReturnType<Client['events']['findOne']['queryOptions']>;
+  type OverviewOptions = ReturnType<
+    Client['events']['getOrganizeOverview']['queryOptions']
+  >;
+  type ByEventOptions = ReturnType<
+    Client['finance']['receipts']['byEvent']['queryOptions']
+  >;
+  type EventRecord = Awaited<ReturnType<Client['events']['findOne']['call']>>;
+  type OverviewState = 'error' | 'pending' | 'success';
+  const eventRecord: EventRecord = {
+    addOns: [],
+    announcementRoleCount: 1,
+    announcementRoleIds: ['role-attendee'],
+    creatorId: 'creator-1',
+    description: '<p>Export workshop</p>',
+    end: '2030-01-02T12:00:00.000Z',
+    hasRegistrationOptions: false,
+    icon: { iconColor: 2, iconName: 'calendar:fas' },
+    id: 'event-1',
+    location: null,
+    registrationOptions: [],
+    registrationOptionsHiddenByEligibility: false,
+    reviewer: null,
+    start: '2030-01-02T10:00:00.000Z',
+    status: 'APPROVED',
+    statusComment: null,
+    title: 'Export workshop',
+    userIsCreator: true,
+  };
+  let queryClient: QueryClient | undefined;
+  let fixture: ComponentFixture<EventOrganize> | undefined;
+
+  const render = async (state: OverviewState) => {
+    const client = new QueryClient({
+      defaultOptions: {
+        mutations: { retry: false },
+        queries: { gcTime: 0, retry: false },
+      },
+    });
+    queryClient = client;
+    const tenant = new ClientTenantConfig({
+      cancellationDeadlineHoursBeforeStart: 24,
+      currency: 'EUR',
+      defaultLocation: undefined,
+      discountProviders: { esnCard: { config: {}, status: 'disabled' } },
+      domain: 'tenant.example.test',
+      emailSenderEmail: undefined,
+      emailSenderName: undefined,
+      faviconUrl: undefined,
+      id: 'tenant-1',
+      legalNoticeText: undefined,
+      legalNoticeUrl: undefined,
+      logoUrl: undefined,
+      maxActiveRegistrationsPerUser: 3,
+      name: 'Tenant',
+      paymentsConfigured: true,
+      privacyPolicyText: undefined,
+      privacyPolicyUrl: undefined,
+      receiptSettings: { allowOther: false, receiptCountries: ['DE', 'NL'] },
+      refundFeesOnCancellation: false,
+      seoDescription: undefined,
+      seoTitle: undefined,
+      termsText: undefined,
+      termsUrl: undefined,
+      theme: 'evorto',
+      timezone: 'Europe/Berlin',
+      transferDeadlineHoursBeforeStart: 24,
+    });
+    const unused = (name: string) => ({
+      mutationFn: async () => {
+        throw new Error(`${name} must not run while downloading the CSV.`);
+      },
+      mutationKey: [`unused-${name}`],
+    });
+    await TestBed.configureTestingModule({
+      imports: [EventOrganize],
+      providers: [
+        provideRouter([]),
+        provideTanStackQuery(client),
+        { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        {
+          provide: ConfigService,
+          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+            ConfigService,
+            'tenant' | 'updateTitle'
+          >,
+        },
+        {
+          provide: NotificationService,
+          useValue: {
+            showError: vi.fn(),
+            showSuccess: vi.fn(),
+          } satisfies Pick<NotificationService, 'showError' | 'showSuccess'>,
+        },
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            events: {
+              approveRegistration: {
+                mutationOptions: () => unused('approval'),
+              },
+              cancelEventRegistration: {
+                mutationOptions: () => unused('cancellation'),
+              },
+              findOne: {
+                queryOptions: (input: { id: string }): EventOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'findOne'],
+                    queryFn: async () => ({ ...eventRecord, id: input.id }),
+                  }),
+              },
+              getOrganizeOverview: {
+                queryOptions: (input: { eventId: string }): OverviewOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'getOrganizeOverview'],
+                    queryFn: async () => {
+                      if (state === 'pending') {
+                        return new Promise<never>(() => {
+                          /* Keep the overview pending. */
+                        });
+                      }
+                      if (state === 'error') {
+                        throw new RpcForbiddenError({
+                          message: 'Private permission detail',
+                        });
+                      }
+                      return {
+                        registrationOptions: [],
+                        stats: { capacity: 0, checkedIn: 0, registered: 0 },
+                      };
+                    },
+                  }),
+              },
+            },
+            finance: {
+              receiptMedia: {
+                createUpload: { mutationOptions: () => unused('upload') },
+                finalizeUpload: { mutationOptions: () => unused('finalize') },
+              },
+              receipts: {
+                byEvent: {
+                  queryKey: (input: { eventId: string }) =>
+                    createRpcQueryKey(['finance', 'receipts', 'byEvent'], {
+                      input,
+                      keyPrefix: 'rpc',
+                      type: 'query',
+                    }),
+                  queryOptions: (input: { eventId: string }): ByEventOptions =>
+                    createTestRpcQueryOptions({
+                      input,
+                      keyPrefix: 'rpc',
+                      pathSegments: ['finance', 'receipts', 'byEvent'],
+                      queryFn: async () => [],
+                    }),
+                },
+                submit: { mutationOptions: () => unused('submit') },
+              },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    const created = TestBed.createComponent(EventOrganize);
+    fixture = created;
+    created.componentRef.setInput('eventId', 'event-1');
+    created.detectChanges();
+    await vi.waitFor(() => {
+      created.detectChanges();
+      const text = created.nativeElement.textContent ?? '';
+      expect(
+        state === 'pending'
+          ? text.includes('Loading attendees')
+          : state === 'error'
+            ? text.includes('Attendees could not be loaded')
+            : text.includes('Places filled'),
+      ).toBe(true);
+    });
+    const root: unknown = created.nativeElement;
+    if (!(root instanceof HTMLElement))
+      throw new Error('Expected the organizer component root.');
+    return root;
+  };
+
+  const actionsTrigger = (root: HTMLElement) =>
+    root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open event actions"]',
+    );
+
+  const downloadMenuItem = (label = 'Download roster') =>
+    [
+      ...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]'),
+    ].find((link) => link.textContent?.trim() === label);
+
+  afterEach(() => {
+    fixture?.destroy();
+    fixture = undefined;
+    queryClient?.clear();
+    queryClient = undefined;
+    TestBed.resetTestingModule();
+  });
+
+  it('offers both registration workbooks once the overview loads', async () => {
+    const root = await render('success');
+    const trigger = actionsTrigger(root);
+
+    expect(trigger).not.toBeNull();
+    expect(downloadMenuItem()).toBeUndefined();
+
+    trigger?.click();
+    await vi.waitFor(() => {
+      fixture?.detectChanges();
+      expect(downloadMenuItem()).toBeDefined();
+    });
+    const item = downloadMenuItem();
+
+    expect(item?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.xlsx',
+    );
+    expect(item?.hasAttribute('download')).toBe(true);
+    expect(item?.textContent?.trim()).toBe('Download roster');
+    const withAnswers = downloadMenuItem(
+      'Download roster with registration answers',
+    );
+    expect(withAnswers?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.xlsx?includeRegistrationAnswers=true',
+    );
+    expect(withAnswers?.hasAttribute('download')).toBe(true);
+  });
+
+  it('hides the event actions menu while the overview is pending', async () => {
+    const root = await render('pending');
+
+    expect(actionsTrigger(root)).toBeNull();
+  });
+
+  it('hides the event actions menu when the overview failed to load', async () => {
+    const root = await render('error');
+
+    expect(actionsTrigger(root)).toBeNull();
   });
 });

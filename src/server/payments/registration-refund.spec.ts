@@ -27,7 +27,6 @@ import {
   registrationRefundClaimInsert,
   registrationRefundIdempotencyKey,
   registrationRefundMatchesPersistedClaim,
-  registrationRefundRequeueEligibility,
   registrationRefundRetryDelayMs,
   registrationRefundSourcePaymentPredicate,
   registrationRefundStatusCanAdvance,
@@ -240,21 +239,21 @@ const fixtureRefundValues = (
   });
 
 const providerSourceSql =
-  'select "amount", "currency"::text, "eventId", "eventRegistrationId", "id", "status"::text, "stripe_account_id", "stripeChargeId", "stripePaymentIntentId", "targetUserId", "tenantId" from "transactions" where (((("transactions"."stripeChargeId" = $1) or ("transactions"."stripePaymentIntentId" = $2))) and ("transactions"."method" = $3) and ("transactions"."type" in ($4, $5))) order by "transactions"."id" for update';
+  'select "amount", "currency", "eventId", "eventRegistrationId", "id", "status", "stripe_account_id", "stripeChargeId", "stripePaymentIntentId", "targetUserId", "tenantId" from "transactions" where (((("transactions"."stripeChargeId" = $1) or ("transactions"."stripePaymentIntentId" = $2))) and ("transactions"."method" = $3) and ("transactions"."type" in ($4, $5))) order by "transactions"."id" for update';
 const providerRefundSql =
-  'select "amount", "currency"::text, "eventId", "eventRegistrationId", "id", "manuallyCreated", "method"::text, "refund_operation_key", "source_transaction_id", "status"::text, "stripe_account_id", "stripe_refund_attempts", "stripe_refund_claim_lease_expires_at"::text, "stripe_refund_claim_lease_id", "stripe_refund_generation", "stripe_refund_history", "stripe_refund_id", "stripe_refund_last_error", "stripe_refund_max_attempts", "stripe_refund_next_attempt_at"::text, "stripe_refund_status"::text, "targetUserId", "tenantId", "type"::text from "transactions" where (("transactions"."source_transaction_id" = $1) and ("transactions"."tenantId" = $2) and ("transactions"."type" = $3)) order by "transactions"."id" for update';
+  'select "amount", "currency", "eventId", "eventRegistrationId", "id", "manuallyCreated", "method", "refund_operation_key", "source_transaction_id", "status", "stripe_account_id", "stripe_refund_attempts", "stripe_refund_claim_lease_expires_at", "stripe_refund_claim_lease_id", "stripe_refund_generation", "stripe_refund_history", "stripe_refund_id", "stripe_refund_last_error", "stripe_refund_max_attempts", "stripe_refund_next_attempt_at", "stripe_refund_status", "targetUserId", "tenantId", "type" from "transactions" where (("transactions"."source_transaction_id" = $1) and ("transactions"."tenantId" = $2) and ("transactions"."type" = $3)) order by "transactions"."id" for update';
 const internalRefundProjection =
-  'select "amount", "currency"::text, "eventRegistrationId", "id", "refund_operation_key", "source_transaction_id", "stripe_account_id", "stripe_refund_attempts", "stripe_refund_generation", "stripe_refund_history", "stripe_refund_id", "stripe_refund_max_attempts", "stripe_refund_status"::text, "tenantId" from "transactions" where ';
+  'select "amount", "currency", "eventRegistrationId", "id", "refund_operation_key", "source_transaction_id", "stripe_account_id", "stripe_refund_attempts", "stripe_refund_generation", "stripe_refund_history", "stripe_refund_id", "stripe_refund_max_attempts", "stripe_refund_status", "tenantId" from "transactions" where ';
 const workerRefundProjection =
-  '"amount", "currency"::text, "eventRegistrationId", "id", "refund_operation_key", "source_transaction_id", "stripe_account_id", "stripe_refund_application_fee", "stripe_refund_attempts", "stripe_refund_generation", "stripe_refund_id", "stripe_refund_max_attempts", "tenantId"';
+  '"amount", "currency", "eventRegistrationId", "id", "refund_operation_key", "source_transaction_id", "stripe_account_id", "stripe_refund_application_fee", "stripe_refund_attempts", "stripe_refund_generation", "stripe_refund_id", "stripe_refund_max_attempts", "tenantId"';
 const persistedSourceWhere =
   ' from "transactions" where (("transactions"."id" = $1) and ("transactions"."eventRegistrationId" = $2) and ("transactions"."method" = $3) and ("transactions"."status" = $4) and ("transactions"."stripe_account_id" = $5) and ("transactions"."tenantId" = $6) and ("transactions"."type" in ($7, $8)))';
 const providerRefundInsertSql =
   'insert into "transactions" ("createdAt", "id", "updatedAt", "tenantId", "amount", "appFee", "comment", "currency", "eventId", "eventRegistrationId", "executiveUserId", "manuallyCreated", "method", "refund_operation_key", "source_transaction_id", "status", "stripe_account_id", "stripeChargeId", "stripe_checkout_cancellation_requested_at", "stripe_checkout_incident_session_id", "stripe_checkout_reconcile_attempts", "stripe_checkout_reconcile_last_error", "stripe_checkout_reconcile_lease_expires_at", "stripe_checkout_reconcile_lease_id", "stripe_checkout_reconcile_next_at", "stripe_checkout_request", "stripeCheckoutSessionId", "stripeCheckoutUrl", "stripeFee", "stripe_net_amount", "stripePaymentIntentId", "stripe_refund_application_fee", "stripe_refund_attempts", "stripe_refund_claim_lease_expires_at", "stripe_refund_claim_lease_id", "stripe_refund_generation", "stripe_refund_history", "stripe_refund_id", "stripe_refund_last_error", "stripe_refund_last_requeue_reason", "stripe_refund_max_attempts", "stripe_refund_next_attempt_at", "stripe_refund_requeued_at", "stripe_refund_status", "targetUserId", "type") values (default, $1, default, $2, $3, default, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, default, default, default, default, default, default, default, default, default, default, default, default, default, default, $15, default, $16, $17, default, default, $18, $19, default, default, $20, default, $21, $22, $23) on conflict do nothing returning "id"';
 const compensationRefundLookupSql =
-  'select "registration_transfers"."id", "registration_transfers"."status"::text, "registration_transfers"."tenantId" from "registration_transfers" inner join "transactions" on (("transactions"."id" = "registration_transfers"."compensation_refund_transaction_id") and ("transactions"."tenantId" = "registration_transfers"."tenantId") and ("transactions"."type" = $1)) where (("registration_transfers"."compensation_refund_transaction_id" = $2) and ("transactions"."id" = $3)) for update';
+  'select "registration_transfers"."id", "registration_transfers"."status", "registration_transfers"."tenantId" from "registration_transfers" inner join "transactions" on (("transactions"."id" = "registration_transfers"."compensation_refund_transaction_id") and ("transactions"."tenantId" = "registration_transfers"."tenantId") and ("transactions"."type" = $1)) where (("registration_transfers"."compensation_refund_transaction_id" = $2) and ("transactions"."id" = $3)) for update';
 const sourceRefundLookupSql =
-  'select "registration_transfers"."id", "registration_transfers"."status"::text, "registration_transfers"."tenantId" from "registration_transfer_refund_plan_items" inner join "registration_transfers" on (("registration_transfers"."id" = "registration_transfer_refund_plan_items"."transfer_id") and ("registration_transfers"."tenantId" = "registration_transfer_refund_plan_items"."tenant_id")) inner join "transactions" on (("transactions"."id" = "registration_transfer_refund_plan_items"."refund_transaction_id") and ("transactions"."tenantId" = "registration_transfer_refund_plan_items"."tenant_id") and ("transactions"."type" = $1)) where (("registration_transfer_refund_plan_items"."refund_transaction_id" = $2) and ("transactions"."id" = $3)) for update';
+  'select "registration_transfers"."id", "registration_transfers"."status", "registration_transfers"."tenantId" from "registration_transfer_refund_plan_items" inner join "registration_transfers" on (("registration_transfers"."id" = "registration_transfer_refund_plan_items"."transfer_id") and ("registration_transfers"."tenantId" = "registration_transfer_refund_plan_items"."tenant_id")) inner join "transactions" on (("transactions"."id" = "registration_transfer_refund_plan_items"."refund_transaction_id") and ("transactions"."tenantId" = "registration_transfer_refund_plan_items"."tenant_id") and ("transactions"."type" = $1)) where (("registration_transfer_refund_plan_items"."refund_transaction_id" = $2) and ("transactions"."id" = $3)) for update';
 
 const createRefundDatabaseFixture = ({
   rows = [],
@@ -1322,95 +1321,6 @@ describe('registration refund claims', () => {
         fixture.assertClosed();
       }),
   );
-
-  it('only creates a new refund generation for a known terminal Stripe refund', () => {
-    const base = {
-      attempts: 8,
-      leaseExpiresAt: null,
-      leaseId: null,
-      maxAttempts: 8,
-      nextAttemptAt: null,
-      refundId: 're_failed',
-      status: 'pending' as const,
-      stripeRefundStatus: 'failed' as const,
-    };
-    expect(registrationRefundRequeueEligibility(base)).toBe('newGeneration');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        refundId: null,
-      }),
-    ).toBe('ambiguous');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        refundId: null,
-        stripeRefundStatus: null,
-      }),
-    ).toBe('ambiguous');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        status: 'successful',
-        stripeRefundStatus: 'succeeded',
-      }),
-    ).toBe('succeeded');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        leaseId: 'lease-active',
-      }),
-    ).toBe('ambiguous');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        leaseExpiresAt: new Date('2026-07-10T12:10:00.000Z'),
-        leaseId: 'lease-active',
-        refundId: null,
-        stripeRefundStatus: null,
-      }),
-    ).toBe('active');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        attempts: 1,
-        nextAttemptAt: new Date('2026-07-10T12:10:00.000Z'),
-        refundId: null,
-        stripeRefundStatus: null,
-      }),
-    ).toBe('active');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        nextAttemptAt: new Date('2026-07-10T12:10:00.000Z'),
-        refundId: null,
-        stripeRefundStatus: 'pending',
-      }),
-    ).toBe('ambiguous');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        attempts: 1,
-        refundId: null,
-        stripeRefundStatus: null,
-      }),
-    ).toBe('ambiguous');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        attempts: 0,
-        refundId: null,
-        stripeRefundStatus: null,
-      }),
-    ).toBe('resumeGeneration');
-    expect(
-      registrationRefundRequeueEligibility({
-        ...base,
-        refundId: 're_processing',
-        stripeRefundStatus: 'pending',
-      }),
-    ).toBe('resumeGeneration');
-  });
 
   it('bounds worker batch sizes and exponential retry delays', () => {
     expect(normalizeRegistrationRefundBatchSize()).toBe(25);

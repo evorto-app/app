@@ -3,6 +3,7 @@
 .air
 .claude
 .codex
+.context
 .entire
 .gemini
 .idea
@@ -10,7 +11,6 @@
 .git
 .angular
 node_modules
-e2e
 tests
 playwright.config.ts
 .e2e-runtime.json
@@ -28,5 +28,4 @@ repos
 **/backend.hcl
 **/terraform.tfvars
 **/*.auto.tfvars
-old
 dist
