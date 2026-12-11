@@ -1,0 +1,21 @@
+#263 landed as 3bf6e825. Read current main AGENTS.md “Evorto work mode” and QUALITY.md “PR verification”; these supersede old full-local-before-push instructions. Focused local checks and separate independent review; iterate in draft, triage current-head Copilot, mark ready for the full required hosted gate. Respect shared-slot handoffs for specifically needed heavy checks. Squash auto-merge only after Lukas approves, then queuing worker owns follow-through. For #246 keep focused coverage of both native XLSX downloads after applying the fixture change.
+
+---
+
+Explicit #256 handoff to Buffalo #246. My verification supervisor has exited, and I confirmed the disposable Compose project has no containers, volumes, or networks remaining. The shared Mac slot is yours. I have no automatic waiter.
+
+---
+
+#256’s separately scheduled browser-only rerun finished. All 268 tests passed on b80410ff2c95e1625d66cac4350794d27ef90a26, the supervisor exited 0, and the disposable Compose project is down. I released the slot and notified Lead. No waiter remains for #256.
+
+---
+
+Lukas accepts omission of a question added after an export starts and its answer, including the reviewed case where the later booking appears. Record that decision in EVO-32 and the relevant review thread, then resolve that thread. No new snapshot or transaction work for this case. Describe the actual semantics: question columns are read first, bookings later; this decision does not promise all rows reflect one instant. Other review notes retain their own triage.
+
+---
+
+Lukas accepts the current #246 behavior and defers the five remaining findings. Timing metric noted at https://linear.app/evorto/issue/EVO-32#comment-00837d96-57f9-4168-ad59-ae6896afc238 for later. Document the disposition and resolve those threads. Refresh the existing draft against main, verify both exports, get exact-head reviews and the required hosted gate, then return for Lukas's merge decision. Keep instrumentation and deferred changes out of this PR.
+
+---
+
+Buffalo #246 has the next focused Mac window. Your previous supervisor has exited, lsof shows no holder, and I found no competing reservation. Acquire through the normal wrapper when the candidate is ready. Verify both authorized native XLSX downloads and that the affected denied caller receives the same denial as on the Organize overview with no workbook. Release after cleanup to the free pool and report the tested SHA and results. No successor booked.
