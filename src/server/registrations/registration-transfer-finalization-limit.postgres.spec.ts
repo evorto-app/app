@@ -990,17 +990,18 @@ describe('registration transfer finalization tenant limit', () => {
         .where(eq(transactions.id, candidate.transactionId));
 
       const stripe = createRejectingStripeClient();
+      const sessionId = `cs_fee_${candidate.transferId}`;
       const createCheckout = vi
         .spyOn(stripe.checkout.sessions, 'create')
         .mockResolvedValue(
           stripeCheckoutSessionResponse({
             amount_subtotal: price,
             amount_total: price,
-            id: `cs_fee_${candidate.transferId}`,
+            id: sessionId,
             payment_intent: null,
             payment_status: 'unpaid',
             status: 'open',
-            url: `https://checkout.stripe.com/c/pay/fee-${candidate.transferId}`,
+            url: `https://checkout.stripe.com/c/pay/${sessionId}`,
           }),
         );
       expect(

@@ -421,13 +421,13 @@ describe('registration add-on purchase policy', () => {
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 1,
         reducedApplicationFeeEligible: true,
-        taxRateInclusive: false,
+        taxRateInclusive: true,
         taxRatePercentage: '20',
-        unitPrice: 90_000,
+        unitPrice: 108_000,
       }),
     ).toEqual({
       applicationFeeAmount: 2700,
-      baseAmount: 90_000,
+      baseAmount: 108_000,
       expectedGrossAmount: 108_000,
       taxAmount: 18_000,
     });

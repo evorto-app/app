@@ -326,12 +326,31 @@ production enablement.
 
 ## Provisioning the Prague application fee exception
 
-New and existing tenants default to the standard fee. When provisioning the
-verified Charles University Prague organization, set
-`tenants.reduced_application_fee_eligible` to `true` in its explicit tenant
-insert, or update the verified row by its Evorto tenant ID before enabling
-payments. Verify the flag on that same ID after provisioning. A domain is
-routing information and does not determine fee eligibility.
+New and existing tenants default to the standard fee. After applying the schema
+and before enabling Prague's payments, get its Evorto tenant ID from the
+approved Charles University Prague provisioning record. Use the database's
+private maintenance connection with a role authorized to provision tenants.
+Pass the verified ID to `psql` with
+`--set=prague_tenant_id="$PRAGUE_TENANT_ID" --set=ON_ERROR_STOP=1`.
+
+Run the commands below in order. Verify the identity returned by the first
+query before running the update. If the row is missing or differs from the
+provisioning record, run `ROLLBACK` and stop. Confirm the update returns that
+same ID with the flag set before committing.
+
+```sql
+BEGIN;
+SELECT id, name, reduced_application_fee_eligible
+FROM tenants WHERE id = :'prague_tenant_id' FOR UPDATE;
+
+UPDATE tenants SET reduced_application_fee_eligible = TRUE
+WHERE id = :'prague_tenant_id'
+RETURNING id, name, reduced_application_fee_eligible;
+COMMIT;
+
+SELECT id, name, reduced_application_fee_eligible
+FROM tenants WHERE id = :'prague_tenant_id';
+```
 
 The application applies 2.5% only above 100,000 minor currency units for the
 eligible tenant and 3.5% otherwise. Existing checkout and settlement amounts
