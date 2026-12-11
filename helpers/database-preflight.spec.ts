@@ -156,6 +156,7 @@ mock.module(${JSON.stringify(path.join(repositoryRoot, 'src/db/setup-database.ts
 
 const runSeedHelper = ({
   accountId,
+  applicationEnvironment = 'local',
   preflightOnly = true,
   nowIso,
   seedKey,
@@ -163,6 +164,7 @@ const runSeedHelper = ({
   captureSetupInputs,
 }: {
   accountId?: string;
+  applicationEnvironment?: 'local' | 'staging' | 'production';
   nowIso?: string;
   seedKey?: string;
   dotenvFiles?: Readonly<
@@ -176,7 +178,7 @@ const runSeedHelper = ({
     ...(dotenvFiles !== undefined && { dotenvFiles }),
     ...(captureSetupInputs !== undefined && { captureSetupInputs }),
     environment: {
-      APP_ENVIRONMENT: 'staging',
+      APP_ENVIRONMENT: applicationEnvironment,
       DATABASE_TLS_REQUIRED: 'false',
       DATABASE_URL:
         'postgresql://fixture:fixture@127.0.0.1:1/seed_fixture?sslmode=disable',
@@ -350,6 +352,36 @@ describe('local database reset preflight', () => {
 });
 
 describe('database seed preflight', () => {
+  it.each([
+    { applicationEnvironment: 'staging', nowIso: 'not-an-iso-date' },
+    { applicationEnvironment: 'staging', nowIso: '2028-02-03T14:15:00Z' },
+    { applicationEnvironment: 'production', nowIso: undefined },
+  ] as const)(
+    'uses the current UTC day and daily seed in $applicationEnvironment with $nowIso',
+    ({ applicationEnvironment, nowIso }) => {
+      const currentDay = () => new Date().toISOString().slice(0, 10);
+      const before = currentDay();
+      const result = runSeedHelper({
+        accountId: 'acct_seed_fixture',
+        applicationEnvironment,
+        ...(nowIso !== undefined && { nowIso, seedKey: 'process-key' }),
+        dotenvFiles: {
+          '.env': 'E2E_NOW_ISO=not-an-iso-date\nE2E_SEED_KEY=file-key\n',
+        },
+        captureSetupInputs: true,
+        preflightOnly: false,
+      });
+
+      expect(result.status, result.output).toBe(0);
+      expect(result.attemptedConnection).toBe(false);
+      expect(
+        [before, currentDay()].map((day) =>
+          JSON.stringify({ seedDate: `${day}T00:00:00.000Z`, seedKey: day }),
+        ),
+      ).toContain(result.seedInputs);
+    },
+  );
+
   it.each([
     ['.env', true],
     ['.env.dev', true],

@@ -52,7 +52,7 @@ const resolveHttpRequestContextEffect = (
   Database | RuntimeConfig
 > =>
   Effect.gen(function* () {
-    const { deployment, localPlaywright, testRuntime } = yield* RuntimeConfig;
+    const { deployment, localPlaywright, server } = yield* RuntimeConfig;
     const requestOrigin = resolveRequestOrigin(request);
     const authentication = resolveAuthenticationContext({
       isAuthenticated: isAuthenticated(authSession),
@@ -73,7 +73,7 @@ const resolveHttpRequestContextEffect = (
           isLoopbackHostname(new URL(requestOrigin.origin).hostname)
             ? request.cookies[localTestTenantDomainCookie]
             : undefined) ??
-          Option.getOrUndefined(testRuntime.TENANT_DOMAIN),
+          Option.getOrUndefined(server.TENANT_DOMAIN),
         trustedTenantDomain: routing.trustedTenantDomain,
       }),
     });
