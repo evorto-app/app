@@ -27,6 +27,16 @@ describe('encodeRegistrationWorkbook', () => {
     );
   });
 
+  it('writes two-letter cell references after column Z', () => {
+    const row = Array.from({ length: 35 }, (_, index) => index);
+    const parts = unzipSync(encodeRegistrationWorkbook([row]));
+    const worksheet = strFromU8(parts['xl/worksheets/sheet1.xml']);
+
+    expect(worksheet).toContain('<c r="Z1" t="n"><v>25</v></c>');
+    expect(worksheet).toContain('<c r="AA1" t="n"><v>26</v></c>');
+    expect(worksheet).toContain('<c r="AI1" t="n"><v>34</v></c>');
+  });
+
   it('escapes spreadsheet control characters and preserves literal escape markers', () => {
     const values = ['_x000D_', 'left\rright', '_x0041\r', '_x0041\n'];
     const workbook = encodeRegistrationWorkbook([values]);
