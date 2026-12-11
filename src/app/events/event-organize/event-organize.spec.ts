@@ -113,7 +113,8 @@ describe('event organizer error notifications', () => {
         template: `
           <button type="button" (click)="cancelRegistration({
             checkedIn: false, firstName: 'Alex', lastName: 'Able',
-            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED'
+            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED',
+            userId: 'attendee-1'
           })">Cancel registration</button>
           <button type="button" (click)="approveRegistration({
             manualApprovalAvailable: true, paymentSetupRequired: false,
@@ -822,6 +823,7 @@ class OrganizerCancellationTestComponent extends EventOrganize {
       paymentPending: expectedPaymentPending,
       registrationId: 'registration-1',
       status: expectedStatus,
+      userId: 'attendee-1',
     });
   }
 }
@@ -981,6 +983,7 @@ describe('organizer cancellation outcome feedback', () => {
           eventId: 'event-1',
           expectedPaymentPending,
           expectedStatus,
+          expectedUserId: 'attendee-1',
           registrationId: 'registration-1',
         },
         expect.anything(),
@@ -2992,5 +2995,254 @@ describe('EventOrganize email list copying', () => {
         'Copy email addresses of attendees not checked in',
       ].map((name) => button(name).textContent?.trim()),
     ).toEqual(['Organizers', 'Attendees', 'Checked in', 'Not checked in']);
+  });
+});
+
+describe('EventOrganize registration workbook downloads', () => {
+  type Client = ReturnType<typeof AppRpc.injectClient>;
+  type EventOptions = ReturnType<Client['events']['findOne']['queryOptions']>;
+  type OverviewOptions = ReturnType<
+    Client['events']['getOrganizeOverview']['queryOptions']
+  >;
+  type ByEventOptions = ReturnType<
+    Client['finance']['receipts']['byEvent']['queryOptions']
+  >;
+  type EventRecord = Awaited<ReturnType<Client['events']['findOne']['call']>>;
+  type OverviewState = 'error' | 'pending' | 'success';
+  const eventRecord: EventRecord = {
+    addOns: [],
+    announcementRoleCount: 1,
+    announcementRoleIds: ['role-attendee'],
+    creatorId: 'creator-1',
+    description: '<p>Export workshop</p>',
+    end: '2030-01-02T12:00:00.000Z',
+    hasRegistrationOptions: false,
+    icon: { iconColor: 2, iconName: 'calendar:fas' },
+    id: 'event-1',
+    location: null,
+    registrationOptions: [],
+    registrationOptionsHiddenByEligibility: false,
+    reviewer: null,
+    start: '2030-01-02T10:00:00.000Z',
+    status: 'APPROVED',
+    statusComment: null,
+    title: 'Export workshop',
+    userIsCreator: true,
+  };
+  let queryClient: QueryClient | undefined;
+  let fixture: ComponentFixture<EventOrganize> | undefined;
+
+  const render = async (state: OverviewState) => {
+    const client = new QueryClient({
+      defaultOptions: {
+        mutations: { retry: false },
+        queries: { gcTime: 0, retry: false },
+      },
+    });
+    queryClient = client;
+    const tenant = new ClientTenantConfig({
+      cancellationDeadlineHoursBeforeStart: 24,
+      currency: 'EUR',
+      defaultLocation: undefined,
+      discountProviders: { esnCard: { config: {}, status: 'disabled' } },
+      domain: 'tenant.example.test',
+      emailSenderEmail: undefined,
+      emailSenderName: undefined,
+      faviconUrl: undefined,
+      id: 'tenant-1',
+      legalNoticeText: undefined,
+      legalNoticeUrl: undefined,
+      logoUrl: undefined,
+      maxActiveRegistrationsPerUser: 3,
+      name: 'Tenant',
+      paymentsConfigured: true,
+      privacyPolicyText: undefined,
+      privacyPolicyUrl: undefined,
+      receiptSettings: { allowOther: false, receiptCountries: ['DE', 'NL'] },
+      refundFeesOnCancellation: false,
+      seoDescription: undefined,
+      seoTitle: undefined,
+      termsText: undefined,
+      termsUrl: undefined,
+      theme: 'evorto',
+      timezone: 'Europe/Berlin',
+      transferDeadlineHoursBeforeStart: 24,
+    });
+    const unused = (name: string) => ({
+      mutationFn: async () => {
+        throw new Error(`${name} must not run while downloading the CSV.`);
+      },
+      mutationKey: [`unused-${name}`],
+    });
+    await TestBed.configureTestingModule({
+      imports: [EventOrganize],
+      providers: [
+        provideRouter([]),
+        provideTanStackQuery(client),
+        { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        {
+          provide: ConfigService,
+          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+            ConfigService,
+            'tenant' | 'updateTitle'
+          >,
+        },
+        {
+          provide: NotificationService,
+          useValue: {
+            showError: vi.fn(),
+            showSuccess: vi.fn(),
+          } satisfies Pick<NotificationService, 'showError' | 'showSuccess'>,
+        },
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            events: {
+              approveRegistration: {
+                mutationOptions: () => unused('approval'),
+              },
+              cancelEventRegistration: {
+                mutationOptions: () => unused('cancellation'),
+              },
+              findOne: {
+                queryOptions: (input: { id: string }): EventOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'findOne'],
+                    queryFn: async () => ({ ...eventRecord, id: input.id }),
+                  }),
+              },
+              getOrganizeOverview: {
+                queryOptions: (input: { eventId: string }): OverviewOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'getOrganizeOverview'],
+                    queryFn: async () => {
+                      if (state === 'pending') {
+                        return new Promise<never>(() => {
+                          /* Keep the overview pending. */
+                        });
+                      }
+                      if (state === 'error') {
+                        throw new RpcForbiddenError({
+                          message: 'Private permission detail',
+                        });
+                      }
+                      return {
+                        registrationOptions: [],
+                        stats: { capacity: 0, checkedIn: 0, registered: 0 },
+                      };
+                    },
+                  }),
+              },
+            },
+            finance: {
+              receiptMedia: {
+                createUpload: { mutationOptions: () => unused('upload') },
+                finalizeUpload: { mutationOptions: () => unused('finalize') },
+              },
+              receipts: {
+                byEvent: {
+                  queryKey: (input: { eventId: string }) =>
+                    createRpcQueryKey(['finance', 'receipts', 'byEvent'], {
+                      input,
+                      keyPrefix: 'rpc',
+                      type: 'query',
+                    }),
+                  queryOptions: (input: { eventId: string }): ByEventOptions =>
+                    createTestRpcQueryOptions({
+                      input,
+                      keyPrefix: 'rpc',
+                      pathSegments: ['finance', 'receipts', 'byEvent'],
+                      queryFn: async () => [],
+                    }),
+                },
+                submit: { mutationOptions: () => unused('submit') },
+              },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    const created = TestBed.createComponent(EventOrganize);
+    fixture = created;
+    created.componentRef.setInput('eventId', 'event-1');
+    created.detectChanges();
+    await vi.waitFor(() => {
+      created.detectChanges();
+      const text = created.nativeElement.textContent ?? '';
+      expect(
+        state === 'pending'
+          ? text.includes('Loading attendees')
+          : state === 'error'
+            ? text.includes('Attendees could not be loaded')
+            : text.includes('Places filled'),
+      ).toBe(true);
+    });
+    const root: unknown = created.nativeElement;
+    if (!(root instanceof HTMLElement))
+      throw new Error('Expected the organizer component root.');
+    return root;
+  };
+
+  const actionsTrigger = (root: HTMLElement) =>
+    root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open event actions"]',
+    );
+
+  const downloadMenuItem = (label = 'Download roster') =>
+    [
+      ...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]'),
+    ].find((link) => link.textContent?.trim() === label);
+
+  afterEach(() => {
+    fixture?.destroy();
+    fixture = undefined;
+    queryClient?.clear();
+    queryClient = undefined;
+    TestBed.resetTestingModule();
+  });
+
+  it('offers both registration workbooks once the overview loads', async () => {
+    const root = await render('success');
+    const trigger = actionsTrigger(root);
+
+    expect(trigger).not.toBeNull();
+    expect(downloadMenuItem()).toBeUndefined();
+
+    trigger?.click();
+    await vi.waitFor(() => {
+      fixture?.detectChanges();
+      expect(downloadMenuItem()).toBeDefined();
+    });
+    const item = downloadMenuItem();
+
+    expect(item?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.xlsx',
+    );
+    expect(item?.hasAttribute('download')).toBe(true);
+    expect(item?.textContent?.trim()).toBe('Download roster');
+    const withAnswers = downloadMenuItem(
+      'Download roster with registration answers',
+    );
+    expect(withAnswers?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.xlsx?includeRegistrationAnswers=true',
+    );
+    expect(withAnswers?.hasAttribute('download')).toBe(true);
+  });
+
+  it('hides the event actions menu while the overview is pending', async () => {
+    const root = await render('pending');
+
+    expect(actionsTrigger(root)).toBeNull();
+  });
+
+  it('hides the event actions menu when the overview failed to load', async () => {
+    const root = await render('error');
+
+    expect(actionsTrigger(root)).toBeNull();
   });
 });

@@ -93,6 +93,7 @@ import {
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
 import {
   ensureRegistrationMutationHasNoActiveTransfer,
+  registrationTransferMutationBlockingStatuses,
   RegistrationTransferMutationConflict,
   registrationTransferOpenDeadlinePredicate,
 } from '../../../../registrations/registration-transfer-mutation-guard';
@@ -574,7 +575,13 @@ const registrationCancellationStateChanged = ({
     (expectedPaymentPending !== undefined &&
       paymentPending !== expectedPaymentPending));
 
-const findActiveRegistrationTransfer = (
+/**
+ * Non-authoritative cancellation preflight. It reads the same open/Checkout
+ * handoff statuses as the row-locked guard: a completed transfer whose source
+ * refund is still pending or failed belongs to the previous owner and does not
+ * block the current owner.
+ */
+const findMutationBlockingRegistrationTransfer = (
   database: DatabaseClient,
   input: { readonly registrationId: string; readonly tenantId: string },
 ) =>
@@ -583,7 +590,7 @@ const findActiveRegistrationTransfer = (
     where: {
       RAW: registrationTransferOpenDeadlinePredicate,
       sourceRegistrationId: input.registrationId,
-      status: { in: [...activeRegistrationTransferStatuses] },
+      status: { in: [...registrationTransferMutationBlockingStatuses] },
       tenantId: input.tenantId,
     },
   });
@@ -1081,7 +1088,7 @@ export const cancelRegistrationForTenant = Effect.fn(
   }
 
   const activeTransfer = yield* databaseEffect((database) =>
-    findActiveRegistrationTransfer(database, {
+    findMutationBlockingRegistrationTransfer(database, {
       registrationId: registration.id,
       tenantId: tenant.id,
     }),
@@ -2410,31 +2417,22 @@ export const cancelRegistrationForTenant = Effect.fn(
 });
 
 const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
-  eventId,
   expectedPaymentPending,
   expectedStatus,
+  organizer,
   registrationId,
-  requireOrganizerAccess = false,
 }: {
-  eventId?: string;
   expectedPaymentPending: boolean;
   expectedStatus: EventsCancellableRegistrationStatus;
+  organizer?: { eventId: string; expectedUserId: string };
   registrationId: string;
-  requireOrganizerAccess?: boolean;
 }) {
   yield* RpcAccess.ensureAuthenticated();
   const { tenant } = yield* RpcAccess.current();
   const user = yield* RpcAccess.requireUser();
-  if (requireOrganizerAccess) {
-    if (!eventId) {
-      return yield* Effect.fail(
-        new EventRegistrationNotFoundError({
-          message: 'Registration event not found',
-        }),
-      );
-    }
+  if (organizer) {
     yield* ensureCanScanEventRegistration({
-      eventId,
+      eventId: organizer.eventId,
       tenantId: tenant.id,
       user,
     });
@@ -2449,13 +2447,13 @@ const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
   }
 
   yield* cancelRegistrationForTenant({
-    cancelledBy: requireOrganizerAccess ? 'organizer' : 'participant',
-    enforceParticipantDeadline: !requireOrganizerAccess,
+    cancelledBy: organizer ? 'organizer' : 'participant',
+    enforceParticipantDeadline: !organizer,
     executiveUserId: user.id,
-    ...(eventId && { expectedEventId: eventId }),
+    ...(organizer && { expectedEventId: organizer.eventId }),
     expectedPaymentPending,
     expectedStatus,
-    ...(!requireOrganizerAccess && { expectedUserId: user.id }),
+    expectedUserId: organizer?.expectedUserId ?? user.id,
     registrationId,
     targetTenant: tenant,
   });
@@ -2491,15 +2489,20 @@ export const eventRegistrationHandlers = {
       });
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
   'events.cancelEventRegistration': (
-    { eventId, expectedPaymentPending, expectedStatus, registrationId },
-    _options,
-  ) =>
-    cancelRegistration({
+    {
       eventId,
       expectedPaymentPending,
       expectedStatus,
+      expectedUserId,
       registrationId,
-      requireOrganizerAccess: true,
+    },
+    _options,
+  ) =>
+    cancelRegistration({
+      expectedPaymentPending,
+      expectedStatus,
+      organizer: { eventId, expectedUserId },
+      registrationId,
     }),
   'events.cancelRegistration': (
     { expectedPaymentPending, expectedStatus, registrationId },
@@ -2616,13 +2619,6 @@ export const eventRegistrationHandlers = {
         user,
       });
 
-      if (
-        expectedUserId !== undefined &&
-        registration.userId !== expectedUserId
-      ) {
-        return yield* Effect.fail(checkInOwnerChangedConflict());
-      }
-
       if (registration.userId === user.id) {
         return yield* Effect.fail(
           new EventRegistrationConflictError({
@@ -2669,9 +2665,8 @@ export const eventRegistrationHandlers = {
                 }),
               );
             }
-            // A recorded operation is replayed before any state check: the
-            // retry must succeed after the window closed or after another
-            // operation changed the counts.
+            // A recorded operation is replayed before validating a new write:
+            // the ticket's owner, check-in window or counts may have changed.
             const recordedCheckIns = yield* tx
               .select({
                 actorUserId: eventRegistrationCheckIns.actorUserId,

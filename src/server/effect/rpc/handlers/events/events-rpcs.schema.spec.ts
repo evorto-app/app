@@ -417,7 +417,13 @@ describe('events RPC cancellation precondition schema', () => {
     ).toThrow();
   });
 
-  it('requires the confirmed status and payment state on both cancellation RPCs', () => {
+  it('requires the confirmed status and payment state, and the confirmed owner for organizers', () => {
+    const organizerConfirmation = {
+      eventId: 'event-1',
+      expectedPaymentPending: true,
+      expectedStatus: 'PENDING',
+      registrationId: 'registration-1',
+    };
     expect(() =>
       Schema.decodeUnknownSync(EventsCancelRegistration.payloadSchema)({
         expectedPaymentPending: false,
@@ -427,12 +433,15 @@ describe('events RPC cancellation precondition schema', () => {
     ).not.toThrow();
     expect(() =>
       Schema.decodeUnknownSync(EventsCancelEventRegistration.payloadSchema)({
-        eventId: 'event-1',
-        expectedPaymentPending: true,
-        expectedStatus: 'PENDING',
-        registrationId: 'registration-1',
+        ...organizerConfirmation,
+        expectedUserId: 'attendee-1',
       }),
     ).not.toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCancelEventRegistration.payloadSchema)(
+        organizerConfirmation,
+      ),
+    ).toThrow(/expectedUserId/);
     expect(() =>
       Schema.decodeUnknownSync(EventsCancelRegistration.payloadSchema)({
         expectedStatus: 'CONFIRMED',

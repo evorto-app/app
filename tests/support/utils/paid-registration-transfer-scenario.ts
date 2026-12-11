@@ -11,7 +11,7 @@ import { createRegistrationTransferClaimCode } from '@server/registrations/regis
 import { StripeClient } from '@server/stripe-client';
 import { deriveTenantPublicOrigin } from '@shared/tenant-origin';
 import { registrationTransferAddonAllocationKey } from '@shared/registration-transfer';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, like, or } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ConfigProvider, Effect, Layer } from 'effect';
 
@@ -178,6 +178,7 @@ type TestDatabase = NodePgDatabase<typeof relations>;
 
 interface PaidRegistrationTransferScenarioInput {
   readonly database: TestDatabase;
+  readonly registerDatabaseCleanup: (cleanup: () => Promise<void>) => void;
   readonly recipient: {
     readonly communicationEmail?: null | string;
     readonly email: string;
@@ -186,6 +187,8 @@ interface PaidRegistrationTransferScenarioInput {
   readonly source: {
     readonly id: string;
   };
+  /** Seed the source registration as already checked in (default true). */
+  readonly sourceCheckedIn?: boolean;
   readonly templateId: string;
   readonly tenant: {
     readonly domain: string;
@@ -220,7 +223,6 @@ export interface PaidRegistrationTransferScenario {
     'alreadyCompleted' | 'alreadyFinalized' | 'compensationQueued' | 'finalized'
   >;
   failSourceRefund: () => Promise<string>;
-  cleanup: () => Promise<void>;
 }
 
 const effectDatabaseLayer = databaseLayer.pipe(
@@ -267,6 +269,7 @@ export const seedPaidRegistrationTransferScenario = async (
   const sourceAddonPaymentIntentId = `pi_transfer_addon_${sourceAddonTransactionId}`;
   const priorAddonRefundId = `re_transfer_prior_${sourceAddonTransactionId}`;
   const terminalRefundId = `re_transfer_${sourceTransactionId}`;
+  const sourceCheckedIn = input.sourceCheckedIn ?? true;
   const eventWindow = futureServerEventWindow();
   const startsAt = eventWindow.start;
   const checkoutExpiresAt = new Date(
@@ -323,6 +326,8 @@ export const seedPaidRegistrationTransferScenario = async (
     stripeFeeAmount: recipientStripeFee,
   });
 
+  input.registerDatabaseCleanup(cleanup);
+
   await input.database.transaction(async (transaction) => {
     await transaction.insert(schema.eventInstances).values({
       creatorId: input.source.id,
@@ -360,8 +365,8 @@ export const seedPaidRegistrationTransferScenario = async (
       appliedDiscountedPrice: sourceDiscountedUnitPrice,
       appliedDiscountType: 'esnCard',
       basePriceAtRegistration: sourceUnitPrice,
-      checkedInGuestCount: 1,
-      checkInTime,
+      checkedInGuestCount: sourceCheckedIn ? 1 : 0,
+      checkInTime: sourceCheckedIn ? checkInTime : null,
       discountAmount: sourceUnitPrice - sourceDiscountedUnitPrice,
       eventId,
       guestCount: 1,
@@ -968,7 +973,7 @@ export const seedPaidRegistrationTransferScenario = async (
     ]);
   });
 
-  const completeCheckout = () => {
+  const completeCheckout = async () => {
     const webhookSecret = 'whsec_paid_transfer_scenario';
     const payload = JSON.stringify({
       account: stripeAccountId,
@@ -1005,11 +1010,11 @@ export const seedPaidRegistrationTransferScenario = async (
       },
       type: 'checkout.session.completed',
     });
-    const signature = Stripe.webhooks.generateTestHeaderString({
+    const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
       payload,
       secret: webhookSecret,
     });
-    const event = Stripe.webhooks.constructEvent(
+    const event = await Stripe.webhooks.constructEventAsync(
       payload,
       signature,
       webhookSecret,
@@ -1102,13 +1107,19 @@ export const seedPaidRegistrationTransferScenario = async (
     return refundTransactionId;
   };
 
-  const cleanup = async () => {
+  async function cleanup() {
     await input.database
       .delete(schema.emailOutbox)
       .where(
-        like(
-          schema.emailOutbox.idempotencyKey,
-          `registration-transferred/${input.tenant.id}/${recipientRegistrationId}/%`,
+        or(
+          like(
+            schema.emailOutbox.idempotencyKey,
+            `registration-transferred/${input.tenant.id}/${recipientRegistrationId}/%`,
+          ),
+          eq(
+            schema.emailOutbox.idempotencyKey,
+            `registration-cancelled/${input.tenant.id}/${recipientRegistrationId}`,
+          ),
         ),
       );
     await input.database
@@ -1240,12 +1251,11 @@ export const seedPaidRegistrationTransferScenario = async (
     await input.database
       .delete(schema.eventInstances)
       .where(eq(schema.eventInstances.id, eventId));
-  };
+  }
 
   return {
     cancelInheritedAddon,
     claimCode: claimCredential.claimCode,
-    cleanup,
     completeCheckout,
     eventId,
     failSourceRefund,

@@ -347,6 +347,7 @@ const createSqlContextLayer = <E>({
     ConfigProvider.layer(
       ConfigProvider.fromEnv({
         env: {
+          APP_ENVIRONMENT: 'local',
           BASE_URL: 'https://app.example',
           NODE_ENV: 'production',
           ...(nowIso && { E2E_NOW_ISO: nowIso }),
@@ -2711,7 +2712,11 @@ const cancellationTransactionValues = (
 ];
 
 type CancellationQueryScope =
-  | { readonly eventId: string; readonly kind: 'organizer' }
+  | {
+      readonly eventId: string;
+      readonly kind: 'organizer';
+      readonly userId: string;
+    }
   | { readonly kind: 'participant'; readonly userId: string }
   | { readonly kind: 'tenant' };
 
@@ -2735,7 +2740,7 @@ const expectCancellationOwnerQuery = ({
         );
       expect(
         statement.endsWith(
-          ` where (("d0"."${eventRegistrations.eventId.name}" = $7) and ("d0"."${eventRegistrations.id.name}" = $8) and (not ("d0"."${eventRegistrations.status.name}" = $9)) and ("d0"."${eventRegistrations.tenantId.name}" = $10)) limit $11`,
+          ` where (("d0"."${eventRegistrations.eventId.name}" = $7) and ("d0"."${eventRegistrations.id.name}" = $8) and (not ("d0"."${eventRegistrations.status.name}" = $9)) and ("d0"."${eventRegistrations.tenantId.name}" = $10) and ("d0"."${eventRegistrations.userId.name}" = $11)) limit $12`,
         ),
       ).toBe(true);
       expect(parameters).toEqual([
@@ -2744,6 +2749,7 @@ const expectCancellationOwnerQuery = ({
         registrationId,
         'CANCELLED',
         tenant.id,
+        scope.userId,
         1,
       ]);
       return;
@@ -2812,10 +2818,15 @@ const expectCancellationOwnerLock = ({
     case 'organizer': {
       expect(
         statement.endsWith(
-          ` where (("${table}"."${eventRegistrations.id.name}" = $1) and ("${table}"."${eventRegistrations.tenantId.name}" = $2) and ("${table}"."${eventRegistrations.eventId.name}" = $3)) for update`,
+          ` where (("${table}"."${eventRegistrations.id.name}" = $1) and ("${table}"."${eventRegistrations.tenantId.name}" = $2) and ("${table}"."${eventRegistrations.eventId.name}" = $3) and ("${table}"."${eventRegistrations.userId.name}" = $4)) for update`,
         ),
       ).toBe(true);
-      expect(parameters).toEqual([registrationId, tenant.id, scope.eventId]);
+      expect(parameters).toEqual([
+        registrationId,
+        tenant.id,
+        scope.eventId,
+        scope.userId,
+      ]);
       return;
     }
     case 'participant': {
@@ -2857,18 +2868,18 @@ const readCancellationPreflight = ({
     return;
   }
   if (statement.includes(` from "${getTableName(registrationTransfers)}"`)) {
+    // Only the open/Checkout ownership handoff blocks cancellation. A completed
+    // transfer whose previous-owner refund is pending or failed must not.
     expect(parameters).toEqual([
       registration.id,
       'open',
       'checkout_pending',
-      'refund_pending',
-      'refund_failed',
       tenant.id,
       1,
     ]);
     expect(
       statement.endsWith(
-        ` where ((("d0"."${registrationTransfers.status.name}" <> 'open' OR "d0"."${registrationTransfers.expiresAt.name}" > statement_timestamp())) and ("d0"."${registrationTransfers.sourceRegistrationId.name}" = $1) and ("d0"."${registrationTransfers.status.name}" in ($2, $3, $4, $5)) and ("d0"."${registrationTransfers.tenantId.name}" = $6)) limit $7`,
+        ` where ((("d0"."${registrationTransfers.status.name}" <> 'open' OR "d0"."${registrationTransfers.expiresAt.name}" > statement_timestamp())) and ("d0"."${registrationTransfers.sourceRegistrationId.name}" = $1) and ("d0"."${registrationTransfers.status.name}" in ($2, $3)) and ("d0"."${registrationTransfers.tenantId.name}" = $4)) limit $5`,
       ),
     ).toBe(true);
     return activeTransferId ? [[activeTransferId]] : [];
@@ -4654,7 +4665,11 @@ describe('event registration cancellation handlers', () => {
             registration: createCancellationRegistration({
               userId: 'attendee-1',
             }),
-            scope: { eventId: 'event-1', kind: 'organizer' },
+            scope: {
+              eventId: 'event-1',
+              kind: 'organizer',
+              userId: 'attendee-1',
+            },
           });
 
         yield* eventRegistrationHandlers['events.cancelEventRegistration'](
@@ -4662,6 +4677,7 @@ describe('event registration cancellation handlers', () => {
             eventId: 'event-1',
             expectedPaymentPending: false,
             expectedStatus: 'CONFIRMED',
+            expectedUserId: 'attendee-1',
             registrationId: 'registration-1',
           },
           handlerOptions('events.cancelEventRegistration'),
@@ -4710,6 +4726,7 @@ describe('event registration cancellation handlers', () => {
             eventId: 'event-1',
             expectedPaymentPending: false,
             expectedStatus: 'CONFIRMED',
+            expectedUserId: 'attendee-1',
             registrationId: 'registration-1',
           },
           handlerOptions('events.cancelEventRegistration'),
@@ -6505,6 +6522,7 @@ describe('event registration scan handlers', () => {
         'events.checkInRegistration'
       ](
         {
+          checkInMethod: 'scan',
           expectedAttendeeCheckedIn: false,
           expectedCheckedInGuestCount: 0,
           guestCheckInCount: 1,
@@ -6575,6 +6593,7 @@ describe('event registration scan handlers', () => {
         'events.checkInRegistration'
       ](
         {
+          checkInMethod: 'scan',
           expectedAttendeeCheckedIn: false,
           expectedCheckedInGuestCount: 0,
           guestCheckInCount: 1,
@@ -6667,6 +6686,7 @@ describe('event registration scan handlers', () => {
               'events.checkInRegistration'
             ](
               {
+                checkInMethod: 'scan',
                 expectedAttendeeCheckedIn: false,
                 expectedCheckedInGuestCount: 0,
                 guestCheckInCount: 1,
@@ -6728,6 +6748,7 @@ describe('event registration scan handlers', () => {
           'events.checkInRegistration'
         ](
           {
+            checkInMethod: 'scan',
             expectedAttendeeCheckedIn: false,
             expectedCheckedInGuestCount: 0,
             guestCheckInCount: 1,
@@ -6824,6 +6845,7 @@ describe('event registration scan handlers', () => {
         'events.checkInRegistration'
       ](
         {
+          checkInMethod: 'scan',
           expectedAttendeeCheckedIn: false,
           expectedCheckedInGuestCount: -1,
           guestCheckInCount: 0,
@@ -7288,6 +7310,7 @@ describe('event registration scan handlers', () => {
         'events.checkInRegistration'
       ](
         {
+          checkInMethod: 'scan',
           expectedAttendeeCheckedIn: false,
           expectedCheckedInGuestCount: 0,
           guestCheckInCount: 0,
@@ -7345,6 +7368,7 @@ describe('event registration scan handlers', () => {
             'events.checkInRegistration'
           ](
             {
+              checkInMethod: 'scan',
               expectedAttendeeCheckedIn: scenario.expected,
               expectedCheckedInGuestCount: 0,
               guestCheckInCount: scenario.guests,
@@ -7844,6 +7868,65 @@ describe('manual check-in access', () => {
   );
 
   it.effect(
+    'returns the recorded manual check-in when a retry sees a different owner',
+    () =>
+      Effect.gen(function* () {
+        const checkInTime = new Date('2026-09-15T12:05:00.000Z');
+        const currentRegistration = {
+          ...checkInRegistration,
+          checkedInGuestCount: 2,
+          checkInTime,
+          guestCount: 2,
+          userId: 'transfer-recipient',
+        };
+        const { effect, fixture } = manualCheckIn({
+          expectedAttendeeCheckedIn: true,
+          expectedUserId: checkInRegistration.userId,
+          guestCheckInCount: 2,
+          permissions: ['events:checkInManually'],
+          steps: [
+            { operation: 'readRegistration', row: currentRegistration },
+            { operation: 'readOrganizerRegistration' },
+            { operation: 'BEGIN' },
+            { operation: 'lockRegistration', row: currentRegistration },
+            {
+              operation: 'readCheckInOperation',
+              row: {
+                actorUserId: 'scanner-1',
+                attendeeCheckedIn: false,
+                checkInTime,
+                expectedAttendeeCheckedIn: true,
+                expectedCheckedInGuestCount: 0,
+                guestCheckInCount: 2,
+              },
+            },
+            { operation: 'COMMIT' },
+            {
+              operation: 'readRegistrationScan',
+              row: checkInScanRow({
+                checkedInGuestCount: 2,
+                checkInTime,
+                guestCount: 2,
+                userId: currentRegistration.userId,
+              }),
+            },
+            { operation: 'readOrganizerRegistration' },
+            { operation: 'readGuestArrivals' },
+          ],
+        });
+
+        expect(yield* effect).toMatchObject({
+          alreadyCheckedIn: false,
+          checkInTime: checkInTime.toISOString(),
+          registration: { checkedInGuestCount: 2 },
+        });
+        expect(fixture.writes).toEqual([]);
+        expect(fixture.commands).toEqual(['BEGIN', 'COMMIT']);
+        fixture.expectComplete();
+      }),
+  );
+
+  it.effect(
     'refuses a manual check-in after the ticket moved to someone else',
     () =>
       Effect.gen(function* () {
@@ -7853,6 +7936,10 @@ describe('manual check-in access', () => {
           steps: [
             { operation: 'readRegistration', row: checkInRegistration },
             { operation: 'readOrganizerRegistration' },
+            { operation: 'BEGIN' },
+            { operation: 'lockRegistration', row: checkInRegistration },
+            { operation: 'readCheckInOperation' },
+            { operation: 'ROLLBACK' },
           ],
         });
         const error = yield* effect.pipe(Effect.flip);
@@ -7861,7 +7948,7 @@ describe('manual check-in access', () => {
           'This ticket now belongs to someone else. No change was made. Check the sign-up list again.',
         );
         expect(fixture.writes).toEqual([]);
-        expect(fixture.commands).toEqual([]);
+        expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
         fixture.expectComplete();
       }),
   );

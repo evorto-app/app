@@ -355,7 +355,7 @@ The local runtime should make dependencies easy to start and isolate.
 Expected local dependency stack:
 
 - Docker Compose
-- pinned PostgreSQL 17 with worktree-isolated ports and volumes
+- pinned PostgreSQL 19 with worktree-isolated ports and volumes
 - MinIO for blob storage
 - Mailpit for transactional email inspection
 - Stripe CLI for test-mode webhooks

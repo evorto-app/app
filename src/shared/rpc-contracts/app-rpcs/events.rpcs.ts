@@ -152,6 +152,7 @@ export const EventsCancelEventRegistration = asRpcMutation(
       eventId: Schema.NonEmptyString,
       expectedPaymentPending: Schema.Boolean,
       expectedStatus: EventsCancellableRegistrationStatus,
+      expectedUserId: Schema.NonEmptyString,
       registrationId: Schema.NonEmptyString,
     }),
     success: Schema.Void,

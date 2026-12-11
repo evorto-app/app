@@ -16,9 +16,15 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faArrowLeft, faCopy } from '@fortawesome/duotone-regular-svg-icons';
+import {
+  faArrowLeft,
+  faCopy,
+  faEllipsisVertical,
+  faFileExcel,
+} from '@fortawesome/duotone-regular-svg-icons';
 import {
   RpcForbiddenError,
   RpcUnauthorizedError,
@@ -33,6 +39,7 @@ import {
   registrationCancellationCompletedLabel,
   registrationCancellationKind,
 } from '@shared/registration-cancellation';
+import { includeRegistrationAnswersParam } from '@shared/request-routing';
 import {
   injectMutation,
   injectQuery,
@@ -350,6 +357,7 @@ export const receiptSubmissionActionDisabled = ({
     TenantDatePipe,
     FontAwesomeModule,
     MatButtonModule,
+    MatMenuModule,
     PercentPipe,
     ReceiptAmountPipe,
     RouterLink,
@@ -384,6 +392,8 @@ export class EventOrganize {
     this.rpc.users.maybeSelf.queryOptions(),
   );
   protected readonly faCopy = faCopy;
+  protected readonly faEllipsisVertical = faEllipsisVertical;
+  protected readonly faFileExcel = faFileExcel;
   protected readonly organizerOverviewQuery = injectQuery(() =>
     this.rpc.events.getOrganizeOverview.queryOptions({
       eventId: this.eventId(),
@@ -428,6 +438,14 @@ export class EventOrganize {
     return null;
   });
   protected readonly receiptUploadPending = signal(false);
+  protected readonly registrationsExportUrl = computed(
+    () =>
+      `/exports/events/${encodeURIComponent(this.eventId())}/registrations.xlsx`,
+  );
+  protected readonly registrationsWithAnswersExportUrl = computed(
+    () =>
+      `${this.registrationsExportUrl()}?${includeRegistrationAnswersParam}=true`,
+  );
   protected readonly registrationGroups = computed(() =>
     groupEventOrganizeRegistrationOptions(
       this.organizerOverviewQuery.data()?.registrationOptions ?? [],
@@ -529,10 +547,12 @@ export class EventOrganize {
       | 'paymentPending'
       | 'registrationId'
       | 'status'
+      | 'userId'
     >,
   ): Promise<void> {
     const expectedPaymentPending = registration.paymentPending;
     const expectedStatus = registration.status;
+    const expectedUserId = registration.userId;
     if (expectedStatus === 'CANCELLED') {
       return;
     }
@@ -583,6 +603,7 @@ export class EventOrganize {
         eventId: this.eventId(),
         expectedPaymentPending,
         expectedStatus,
+        expectedUserId,
         registrationId: registration.registrationId,
       },
       {
