@@ -147,6 +147,10 @@ case "$1" in
       *) exit 62 ;;
     esac
     ;;
+  ./node_modules/@playwright/test/cli.js)
+    shift
+    exec playwright "$@"
+    ;;
   helpers/testing/runtime-preflight.ts)
     [ "$#" -eq 2 ] && [ "$2" = esncard-release ] || exit 63
     printf '%s\n' preflight:esncard-release >> "$WRAPPER_TRACE"
@@ -166,7 +170,7 @@ const fakeEnvironmentRunner = String.raw`#!/bin/sh
 set -eu
 if [ "$1" = -- ]; then shift; fi
 case "$1" in
-  bun|playwright) ;;
+  bun) ;;
   *) exit 68 ;;
 esac
 printf '%s\n' run:env:run >> "$WRAPPER_TRACE"
@@ -175,7 +179,7 @@ exec "$@"
 const fakePlaywright = String.raw`#!/bin/sh
 set -eu
 printf '%s\0' "$@" > "$PLAYWRIGHT_ARGUMENTS"
-printf '%s\0' "$E2E_SELECTED_PROJECTS" "$PLAYWRIGHT_SELECTED_PROJECTS" "$DOCS_OUT_DIR" "$DOCS_IMG_OUT_DIR" > "$PLAYWRIGHT_ENVIRONMENT"
+printf '%s\0' "$E2E_SELECTED_PROJECTS" "$DOCS_OUT_DIR" "$DOCS_IMG_OUT_DIR" > "$PLAYWRIGHT_ENVIRONMENT"
 printf '%s\n' playwright >> "$WRAPPER_TRACE"
 `;
 const fakeCredentialWrapper = String.raw`
@@ -356,7 +360,6 @@ describe('Playwright package wrapper arguments', () => {
           ...invocation.arguments,
         ]);
         expect(captured.environment).toEqual([
-          wrapper.projects,
           wrapper.projects,
           'test-results/docs',
           'test-results/docs/images',

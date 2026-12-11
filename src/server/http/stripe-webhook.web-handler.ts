@@ -1,11 +1,24 @@
 import type Stripe from 'stripe';
 
 import { registrationSpotCount } from '@shared/registration-spots';
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { stripeCheckoutUrlMatchesSession } from '@shared/stripe-checkout-url';
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { Effect, Schema } from 'effect';
 
 import { Database, type DatabaseClient } from '../../db';
 import * as schema from '../../db/schema';
+import { findSqlError } from '../../db/sql-error';
 import { stripeWebhookConfig } from '../config/stripe-config';
 import { retrieveHostedCheckoutSession } from '../integrations/stripe-checkout';
 import { enqueueWaitlistSpotAvailableEmail } from '../notifications/email-delivery';
@@ -19,7 +32,11 @@ import {
   expirePaidAddonPurchaseCheckout,
 } from '../registrations/addon-purchase-checkout';
 import { cancelTerminalBoundRegistrationCheckout } from '../registrations/expired-checkout-cleanup';
-import { completePaidRegistrationCheckout } from '../registrations/registration-checkout-completion';
+import {
+  completePaidRegistrationCheckout,
+  registrationCheckoutPaymentOwnsClaim,
+} from '../registrations/registration-checkout-completion';
+import { directRegistrationCheckoutMetadataOwnsIdentity } from '../registrations/registration-checkout-metadata';
 import { expireRegistrationTransferCheckout } from '../registrations/registration-transfer-finalization';
 import { StripeClient } from '../stripe-client';
 import { tenantOutboundUrl } from '../tenant-outbound-url';
@@ -171,8 +188,8 @@ export const readStripeWebhookBody = Effect.fn('readStripeWebhookBody')(
   },
 );
 
-const databaseEffect = <A, E>(
-  operation: (database: DatabaseClient) => Effect.Effect<A, E, never>,
+const databaseEffect = <A, E, R>(
+  operation: (database: DatabaseClient) => Effect.Effect<A, E, R>,
 ) => Database.use((database) => operation(database));
 
 const responseText = (body: string, status = 200): Response =>
@@ -414,15 +431,17 @@ export interface PersistedCheckoutSessionBinding {
   readonly type: 'addon' | 'other' | 'refund' | 'registration';
 }
 
+type CheckoutBindingAction =
+  'expire' | 'inspectFailure' | ReturnType<typeof asyncCheckoutFailureAction>;
+
 interface CheckoutSessionBindingInput {
-  readonly allowFinalizedExpiry?: boolean | undefined;
+  readonly action: CheckoutBindingAction;
   readonly eventAccount: null | string | undefined;
   readonly metadata: null | Readonly<Record<string, string | undefined>>;
   readonly paymentIntentId: string | undefined;
   readonly persisted: PersistedCheckoutSessionBinding;
   readonly registrationStatus?:
     'CANCELLED' | 'CONFIRMED' | 'PENDING' | 'WAITLIST' | undefined;
-  readonly requirePaymentIntent: boolean;
   readonly sessionId: string;
   readonly stripeAccountId: null | string | undefined;
 }
@@ -459,13 +478,12 @@ export const checkoutSessionBindingsMatch = (
   candidate.transactionType === expected.transactionType;
 
 export const validateCheckoutSessionBinding = ({
-  allowFinalizedExpiry = false,
+  action,
   eventAccount,
   metadata,
   paymentIntentId,
   persisted,
   registrationStatus,
-  requirePaymentIntent,
   sessionId,
   stripeAccountId,
 }: CheckoutSessionBindingInput): CheckoutSessionBindingResult => {
@@ -515,7 +533,7 @@ export const validateCheckoutSessionBinding = ({
   }
 
   if (
-    (requirePaymentIntent && !paymentIntentId) ||
+    (action !== 'expire' && !paymentIntentId) ||
     (persisted.stripePaymentIntentId !== null &&
       persisted.stripePaymentIntentId !== paymentIntentId)
   ) {
@@ -525,7 +543,8 @@ export const validateCheckoutSessionBinding = ({
     };
   }
   if (
-    allowFinalizedExpiry &&
+    action === 'expire' &&
+    persisted.type === 'registration' &&
     persisted.status === 'cancelled' &&
     registrationStatus === 'CANCELLED'
   ) {
@@ -535,7 +554,22 @@ export const validateCheckoutSessionBinding = ({
     persisted.type === 'registration' &&
     persisted.status === 'successful' &&
     (registrationStatus === 'CONFIRMED' || registrationStatus === 'CANCELLED');
-  if (persisted.status !== 'pending' && !isTerminalSuccessfulRegistration) {
+  // Add-on finalizers lock the order and transaction and verify the committed
+  // outcome. Async failures first inspect Stripe to choose completion or expiry.
+  const isTerminalAddonCandidate =
+    persisted.type === 'addon' &&
+    ((persisted.status === 'successful' &&
+      persisted.stripePaymentIntentId !== null &&
+      (action === 'complete' || action === 'inspectFailure')) ||
+      (persisted.status === 'cancelled' &&
+        (action === 'expire' ||
+          action === 'cancel' ||
+          action === 'inspectFailure')));
+  if (
+    persisted.status !== 'pending' &&
+    !isTerminalSuccessfulRegistration &&
+    !isTerminalAddonCandidate
+  ) {
     return { type: 'state-conflict' };
   }
 
@@ -550,40 +584,230 @@ export const validateCheckoutSessionBinding = ({
   };
 };
 
+const attachUnboundDirectRegistrationCheckout = (
+  database: DatabaseClient,
+  account: string | undefined,
+  session: Stripe.Checkout.Session,
+  paymentIntentId: string | undefined,
+  refreshStripeSession: boolean,
+) => {
+  const metadata = session.metadata;
+  const registrationId = metadata?.['registrationId'];
+  const tenantId = metadata?.['tenantId'];
+  const transactionId = metadata?.['transactionId'];
+  const userId = metadata?.['userId'];
+  if (
+    !account ||
+    !session.id ||
+    !metadata ||
+    Object.keys(metadata).length !== 4 ||
+    !registrationId ||
+    !tenantId ||
+    !transactionId ||
+    !userId
+  ) {
+    return Effect.succeed(undefined);
+  }
+
+  const { registrationTransfers, tenants, transactions } = schema;
+  const pendingCheckout = and(
+    eq(transactions.id, transactionId),
+    eq(transactions.eventRegistrationId, registrationId),
+    eq(transactions.tenantId, tenantId),
+    eq(transactions.targetUserId, userId),
+    eq(transactions.stripeAccountId, account),
+    eq(transactions.method, 'stripe'),
+    eq(transactions.type, 'registration'),
+    eq(transactions.status, 'pending'),
+    isNotNull(transactions.stripeCheckoutRequest),
+    isNull(transactions.stripeCheckoutSessionId),
+    or(
+      isNull(transactions.stripeCheckoutIncidentSessionId),
+      eq(transactions.stripeCheckoutIncidentSessionId, session.id),
+    ),
+    exists(
+      database
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(
+          and(eq(tenants.id, tenantId), eq(tenants.stripeAccountId, account)),
+        ),
+    ),
+    notExists(
+      database
+        .select({ id: registrationTransfers.id })
+        .from(registrationTransfers)
+        .where(
+          eq(
+            registrationTransfers.recipientCheckoutTransactionId,
+            transactionId,
+          ),
+        ),
+    ),
+  );
+  const claimSelection = {
+    amount: transactions.amount,
+    currency: transactions.currency,
+    paymentIntentId: transactions.stripePaymentIntentId,
+  };
+  const sessionMatchesClaim = (
+    claim: { amount: number; currency: string; paymentIntentId: null | string },
+    candidate: Stripe.Checkout.Session,
+  ) =>
+    (claim.paymentIntentId === null ||
+      claim.paymentIntentId === paymentIntentId) &&
+    registrationCheckoutPaymentOwnsClaim({
+      persistedAmount: claim.amount,
+      persistedCurrency: claim.currency,
+      sessionAmountTotal: candidate.amount_total,
+      sessionCurrency: candidate.currency,
+    });
+  const anotherClaimOwnsProviderId = and(
+    ne(transactions.id, transactionId),
+    or(
+      eq(transactions.stripeCheckoutSessionId, session.id),
+      eq(transactions.stripeCheckoutIncidentSessionId, session.id),
+      paymentIntentId
+        ? eq(transactions.stripePaymentIntentId, paymentIntentId)
+        : undefined,
+    ),
+  );
+
+  return Effect.gen(function* () {
+    const [claim] = yield* database
+      .select(claimSelection)
+      .from(transactions)
+      .where(pendingCheckout);
+    if (!claim || !sessionMatchesClaim(claim, session)) return;
+    const [otherClaim] = yield* database
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(anotherClaimOwnsProviderId)
+      .limit(1);
+    if (otherClaim) return;
+
+    const currentSession = refreshStripeSession
+      ? yield* retrieveHostedCheckoutSession(session.id, account)
+      : session;
+    if (
+      currentSession.id !== session.id ||
+      getCheckoutSessionPaymentIntentId(currentSession) !== paymentIntentId ||
+      !directRegistrationCheckoutMetadataOwnsIdentity({
+        identity: { registrationId, tenantId, transactionId, userId },
+        metadata: currentSession.metadata,
+      }) ||
+      !sessionMatchesClaim(claim, currentSession)
+    ) {
+      return;
+    }
+
+    let checkoutUrl: null | string = null;
+    if (currentSession.status === 'open') {
+      if (
+        !currentSession.url ||
+        !stripeCheckoutUrlMatchesSession(currentSession.url, currentSession.id)
+      )
+        return;
+      checkoutUrl = currentSession.url;
+    } else if (
+      currentSession.status !== 'complete' &&
+      currentSession.status !== 'expired'
+    ) {
+      return;
+    }
+
+    return yield* database
+      .transaction((tx) =>
+        Effect.gen(function* () {
+          const [lockedClaim] = yield* tx
+            .select(claimSelection)
+            .from(transactions)
+            .where(pendingCheckout)
+            .for('update');
+          if (!lockedClaim || !sessionMatchesClaim(lockedClaim, currentSession))
+            return;
+
+          const [linked] = yield* tx
+            .update(transactions)
+            .set({
+              stripeCheckoutIncidentSessionId: null,
+              stripeCheckoutReconcileLastError: null,
+              stripeCheckoutSessionId: currentSession.id,
+              stripeCheckoutUrl: checkoutUrl,
+              ...(paymentIntentId && {
+                stripePaymentIntentId: paymentIntentId,
+              }),
+            })
+            .where(pendingCheckout)
+            .returning({ id: transactions.id });
+          return linked ? currentSession : undefined;
+        }),
+      )
+      .pipe(
+        // A different row may claim a provider ID between the preflight and the
+        // update. PostgreSQL rolls back the entire attachment on a collision.
+        Effect.catch((error) =>
+          findSqlError(error)?.reason._tag === 'UniqueViolation'
+            ? Effect.succeed(undefined)
+            : Effect.fail(error),
+        ),
+      );
+  });
+};
+
 const resolveCheckoutSession = (
   event: Stripe.Event,
   eventSession: Stripe.Checkout.Session,
-  options: {
-    readonly allowFinalizedExpiry?: boolean | undefined;
-    readonly requirePaymentIntent: boolean;
-  },
+  action: CheckoutBindingAction,
 ) =>
   databaseEffect((database) =>
     Effect.gen(function* () {
       const paymentIntentId = getCheckoutSessionPaymentIntentId(eventSession);
-      const persisted = yield* database.query.transactions.findFirst({
-        columns: {
-          eventRegistrationId: true,
-          id: true,
-          method: true,
-          status: true,
-          stripeAccountId: true,
-          stripeCheckoutSessionId: true,
-          stripePaymentIntentId: true,
-          tenantId: true,
-          type: true,
-        },
-        where: { stripeCheckoutSessionId: eventSession.id },
-      });
+      const findBoundTransaction = () =>
+        database.query.transactions.findFirst({
+          columns: {
+            eventRegistrationId: true,
+            id: true,
+            method: true,
+            status: true,
+            stripeAccountId: true,
+            stripeCheckoutSessionId: true,
+            stripePaymentIntentId: true,
+            tenantId: true,
+            type: true,
+          },
+          where: { stripeCheckoutSessionId: eventSession.id },
+        });
+      let persisted = yield* findBoundTransaction();
+      let recoveredSession: Stripe.Checkout.Session | undefined;
+      if (
+        !persisted &&
+        (((event.type === 'checkout.session.completed' ||
+          event.type === 'checkout.session.async_payment_succeeded' ||
+          event.type === 'checkout.session.async_payment_failed') &&
+          paymentIntentId) ||
+          (event.type === 'checkout.session.expired' &&
+            eventSession.payment_status === 'unpaid'))
+      ) {
+        recoveredSession = yield* attachUnboundDirectRegistrationCheckout(
+          database,
+          event.account,
+          eventSession,
+          paymentIntentId,
+          event.type === 'checkout.session.async_payment_failed',
+        );
+        // Another delivery or checkout creation may have saved the same link.
+        persisted = yield* findBoundTransaction();
+      }
       if (!persisted) {
         return { type: 'unresolved' } as const;
       }
 
       const persistedRegistration =
         persisted.eventRegistrationId &&
-        ((options.allowFinalizedExpiry && persisted.status === 'cancelled') ||
-          (persisted.type === 'registration' &&
-            persisted.status === 'successful'))
+        persisted.type === 'registration' &&
+        ((action === 'expire' && persisted.status === 'cancelled') ||
+          persisted.status === 'successful')
           ? yield* database.query.eventRegistrations.findFirst({
               columns: { status: true },
               where: {
@@ -598,25 +822,25 @@ const resolveCheckoutSession = (
         where: { id: persisted.tenantId },
       });
       const binding = validateCheckoutSessionBinding({
-        allowFinalizedExpiry: options.allowFinalizedExpiry,
+        action,
         eventAccount: event.account,
         metadata: eventSession.metadata,
         paymentIntentId,
         persisted,
         registrationStatus: persistedRegistration?.status,
-        requirePaymentIntent: options.requirePaymentIntent,
         sessionId: eventSession.id,
         stripeAccountId: tenant?.stripeAccountId,
       });
-      if (binding.type !== 'resolved' || !paymentIntentId) {
+      if (binding.type !== 'resolved') {
         return binding;
       }
 
-      const paymentIntentTransaction =
-        yield* database.query.transactions.findFirst({
-          columns: { id: true },
-          where: { stripePaymentIntentId: paymentIntentId },
-        });
+      const paymentIntentTransaction = paymentIntentId
+        ? yield* database.query.transactions.findFirst({
+            columns: { id: true },
+            where: { stripePaymentIntentId: paymentIntentId },
+          })
+        : undefined;
       if (
         paymentIntentTransaction &&
         paymentIntentTransaction.id !== persisted.id
@@ -627,7 +851,7 @@ const resolveCheckoutSession = (
         } as const;
       }
 
-      return binding;
+      return { ...binding, recoveredSession };
     }),
   );
 
@@ -985,7 +1209,7 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
           const checkoutSession = yield* resolveCheckoutSession(
             event,
             eventSession,
-            { requirePaymentIntent: true },
+            'complete',
           );
           if (checkoutSession.type === 'unresolved') {
             return responseText('Missing checkout session mapping', 400);
@@ -1091,7 +1315,7 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
           const checkoutSession = yield* resolveCheckoutSession(
             event,
             eventSession,
-            { requirePaymentIntent: true },
+            'inspectFailure',
           );
           if (checkoutSession.type === 'unresolved') {
             return responseText('Missing checkout session mapping', 400);
@@ -1125,40 +1349,57 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
             return responseText('Payment intent missing', 400);
           }
 
-          const currentSession = yield* retrieveHostedCheckoutSession(
-            eventSession.id,
-            stripeAccount,
-          );
+          const addonOrder =
+            transactionType === 'addon'
+              ? yield* resolvePersistedAddonPurchaseOrder({
+                  metadata: eventSession.metadata,
+                  registrationId,
+                  tenantId,
+                  transactionId,
+                })
+              : undefined;
+          if (addonOrder && addonOrder.type !== 'resolved') {
+            return responseText(
+              addonOrder.type === 'metadata-conflict'
+                ? 'Add-on order metadata conflicts with persisted state'
+                : 'Persisted add-on order not found',
+              400,
+            );
+          }
+          const currentSession =
+            checkoutSession.recoveredSession ??
+            (yield* retrieveHostedCheckoutSession(
+              eventSession.id,
+              stripeAccount,
+            ));
           const failureAction = asyncCheckoutFailureAction(currentSession);
-          if (failureAction === 'complete') {
+          if (failureAction === 'complete' || transactionType === 'addon') {
+            // Resolve only the original session: resolving another ID can attach
+            // an unbound direct registration before the binding is compared.
+            if (currentSession.id !== eventSession.id) {
+              return responseText('Invalid checkout session binding', 400);
+            }
             const currentBinding = yield* resolveCheckoutSession(
               event,
               currentSession,
-              { requirePaymentIntent: true },
+              failureAction,
             );
             if (currentBinding.type === 'state-conflict') {
               return responseText('Checkout transaction state conflict', 409);
             }
             if (
-              !checkoutSessionBindingsMatch(checkoutSession, currentBinding)
+              !checkoutSessionBindingsMatch(checkoutSession, currentBinding) ||
+              (addonOrder &&
+                currentSession.metadata?.['addonPurchaseOrderId'] !==
+                  undefined &&
+                currentSession.metadata['addonPurchaseOrderId'] !==
+                  addonOrder.orderId)
             ) {
               return responseText('Invalid checkout session binding', 400);
             }
-            if (transactionType === 'addon') {
-              const addonOrder = yield* resolvePersistedAddonPurchaseOrder({
-                metadata: currentSession.metadata,
-                registrationId,
-                tenantId,
-                transactionId,
-              });
-              if (addonOrder.type !== 'resolved') {
-                return responseText(
-                  addonOrder.type === 'metadata-conflict'
-                    ? 'Add-on order metadata conflicts with persisted state'
-                    : 'Persisted add-on order not found',
-                  400,
-                );
-              }
+          }
+          if (failureAction === 'complete') {
+            if (addonOrder) {
               yield* completePaidAddonPurchaseCheckout(
                 {
                   orderId: addonOrder.orderId,
@@ -1225,22 +1466,8 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
               : responseText('Checkout transaction state conflict', 409);
           }
 
-          if (transactionType === 'addon') {
-            const addonOrder = yield* resolvePersistedAddonPurchaseOrder({
-              metadata: currentSession.metadata,
-              registrationId,
-              tenantId,
-              transactionId,
-            });
-            if (addonOrder.type !== 'resolved') {
-              return responseText(
-                addonOrder.type === 'metadata-conflict'
-                  ? 'Add-on order metadata conflicts with persisted state'
-                  : 'Persisted add-on order not found',
-                400,
-              );
-            }
-            yield* expirePaidAddonPurchaseCheckout({
+          if (addonOrder) {
+            const expiry = yield* expirePaidAddonPurchaseCheckout({
               now: new Date(),
               orderId: addonOrder.orderId,
               registrationId,
@@ -1250,7 +1477,9 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
               tenantId,
               transactionId,
             });
-            return responseText('Payment failed; add-on stock released');
+            return expiry === 'alreadyCompleted'
+              ? responseText('Checkout transaction state conflict', 409)
+              : responseText('Payment failed; add-on stock released');
           }
           const cancellation = yield* cancelTerminalBoundRegistrationCheckout({
             registrationId,
@@ -1281,10 +1510,7 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
           const checkoutSession = yield* resolveCheckoutSession(
             event,
             eventSession,
-            {
-              allowFinalizedExpiry: true,
-              requirePaymentIntent: false,
-            },
+            'expire',
           );
           if (checkoutSession.type === 'already-finalized-expiry') {
             return responseText('Success');

@@ -25,6 +25,7 @@ import {
   registrationCancellationKind,
 } from '@shared/registration-cancellation';
 import { RegistrationTransfersRpcError } from '@shared/rpc-contracts/app-rpcs/registration-transfers.errors';
+import { normalizeStripeCheckoutUrl } from '@shared/stripe-checkout-url';
 import { isWebUrl } from '@shared/web-url';
 import {
   injectMutation,
@@ -35,7 +36,6 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
-import { normalizeStripeCheckoutUrl } from '../../core/stripe-checkout-url';
 import { TenantDatePipe } from '../../core/tenant-date.pipe';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
 import {
@@ -223,7 +223,13 @@ export const registrationCancellationCopy = (registration: {
   const confirmedPlaceNoun =
     registration.guestCount > 0 ? 'all selected places' : 'your place';
 
-  if (recipientTransferCheckoutPending(registration)) {
+  // Only the open/Checkout ownership handoff locks the ticket. After ownership
+  // moved, a previous-owner refund that is pending or failed does not stop the
+  // current owner from cancelling under the normal rules.
+  if (
+    registration.activeTransfer?.status === 'open' ||
+    registration.activeTransfer?.status === 'checkout_pending'
+  ) {
     return null;
   }
 

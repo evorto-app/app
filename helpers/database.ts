@@ -2,7 +2,7 @@ import * as BunRuntime from '@effect/platform-bun/BunRuntime';
 import { databaseConfig } from '@db/database-config';
 import { stripeConfig } from '@server/config/stripe-config';
 import consola from 'consola';
-import { Config, ConfigProvider, Effect, Option, Redacted } from 'effect';
+import { Config, Effect, Option, Redacted } from 'effect';
 
 import { createLocalSeedReceiptEvidence } from './seed-receipt-evidence';
 import { createDatabaseClient } from '../src/db/database-client';
@@ -15,6 +15,7 @@ import {
   formatConfigError,
   missingFieldError,
 } from '../src/server/config/config-error';
+import { applicationEnvironmentConfig } from '../src/server/config/deployment-config';
 import { makeRuntimeConfigProvider } from '../src/server/config/provider';
 
 /**
@@ -64,19 +65,22 @@ const main = Effect.gen(function* () {
     onNone: () => Effect.fail(missingFieldError('STRIPE_TEST_ACCOUNT_ID')),
     onSome: Effect.succeed,
   });
-  const seedEnvironment = yield* Config.all({
-    E2E_NOW_ISO: Config.option(Config.String('E2E_NOW_ISO')),
-    E2E_SEED_KEY: Config.option(Config.String('E2E_SEED_KEY')),
-  }).parse(
-    ConfigProvider.orElse(
-      ConfigProvider.fromEnv({ preserveEmptyStrings: true }),
-      runtimeConfigProvider,
-    ),
-  );
-  // Nested seed helpers read these process values. Resolve their file fallback
-  // once at this CLI boundary while preserving explicit blank caller overrides.
-  for (const [name, value] of Object.entries(seedEnvironment)) {
-    if (Option.isSome(value)) process.env[name] = value.value;
+  const applicationEnvironment = yield* Config.option(
+    applicationEnvironmentConfig,
+  ).parse(runtimeConfigProvider);
+  if (Option.getOrUndefined(applicationEnvironment) === 'local') {
+    const seedEnvironment = yield* Config.all({
+      E2E_NOW_ISO: Config.option(Config.String('E2E_NOW_ISO')),
+      E2E_SEED_KEY: Config.option(Config.String('E2E_SEED_KEY')),
+    }).parse(runtimeConfigProvider);
+    // Nested seed helpers read process values. Resolve local file fallback here
+    // while preserving explicit blank caller overrides.
+    for (const [name, value] of Object.entries(seedEnvironment)) {
+      if (Option.isSome(value)) process.env[name] = value.value;
+    }
+  } else {
+    delete process.env['E2E_NOW_ISO'];
+    delete process.env['E2E_SEED_KEY'];
   }
   const seedInputs = yield* Effect.try(() => resolveDatabaseSeedInputs());
   const setupOptions = { ...seedInputs, stripeTestAccountId };

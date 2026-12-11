@@ -28,9 +28,12 @@ the linked PR/check provider during migration; do not recreate the repository.
 - Record scope, decisions, verification and handoffs in the canonical issue and
   Trail intent. Use findings for agent questions/follow-ups as the CLI directs;
   do not impersonate people in human-only Trail discussion threads.
-- Creating a Trail can publish code and cause a linked GitHub PR to run CI.
-  Apply the full local-first verification gate before any such action. For
-  planning without publishing, use an intent-only Trail.
+- Creating a Trail can publish code and trigger GitHub automation. Use an
+  intent-only Trail for planning. Keep implementation PRs in draft while
+  iterating and run the [relevant local checks](QUALITY.md#pr-verification).
+  Finish Copilot review on the current draft head before marking the PR ready;
+  marking it ready runs the required GitHub gate. Enable auto-merge
+  only after Lukas approves that PR for merge; never bypass required checks.
 - Review both Entire gates and GitHub requirements. Disabled gates and a clean
   merge dry run do not establish approval. Never force a merge or weaken checks
   to complete migration. Keep required Copilot review until a verified
@@ -71,6 +74,29 @@ avoid duplicate work, and add missing context before implementation.
 This workflow does not replace the verification, branching, release-note, or
 publication requirements below. Direct-to-main permission for one change is not
 standing permission for later changes.
+
+## Evorto work mode
+
+These repository instructions apply in any agent tool. A Conductor Lead prompt
+should link here, not maintain a separate copy of the workflow.
+
+- The lead checks GitHub and Linear and picks one existing PR to move before
+  starting new feature work. Recommend closing stale or superseded PRs, but
+  leave that decision to Lukas. Surface open product questions with source links
+  before handing off changes.
+- The lead coordinates; it does not edit code or run Docker. In Conductor, use
+  a dedicated workspace for the selected PR, with separate implementation and
+  review chats. Keep the issue, PR and Trail as the shared record.
+- Follow [PR verification](QUALITY.md#pr-verification): targeted local checks
+  and Copilot on the current draft head first, then mark the PR ready so GitHub
+  runs its full gate. No merge queue. Use squash auto-merge only after Lukas
+  approves that PR for merge.
+- The worker who queues auto-merge owns follow-through until GitHub confirms the
+  merge or the lead explicitly takes over. Check CI, review threads, and merge
+  status. Fix routine blockers within scope; escalate only decisions or approvals
+  that need a human, with a link and a recommendation.
+- In the handoff, summarize the PR's intent, any unintended behavior or scope,
+  what was verified on the pushed commit, and what still needs Lukas's judgment.
 
 ## Context Discipline
 
@@ -118,7 +144,7 @@ More specific guidance may exist deeper in some subtrees.
 - `bun run build:app` - build client + server bundles.
 - `bun run test:unit` - run unit tests.
 - `bun run test:unit:server` - run server unit tests.
-- `bun run test:integration:postgres` - run the fail-closed PostgreSQL 17 integration suite.
+- `bun run test:integration:postgres` - run the fail-closed PostgreSQL 19 integration suite.
 - `bun run test:integration:postgres:local` - run that suite with supported local dotenv configuration.
 - `bun run test:e2e` - run Playwright e2e.
 - `bun run test:e2e:baseline` - run complete functional and documentation baselines with shared setup and guide export.
@@ -139,11 +165,21 @@ More specific guidance may exist deeper in some subtrees.
 
 ## Local Environment
 
-Codex environment setup refreshes a clean worktree to the parent/source branch
-tip before installing dependencies and generating `.env.dev`. If local changes
-already exist, setup skips branch refresh rather than overwriting work.
-For a new linked worktree, setup also copies a missing `.env` from the primary
-checkout with owner-only permissions. An existing worktree `.env` is preserved.
+On macOS, use the [shared local verification slot](README.md#shared-mac-verification-slot)
+for heavyweight verification in Codex and Conductor. If it is occupied,
+switch to non-Docker work or report the blocker; do not interrupt the owner.
+
+Codex and T3 Code use `bash helpers/setup-worktree.sh` to install frozen
+dependencies. In a linked worktree, it copies a missing `.env` from the primary
+checkout with owner-only permissions and leaves an existing `.env` untouched.
+Font Awesome registry access can come from `.env` or an exported
+`FONT_AWESOME_TOKEN`.
+
+Codex refreshes a clean attached worktree from its own branch and uses the
+primary checkout’s branch for a clean detached worktree. Dirty worktrees skip
+refresh. T3 Code preserves its
+selected commit. Neither setup generates `.env.dev`; local commands resolve
+ports at launch. See README.md for the T3 Code project action.
 
 Supported local env files:
 
@@ -223,13 +259,10 @@ standalone inspection. Child commands preserve process environment values over
 
 ## Verification
 
-- Before any push, PR update, or other action that can trigger CI, run the full
-  local equivalent of every CI test suite that the change will trigger. Every
-  collected test must pass: zero failures, skips, todos, fixmes, expected
-  failures, retries/flakes, interrupted tests, or focused tests. Missing local
-  services, environment variables, or credentials are blockers to resolve, not
-  reasons to defer coverage to CI. CI confirms an already-green local result;
-  it is never the first full test run.
+- Run and report relevant local checks before handoff; do not mirror the full
+  hosted gate on the Mac by default. Keep the PR draft during iteration, then
+  mark it ready to run the required GitHub gate. Run targeted local product
+  checks for coverage missing in hosted CI. Keep release certification separate.
 - After every file edit, run `bun run lint` and `bun run format:write`.
 - Lint covers application, test, helper, and root TypeScript config sources
   while excluding vendored `repos/`. Node-side helper/config tooling uses the
@@ -252,7 +285,6 @@ standalone inspection. Child commands preserve process environment values over
 - Prefer path aliases: `@app/*`, `@server/*`, `@db/*`, `@shared/*`, `@helpers/*`.
 - Import `src/types/**` directly; TypeScript reserves the `@types/*` package
   namespace and rejects that path form in production builds.
-- For Effect reference and usage patterns, consult the local Effect source at `/Users/hedde/code/effect` when behavior or recommended composition is unclear.
 
 ## Commit, PR, and Release Notes
 
@@ -263,8 +295,11 @@ standalone inspection. Child commands preserve process environment values over
 - For multi-phase work, use [GitHub stacked PRs](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests)
   with one reviewable branch per phase. The optional `gh stack` extension can
   manage local stacks; keep each PR based on its immediate predecessor.
-- Request Copilot review on every PR and address actionable comments before
-  treating the reviewed head as ready.
+- When the draft and focused verification are ready, request Copilot review
+  before marking the PR ready in GitHub. Triage its findings, fix actionable
+  ones, and request a fresh review after changes. Verify the review is for the
+  current head; if Copilot is unavailable, report the blocker rather than
+  advancing the PR. Copilot review is not Lukas's merge approval.
 - Commit messages should be imperative and concise.
 - PRs should include purpose, scope, schema/runtime impact, and UI evidence where relevant.
 - Every PR needs a new Knope change file in `.changeset/*.md`, including

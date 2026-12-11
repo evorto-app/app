@@ -1,19 +1,14 @@
-FROM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS node-runtime
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS base
 
-FROM --platform=$BUILDPLATFORM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS build-node-runtime
-
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS base
-
+# Remove the upstream image's node-to-Bun symlink so build commands cannot use it.
+RUN rm -f /usr/local/bun-node-fallback-bin/node
 USER bun
 WORKDIR /app
 
-FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:6d92083da644c5fceb58fb1dc50e88b3c1aa0d8b6099678223fbb801bd72962b AS distroless-runtime
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:a6d287ece9070d33e24682f426e24c95f3ee30ca5a5ffc0826d6be87aba0441b AS distroless-runtime
 
 FROM base AS dependencies
 ARG TARGETPLATFORM
-USER root
-COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
-USER bun
 ENV NG_BUILD_PARTIAL_SSR=1
 ENV NG_BUILD_MAX_WORKERS=2
 
@@ -22,14 +17,14 @@ COPY patches/ ./patches/
 COPY ops/scaleway/prime-bun-fontawesome-cache.mjs ops/scaleway/prime-bun-fontawesome-cache.mjs
 RUN --mount=type=cache,id=bun-install-cache-${TARGETPLATFORM},target=/home/bun/.bun/install/cache,uid=1000,gid=1000,sharing=locked \
     --mount=type=secret,id=FONT_AWESOME_TOKEN,mode=0444,required=true \
-    export FONT_AWESOME_TOKEN="$(cat /run/secrets/FONT_AWESOME_TOKEN)" \
-    && node ops/scaleway/prime-bun-fontawesome-cache.mjs bun.lock /home/bun/.bun/install/cache \
+    ! command -v node && ! command -v nodejs \
+    && export FONT_AWESOME_TOKEN="$(cat /run/secrets/FONT_AWESOME_TOKEN)" \
+    && bun ops/scaleway/prime-bun-fontawesome-cache.mjs bun.lock /home/bun/.bun/install/cache \
     && bun install --frozen-lockfile --cache-dir /home/bun/.bun/install/cache
 
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build-dependencies
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build-dependencies
 ARG BUILDPLATFORM
-USER root
-COPY --from=build-node-runtime /usr/local/bin/node /usr/local/bin/node
+RUN rm -f /usr/local/bun-node-fallback-bin/node
 USER bun
 WORKDIR /app
 ENV NG_BUILD_PARTIAL_SSR=1
@@ -40,8 +35,9 @@ COPY patches/ ./patches/
 COPY ops/scaleway/prime-bun-fontawesome-cache.mjs ops/scaleway/prime-bun-fontawesome-cache.mjs
 RUN --mount=type=cache,id=bun-build-install-cache-${BUILDPLATFORM},target=/home/bun/.bun/install/cache,uid=1000,gid=1000,sharing=locked \
     --mount=type=secret,id=FONT_AWESOME_TOKEN,mode=0444,required=true \
-    export FONT_AWESOME_TOKEN="$(cat /run/secrets/FONT_AWESOME_TOKEN)" \
-    && node ops/scaleway/prime-bun-fontawesome-cache.mjs bun.lock /home/bun/.bun/install/cache \
+    ! command -v node && ! command -v nodejs \
+    && export FONT_AWESOME_TOKEN="$(cat /run/secrets/FONT_AWESOME_TOKEN)" \
+    && bun ops/scaleway/prime-bun-fontawesome-cache.mjs bun.lock /home/bun/.bun/install/cache \
     && bun install --frozen-lockfile --cache-dir /home/bun/.bun/install/cache
 
 FROM build-dependencies AS compile
@@ -69,8 +65,7 @@ RUN --mount=type=cache,id=bun-install-cache-${TARGETPLATFORM},target=/home/bun/.
     bun install --frozen-lockfile --production --offline --cache-dir /home/bun/.bun/install/cache
 
 FROM production-dependencies AS runtime-dependencies
-RUN rm -rf node_modules/@neondatabase \
-    && find node_modules -type f -name '*.map' -delete \
+RUN find node_modules -type f -name '*.map' -delete \
     && test -z "$(find node_modules -type f -name '*.map' -print -quit)"
 
 FROM distroless-runtime AS production
@@ -82,7 +77,7 @@ COPY --from=base /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=runtime-dependencies /app/node_modules ./node_modules
 COPY --from=runtime-artifacts /app/dist ./dist
 COPY --from=runtime-artifacts /app/ops/drizzle.config.mjs ./ops/drizzle.config.mjs
-COPY --from=runtime-artifacts /app/node_modules/drizzle-kit/bin.cjs ./ops/drizzle-kit.cjs
+COPY --from=runtime-artifacts /app/node_modules/drizzle-kit ./ops/drizzle-kit
 
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/bun"]
