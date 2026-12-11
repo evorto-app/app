@@ -449,6 +449,9 @@ credentials must not be printed or committed.
   before running Playwright on the same ports. Playwright starts its own pinned
   stack in a separate Compose project and protects existing containers and
   volumes. CI sets `NO_WEBSERVER=true` after starting its pinned stack explicitly.
+  If you use `NO_WEBSERVER=true` or `E2E_USE_DOCKER_STACK=false`, point
+  `DATABASE_URL` at a dedicated disposable test database. The Playwright
+  database setup resets and reseeds that database in either mode.
   Saved authentication state is validated before the shared test context is
   created and before an explicitly authenticated helper creates another context.
   The saved-state contract requires complete serialized cookies and canonical

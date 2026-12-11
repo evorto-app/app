@@ -389,10 +389,13 @@ A fresh `bun run docker:start`, `docker:start:foreground`, or
 server and worker use the live clock. A shell-level `E2E_NOW_ISO` override
 can pin a manual run to a specific date. `docker:resume` keeps the current data and clock
 configuration. To switch an existing pinned stack to a live clock without
-reseeding, rebuild just the two app services:
+reseeding, rebuild just the two app services from the same worktree and with
+the same port overrides used to start the stack.
 
 ```sh
-APP_HOST_PORT=4200 E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- docker compose up --detach --build --no-deps evorto worker
+E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- \
+  bash helpers/testing/with-docker-project-lease.sh rebuild-demo -- \
+  docker compose up --detach --build --no-deps evorto worker
 ```
 
 This keeps the existing event dates. Use a fresh `docker:start` to shift the
