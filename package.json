@@ -45,6 +45,7 @@
     "test:e2e:report": "bun ./node_modules/@playwright/test/cli.js show-report",
     "test:e2e:ui": "bun run test:e2e:check && E2E_SELECTED_PROJECTS=setup DOCS_OUT_DIR=test-results/docs DOCS_IMG_OUT_DIR=test-results/docs/images bun run env:run -- bun ./node_modules/@playwright/test/cli.js test --project=setup --trace=off && E2E_SELECTED_PROJECTS=local-chrome-baseline DOCS_OUT_DIR=test-results/docs DOCS_IMG_OUT_DIR=test-results/docs/images PLAYWRIGHT_SAFE_UI_BASELINE=1 bun run env:run -- bun ./node_modules/@playwright/test/cli.js test --ui",
     "test:integration:postgres": "bun helpers/testing/run-postgres-integration.ts",
+    "test:integration:postgres:burst": "bun helpers/testing/run-postgres-integration.ts --burst",
     "test:integration:postgres:local": "POSTGRES_INTEGRATION_DISPOSABLE=true bun run env:run -- bash helpers/testing/with-docker-project-lease.sh postgres-integration -- bun helpers/testing/run-postgres-integration.ts --local",
     "test:unit": "bun run dev:ng test",
     "test:unit:esncard-provider-error": "bun run dev:ng test --watch=false --include src/app/profile/profile-discounts/profile-discounts.esn-card.spec.ts",

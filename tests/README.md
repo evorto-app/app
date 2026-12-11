@@ -298,7 +298,7 @@ tests or invent substitute values.
 
 ## PostgreSQL Integration Suite
 
-`bun run test:integration:postgres` owns every `*.postgres.spec.ts` test. It
+`bun run test:integration:postgres` runs the routine `*.postgres.spec.ts` tests. It
 validates its disposable target and verifies PostgreSQL major version 19
 through the server's `postgres` maintenance database, then creates the reserved
 integration database if missing. It resets only that database's `public` schema,
@@ -306,6 +306,13 @@ applies the current Drizzle schema, and runs the database tests serially. The
 complete suite runs in hosted PR Quality and must pass every collected test. Keep `fileParallelism: false` and `maxWorkers: 1`
 in `vitest.postgres.config.ts`: the files share one disposable database. Review
 collection and isolation changes with the configuration and full suite results.
+
+The Registration burst workflow runs the dedicated four-case signup suite on
+GitHub-hosted Linux every Sunday at 03:23 UTC and on manual dispatch. The suite
+also runs with `bun run test:integration:postgres:burst` against the same
+disposable PostgreSQL 19 setup. The burst exercises three five-connection pools
+with one observer connection. It asserts capacity and fake Checkout bindings
+and reports latency and lock waits as diagnostics for the isolated test setup.
 
 The runner refuses to start unless
 `POSTGRES_INTEGRATION_DISPOSABLE=true` and an explicit
