@@ -940,6 +940,101 @@ describe('registration transfer finalization tenant limit', () => {
     throwCleanupFailures(failures);
   });
 
+  it.each([
+    {
+      domain: 'prague-threshold.example',
+      expected: 3500,
+      price: 100_000,
+      reduced: true,
+    },
+    {
+      domain: 'prague-renamed.example',
+      expected: 2501,
+      price: 100_020,
+      reduced: true,
+    },
+    {
+      domain: 'cu-prague.esn.world',
+      expected: 3501,
+      price: 100_020,
+      reduced: false,
+    },
+  ])(
+    'persists and sends the transfer fee of $expected for $domain at $price',
+    async ({ domain, expected, price, reduced }) => {
+      const fixture = await seedTransferLimitFixture(database);
+      fixtures.push(fixture);
+      const [candidate, other] = fixture.candidates;
+      if (!candidate || !other) throw new Error('Expected transfer candidates');
+      const credential = createRegistrationTransferClaimCode();
+      await database
+        .update(tenants)
+        .set({ domain, reducedApplicationFeeEligible: reduced })
+        .where(eq(tenants.id, fixture.tenantId));
+      await database
+        .update(eventRegistrationOptions)
+        .set({ price })
+        .where(eq(eventRegistrationOptions.id, candidate.optionId));
+      await database
+        .update(registrationTransfers)
+        .set({
+          claimCodeHash: credential.claimCodeHash,
+          recipientBasePrice: null,
+          recipientCheckoutTransactionId: null,
+          recipientUserId: null,
+          status: 'open',
+        })
+        .where(eq(registrationTransfers.id, candidate.transferId));
+      await database
+        .delete(transactions)
+        .where(eq(transactions.id, candidate.transactionId));
+
+      const stripe = createRejectingStripeClient();
+      const createCheckout = vi
+        .spyOn(stripe.checkout.sessions, 'create')
+        .mockResolvedValue(
+          stripeCheckoutSessionResponse({
+            amount_subtotal: price,
+            amount_total: price,
+            id: `cs_fee_${candidate.transferId}`,
+            payment_intent: null,
+            payment_status: 'unpaid',
+            status: 'open',
+            url: `https://checkout.stripe.com/c/pay/fee-${candidate.transferId}`,
+          }),
+        );
+      expect(
+        await claimOpenCandidate(
+          makeLayer(databaseUrl, stripe),
+          fixture,
+          credential.claimCode,
+        ),
+      ).toMatchObject({
+        result: { status: 'paymentPending' },
+        status: 'success',
+      });
+      expect(
+        await database.query.transactions.findFirst({
+          where: {
+            eventRegistrationId: candidate.registrationId,
+            tenantId: fixture.tenantId,
+          },
+        }),
+      ).toMatchObject({ amount: price, appFee: expected });
+      expect(createCheckout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          payment_intent_data: { application_fee_amount: expected },
+        }),
+        expect.objectContaining({ stripeAccount: 'acct_transfer_limit' }),
+      );
+      expect(
+        await database.query.transactions.findFirst({
+          where: { id: other.transactionId },
+        }),
+      ).toMatchObject({ amount: 1000, appFee: 35, status: 'successful' });
+    },
+  );
+
   it('rejects stale or unusable account tax rates before creating a transfer payment', async () => {
     const fixture = await seedTransferLimitFixture(database);
     fixtures.push(fixture);

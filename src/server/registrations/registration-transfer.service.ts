@@ -2683,6 +2683,8 @@ const claim = Effect.fn('RegistrationTransferService.claim')(function* ({
               maxActiveRegistrationsPerUser:
                 tenants.maxActiveRegistrationsPerUser,
               name: tenants.name,
+              reducedApplicationFeeEligible:
+                tenants.reducedApplicationFeeEligible,
               transferDeadlineHoursBeforeStart:
                 tenants.transferDeadlineHoursBeforeStart,
             })
@@ -3186,7 +3188,10 @@ const claim = Effect.fn('RegistrationTransferService.claim')(function* ({
               });
             }
             const paymentClaim: RegistrationTransferPaymentClaim = {
-              appFee: applicationFeeAmount(totalPrice, lockedTenant.domain),
+              appFee: applicationFeeAmount(
+                totalPrice,
+                lockedTenant.reducedApplicationFeeEligible,
+              ),
               currency: lockedTenant.currency,
               id: paymentTransactionId,
               request: {

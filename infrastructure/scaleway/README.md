@@ -318,3 +318,17 @@ Staging is not accepted merely because Terraform applies. Complete
 [STAGING_ACCEPTANCE.md](STAGING_ACCEPTANCE.md), including restore, drift,
 forward-recovery, browser, and live-provider evidence, before considering
 production enablement.
+
+## Provisioning the Prague application fee exception
+
+New and existing tenants default to the standard fee. When provisioning the
+verified Charles University Prague organization, set
+`tenants.reduced_application_fee_eligible` to `true` in its explicit tenant
+insert, or update the verified row by its Evorto tenant ID before enabling
+payments. Verify the flag on that same ID after provisioning. A domain is
+routing information and does not determine fee eligibility.
+
+The application applies 2.5% only above 100,000 minor currency units for the
+eligible tenant and 3.5% otherwise. Existing checkout and settlement amounts
+are stored snapshots. For an existing local database, apply the additive
+schema with `bun run db:push` against the isolated worktree database.

@@ -100,6 +100,7 @@ export const seedManualApprovalScenario = async ({
       domain: true,
       id: true,
       name: true,
+      reducedApplicationFeeEligible: true,
       stripeAccountId: true,
       timezone: true,
     },
@@ -338,7 +339,10 @@ export const seedManualApprovalScenario = async ({
         }
         await transaction.insert(schema.transactions).values({
           amount: option.price,
-          appFee: applicationFeeAmount(option.price, tenant.domain),
+          appFee: applicationFeeAmount(
+            option.price,
+            tenant.reducedApplicationFeeEligible,
+          ),
           comment: `Uncertain payment setup for ${event.title}`,
           currency: tenant.currency,
           eventId: event.id,

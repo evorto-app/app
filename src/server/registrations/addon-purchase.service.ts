@@ -237,9 +237,9 @@ export const registrationAddonPurchaseCapacity = (input: {
 
 export const resolveRegistrationAddonPurchaseAmounts = (input: {
   readonly quantity: number;
+  readonly reducedApplicationFeeEligible: boolean;
   readonly taxRateInclusive: boolean | null;
   readonly taxRatePercentage: null | string;
-  readonly tenantDomain: string;
   readonly unitPrice: number;
 }):
   | undefined
@@ -267,7 +267,7 @@ export const resolveRegistrationAddonPurchaseAmounts = (input: {
   if (!tax) return;
   const applicationFee = applicationFeeAmount(
     tax.expectedGrossAmount,
-    input.tenantDomain,
+    input.reducedApplicationFeeEligible,
   );
   if (!Number.isSafeInteger(applicationFee)) return;
   return { applicationFeeAmount: applicationFee, baseAmount, ...tax };
@@ -535,6 +535,7 @@ const reserveRegistrationAddonPurchase = Effect.fn(
     .select({
       currency: tenants.currency,
       domain: tenants.domain,
+      reducedApplicationFeeEligible: tenants.reducedApplicationFeeEligible,
       stripeAccountId: tenants.stripeAccountId,
     })
     .from(tenants)
@@ -652,9 +653,9 @@ const reserveRegistrationAddonPurchase = Effect.fn(
   }
   const amounts = resolveRegistrationAddonPurchaseAmounts({
     quantity: input.quantity,
+    reducedApplicationFeeEligible: tenant.reducedApplicationFeeEligible,
     taxRateInclusive,
     taxRatePercentage,
-    tenantDomain: tenant.domain,
     unitPrice: addon.price,
   });
   if (!amounts) {

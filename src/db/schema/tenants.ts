@@ -77,6 +77,9 @@ export const tenants = pgTable(
         allowOther: DEFAULT_TENANT_RECEIPT_ALLOW_OTHER,
         receiptCountries: [...DEFAULT_TENANT_RECEIPT_COUNTRIES],
       }),
+    reducedApplicationFeeEligible: boolean('reduced_application_fee_eligible')
+      .notNull()
+      .default(false),
     refundFeesOnCancellation: boolean('refund_fees_on_cancellation')
       .notNull()
       .default(true),

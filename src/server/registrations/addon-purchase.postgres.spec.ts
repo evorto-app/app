@@ -854,6 +854,69 @@ describe('post-registration add-on purchase concurrency', () => {
     await pool.end();
   });
 
+  it('keeps add-on fee eligibility with the tenant after its previous domain is reused', async () => {
+    const seedOptions = { paid: true, seedPaidReservation: false, stock: 1 };
+    const prague = await seedFixture(database, seedOptions);
+    fixtures.push(prague);
+    const other = await seedFixture(database, seedOptions);
+    fixtures.push(other);
+    const oldDomain = 'cu-prague.esn.world';
+    await database
+      .update(tenants)
+      .set({ domain: oldDomain, reducedApplicationFeeEligible: true })
+      .where(eq(tenants.id, prague.tenantId));
+    await database
+      .update(tenants)
+      .set({ domain: 'prague-renamed.example' })
+      .where(eq(tenants.id, prague.tenantId));
+    await database
+      .update(tenants)
+      .set({ domain: oldDomain })
+      .where(eq(tenants.id, other.tenantId));
+
+    for (const { expected, fixture } of [
+      { expected: 2501, fixture: prague },
+      { expected: 3501, fixture: other },
+    ]) {
+      const price = 100_020;
+      await database
+        .update(eventAddons)
+        .set({ price })
+        .where(eq(eventAddons.id, fixture.addOnId));
+      const stripe = createAddonStripeTestClient();
+      const sessionId = `cs_fee_${fixture.eventId}`;
+      const createCheckout = vi
+        .mocked(stripe.checkout.sessions.create)
+        .mockImplementation(async (parameters) =>
+          addonCreatedSessionResponse(parameters, {
+            id: sessionId,
+            url: `https://checkout.stripe.com/c/pay/${sessionId}`,
+          }),
+        );
+      const result = await Effect.runPromise(
+        purchaseRegistrationAddon(addonPurchaseInput(fixture)).pipe(
+          Effect.provide(makeLayer(databaseUrl, stripe)),
+        ),
+      );
+      expect(result.status).toBe('checkout_required');
+      const where = { eventId: fixture.eventId, tenantId: fixture.tenantId };
+      expect(
+        await database.query.transactions.findFirst({ where }),
+      ).toMatchObject({ amount: price, appFee: expected });
+      expect(
+        await database.query.eventRegistrationAddonPurchaseOrders.findFirst({
+          where,
+        }),
+      ).toMatchObject({ applicationFeeAmount: expected });
+      expect(createCheckout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          payment_intent_data: { application_fee_amount: expected },
+        }),
+        expect.objectContaining({ stripeAccount: 'acct_addon_purchase_test' }),
+      );
+    }
+  });
+
   it('claims later add-on payments past locked rows and preserves replacement leases until terminal settlement', async () => {
     const first = await seedFixture(database, { paid: true, stock: 0 });
     fixtures.push(first);

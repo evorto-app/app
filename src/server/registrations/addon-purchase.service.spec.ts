@@ -88,7 +88,7 @@ const createAddonPurchaseTaxFixture = ({
             : [];
         }
         if (statement.includes(' from "tenants"')) {
-          return [['EUR', 'tenant.example.com', 'acct_tenant']];
+          return [['EUR', 'tenant.example.com', false, 'acct_tenant']];
         }
         if (statement.includes(' from "event_addons"')) {
           return [
@@ -354,9 +354,9 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 2,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: null,
         taxRatePercentage: null,
-        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toEqual({
@@ -368,9 +368,9 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 2,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: false,
         taxRatePercentage: '19',
-        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toEqual({
@@ -382,9 +382,9 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 2,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: true,
         taxRatePercentage: '19',
-        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toEqual({
@@ -399,18 +399,18 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 0,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: null,
         taxRatePercentage: null,
-        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toBeUndefined();
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 1,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: null,
         taxRatePercentage: '19',
-        tenantDomain: 'tenant.example.com',
         unitPrice: 100,
       }),
     ).toBeUndefined();
@@ -420,9 +420,9 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 1,
+        reducedApplicationFeeEligible: true,
         taxRateInclusive: false,
         taxRatePercentage: '20',
-        tenantDomain: 'cu-prague.esn.world',
         unitPrice: 90_000,
       }),
     ).toEqual({
