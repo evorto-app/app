@@ -472,6 +472,24 @@ Tenants can define their own roles. There is no single system-defined default ro
 
 Instead, roles can be marked as default by the tenant. Default roles are assigned to users by default in that tenant.
 
+A role is a configurable bundle of capabilities, not a special identity. In
+product requirements, names such as organizer, reviewer and admin normally
+describe users with the effective capability in the relevant scope. Do not
+authorize an action based on a persona label or role name. Enforce the
+capability and its scope on the server; role-based eligibility and explicitly
+defined platform authority remain separate.
+
+Context-based grants are narrow exceptions. For example, a confirmed organizing
+registration can grant specific organizer capabilities for that event in that
+section. It does not confer a tenant role or imply every organizer capability.
+Document what triggers each grant, what it allows, when it ends, and where it
+is enforced in the [permission map (EVO-114)](https://linear.app/evorto/issue/EVO-114).
+Keep the map current when grants change.
+
+Whether sections should be able to choose the implicit organizer capabilities
+is an open design question. Map today's grants first; do not add a setting or
+change any defaults without an explicit product decision.
+
 Permissions should be modeled as capabilities. Each capability should have:
 
 - a stable internal key

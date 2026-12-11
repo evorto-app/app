@@ -379,8 +379,7 @@ Linux/amd64 image starts as exactly one role:
 All roles reach PostgreSQL 17 over a private network with verified TLS and
 bounded pools. Static infrastructure is Terraform-owned; protected GitHub
 deployment workflows own immutable image revisions and synchronized
-role-scoped secret values. The staging target is `staging.evorto.app`;
-automatic staging deployment is paused until it is needed again. Production is
+role-scoped secret values. Staging uses `staging.evorto.app`. Production is
 defined as `alpha.evorto.app` but remains unprovisioned behind an explicit
 disabled gate until staging acceptance and a separate enablement decision.
 

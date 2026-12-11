@@ -20,8 +20,8 @@ plan or relying on Entire to approve a GitHub merge.
 Use Brain when earlier decisions or attempts matter and Graph when an unfamiliar
 or cross-module change needs relationship or impact analysis. For known-file
 work and simple lookups, inspect source directly. This is Evorto's tool-selection
-policy; the generated Entire guide is a command reference when using those tools,
-not a requirement to call them on every lookup.
+policy. Consult the [generated Entire guide](.entire/agent-guide.md) for command
+reference when using those tools, not as a requirement to call them on every lookup.
 
 ## Linear Issue-First Workflow
 
@@ -266,9 +266,3 @@ formatting guidance, Copilot review, the hosted gate and release certification.
 - Commit messages should be imperative and concise.
 - PRs should include purpose, scope, schema/runtime impact, and UI evidence where relevant.
 - Follow the [Knope change-file requirement](QUALITY.md#release-and-change-files).
-
-<!-- entire-agent:begin -->
-
-Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
-@.entire/agent-guide.md
-<!-- entire-agent:end -->
