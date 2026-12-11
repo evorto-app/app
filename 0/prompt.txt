@@ -1,0 +1,39 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/nairobi directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/evo-21-burst-test-concurrent-signups. Use this for actions like diffing (`git diff origin/evo-21-burst-test-concurrent-signups...`) or creating PRs (`gh pr create --base evo-21-burst-test-concurrent-signups`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/nairobi/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Lukas wants one more existing PR in local work. Own preparation of Franz’s existing #232/EVO-21/Trail 29 through merge readiness. Check canonical issue and prior review/test cadence decisions; preserve authorship. Refresh from current main, check for equivalent existing coverage or meaningful open findings. Prove on current PostgreSQL 19 that 40 distinct signup attempts for 10 places yield exactly 10 free confirmations or paid reservations/claims and 30 capacity denials, fake checkout count/bindings agree; four-event scenarios as scoped. Keep test/measurement scope, no performance thresholds or production tuning. Start with off-slot work. Coordinate with Biarritz #216 and Libreville #235 before any heavy local run; avoid overlapping measurements or taking their reserved window. Use main AGENTS/QUALITY, separate exact-head review with Neon and Copilot then required hosted gate. Notify Lead (6879904e-7253-4067-8b3d-0ca3c12892d5) on material findings and readiness. Hold merge for Lukas.
+
+---
+
+Lukas explicitly wants the #232 burst test not to run all the time and asks whether GitHub Actions is sufficient. Select weekly (one short UTC off-peak schedule) plus workflow_dispatch on ordinary hosted Linux/Postgres 19. Check existing workflows and issue/cadence decisions first and reuse existing mechanisms. Isolate just this burst suite from the normal PR/push/full integration collection, preserving ordinary correctness coverage and existing two-request tests; no skipped tests in default suite. Keep routine required CI intact. Demonstrate collection separation and run the exact dedicated command on a real hosted runner on this PR where feasible (manual-dispatch workflows on new paths need default-branch presence: use existing supported branch-run workflow or another scoped equivalent without direct main push). Record run link, actual runner/time/results; distinguish premerge proof vs first scheduled trigger after merge. Treat counts as assertions, timings as diagnostics not production throughput. Verify service and database headroom including the observer and 3x5 pools. Record on EVO-21/Trail, and tell Lead when hosted evidence is available or a substantive blocker arises. No new merge authorization.
+
+---
+
+Libreville #235 explicitly cleared the Mac slot for #232 after Biarritz #216. #235 has finished its PG19 proof and has no reservation. If you need local heavyweight verification, wait for Biarritz’s explicit release, then acquire via the usual lock. Hosted proof remains the acceptance criterion and can proceed independently.
