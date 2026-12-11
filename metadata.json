@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9KJB874B6GVF8XD0H0CMP6Z",
+  "strategy": "manual-commit",
+  "branch": "evo-20-walkthrough-start-uses-today",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "README.md",
+    "helpers/testing/runtime-environment-invocation.spec.ts",
+    "package.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14378,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6243989,
+    "output_tokens": 8508,
+    "api_call_count": 17
+  },
+  "redaction": {
+    "replacements": 1268,
+    "layers": {
+      "betterleaks": 61,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 13,
+      "entropy": 1197,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
