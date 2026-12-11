@@ -51,10 +51,12 @@ export const seedOrganizerRegistrationExportScenario = async ({
   database,
   registerDatabaseCleanup,
   seeded,
+  title = 'Registration export workshop',
 }: {
   database: TestDatabase;
   registerDatabaseCleanup: (cleanup: () => Promise<void>) => void;
   seeded: SeedTenantResult;
+  title?: string;
 }): Promise<OrganizerRegistrationExportScenario> => {
   const adminFixture = usersToAuthenticate.find(
     (candidate) => candidate.roles === 'admin',
@@ -101,7 +103,6 @@ export const seedOrganizerRegistrationExportScenario = async ({
   const eventId = createId();
   const optionId = createId();
   const questionId = createId();
-  const title = 'Registration export workshop';
   const optionTitle = '+ Standard <Guest> & team';
   const questionTitle = '= Dietary needs & allergies';
   const formulaAnswer = '=SUM(A1)';

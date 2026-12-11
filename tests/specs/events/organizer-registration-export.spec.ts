@@ -30,6 +30,7 @@ test('organizer downloads both registration workbooks from the event actions men
     database,
     registerDatabaseCleanup,
     seeded,
+    title: `Registration export workshop ${'界'.repeat(100)}`,
   });
 
   if (!baseURL) throw new Error('Expected the configured application origin');
@@ -63,8 +64,13 @@ test('organizer downloads both registration workbooks from the event actions men
       item.click(),
     ]);
     expect(new URL(download.url()).origin).toBe(origin);
-    expect(download.suggestedFilename()).toBe(
-      `${scenario.event.title}-${filename}`,
+    const suggestedFilename = download.suggestedFilename();
+    expect(
+      suggestedFilename.startsWith('Registration export workshop 界'),
+    ).toBe(true);
+    expect(suggestedFilename.endsWith(`-${filename}`)).toBe(true);
+    expect(Buffer.byteLength(suggestedFilename, 'utf8')).toBeLessThanOrEqual(
+      255,
     );
     const path = testInfo.outputPath(filename);
     await download.saveAs(path);

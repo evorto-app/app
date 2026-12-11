@@ -181,10 +181,21 @@ export const registrationsContentDisposition = (
   const suffix = includeRegistrationAnswers
     ? 'registrations-with-answers.xlsx'
     : 'registrations.xlsx';
-  const asciiName = `${slugifyFileName(eventTitle)}-${suffix}`;
-  const encodedName = encodeURIComponent(
-    `${eventTitle.trim() || 'event'}-${suffix}`,
-  ).replaceAll(
+  // Fit a single filename component and reserve space for the suffix.
+  const maxStemBytes = 255 - suffix.length - 1;
+  const stemBytes = new Uint8Array(maxStemBytes);
+  const { written } = new TextEncoder().encodeInto(
+    eventTitle.trim(),
+    stemBytes,
+  );
+  const stem =
+    new TextDecoder().decode(stemBytes.subarray(0, written)).trimEnd() ||
+    'event';
+  const asciiStem = slugifyFileName(stem)
+    .slice(0, maxStemBytes)
+    .replace(/-+$/u, '');
+  const asciiName = `${asciiStem}-${suffix}`;
+  const encodedName = encodeURIComponent(`${stem}-${suffix}`).replaceAll(
     /['()*]/gu,
     (character) =>
       `%${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,

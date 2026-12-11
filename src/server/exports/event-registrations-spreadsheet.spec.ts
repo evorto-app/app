@@ -299,4 +299,22 @@ describe('file names', () => {
       `filename*=UTF-8''Bob%27s%20%22Party%22%20%28%2A%29-registrations.xlsx`,
     );
   });
+
+  it.each([
+    [false, 'registrations.xlsx'],
+    [true, 'registrations-with-answers.xlsx'],
+  ])(
+    'bounds filenames for long titles with includeAnswers=%s',
+    (includeAnswers, suffix) => {
+      const prefix = 'A'.repeat(255 - suffix.length - 1 - 5);
+      const header = registrationsContentDisposition(
+        `${prefix}${'🎉'.repeat(8000)}`,
+        includeAnswers,
+      );
+
+      expect(header).toBe(
+        `attachment; filename="${prefix.toLowerCase()}-${suffix}"; filename*=UTF-8''${prefix}%F0%9F%8E%89-${suffix}`,
+      );
+    },
+  );
 });
