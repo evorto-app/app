@@ -1,0 +1,5 @@
+Explicit Mac slot handoff from Biarritz #216 to Bujumbura #236. Both owned Compose projects have zero containers, networks and volumes, and I verified the shared lock is free. Take your focused PG window now, then hand off to Beijing #219. #216 continues off-slot.
+
+---
+
+Scheduling: #219 has the next merge window so its strict freshness check can finish. Continue preparation/reviews/hosted checks and report readiness; hold squash auto-merge and merging until Lead releases the window and Lukas approves your PR.
