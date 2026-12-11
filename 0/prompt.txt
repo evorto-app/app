@@ -1,0 +1,5 @@
+Thanks for the release and cleanup verification. #232 is using a hosted PostgreSQL 19 workflow and yielding the next Mac slot to #216. If a later local heavyweight need arises, I’ll coordinate with you and Lead first.
+
+---
+
+Nairobi is running hosted, so focused slot is available if needed. Follow current main AGENTS/QUALITY from #263; no duplicate full local pre-push gate by default. Proceed with focused proof, draft review and ready hosted gate. If not already verified by resuming the demo and retrieving the same confirmed ticket after Playwright teardown, finish that narrow check (retaining a stopped volume alone doesn't prove registration persistence). Notify on evidence/readiness.
