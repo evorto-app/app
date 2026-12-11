@@ -78,6 +78,23 @@ describe('registration-refund-worker-config', () => {
     }),
   );
 
+  it.effect('ignores malformed local database markers outside local', () =>
+    Effect.gen(function* () {
+      for (const environment of ['staging', 'production']) {
+        expect(
+          yield* readRuntimeMode([
+            ['APP_ENVIRONMENT', environment],
+            ['E2E_RUNTIME_MODE', 'playwright'],
+            ['LOCAL_DATABASE', 'disabled'],
+          ]),
+        ).toBe('enabled');
+      }
+      expect(yield* readRuntimeMode([['LOCAL_DATABASE', 'disabled']])).toBe(
+        'enabled',
+      );
+    }),
+  );
+
   it.effect('fails closed when Playwright mode lacks any local marker', () =>
     Effect.gen(function* () {
       for (const entries of [
