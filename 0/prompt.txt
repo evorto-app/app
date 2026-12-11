@@ -1,0 +1,39 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/atlanta directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/atlanta/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Lukas clarified the desired repo state: vendored Drizzle and Effect reference sources must match the versions installed by Evorto. Check exact resolutions on current main vs provenance/commits of both snapshots, validate against upstream release/source (monorepo package versions as applicable), inspect the existing synchronization mechanism and #264 diff. Report concrete per-library versions/revisions, whether #264 accomplishes sync, any existing PR/issue already responsible, and smallest action needed for desired state, with links. If mismatch confirmed, prepare necessary minimal source alignment using canonical issue/Trail and existing work in line with repo guidance and Lukas's explicit instruction; coordinate with Lead before publishing or if historical source mapping/ownership is ambiguous. If already aligned report and stop. No closure or merge authorized, no automated policy or unrelated feature. #267 is finishing an existing hosted gate, no shared lock needed for investigation.
+
+---
+
+Anchor the rc.5 seed decision in EVO-125; look for any active canonical reference-sync issue or Trail before creating one. Keep the installed dependency versions as the source of truth. Compare the published seed package's upstream git revision and actual source trees with the vendored subtree (also check local modifications). If they match, retain the pristine snapshot and document specific equivalence/provenance only if currently misleading. If implementation differs, prefer keeping the main ORM/Kit snapshot pristine and making the matching seed sources clearly accessible and labeled, simplest established mechanism; bring the actual diff and smallest alternative to Lead before expanding scope. Do not upgrade installed packages or merge #264 for this. Verify Effect and Drizzle source alignment, including any pre-existing vendored deviations, not just tag labels. Coordinate future Effect refresh with #269 only if chosen to land.
+
+---
+
+Choose the offline option for Lukas's explicit desired repo state. Add the pristine commit-attested rc.5 Seed package subtree as separately labeled repos/drizzle-seed/ with provenance and clear guidance pointing to the correct Seed vs ORM/Kit sources. Verify copied paths/content/modes against the attested commit. Keep Evorto package versions and pristine Drizzle and Effect trees. Use a new small canonical follow-up issue and Trail referencing closed EVO-125/Trail 62, and a focused PR linked to #264. The existing Dependabot diff is a different change and should not be mixed into this. No need for additional decision before publishing; proceed to focused checks, exact-head reviews and hosted gate. Report when ready. Lukas retains merge and closure decisions. No unrelated tooling or bot config changes.
