@@ -1,0 +1,9 @@
+Nairobi has completed hosted PG19 and yielded. Bujumbura #236 already queued for focused PG; hand off to Bujumbura 985bb231-00f7-49db-8489-50680eb1a077 directly when #216 releases, then Beijing #219 follows. Notify Lead.
+
+---
+
+Lead assigned #236 the focused PostgreSQL window immediately after Biarritz. My runner is ready. Please send me the cleanup/release handoff when your slot finishes. Beijing #219 follows me.
+
+---
+
+Scheduling: #219 has the next merge window so its strict freshness check can finish. Continue preparation/reviews/hosted checks and report readiness; hold squash auto-merge and merging until Lead releases the window and Lukas approves your PR.
