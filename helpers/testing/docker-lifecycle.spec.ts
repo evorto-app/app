@@ -1265,9 +1265,9 @@ module.exports = async () => {
         WEBSERVER_SCRIPT: webserverScript,
       };
       const testProject = `${project}-playwright`;
-      const acquireLease = () =>
+      const acquireLease = (composeProjectName: string) =>
         spawnSync('bash', [leaseScript, 'probe', '--', 'true'], {
-          env: { ...env, COMPOSE_PROJECT_NAME: testProject },
+          env: { ...env, COMPOSE_PROJECT_NAME: composeProjectName },
         }).status;
       const child = spawn(
         'bun',
@@ -1292,7 +1292,8 @@ module.exports = async () => {
         expect(child.exitCode, diagnostics).toBeNull();
         expect(child.kill(signal)).toBe(true);
         await waitForFileContents(`${logPath}.down-ready`);
-        expect(acquireLease()).toBe(75);
+        expect(acquireLease(testProject)).toBe(75);
+        expect(acquireLease(project)).toBe(75);
         // Playwright debounces interrupts for one second. A later SIGTERM must
         // still leave the first cancellation's teardown in control.
         await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -1300,11 +1301,13 @@ module.exports = async () => {
         await new Promise((resolve) => setTimeout(resolve, 100));
         expect(child.exitCode).toBeNull();
         expect(child.signalCode).toBeNull();
-        expect(acquireLease()).toBe(75);
+        expect(acquireLease(testProject)).toBe(75);
+        expect(acquireLease(project)).toBe(75);
         fs.writeFileSync(`${logPath}.down-release`, 'release');
         await expect.poll(() => child.exitCode, { timeout: 6000 }).toBe(130);
         await closed;
-        expect(acquireLease()).toBe(0);
+        expect(acquireLease(testProject)).toBe(0);
+        expect(acquireLease(project)).toBe(0);
         expect(fs.readFileSync(logPath, 'utf8')).toContain(
           `volume ls --quiet --filter label=com.docker.compose.project=${testProject}`,
         );
@@ -1332,17 +1335,24 @@ module.exports = async () => {
           child.kill('SIGINT');
         await closed;
         if (fs.existsSync(`${logPath}.port`)) {
-          await expect.poll(acquireLease, { timeout: 6000 }).toBe(0);
+          await expect
+            .poll(() => acquireLease(testProject), { timeout: 6000 })
+            .toBe(0);
+          await expect
+            .poll(() => acquireLease(project), { timeout: 6000 })
+            .toBe(0);
         }
-        // No other invocation uses this fixture's freshly generated project.
+        // Both project names belong to this fixture.
         const leaseRoot = path.join(
           '/tmp',
           `evorto-docker-project-leases-${process.getuid?.()}`,
         );
-        for (const suffix of ['lock', 'owner']) {
-          fs.rmSync(path.join(leaseRoot, `${project}.${suffix}`), {
-            force: true,
-          });
+        for (const name of [project, testProject]) {
+          for (const suffix of ['lock', 'owner']) {
+            fs.rmSync(path.join(leaseRoot, `${name}.${suffix}`), {
+              force: true,
+            });
+          }
         }
       }
     },

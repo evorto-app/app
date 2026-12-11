@@ -553,19 +553,25 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
   );
 
   it.each([
-    { script: 'docker:start', mode: 'start', caller: {} },
-    { script: 'docker:start:foreground', mode: 'start-foreground', caller: {} },
+    { script: 'docker:start', mode: 'start', caller: {}, clock: '' },
+    {
+      script: 'docker:start:foreground',
+      mode: 'start-foreground',
+      caller: {},
+      clock: '',
+    },
     {
       script: 'docker:start:watch',
       mode: 'start-watch',
+      clock: DEFAULT_E2E_NOW_ISO,
       caller: {
         E2E_NOW_ISO: DEFAULT_E2E_NOW_ISO,
         E2E_RUNTIME_MODE: 'playwright',
       },
     },
   ])(
-    'starts a live-clock manual stack through $script despite local test settings',
-    ({ script, caller, mode }) => {
+    'starts the manual stack through $script with the explicit shell clock or the live clock',
+    ({ script, caller, mode, clock }) => {
       const fixture = createFixture();
       const testingDirectory = addPackageScripts(fixture);
       fs.writeFileSync(
@@ -608,7 +614,7 @@ printf 'mode=%s\nclock=%s\nruntime=%s\n' "$1" "$clock" "$runtime" \
           .readFileSync(path.join(fixture.directory, 'stack'), 'utf8')
           .trim()
           .split('\n'),
-      ).toEqual([`mode=${mode}`, 'clock=', 'runtime=']);
+      ).toEqual([`mode=${mode}`, `clock=${clock}`, 'runtime=']);
     },
   );
 

@@ -111,7 +111,8 @@ bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume
 
 Run `bun run docker:stop` before Playwright uses the same host ports. It
 preserves the manual project's database volume. Playwright uses a separate
-Compose project and removes only its own volumes.
+Compose project and removes only its own volumes. It holds both project
+leases while it uses the shared host ports.
 
 Local databases may be reset at any time. Put shared demo and baseline
 prerequisites in the seed, and have tests create and own any extra fixtures they
@@ -386,8 +387,9 @@ existing Dependabot entries propose image updates.
 ## Manual walkthrough clock
 
 A fresh `bun run docker:start`, `docker:start:foreground`, or
-`docker:start:watch` uses today's UTC date for seeding. The web server and
-worker use the live clock. `docker:resume` keeps the current data and clock
+`docker:start:watch` uses today's UTC date for seeding by default. The web
+server and worker use the live clock. A shell-level `E2E_NOW_ISO` override
+can pin a manual run to a specific date. `docker:resume` keeps the current data and clock
 configuration. To switch an existing pinned stack to a live clock without
 reseeding, rebuild just the two app services:
 

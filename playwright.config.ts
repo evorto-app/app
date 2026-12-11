@@ -102,7 +102,10 @@ const webServer = (() => {
     env: {
       E2E_NOW_ISO: environment.E2E_NOW_ISO,
       ...(environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot && project
-        ? { COMPOSE_PROJECT_NAME: `${project}-playwright` }
+        ? {
+            COMPOSE_PROJECT_NAME: `${project}-playwright`,
+            EVORTO_PLAYWRIGHT_PARENT_PROJECT: project,
+          }
         : {}),
     },
     gracefulShutdown: {
