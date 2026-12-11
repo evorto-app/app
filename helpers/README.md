@@ -47,6 +47,7 @@ The seeding approach is deterministic, but not every profile has the same goal:
 3. **Pinned Clock + Seed Key**
    - `seed-clock.ts` honors `E2E_NOW_ISO` when provided.
    - `seed-falso.ts` honors `E2E_SEED_KEY` when provided.
+   - The database seed command uses both overrides only when `APP_ENVIRONMENT=local`. Staging uses the current UTC day and its daily seed.
    - Playwright defaults both values in code, so normal test runs do not need extra env wiring.
 
 4. **Deterministic Events**
@@ -76,7 +77,7 @@ This will:
 
 `bun run db:reset` uses the same invocation-private environment as `db:push` and validates seed configuration before resetting the schema. In this repo, the supported local files are `.env` for developer secrets, `.env.dev.local` for tracked shared defaults, and `.env.dev` for generated worktree overrides. `bun run db:push`, Docker's `db-setup` service, and `bun run db:studio` all consume the same local environment contract. The local Drizzle config refuses to connect unless `LOCAL_DATABASE=true`, the PostgreSQL URL has explicit credentials and a database name matching the required `POSTGRES_DB` exactly, and its host is loopback or the Compose `db` service. An exported remote or mismatched `DATABASE_URL` therefore fails before schema inspection or mutation.
 
-Docker Compose runs a pinned PostgreSQL 17 container plus one-shot `db-setup`
+Docker Compose runs a pinned PostgreSQL 19 container plus one-shot `db-setup`
 before `evorto` and the polling worker start. `bun run docker:start`,
 `bun run docker:start:foreground`, and `bun run docker:start:watch` run
 `docker compose down --timeout 60 --remove-orphans` first, then run the
@@ -87,6 +88,39 @@ exists directly through PostgreSQL, then drops and recreates the application's
 interactive confirmation. PostgreSQL data, Mailpit messages, and the Stripe
 signing secret use project-scoped named volumes; MinIO data is container-local
 for the disposable test stack. PostgreSQL startup has no host-file mount.
+
+After upgrading an existing worktree from PostgreSQL 17, `bun run docker:start`
+seeds a fresh cluster in `postgres-cluster-data` at `/var/lib/postgresql`.
+If you plan to reuse the worktree's Compose project for disposable Playwright
+tests, remove the legacy volume once you no longer need its local data.
+Playwright's teardown checks all volumes with the project label, including the
+legacy volume. From that worktree, run:
+
+```sh
+bun run docker:stop
+bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume-cleanup -- sh -eu -c '
+  legacy_volume=$(docker volume ls --quiet \
+    --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter "label=com.docker.compose.volume=postgres-data")
+  if [ "$legacy_volume" = "${COMPOSE_PROJECT_NAME}_postgres-data" ]; then
+    docker volume rm "$legacy_volume"
+  elif [ -n "$legacy_volume" ]; then
+    printf "%s\n" "Unexpected legacy PostgreSQL volume. Inspect the selected Compose project." >&2
+    exit 1
+  fi
+'
+```
+
+To retain the existing database volumes, run `bun run docker:stop` with the
+existing Compose project selected. Then set `COMPOSE_PROJECT_NAME` to a fresh
+project name for disposable Playwright runs. A new name still uses the same
+ports, so Playwright can reuse the old stack if it is still running. Teardown
+removes the PostgreSQL 19 volume from the project it owns. The shared Mac
+verification wrapper already creates a fresh project for each run.
+
+Local databases may be reset at any time. Put shared demo and baseline
+prerequisites in the seed, and have tests create and own any extra fixtures they
+need. A fresh stack must work without manually added local records.
 
 The MinIO server and client build their fixed upstream source releases through
 `helpers/testing/minio.Dockerfile`, using checksum-verified source archives
@@ -390,12 +424,14 @@ The `demo` profile adds these named, deterministic examples alongside the varied
 
 Use `user@evorto.app` for attendee states, `organizer@evorto.app` for the
 confirmed organizer tickets, and `admin@evorto.app` for event review, templates,
-roles, and finance. `global-admin@evorto.app` can open organizations and use
-payment support. Credentials remain in the ignored local environment.
+roles, and finance. `global-admin@evorto.app` can open organizations and
+their overview. Credentials remain in the ignored local environment.
 The existing calendar includes drafts and events in review; Members Hub shows
 small admin, event-manager, treasurer, helper, and first-aid groups; broad membership groups remain hidden. Finance includes submitted
 receipts and approved reimbursements. Local CLI/Docker seeding writes actual
 sample PDF evidence into MinIO so receipt preview and approval work.
+
+Seeded CONFIRMED registrations carry an initial acquisition (owner plus a zero-value registration component) from `seed-registration-acquisitions.ts`, so they can be cancelled like real ones; `seedTenant` asserts this and fails the seed otherwise.
 
 Paid registrations and provider outcomes are created through Stripe test mode,
 not fabricated by the seed. Start a checkout from Sunday football to review

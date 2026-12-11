@@ -147,6 +147,10 @@ case "$1" in
       *) exit 62 ;;
     esac
     ;;
+  ./node_modules/@playwright/test/cli.js)
+    shift
+    exec playwright "$@"
+    ;;
   helpers/testing/runtime-preflight.ts)
     [ "$#" -eq 2 ] && [ "$2" = esncard-release ] || exit 63
     printf '%s\n' preflight:esncard-release >> "$WRAPPER_TRACE"
@@ -166,7 +170,7 @@ const fakeEnvironmentRunner = String.raw`#!/bin/sh
 set -eu
 if [ "$1" = -- ]; then shift; fi
 case "$1" in
-  bun|playwright) ;;
+  bun) ;;
   *) exit 68 ;;
 esac
 printf '%s\n' run:env:run >> "$WRAPPER_TRACE"

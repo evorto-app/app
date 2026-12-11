@@ -92,6 +92,7 @@ import {
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
 import {
   ensureRegistrationMutationHasNoActiveTransfer,
+  registrationTransferMutationBlockingStatuses,
   RegistrationTransferMutationConflict,
   registrationTransferOpenDeadlinePredicate,
 } from '../../../../registrations/registration-transfer-mutation-guard';
@@ -573,7 +574,13 @@ const registrationCancellationStateChanged = ({
     (expectedPaymentPending !== undefined &&
       paymentPending !== expectedPaymentPending));
 
-const findActiveRegistrationTransfer = (
+/**
+ * Non-authoritative cancellation preflight. It reads the same open/Checkout
+ * handoff statuses as the row-locked guard: a completed transfer whose source
+ * refund is still pending or failed belongs to the previous owner and does not
+ * block the current owner.
+ */
+const findMutationBlockingRegistrationTransfer = (
   database: DatabaseClient,
   input: { readonly registrationId: string; readonly tenantId: string },
 ) =>
@@ -582,7 +589,7 @@ const findActiveRegistrationTransfer = (
     where: {
       RAW: registrationTransferOpenDeadlinePredicate,
       sourceRegistrationId: input.registrationId,
-      status: { in: [...activeRegistrationTransferStatuses] },
+      status: { in: [...registrationTransferMutationBlockingStatuses] },
       tenantId: input.tenantId,
     },
   });
@@ -819,10 +826,6 @@ export interface CancelRegistrationForTenantArguments {
     readonly stripeAccountId: string;
     readonly transactionId: string;
   };
-  readonly onCancelled?: (
-    tx: Pick<DatabaseClient, 'insert' | 'select' | 'update'>,
-    transition: RegistrationCancellationTransition,
-  ) => Effect.Effect<void, unknown, never>;
   readonly registrationId: string;
   readonly targetTenant: Tenant;
 }
@@ -831,19 +834,6 @@ export interface RegistrationCancellationOutcome {
   readonly refundClaimId: null | string;
   readonly refundTransactionId: null | string;
   readonly status: 'alreadyCancelled' | 'cancelled';
-}
-
-export interface RegistrationCancellationTransition {
-  readonly checkInTime: Date | null;
-  readonly eventId: string;
-  readonly guestCount: number;
-  readonly refundTransactionId: null | string;
-  readonly refundTransactionStatus: 'pending' | null;
-  readonly registrationId: string;
-  readonly registrationOptionId: string;
-  readonly statusAfter: 'CANCELLED';
-  readonly statusBefore: 'CONFIRMED' | 'PENDING' | 'WAITLIST';
-  readonly userId: string;
 }
 
 type CancelRegistrationForTenantError =
@@ -862,7 +852,6 @@ export const cancelRegistrationForTenant = Effect.fn(
   expectedStatus,
   expectedUserId,
   expiredCheckout,
-  onCancelled = () => Effect.void,
   registrationId,
   targetTenant: tenant,
 }: CancelRegistrationForTenantArguments): Effect.fn.Return<
@@ -1010,7 +999,7 @@ export const cancelRegistrationForTenant = Effect.fn(
   }
 
   const activeTransfer = yield* databaseEffect((database) =>
-    findActiveRegistrationTransfer(database, {
+    findMutationBlockingRegistrationTransfer(database, {
       registrationId: registration.id,
       tenantId: tenant.id,
     }),
@@ -2202,18 +2191,6 @@ export const cancelRegistrationForTenant = Effect.fn(
             }
           }
 
-          yield* onCancelled(tx, {
-            checkInTime: lockedRegistration.checkInTime,
-            eventId: lockedRegistration.eventId,
-            guestCount: lockedRegistration.guestCount,
-            refundTransactionId,
-            refundTransactionStatus: refundTransactionId ? 'pending' : null,
-            registrationId: lockedRegistration.id,
-            registrationOptionId: lockedRegistration.registrationOptionId,
-            statusAfter: 'CANCELLED',
-            statusBefore: lockedRegistration.status,
-            userId: lockedRegistration.userId,
-          });
           return {
             refundClaimId: stripeRefundClaimId,
             refundTransactionId,
@@ -2324,7 +2301,6 @@ export const cancelRegistrationForTenant = Effect.fn(
         stripeAccountId,
         transactionId,
       },
-      onCancelled,
       registrationId,
       targetTenant: tenant,
     });
@@ -2352,31 +2328,22 @@ export const cancelRegistrationForTenant = Effect.fn(
 });
 
 const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
-  eventId,
   expectedPaymentPending,
   expectedStatus,
+  organizer,
   registrationId,
-  requireOrganizerAccess = false,
 }: {
-  eventId?: string;
   expectedPaymentPending: boolean;
   expectedStatus: EventsCancellableRegistrationStatus;
+  organizer?: { eventId: string; expectedUserId: string };
   registrationId: string;
-  requireOrganizerAccess?: boolean;
 }) {
   yield* RpcAccess.ensureAuthenticated();
   const { tenant } = yield* RpcAccess.current();
   const user = yield* RpcAccess.requireUser();
-  if (requireOrganizerAccess) {
-    if (!eventId) {
-      return yield* Effect.fail(
-        new EventRegistrationNotFoundError({
-          message: 'Registration event not found',
-        }),
-      );
-    }
+  if (organizer) {
     yield* ensureCanScanEventRegistration({
-      eventId,
+      eventId: organizer.eventId,
       tenantId: tenant.id,
       user,
     });
@@ -2391,13 +2358,13 @@ const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
   }
 
   yield* cancelRegistrationForTenant({
-    cancelledBy: requireOrganizerAccess ? 'organizer' : 'participant',
-    enforceParticipantDeadline: !requireOrganizerAccess,
+    cancelledBy: organizer ? 'organizer' : 'participant',
+    enforceParticipantDeadline: !organizer,
     executiveUserId: user.id,
-    ...(eventId && { expectedEventId: eventId }),
+    ...(organizer && { expectedEventId: organizer.eventId }),
     expectedPaymentPending,
     expectedStatus,
-    ...(!requireOrganizerAccess && { expectedUserId: user.id }),
+    expectedUserId: organizer?.expectedUserId ?? user.id,
     registrationId,
     targetTenant: tenant,
   });
@@ -2433,15 +2400,20 @@ export const eventRegistrationHandlers = {
       });
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
   'events.cancelEventRegistration': (
-    { eventId, expectedPaymentPending, expectedStatus, registrationId },
-    _options,
-  ) =>
-    cancelRegistration({
+    {
       eventId,
       expectedPaymentPending,
       expectedStatus,
+      expectedUserId,
       registrationId,
-      requireOrganizerAccess: true,
+    },
+    _options,
+  ) =>
+    cancelRegistration({
+      expectedPaymentPending,
+      expectedStatus,
+      organizer: { eventId, expectedUserId },
+      registrationId,
     }),
   'events.cancelRegistration': (
     { expectedPaymentPending, expectedStatus, registrationId },

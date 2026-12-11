@@ -298,10 +298,6 @@ const resolveDiscount = ({
 export interface ApproveManualRegistrationArguments {
   executiveUserId: null | string;
   expectedEventId?: string;
-  onApproved?: (
-    tx: Pick<DatabaseClient, 'insert' | 'select' | 'update'>,
-    transition: ManualRegistrationApprovalTransition,
-  ) => Effect.Effect<void, unknown, never>;
   registrationId: string;
   targetTenant: Pick<
     Tenant,
@@ -314,18 +310,6 @@ export interface ApproveManualRegistrationArguments {
     | 'stripeAccountId'
     | 'timezone'
   >;
-}
-
-export interface ManualRegistrationApprovalTransition {
-  readonly eventId: string;
-  readonly guestCount: number;
-  readonly registrationId: string;
-  readonly registrationOptionId: string;
-  readonly statusAfter: 'CONFIRMED' | 'PENDING';
-  readonly statusBefore: 'PENDING';
-  readonly transactionId: null | string;
-  readonly transactionStatus: 'pending' | null;
-  readonly userId: string;
 }
 
 const buildRegistrationCheckoutParameters = ({
@@ -487,6 +471,19 @@ const resumeRegistrationCheckout = Effect.fn(
       new EventRegistrationInternalError({
         message:
           'The saved payment details are incomplete. Contact an organizer before trying again.',
+      }),
+    );
+  }
+  // A verified terminal webhook can link a session before its settlement or
+  // expiry finishes. Terminal sessions do not have a payment URL to resume.
+  if (
+    paymentClaim.stripeCheckoutSessionId?.trim() &&
+    paymentClaim.stripeCheckoutUrl === null
+  ) {
+    return yield* Effect.fail(
+      new EventRegistrationConflictError({
+        message:
+          'This payment is still being checked. Keep this sign-up and check its status before starting another payment.',
       }),
     );
   }
@@ -1992,7 +1989,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
       )(function* ({
         executiveUserId,
         expectedEventId,
-        onApproved = () => Effect.void,
         registrationId,
         targetTenant: tenant,
       }: ApproveManualRegistrationArguments) {
@@ -2377,20 +2373,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         } satisfies RegistrationCheckoutSnapshot;
         const candidateTransactionId = createId();
         const claimSelection = registrationPaymentClaimSelection;
-        const approvalTransition = (
-          statusAfter: ManualRegistrationApprovalTransition['statusAfter'],
-          transactionId: null | string,
-        ): ManualRegistrationApprovalTransition => ({
-          eventId,
-          guestCount: registration.guestCount,
-          registrationId: registration.id,
-          registrationOptionId: registration.registrationOptionId,
-          statusAfter,
-          statusBefore: 'PENDING',
-          transactionId,
-          transactionStatus: transactionId ? 'pending' : null,
-          userId: registration.userId,
-        });
 
         const approvalResult = yield* Database.use((database) =>
           database
@@ -2860,7 +2842,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     tenant: notificationTenant,
                     to: notificationEmail,
                   });
-                  yield* onApproved(tx, approvalTransition('CONFIRMED', null));
                   return { _tag: 'Confirmed' as const };
                 }
 
@@ -2876,10 +2857,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     }),
                   );
                 }
-                yield* onApproved(
-                  tx,
-                  approvalTransition('PENDING', paymentClaim.id),
-                );
                 return {
                   _tag: 'PaymentClaim' as const,
                   claim: paymentClaim,

@@ -298,6 +298,13 @@ const resolveRuntimeEnvironment = (
       ),
     ),
   };
+  if (inherited['EVORTO_SLOT_VERIFICATION'] === '1') {
+    // The slot owns an IPv4-only Docker binding. Never give the destructive
+    // browser fixtures an inherited host database URL, even a loopback one.
+    const fixtureUrl = new URL(generated.DATABASE_URL);
+    fixtureUrl.hostname = '127.0.0.1';
+    resolved['DATABASE_URL'] = fixtureUrl.href;
+  }
   resolveLocalHostDatabaseEnvironment(resolved);
   return { generated, resolved };
 };
