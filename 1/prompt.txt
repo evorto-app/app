@@ -1,0 +1,566 @@
+/plan Independently review Evorto PR #216 / EVO-20 exact head b76bf55859a500376eefcf5b391e724ecfac9ebc against base b9d2c67a6aedce54c0345408e7e9e51c6030fbe1. The next input lines are the complete Git diff. Review read-only. Use the supplied diff, leave files and external state untouched, and never access secrets. Requirements: ordinary Docker startup seeds relative to today and keeps the real clock so the fresh demo provides a visible upcoming event and bookable signup. Playwright Docker, host and existing CI entry points retain deterministic dates. Manual data must be protected from Playwright reuse and teardown. The additive walkthrough alias is intentionally replaced by the default. Focus on correctness, environment precedence, stack ownership, cancellation and gaps. Return a pass or actionable findings with severity and file and line, and disclose any limitations.
+
+diff --git a/.changeset/start-local-walkthrough-from-today.md b/.changeset/start-local-walkthrough-from-today.md
+new file mode 100644
+index 00000000000..6e111192a7b
+--- /dev/null
++++ b/.changeset/start-local-walkthrough-from-today.md
+@@ -0,0 +1,7 @@
++---
++default: patch
++---
++
++Seed dates relative to today on a fresh `bun run docker:start` so the local
++demo shows upcoming events and attendees can register. Playwright retains
++its fixed clock and starts a separate stack (EVO-20).
+diff --git a/README.md b/README.md
+index 51c38281814..76dcc2eb73f 100644
+--- a/README.md
++++ b/README.md
+@@ -43,7 +43,10 @@ into `.env` or exported before Docker can start. `bun run docker:check` reports
+ which required values are still missing before any Docker containers are
+ stopped, reset, or started.
+ 
+-`bun run docker:start` intentionally resets the Docker-backed local runtime.
++`bun run docker:start` resets the local database and seeds upcoming events
++relative to today. Open **Welcome evening** for a free registration walkthrough.
++Stop the demo with `bun run docker:stop` before running Playwright on the same
++ports. Playwright creates its own stack with fixed dates.
+ When a Docker stack has already been initialized and you only need to bring
+ stopped containers back, use `bun run docker:resume` to avoid container
+ recreation.
+diff --git a/helpers/README.md b/helpers/README.md
+index 4461d4b8e08..e7db8b12f66 100644
+--- a/helpers/README.md
++++ b/helpers/README.md
+@@ -91,10 +91,8 @@ for the disposable test stack. PostgreSQL startup has no host-file mount.
+ 
+ After upgrading an existing worktree from PostgreSQL 17, `bun run docker:start`
+ seeds a fresh cluster in `postgres-cluster-data` at `/var/lib/postgresql`.
+-If you plan to reuse the worktree's Compose project for disposable Playwright
+-tests, remove the legacy volume once you no longer need its local data.
+-Playwright's teardown checks all volumes with the project label, including the
+-legacy volume. From that worktree, run:
++You can remove the legacy volume once you no longer need its local data.
++From that worktree, run:
+ 
+ ```sh
+ bun run docker:stop
+@@ -111,12 +109,9 @@ bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume
+ '
+ ```
+ 
+-To retain the existing database volumes, run `bun run docker:stop` with the
+-existing Compose project selected. Then set `COMPOSE_PROJECT_NAME` to a fresh
+-project name for disposable Playwright runs. A new name still uses the same
+-ports, so Playwright can reuse the old stack if it is still running. Teardown
+-removes the PostgreSQL 19 volume from the project it owns. The shared Mac
+-verification wrapper already creates a fresh project for each run.
++Run `bun run docker:stop` before Playwright uses the same host ports. It
++preserves the manual project's database volume. Playwright uses a separate
++Compose project and removes only its own volumes.
+ 
+ Local databases may be reset at any time. Put shared demo and baseline
+ prerequisites in the seed, and have tests create and own any extra fixtures they
+@@ -146,7 +141,7 @@ environment variables.
+ 
+ The generated `E2E_USE_DOCKER_STACK=true` environment makes Playwright use
+ `bun run docker:webserver`. That wrapper refuses to take ownership when an
+-existing project database container is present, builds and starts the full
++existing project has containers, networks, or volumes. It builds and starts the full
+ stack, and uses
+ `--abort-on-container-failure` so a failed one-shot setup service ends startup
+ immediately, while successful one-shot services leave the long-running app
+@@ -157,9 +152,8 @@ containers, networks, and disposable named volumes do not linger. Each Compose
+ teardown call has a 90-second wall-clock watchdog, and each container, network,
+ or volume verification call has a 10-second watchdog.
+ Playwright allows five minutes for teardown, watchdog termination grace,
+-verification, removal, and an additional shutdown buffer. When it reuses
+-a stack that was already serving the app, it never starts that wrapper and the
+-user-owned stack remains running. Send SIGINT or SIGTERM to the running
++verification, removal, and an additional shutdown buffer. Managed Playwright
++runs require a free application port and their own stack. Send SIGINT or SIGTERM to the running
+ Playwright test CLI to interrupt a Docker-backed suite. The CLI handles the
+ first termination request as an interrupt and waits for webserver teardown.
+ Resume an initialized stopped project with
+@@ -264,10 +258,9 @@ internal listener (`http://localhost:4200`). Server-side rendering uses
+ `SSR_RPC_ORIGIN` for in-container RPC calls; browser-side RPC calls still use the
+ normal `/rpc` relative path. The generated runtime environment and app container
+ set `NODE_ENV=development` explicitly so tenant outbound URLs may use the
+-worktree's loopback `BASE_URL`, including its mapped port. The generated runtime
+-environment also supplies the shared deterministic `E2E_NOW_ISO` and
+-`E2E_SEED_KEY` values to database seeding and the app container so seeded event
+-windows and server timing decisions use the same clock.
++worktree's loopback `BASE_URL`, including its mapped port. Playwright uses the same pinned `E2E_NOW_ISO` for
++seeding, web and worker timing, and the browser. Manual Docker starts use
++today's UTC date for seeding and leave the runtime clock live.
+ 
+ Auth0 callback URLs are configured outside this repository. The runtime helper
+ may generate a non-4200 app port for worktree isolation, but authenticated local
+@@ -392,16 +385,18 @@ existing Dependabot entries propose image updates.
+ 
+ ## Manual walkthrough clock
+ 
+-Automated test runs use a fixed `E2E_NOW_ISO`. For a manual walkthrough against
+-existing data, clear that pin after runtime environment generation so the browser,
+-web server, and worker use the current time. Rebuild only the running app services;
+-this preserves the database and skips setup services:
++A fresh `bun run docker:start`, `docker:start:foreground`, or
++`docker:start:watch` uses today's UTC date for seeding. The web server and
++worker use the live clock. `docker:resume` keeps the current data and clock
++configuration. To switch an existing pinned stack to a live clock without
++reseeding, rebuild just the two app services:
+ 
+ ```sh
+-APP_HOST_PORT=4200 bun run env:run -- env -u E2E_RUNTIME_MODE E2E_NOW_ISO= docker compose up --detach --build --no-deps evorto worker
++APP_HOST_PORT=4200 E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- docker compose up --detach --build --no-deps evorto worker
+ ```
+ 
+-Keep the fixed clock when running deterministic Playwright suites.
++This keeps the existing event dates. Use a fresh `docker:start` to shift the
++seeded calendar to today.
+ 
+ ## Local walkthrough dataset
+ 
+@@ -438,12 +433,6 @@ not fabricated by the seed. Start a checkout from Sunday football to review
+ payment, payment cancellation, and subsequent refund behavior. Start a transfer
+ from Lakeside picnic to review its code, claim, and cancellation flows.
+ 
+-For a fresh walkthrough, use the supported `bun run db:reset` against the local
+-stack with `E2E_NOW_ISO` set to today's date, then restart the app and worker
+-with the manual clock unpinned (`E2E_NOW_ISO=` and `E2E_RUNTIME_MODE` unset).
+-This intentionally replaces local walkthrough data. Ordinary `docker:resume`
+-continues to preserve it.
+-
+ Members Hub also seeds a small resource list (shared drive, calendar, and a sample
+ team email). Admins and explicitly assigned event managers can manage it; ordinary
+ section members can follow links. Resources remain private to authenticated hub
+diff --git a/helpers/testing/docker-lifecycle.spec.ts b/helpers/testing/docker-lifecycle.spec.ts
+index 15fb08a4308..b089d2e7885 100644
+--- a/helpers/testing/docker-lifecycle.spec.ts
++++ b/helpers/testing/docker-lifecycle.spec.ts
+@@ -172,6 +172,7 @@ if [[ "$*" == 'compose down --timeout 60 --remove-orphans --volumes' ]]; then
+   exit 0
+ fi
+ if [[ "$*" == ps\ --all\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
++  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
+   count_file="$DOCKER_LOG.container-count"
+   count=0
+   if [[ -f "$count_file" ]]; then
+@@ -185,6 +186,7 @@ if [[ "$*" == ps\ --all\ --quiet\ --filter\ label=com.docker.compose.project=* ]
+   exit 0
+ fi
+ if [[ "$*" == network\ ls\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
++  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
+   count_file="$DOCKER_LOG.network-count"
+   count=0
+   if [[ -f "$count_file" ]]; then
+@@ -198,6 +200,11 @@ if [[ "$*" == network\ ls\ --quiet\ --filter\ label=com.docker.compose.project=*
+   exit 0
+ fi
+ if [[ "$*" == volume\ ls\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
++  if [[ "$FAKE_EXISTING_PROJECT_VOLUME" == true ]]; then
++    printf 'persistent-project-volume\n'
++    exit 0
++  fi
++  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
+   count_file="$DOCKER_LOG.volume-count"
+   count=0
+   if [[ -f "$count_file" ]]; then
+@@ -267,6 +274,7 @@ exit 0
+       FAKE_DOWN_FAILURES: String(downFailures),
+       FAKE_DOWN_STATUS: String(downStatus),
+       FAKE_HOLD_DOWN: String(holdDown),
++      FAKE_EXISTING_PROJECT_VOLUME: 'false',
+       FAKE_FAILED_SETUP_SERVICE: '',
+       FAKE_MISSING_HEALTHCHECK_SERVICE: '',
+       FAKE_MISSING_SERVICE: '',
+@@ -1112,6 +1120,23 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
+     },
+   );
+ 
++  it('refuses disposable Playwright ownership of a project with preserved volumes', () => {
++    const { environment, logPath } = createFakeDocker();
++    const result = spawnSync('bash', [webserverScript], {
++      encoding: 'utf8',
++      env: {
++        ...environment,
++        FAKE_EXISTING_PROJECT_VOLUME: 'true',
++        FAKE_MISSING_SERVICE: 'db',
++      },
++    });
++
++    expect(result.status).toBe(3);
++    expect(result.stderr).toContain('choose an empty Compose project');
++    const lifecycleLog = fs.readFileSync(logPath, 'utf8');
++    expect(lifecycleLog).not.toMatch(/compose (build|up|down)/u);
++  });
++
+   it('terminates Compose up before removing the owned project', async () => {
+     const { environment, logPath, upDescendantPidPath } = createFakeDocker({
+       upBehavior: 'wait-with-descendant',
+@@ -1143,6 +1168,9 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
+     await waitForProcessExit(descendantPid);
+     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
+       'compose ps --all -q db',
++      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+       'compose build',
+       'compose up --no-build --abort-on-container-failure',
+       'compose up terminated',
+@@ -1236,8 +1264,11 @@ module.exports = async () => {
+         STRIPE_TEST_ACCOUNT_ID: 'fixture',
+         WEBSERVER_SCRIPT: webserverScript,
+       };
++      const testProject = `${project}-playwright`;
+       const acquireLease = () =>
+-        spawnSync('bash', [leaseScript, 'probe', '--', 'true'], { env }).status;
++        spawnSync('bash', [leaseScript, 'probe', '--', 'true'], {
++          env: { ...env, COMPOSE_PROJECT_NAME: testProject },
++        }).status;
+       const child = spawn(
+         'bun',
+         [require.resolve('@playwright/test/cli'), 'test', '-c', config],
+@@ -1275,7 +1306,7 @@ module.exports = async () => {
+         await closed;
+         expect(acquireLease()).toBe(0);
+         expect(fs.readFileSync(logPath, 'utf8')).toContain(
+-          `volume ls --quiet --filter label=com.docker.compose.project=${project}`,
++          `volume ls --quiet --filter label=com.docker.compose.project=${testProject}`,
+         );
+         const next = net.createServer();
+         await new Promise<void>((resolve, reject) => {
+@@ -1377,6 +1408,9 @@ module.exports = async () => {
+     expect(next.status, next.stderr).toBe(0);
+     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
+       'compose ps --all -q db',
++      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+       'compose build',
+       'compose up --no-build --abort-on-container-failure',
+       'compose up terminated',
+@@ -1531,6 +1565,9 @@ fs.writeFileSync(process.env.HOST_APP_PID, String(process.pid));
+     expect(exit).toEqual({ code: 19, signal: null });
+     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
+       'compose ps --all -q db',
++      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+       'compose build',
+       'compose up --no-build --abort-on-container-failure',
+       'compose up terminated',
+@@ -1568,8 +1605,8 @@ fs.writeFileSync(process.env.HOST_APP_PID, String(process.pid));
+     expect(
+       log.match(/compose down --timeout 60 --remove-orphans --volumes/gu),
+     ).toHaveLength(1);
+-    expect(log.match(/network ls --quiet/gu)).toHaveLength(1);
+-    expect(log.match(/volume ls --quiet/gu)).toHaveLength(1);
++    expect(log.match(/network ls --quiet/gu)).toHaveLength(2);
++    expect(log.match(/volume ls --quiet/gu)).toHaveLength(2);
+   });
+ 
+   it('preserves the command failure alongside cancellation-channel removal failure', () => {
+@@ -1649,6 +1686,9 @@ exec /bin/rm "$@"
+     expect(result.status).toBe(37);
+     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
+       'compose ps --all -q db',
++      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
++      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+       'compose build',
+       'compose up --no-build --abort-on-container-failure',
+       'compose down --timeout 60 --remove-orphans --volumes',
+diff --git a/helpers/testing/docker-webserver.sh b/helpers/testing/docker-webserver.sh
+index e992dea20d0..370df116ff0 100644
+--- a/helpers/testing/docker-webserver.sh
++++ b/helpers/testing/docker-webserver.sh
+@@ -32,7 +32,7 @@ ensure_disposable_project() {
+     return 0
+   fi
+   printf '%s\n' \
+-    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Resume it with bun run docker:resume, or intentionally reset it with bun run docker:start.' \
++    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Choose an empty Compose project for Playwright.' \
+     >&2
+   return 3
+ }
+@@ -83,7 +83,7 @@ verify_project_removed() {
+   fi
+ 
+   if [[ -n "${remaining_containers}" || -n "${remaining_networks}" || -n "${remaining_volumes}" ]]; then
+-    printf 'Docker Compose teardown left project containers, networks, or volumes behind.\n' >&2
++    printf 'Docker Compose project still has containers, networks, or volumes.\n' >&2
+     return 1
+   fi
+ 
+@@ -270,9 +270,9 @@ if [[ "${ownership_status}" -ne 0 ]]; then
+   exit "${ownership_status}"
+ fi
+ 
+-# The verification project must be empty before we arm volume-removing cleanup.
+-if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]] && ! verify_project_removed; then
+-  printf '%s\n' 'Refusing to start: the verification Compose project is not empty or could not be inspected.' >&2
++# A stopped manual stack can leave volumes behind even without a database container.
++if ! verify_project_removed; then
++  printf '%s\n' 'Refusing to start Playwright: choose an empty Compose project to protect existing data.' >&2
+   exit 3
+ fi
+ 
+diff --git a/helpers/testing/runtime-environment-invocation.spec.ts b/helpers/testing/runtime-environment-invocation.spec.ts
+index d484abef163..bde5c8c5c0c 100644
+--- a/helpers/testing/runtime-environment-invocation.spec.ts
++++ b/helpers/testing/runtime-environment-invocation.spec.ts
+@@ -8,6 +8,7 @@ import { Client } from 'pg';
+ 
+ import { resolveLocalDatabaseEnvironment } from '../local-database-preflight';
+ 
++import { DEFAULT_E2E_NOW_ISO } from './deterministic-test-defaults';
+ import {
+   resolveInvocationEnvironment,
+   resolveRuntimePorts,
+@@ -77,6 +78,9 @@ const addPackageScripts = (fixture: ReturnType<typeof createFixture>) => {
+   for (const name of [
+     'env:run',
+     'db:reset',
++    'docker:start',
++    'docker:start:foreground',
++    'docker:start:watch',
+     'docker:webserver',
+     'test:e2e',
+     'test:e2e:check',
+@@ -548,6 +552,66 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
+     },
+   );
+ 
++  it.each([
++    { script: 'docker:start', mode: 'start', caller: {} },
++    { script: 'docker:start:foreground', mode: 'start-foreground', caller: {} },
++    {
++      script: 'docker:start:watch',
++      mode: 'start-watch',
++      caller: {
++        E2E_NOW_ISO: DEFAULT_E2E_NOW_ISO,
++        E2E_RUNTIME_MODE: 'playwright',
++      },
++    },
++  ])(
++    'starts a live-clock manual stack through $script despite local test settings',
++    ({ script, caller, mode }) => {
++      const fixture = createFixture();
++      const testingDirectory = addPackageScripts(fixture);
++      fs.writeFileSync(
++        path.join(fixture.cwd, '.env'),
++        'E2E_RUNTIME_MODE=playwright\nE2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
++      );
++      fs.writeFileSync(
++        path.join(testingDirectory, 'runtime-preflight.ts'),
++        `if (process.argv.at(-1) !== 'docker' || process.env.EVORTO_RUNTIME_ENV_READY !== 'true') process.exit(62);\n`,
++      );
++      // Record what Compose would receive: a blank clock stays set, so the
++      // seed uses today and the web server and worker stay unpinned.
++      fs.writeFileSync(
++        path.join(testingDirectory, 'docker-stack.sh'),
++        String.raw`#!/usr/bin/env bash
++set -euo pipefail
++clock="$(printenv E2E_NOW_ISO || printf '<unset>')"
++runtime="$(printenv E2E_RUNTIME_MODE || printf '<unset>')"
++printf 'mode=%s\nclock=%s\nruntime=%s\n' "$1" "$clock" "$runtime" \
++  > "$TEST_DIRECTORY/stack"
++`,
++        { mode: 0o700 },
++      );
++
++      const result = spawnSync(
++        bunExecutable,
++        ['--no-env-file', 'run', script],
++        {
++          cwd: fixture.cwd,
++          encoding: 'utf8',
++          env: environmentFor(fixture, caller),
++          timeout: 10_000,
++        },
++      );
++
++      expect(result.error, result.stderr).toBeUndefined();
++      expect(result.status, result.stderr).toBe(0);
++      expect(
++        fs
++          .readFileSync(path.join(fixture.directory, 'stack'), 'utf8')
++          .trim()
++          .split('\n'),
++      ).toEqual([`mode=${mode}`, 'clock=', 'runtime=']);
++    },
++  );
++
+   it('preserves process, shared, generated, and base precedence while expanding values', () => {
+     const fixture = createFixture();
+     fs.writeFileSync(
+diff --git a/package.json b/package.json
+index 9b080590128..900c50dd8af 100644
+--- a/package.json
++++ b/package.json
+@@ -19,9 +19,9 @@
+     "docker:check": "bun run env:run -- bun helpers/testing/runtime-preflight.ts docker",
+     "docker:ps": "bun run env:run -- bash helpers/testing/docker-stack.sh status",
+     "docker:resume": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-resume -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-resume.sh'",
+-    "docker:start": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start'",
+-    "docker:start:foreground": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-foreground -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-foreground'",
+-    "docker:start:watch": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-watch -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-watch'",
++    "docker:start": "E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start'",
++    "docker:start:foreground": "E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-foreground -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-foreground'",
++    "docker:start:watch": "E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-watch -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-watch'",
+     "docker:stop": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-stop -- bash helpers/testing/docker-stack.sh stop",
+     "docker:webserver": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-webserver -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-webserver.sh'",
+     "env:run": "bun helpers/testing/runtime-environment.ts --run",
+diff --git a/playwright.config.ts b/playwright.config.ts
+index 12c5179138a..feb5f03a776 100644
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -96,14 +96,20 @@ const webServer = (() => {
+     environment.BASE_URL,
+   ).toString();
+ 
++  const project = process.env['COMPOSE_PROJECT_NAME'];
+   return {
+     command,
++    env: {
++      E2E_NOW_ISO: environment.E2E_NOW_ISO,
++      ...(environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot && project
++        ? { COMPOSE_PROJECT_NAME: `${project}-playwright` }
++        : {}),
++    },
+     gracefulShutdown: {
+       signal: 'SIGTERM',
+       timeout: 300_000,
+     },
+-    reuseExistingServer:
+-      environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot,
++    reuseExistingServer: false,
+     // Match CI's 12-minute build plus 5-minute startup bounds so a cold local
+     // run can finish building, initialize its services, and reach readiness.
+     timeout: 1_020_000,
+diff --git a/src/server/config/playwright-runtime-config.ts b/src/server/config/playwright-runtime-config.ts
+index ece50838252..c928cca292b 100644
+--- a/src/server/config/playwright-runtime-config.ts
++++ b/src/server/config/playwright-runtime-config.ts
+@@ -6,7 +6,7 @@ import { applicationEnvironmentConfig } from './deployment-config';
+ const localPlaywrightRuntimeConfig = Config.all({
+   E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
+   E2E_RUNTIME_MODE: Config.option(
+-    Config.Literal('playwright', 'E2E_RUNTIME_MODE'),
++    Config.Literals(['', 'playwright'], 'E2E_RUNTIME_MODE'),
+   ),
+   LOCAL_DATABASE: Config.Boolean('LOCAL_DATABASE').pipe(
+     Config.withDefault(false),
+@@ -15,7 +15,9 @@ const localPlaywrightRuntimeConfig = Config.all({
+ }).pipe(
+   Config.mapEffect(
+     ({ E2E_NOW_ISO, E2E_RUNTIME_MODE, LOCAL_DATABASE, NODE_ENV }) => {
+-      if (Option.isNone(E2E_RUNTIME_MODE)) return Effect.succeed(false);
++      if (Option.getOrUndefined(E2E_RUNTIME_MODE) !== 'playwright') {
++        return Effect.succeed(false);
++      }
+ 
+       const validatedLocalPlaywrightRuntime =
+         Option.getOrUndefined(NODE_ENV) === 'development' &&
+diff --git a/src/server/config/registration-refund-worker-config.spec.ts b/src/server/config/registration-refund-worker-config.spec.ts
+index 3e4aba0e4de..76a65c0fd33 100644
+--- a/src/server/config/registration-refund-worker-config.spec.ts
++++ b/src/server/config/registration-refund-worker-config.spec.ts
+@@ -54,6 +54,22 @@ describe('registration-refund-worker-config', () => {
+     }),
+   );
+ 
++  it.effect(
++    'enables the worker for a manual local stack with explicit empty overrides',
++    () =>
++      Effect.gen(function* () {
++        expect(
++          yield* readRuntimeMode([
++            ['APP_ENVIRONMENT', 'local'],
++            ['E2E_NOW_ISO', ''],
++            ['E2E_RUNTIME_MODE', ''],
++            ['LOCAL_DATABASE', 'true'],
++            ['NODE_ENV', 'development'],
++          ]),
++        ).toBe('enabled');
++      }),
++  );
++
+   it.effect('ignores Playwright mode outside the local environment', () =>
+     Effect.gen(function* () {
+       for (const environment of ['staging', 'production']) {
+diff --git a/tests/README.md b/tests/README.md
+index 03b8d4fcee5..25641ff0ba3 100644
+--- a/tests/README.md
++++ b/tests/README.md
+@@ -207,9 +207,9 @@ verification without blanket certificate-error overrides.
+   states across the organizer scanner result, participant Profile, and durable
+   refund history. This is deterministic local
+   workflow evidence, not certification of live bank or card-network settlement.
+-- Compose only passes through `E2E_RUNTIME_MODE`; ordinary `docker:start` and
+-  `docker:resume` do not force it. The disposable Docker Playwright server,
+-  host Playwright server, and E2E CI launch paths set `E2E_RUNTIME_MODE=playwright`. Server startup
++- The manual Docker starts use a live clock. The disposable Docker
++  Playwright server, host Playwright server, and E2E CI launch paths set
++  `E2E_RUNTIME_MODE=playwright` and pin the clock. Server startup
+   validates local test mode together with `NODE_ENV=development`,
+   `LOCAL_DATABASE=true`, and the pinned `E2E_NOW_ISO`, then pauses only the
+   recurring registration-refund worker so refund assertions and
+@@ -248,8 +248,6 @@ verification without blanket certificate-error overrides.
+   destructive start commands) removes the container and its test objects. Tests
+   do not run deletion calls against developer-configured remote object-storage
+   endpoints.
+-  When repeatedly reusing one already-running stack, stop that stack after the
+-  run to discard its temporary objects.
+ 
+ ## Test Titles and Optional Tags
+ 
+@@ -341,7 +339,7 @@ credentials must not be printed or committed.
+ - Check whether required local Docker secrets are available:
+   `bun run docker:check`
+ - Show the generated worktree Compose project status: `bun run docker:ps`
+-- Start the local runtime stack: `bun run docker:start`
++- Start a fresh manual demo with dates relative to today: `bun run docker:start`
+ - Resume an existing local runtime stack without recreating containers:
+   `bun run docker:resume`. Resume requires the existing `db`, `minio`,
+   `mailpit`, `stripe`, `worker`, and `evorto` containers plus successfully
+@@ -440,15 +438,10 @@ credentials must not be printed or committed.
+   missing SSR output return a non-ready status. Workflow probes require that
+   exact `204` without following redirects, so a redirect's final `2xx` cannot
+   report a false green. A static asset such as `/robots.txt` is not a valid
+-  application readiness check. A pre-existing stack selected through
+-  `reuseExistingServer` never starts the wrapper and remains running. Any
+-  existing PostgreSQL container is also protected: the disposable wrapper
+-  refuses to take ownership and directs the operator to `docker:resume` or an
+-  intentional `docker:start` reset.
+-  A final local gate must not trust an unknown reused server: stop it and let
+-  Playwright own a fresh stack, or explicitly start the exact checkout being
+-  pushed and verify that provenance. `/readyz` proves behavior, not commit or
+-  image identity.
++  application readiness check. Stop a manual app with `bun run docker:stop`
++  before running Playwright on the same ports. Playwright starts its own pinned
++  stack in a separate Compose project and protects existing containers and
++  volumes. CI sets `NO_WEBSERVER=true` after starting its pinned stack explicitly.
+   Saved authentication state is validated before the shared test context is
+   created and before an explicitly authenticated helper creates another context.
+   The saved-state contract requires complete serialized cookies and canonical
+@@ -596,14 +589,13 @@ Optional overrides:
+ - `E2E_NOW_ISO`
+ - `E2E_SEED_KEY`
+ 
+-Keep `E2E_NOW_ISO` ahead of the real current date or deterministic checkout expiry behavior will break.
+ The `testClock` fixture uses the full configured timestamp; `seedDate` remains
+ the UTC start of that day. Do not reconstruct the current time as noon from
+ `seedDate`, because supported overrides can pin any time of day.
+ 
+-The generated `.env.dev` passes the same clock and seed key to Docker database
+-setup and the app container; do not seed against one clock while evaluating
+-registration or check-in windows against another.
++The resolved test invocation uses the same clock and seed key for Docker
++database setup, the app runtime, and browser fixtures. Checkout expiry respects
++Stripe's wall-clock minimum even when the test date is in the past.
+ 
+ Primary pages and additional authenticated contexts start at the same seeded
+ browser time and advance with elapsed `performance.now()` time. Do not freeze
