@@ -400,6 +400,10 @@ APP_HOST_PORT=4200 E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- docker comp
 This keeps the existing event dates. Use a fresh `docker:start` to shift the
 seeded calendar to today.
 
+`bun run db:reset` also seeds from today's UTC date by default. When resetting
+a deliberately pinned manual stack, pass the same `E2E_NOW_ISO` in the command's
+shell environment.
+
 ## Local walkthrough dataset
 
 The descriptions use original association-style copy, informed by public TUMi event pages: a mix of short social invitations, longer activity plans, practical lists and rich-text headings. Reusable template descriptions live in `template-description-copy.ts`; curated event copy and existing-icon choices live in `walkthrough-event-copy.ts`. Meeting instructions stay in private post-registration content, and fixture prices/dates remain controlled by the seed's existing configuration.

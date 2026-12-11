@@ -307,6 +307,13 @@ describe('runtime environment invocation', () => {
       preflightError: undefined,
     },
     {
+      label: 'explicit pinned seed date',
+      accountId: 'acct_fixture',
+      nowIso: DEFAULT_E2E_NOW_ISO,
+      expectedStatus: 73,
+      preflightError: undefined,
+    },
+    {
       label: 'missing seed account',
       accountId: undefined,
       nowIso: undefined,
@@ -325,6 +332,10 @@ describe('runtime environment invocation', () => {
     ({ accountId, nowIso, expectedStatus, preflightError }) => {
       const fixture = createFixture();
       addPackageScripts(fixture);
+      fs.writeFileSync(
+        path.join(fixture.cwd, '.env'),
+        'E2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
+      );
       const preflightMarker = path.join(
         fixture.directory,
         'seed-preflight.json',
@@ -373,6 +384,7 @@ syncBuiltinESMExports();
 if (process.argv.some((argument) => argument.endsWith('helpers/database.ts'))) {
   fs.writeFileSync(${JSON.stringify(preflightMarker)}, JSON.stringify({
     preflight: process.env.STAGING_SEED_PREFLIGHT_ONLY,
+    clock: process.env.E2E_NOW_ISO,
     confirmation: process.env.LOCAL_DATABASE_CONFIRM_RESET ?? null,
   }));
 }
@@ -419,6 +431,7 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
       expect(fs.existsSync(networkMarker)).toBe(false);
       expect(JSON.parse(fs.readFileSync(preflightMarker, 'utf8'))).toEqual({
         preflight: 'true',
+        clock: nowIso ?? '',
         confirmation: null,
       });
       if (preflightError) {
