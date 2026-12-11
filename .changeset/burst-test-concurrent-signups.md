@@ -2,7 +2,7 @@
 default: patch
 ---
 
-Add a PostgreSQL burst test for simultaneous sign-ups: 40 members sign up for a
-10-place option at once, free and paid, with production-sized connection pools.
-It checks that exactly 10 places are taken and records wall time, latency and
-lock waits (EVO-21).
+Add a weekly and manually triggered PostgreSQL 19 signup burst test. It checks
+capacity and Checkout bindings for 40 concurrent requests, with single-option
+and four-event scenarios. The run reports latency and lock waits for diagnosis
+(EVO-21).

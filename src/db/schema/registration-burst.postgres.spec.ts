@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from '@effect/vitest';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { ConfigProvider, Effect, Layer, ManagedRuntime } from 'effect';
+import {
+  ConfigProvider,
+  Deferred,
+  Effect,
+  Layer,
+  ManagedRuntime,
+} from 'effect';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -42,6 +48,7 @@ if (!databaseUrl) {
 
 const CONTAINER_COUNT = 3;
 const POOL_MAX_PER_CONTAINER = 5;
+const SPOTS_PER_EVENT = 10;
 const REQUEST_COUNT = 40;
 const STRIPE_CREATE_LATENCY_MS = 100;
 const LOCK_SAMPLE_INTERVAL_MS = 5;
@@ -104,7 +111,16 @@ class SlowCheckoutStripeHttpClient extends Stripe.HttpClient {
     .replaceAll('-', '')
     .slice(0, 8);
 
-  private readonly sessionsByIdempotencyKey = new Map<string, string>();
+  private readonly sessionsByIdempotencyKey = new Map<
+    string,
+    { id: string; url: string }
+  >();
+
+  checkoutFor(registrationId: string, claimId: string) {
+    return this.sessionsByIdempotencyKey.get(
+      `registration:${registrationId}:transaction:${claimId}`,
+    );
+  }
 
   override getClientName(): string {
     return 'evorto-registration-burst-test';
@@ -127,10 +143,12 @@ class SlowCheckoutStripeHttpClient extends Stripe.HttpClient {
     if (typeof idempotencyKey !== 'string' || idempotencyKey.length === 0) {
       throw new Error('Stripe request did not include an idempotency key');
     }
-    const id =
-      this.sessionsByIdempotencyKey.get(idempotencyKey) ??
-      `cs_test_${this.sessionNamespace}_${this.sessionsByIdempotencyKey.size + 1}`;
-    this.sessionsByIdempotencyKey.set(idempotencyKey, id);
+    const id = `cs_test_${this.sessionNamespace}_${this.createCount + 1}`;
+    const session = this.sessionsByIdempotencyKey.get(idempotencyKey) ?? {
+      id,
+      url: `https://checkout.stripe.com/c/pay/${id}`,
+    };
+    this.sessionsByIdempotencyKey.set(idempotencyKey, session);
     await sleep(STRIPE_CREATE_LATENCY_MS);
 
     const form = new URLSearchParams(requestData);
@@ -157,7 +175,6 @@ class SlowCheckoutStripeHttpClient extends Stripe.HttpClient {
         form.get('line_items[0][price_data][currency]')?.toLowerCase() ?? null,
       customer_email: form.get('customer_email'),
       expires_at: Number(form.get('expires_at')),
-      id,
       metadata,
       mode: 'payment',
       object: 'checkout.session',
@@ -165,7 +182,7 @@ class SlowCheckoutStripeHttpClient extends Stripe.HttpClient {
       payment_status: 'unpaid',
       status: 'open',
       success_url: form.get('success_url'),
-      url: `https://checkout.stripe.com/c/pay/${id}`,
+      ...session,
     });
   }
 }
@@ -181,7 +198,9 @@ const itemAt = <A>(items: readonly A[], index: number): A => {
   return item;
 };
 
-const makeContainerRuntime = (stripe: Stripe) => {
+const makeContainerRuntime = (stripe: Stripe, applicationName: string) => {
+  const poolUrl = new URL(databaseUrl);
+  poolUrl.searchParams.set('application_name', applicationName);
   const configLayer = ConfigProvider.layer(
     ConfigProvider.fromEnv({
       env: Object.fromEntries([
@@ -191,7 +210,7 @@ const makeContainerRuntime = (stripe: Stripe) => {
         ['DATABASE_POOL_MAX', String(POOL_MAX_PER_CONTAINER)],
         ['DATABASE_POOL_MIN', '0'],
         ['DATABASE_TLS_REQUIRED', 'false'],
-        ['DATABASE_URL', databaseUrl],
+        ['DATABASE_URL', poolUrl.toString()],
         ['ISSUER_BASE_URL', 'https://issuer.example'],
         ['SECRET', 'test-secret'],
       ]),
@@ -212,23 +231,28 @@ const makeContainerRuntime = (stripe: Stripe) => {
 
 type ContainerRuntime = ReturnType<typeof makeContainerRuntime>;
 
-// Open every pool connection before the burst so the numbers show steady
-// state rather than connection setup. Each query holds its connection briefly
-// so the pool cannot serve two of them from one connection.
+// Hold each transaction until all connections in its pool have opened.
 const warmPool = (runtime: ContainerRuntime) =>
   runtime.runPromise(
-    Effect.all(
-      Array.from({ length: POOL_MAX_PER_CONTAINER }, () =>
-        Effect.gen(function* () {
-          const database = yield* Database;
-          return yield* database
-            .select({ slept: sql<string>`pg_sleep(0.05)::text` })
-            .from(tenants)
-            .limit(1);
-        }),
-      ),
-      { concurrency: 'unbounded' },
-    ),
+    Effect.gen(function* () {
+      const database = yield* Database;
+      const ready = yield* Deferred.make<undefined>();
+      let acquired = 0;
+      yield* Effect.all(
+        Array.from({ length: POOL_MAX_PER_CONTAINER }, () =>
+          database.transaction(() =>
+            Effect.gen(function* () {
+              acquired += 1;
+              if (acquired === POOL_MAX_PER_CONTAINER) {
+                yield* Deferred.succeed(ready, undefined);
+              }
+              yield* Deferred.await(ready);
+            }),
+          ),
+        ),
+        { concurrency: 'unbounded' },
+      );
+    }).pipe(Effect.timeout('10 seconds')),
   );
 
 const runRegistration = (runtime: ContainerRuntime, input: RegistrationInput) =>
@@ -339,7 +363,7 @@ const seedBurstFixture = async (
         organizingRegistration: false,
         price: isPaid ? 1000 : 0,
         registrationMode: 'fcfs' as const,
-        spots: 10,
+        spots: SPOTS_PER_EVENT,
         ...(isPaid && { stripeTaxRateId: taxRateId }),
         title: 'Participant',
       })),
@@ -431,9 +455,9 @@ const registrationInput = (
   };
 };
 
-// Samples backends of this database that wait on a heavyweight lock, grouped
+// Samples only this burst's backends that wait on a heavyweight lock, grouped
 // by the first table their statement reads or writes.
-const startLockSampler = (pool: Pool) => {
+const startLockSampler = (pool: Pool, applicationName: string) => {
   const samples: LockSample[] = [];
   let running = true;
   let failure: undefined | { readonly error: unknown };
@@ -449,10 +473,11 @@ const startLockSampler = (pool: Pool) => {
             count(*)::int AS count
           FROM pg_stat_activity
           WHERE datname = current_database()
-            AND pid <> pg_backend_pid()
+            AND application_name = $1
             AND wait_event_type = 'Lock'
           GROUP BY 1
         `,
+        [applicationName],
       );
       const byTable = Object.fromEntries(
         result.rows.map((row) => [row.locked, row.count]),
@@ -464,16 +489,16 @@ const startLockSampler = (pool: Pool) => {
       await sleep(LOCK_SAMPLE_INTERVAL_MS);
     }
   };
-  // A sampler failure must not mask the burst's own outcome; it is reported
-  // after the burst has settled.
-  const loop = sample().catch((error: unknown) => {
-    failure = { error };
-  });
+  const completion = sample()
+    .catch((error: unknown) => {
+      failure = { error };
+    })
+    .then(() => ({ failure, samples }));
   return {
-    stop: async () => {
+    completion,
+    stop: () => {
       running = false;
-      await loop;
-      return { failure, samples };
+      return completion;
     },
   };
 };
@@ -504,39 +529,56 @@ const runBurst = async (name: string, fixture: BurstFixture, pool: Pool) => {
     httpClient: fakeHttpClient,
     maxNetworkRetries: 0,
   });
+  const applicationName = `registration-burst-${fixture.tenantId}`;
   const runtimes = Array.from({ length: CONTAINER_COUNT }, () =>
-    makeContainerRuntime(stripe),
+    makeContainerRuntime(stripe, applicationName),
   );
   try {
     await Promise.all(runtimes.map((runtime) => warmPool(runtime)));
-    const sampler = startLockSampler(pool);
-    let sampled: Awaited<ReturnType<typeof sampler.stop>> | undefined;
-    let wallMs = 0;
-    let results: {
-      latencyMs: number;
-      outcome: Awaited<ReturnType<typeof runRegistration>>;
-    }[] = [];
-    try {
-      const burstStart = performance.now();
-      results = await Promise.all(
-        fixture.userIds.map(async (_, index) => {
-          const runtime = runtimes[index % CONTAINER_COUNT];
-          if (!runtime) throw new Error('Missing container runtime');
-          const start = performance.now();
-          const outcome = await runRegistration(
-            runtime,
-            registrationInput(fixture, index),
-          );
-          return { latencyMs: performance.now() - start, outcome };
-        }),
-      );
-      wallMs = performance.now() - burstStart;
-    } finally {
-      sampled = await sampler.stop();
-    }
-    if (!sampled) throw new Error('Lock sampler did not stop');
+    const connectionResult = await pool.query<{
+      burstConnections: number;
+      clientConnections: number;
+      maxConnections: number;
+      reservedConnections: number;
+      serverVersion: string;
+    }>(
+      `SELECT count(*) FILTER (WHERE application_name = $1)::int AS "burstConnections",
+              count(*)::int AS "clientConnections",
+              current_setting('max_connections')::int AS "maxConnections",
+              current_setting('reserved_connections')::int
+                + current_setting('superuser_reserved_connections')::int AS "reservedConnections",
+              current_setting('server_version') AS "serverVersion"
+       FROM pg_stat_activity
+       WHERE backend_type = 'client backend'`,
+      [applicationName],
+    );
+    const connections = itemAt(connectionResult.rows, 0);
+    expect(connections.burstConnections).toBe(
+      CONTAINER_COUNT * POOL_MAX_PER_CONTAINER,
+    );
+    expect(connections.clientConnections).toBeGreaterThanOrEqual(
+      connections.burstConnections + 1,
+    );
+    expect(
+      connections.clientConnections + connections.reservedConnections,
+    ).toBeLessThan(connections.maxConnections);
+
+    const sampler = startLockSampler(pool, applicationName);
+    const burstStart = performance.now();
+    const { results, wallMs } = await Promise.all(
+      fixture.userIds.map(async (_, index) => {
+        const runtime = itemAt(runtimes, index % CONTAINER_COUNT);
+        const input = registrationInput(fixture, index);
+        const start = performance.now();
+        const outcome = await runRegistration(runtime, input);
+        return { input, latencyMs: performance.now() - start, outcome };
+      }),
+    )
+      .then((results) => ({ results, wallMs: performance.now() - burstStart }))
+      .finally(sampler.stop);
+    const sampled = await sampler.completion;
     if (sampled.failure) {
-      throw new Error('Lock sampler failed', { cause: sampled.failure.error });
+      console.warn('Lock sampling failed', sampled.failure.error);
     }
 
     const latencies = results
@@ -557,6 +599,7 @@ const runBurst = async (name: string, fixture: BurstFixture, pool: Pool) => {
     const summary = {
       checkoutCreates: fakeHttpClient.createCount,
       checkoutRequests: fakeHttpClient.requestCount,
+      connections,
       latencyMs: {
         max: round(latencies.at(-1) ?? NaN),
         min: round(latencies[0] ?? NaN),
@@ -577,13 +620,14 @@ const runBurst = async (name: string, fixture: BurstFixture, pool: Pool) => {
     };
     console.info(`[EVO-21 registration burst] ${JSON.stringify(summary)}`);
     return {
-      failures: [...failures, ...defects],
+      fakeHttpClient,
       otherFailures: [
         ...failures.filter((error) => !full.includes(error)),
         ...defects,
       ],
-      stripeCreates: fakeHttpClient.createCount,
-      stripeRequests: fakeHttpClient.requestCount,
+      successfulInputs: results.flatMap(({ input, outcome }) =>
+        outcome.status === 'success' ? [input] : [],
+      ),
       summary,
     };
   } finally {
@@ -598,19 +642,24 @@ const readCapacity = async (database: TestDatabase, fixture: BurstFixture) => {
   });
   const registrations = await database
     .select({
+      eventId: eventRegistrations.eventId,
+      id: eventRegistrations.id,
       registrationOptionId: eventRegistrations.registrationOptionId,
       status: eventRegistrations.status,
       userId: eventRegistrations.userId,
     })
     .from(eventRegistrations)
-    .where(
-      and(
-        eq(eventRegistrations.tenantId, fixture.tenantId),
-        inArray(eventRegistrations.status, ['CONFIRMED', 'PENDING']),
-      ),
-    );
+    .where(eq(eventRegistrations.tenantId, fixture.tenantId));
   const claims = await database
-    .select({ id: transactions.id, status: transactions.status })
+    .select({
+      eventId: transactions.eventId,
+      eventRegistrationId: transactions.eventRegistrationId,
+      id: transactions.id,
+      status: transactions.status,
+      stripeCheckoutSessionId: transactions.stripeCheckoutSessionId,
+      stripeCheckoutUrl: transactions.stripeCheckoutUrl,
+      targetUserId: transactions.targetUserId,
+    })
     .from(transactions)
     .where(
       and(
@@ -627,7 +676,11 @@ describe('registration burst on one tenant (EVO-21)', () => {
   let pool: Pool;
 
   beforeAll(() => {
-    pool = new Pool(createNodePgPoolConfig({ databaseUrl }));
+    pool = new Pool({
+      ...createNodePgPoolConfig({ databaseUrl }),
+      max: 1,
+      min: 0,
+    });
     database = drizzle({ client: pool, relations });
   });
 
@@ -656,76 +709,87 @@ describe('registration burst on one tenant (EVO-21)', () => {
 
   for (const isPaid of [false, true]) {
     const kind = isPaid ? 'paid' : 'free';
+    for (const eventCount of [1, 4]) {
+      const accepted = SPOTS_PER_EVENT * eventCount;
+      const scope = eventCount === 1 ? 'one option' : 'four events';
 
-    it(`admits exactly 10 of ${REQUEST_COUNT} simultaneous ${kind} signups for a 10-place option`, async () => {
-      const fixture = await seedBurstFixture(database, {
-        eventCount: 1,
-        isPaid,
-      });
-      fixtures.push(fixture);
+      it(`admits ${accepted} of ${REQUEST_COUNT} simultaneous ${kind} signups across ${scope}`, async () => {
+        const fixture = await seedBurstFixture(database, {
+          eventCount,
+          isPaid,
+        });
+        fixtures.push(fixture);
 
-      const burst = await runBurst(`one option, ${kind}`, fixture, pool);
+        const burst = await runBurst(`${scope}, ${kind}`, fixture, pool);
 
-      expect(burst.otherFailures).toEqual([]);
-      expect(burst.summary.outcomes).toEqual({
-        full: REQUEST_COUNT - 10,
-        other: 0,
-        success: 10,
-      });
-      expect(burst.stripeCreates).toBe(isPaid ? 10 : 0);
-      expect(burst.stripeRequests).toBe(burst.stripeCreates);
+        expect(burst.otherFailures).toEqual([]);
+        expect(burst.summary.outcomes).toEqual({
+          full: REQUEST_COUNT - accepted,
+          other: 0,
+          success: accepted,
+        });
+        expect(burst.summary.checkoutCreates).toBe(isPaid ? accepted : 0);
+        expect(burst.summary.checkoutRequests).toBe(
+          burst.summary.checkoutCreates,
+        );
 
-      const state = await readCapacity(database, fixture);
-      expect(state.options).toEqual([
-        {
-          confirmedSpots: isPaid ? 0 : 10,
-          id: fixture.optionIds[0],
-          reservedSpots: isPaid ? 10 : 0,
-        },
-      ]);
-      expect(state.registrations).toHaveLength(10);
-      expect(
-        new Set(state.registrations.map(({ userId }) => userId)).size,
-      ).toBe(10);
-      expect(
-        state.registrations.every(
-          ({ status }) => status === (isPaid ? 'PENDING' : 'CONFIRMED'),
-        ),
-      ).toBe(true);
-      expect(state.claims).toHaveLength(isPaid ? 10 : 0);
-      expect(state.claims.every(({ status }) => status === 'pending')).toBe(
-        true,
-      );
-    }, 60_000);
+        const state = await readCapacity(database, fixture);
+        expect(state.options).toHaveLength(eventCount);
+        expect(state.options).toEqual(
+          expect.arrayContaining(
+            fixture.optionIds.map((id) => ({
+              confirmedSpots: isPaid ? 0 : SPOTS_PER_EVENT,
+              id,
+              reservedSpots: isPaid ? SPOTS_PER_EVENT : 0,
+            })),
+          ),
+        );
+        const acceptedByUser = new Map(
+          burst.successfulInputs.map((input) => [input.user.id, input]),
+        );
+        expect(
+          state.registrations.map(({ userId }) => userId).toSorted(),
+        ).toEqual([...acceptedByUser.keys()].toSorted());
+        for (const registration of state.registrations) {
+          const input = acceptedByUser.get(registration.userId);
+          expect(registration.eventId).toBe(input?.eventId);
+          expect(registration.registrationOptionId).toBe(
+            input?.registrationOptionId,
+          );
+          expect(registration.status).toBe(isPaid ? 'PENDING' : 'CONFIRMED');
+        }
 
-    // Measurement for the paid-only tenant row lock: the same 40 signups
-    // spread over four events, so only a tenant-wide lock can queue them.
-    it(`admits ${REQUEST_COUNT} simultaneous ${kind} signups spread over four events`, async () => {
-      const fixture = await seedBurstFixture(database, {
-        eventCount: 4,
-        isPaid,
-      });
-      fixtures.push(fixture);
-
-      const burst = await runBurst(`four events, ${kind}`, fixture, pool);
-
-      expect(burst.failures).toEqual([]);
-      expect(burst.stripeCreates).toBe(isPaid ? REQUEST_COUNT : 0);
-      expect(burst.stripeRequests).toBe(burst.stripeCreates);
-      const state = await readCapacity(database, fixture);
-      expect(
-        state.options.toSorted((left, right) =>
-          left.id.localeCompare(right.id),
-        ),
-      ).toEqual(
-        fixture.optionIds.toSorted().map((id) => ({
-          confirmedSpots: isPaid ? 0 : 10,
-          id,
-          reservedSpots: isPaid ? 10 : 0,
-        })),
-      );
-      expect(state.registrations).toHaveLength(REQUEST_COUNT);
-      expect(state.claims).toHaveLength(isPaid ? REQUEST_COUNT : 0);
-    }, 60_000);
+        expect(state.claims).toHaveLength(isPaid ? accepted : 0);
+        if (isPaid) {
+          const claimsByRegistration = new Map(
+            state.claims.map((claim) => [claim.eventRegistrationId, claim]),
+          );
+          for (const registration of state.registrations) {
+            const claim = claimsByRegistration.get(registration.id);
+            if (!claim) {
+              throw new Error(
+                `Missing payment claim for registration ${registration.id}`,
+              );
+            }
+            const checkout = burst.fakeHttpClient.checkoutFor(
+              registration.id,
+              claim.id,
+            );
+            if (!checkout) {
+              throw new Error(
+                `Missing fake Checkout for registration ${registration.id} and claim ${claim.id}`,
+              );
+            }
+            expect(claim).toMatchObject({
+              eventId: registration.eventId,
+              status: 'pending',
+              stripeCheckoutSessionId: checkout.id,
+              stripeCheckoutUrl: checkout.url,
+              targetUserId: registration.userId,
+            });
+          }
+        }
+      }, 60_000);
+    }
   }
 });
