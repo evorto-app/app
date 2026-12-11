@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9KGFSN27TXDJEVW9DY9ZAS1",
+  "strategy": "manual-commit",
+  "branch": "evo-20-walkthrough-start-uses-today",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/start-local-walkthrough-from-today.md",
+    "AGENTS.md",
+    "README.md",
+    "helpers/README.md",
+    "helpers/testing/docker-lifecycle.spec.ts",
+    "helpers/testing/docker-project-lease.spec.ts",
+    "helpers/testing/docker-stack.sh",
+    "helpers/testing/docker-stack.spec.ts",
+    "helpers/testing/docker-webserver.sh",
+    "helpers/testing/runtime-environment-invocation.spec.ts",
+    "package.json",
+    "playwright.config.ts",
+    "src/server/config/playwright-runtime-config.ts",
+    "src/server/config/registration-refund-worker-config.spec.ts",
+    "tests/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 290405,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6827568,
+    "output_tokens": 21606,
+    "api_call_count": 39
+  },
+  "redaction": {
+    "replacements": 75,
+    "layers": {
+      "betterleaks": 35,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 9,
+      "entropy": 37,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

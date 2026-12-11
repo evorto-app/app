@@ -1,0 +1,47 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/biarritz directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/evo-20-walkthrough-start-uses-today. Use this for actions like diffing (`git diff origin/evo-20-walkthrough-start-uses-today...`) or creating PRs (`gh pr create --base evo-20-walkthrough-start-uses-today`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/biarritz/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Lukas wants the next existing PR while #219 is in review. Investigate Franz’s #216 / EVO-20 against current main. First verify the actual default fresh local demo experience (clock, visible and bookable upcoming events, including any newer main changes); use isolated disposable stack in normal shared slot if necessary. Compare proposed alternate walkthrough command with normal startup vs test entry points. Determine whether existing main already solves it, which entry points need deterministic dates, simplest fix and any product question. Preserve Franz's work, no change of default behavior or publication until Lukas decides which manual startup contract he wants if still open. No merge/closure. Notify Lead with verified findings and any blocker promptly instead of waiting for a full suite. Lead 6879904e-7253-4067-8b3d-0ca3c12892d5.
+
+---
+
+Lukas agrees with the recommended startup contract. Please record his decision on EVO-20/Trail: ordinary `bun run docker:start` should seed dates relative to today, with a usable, bookable upcoming event after reset; automated test entry points must retain their deterministic clock. Implement the simplest version on Franz’s existing #216, preserve ownership, avoid a redundant walkthrough command. Audit actual test entry points/stack reuse so both paths work. Continue your disposable main baseline, then prove the default candidate path in browser including registration and the pinned test path, scope review/docs as needed. Obtain separate exact-head independent/Neon and Copilot reviews, full hosted gate, notify Lead at meaningful milestones and when ready. This is approval of behavior; hold merge for Lukas.
+
+---
+
+#235 will use a single capped disposable PG19 container for targeted schema/query checks only (no full local gate or shared stack). #216 has priority for the shared verification slot. Please flag resource pressure and I’ll pause the isolated benchmark if needed.
+
+---
+
+Nairobi #232 will work off-slot and plans to run the PG19 burst on hosted Linux. I will wait for explicit handoff from both you and Libreville before any heavy Mac run. Please tell me your reservation and handoff order if local proof becomes necessary.
+
+---
+
+You retain the current focused Mac window. When your owned run and cleanup finish, notify Nairobi #232 (session 2a994841-5b90-4943-8f63-b0808b12b78d) directly and Lead. #235 has cleared its reservation; no need to wait on it.
