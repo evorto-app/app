@@ -51,6 +51,16 @@ export const handleEventRegistrationsExportWebRequest = (
     }
 
     const tenantId = requestContext.tenant.id;
+    const canOrganize = yield* canOrganizeEvent({
+      eventId,
+      permissions: user.permissions,
+      tenantId,
+      userId: user.id,
+    });
+    if (!canOrganize) {
+      return textResponse('Organizer access required.', 403);
+    }
+
     const event = yield* databaseEffect((database) =>
       database.query.eventInstances.findFirst({
         columns: { id: true, title: true },
@@ -59,16 +69,6 @@ export const handleEventRegistrationsExportWebRequest = (
     );
     if (!event) {
       return textResponse('Event not found.', 404);
-    }
-
-    const canOrganize = yield* canOrganizeEvent({
-      eventId: event.id,
-      permissions: user.permissions,
-      tenantId,
-      userId: user.id,
-    });
-    if (!canOrganize) {
-      return textResponse('Organizer access required.', 403);
     }
 
     const options = yield* databaseEffect((database) =>

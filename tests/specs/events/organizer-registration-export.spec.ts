@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { readFile } from 'node:fs/promises';
 
+import { createId } from '../../../src/db/create-id';
 import { readRegistrationWorkbook } from '../../../src/server/exports/registration-workbook.test-utils';
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
 import {
@@ -185,11 +186,15 @@ test('registration workbook rejects anonymous and non-organizer requests', async
     testClock,
   });
   try {
-    const response = await member.context.request.get(
-      exportPath(scenario.event.id),
-      { headers, maxRedirects: 0 },
-    );
-    expect(response.status()).toBe(403);
+    for (const eventId of [scenario.event.id, createId()]) {
+      const response = await member.context.request.get(exportPath(eventId), {
+        headers,
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(403);
+      expect(await response.text()).toBe('Organizer access required.');
+      expect(response.headers()['content-disposition']).toBeUndefined();
+    }
   } finally {
     await member.close();
   }
