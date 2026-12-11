@@ -54,6 +54,22 @@ describe('registration-refund-worker-config', () => {
     }),
   );
 
+  it.effect(
+    'enables the worker for a manual local stack with explicit empty overrides',
+    () =>
+      Effect.gen(function* () {
+        expect(
+          yield* readRuntimeMode([
+            ['APP_ENVIRONMENT', 'local'],
+            ['E2E_NOW_ISO', ''],
+            ['E2E_RUNTIME_MODE', ''],
+            ['LOCAL_DATABASE', 'true'],
+            ['NODE_ENV', 'development'],
+          ]),
+        ).toBe('enabled');
+      }),
+  );
+
   it.effect('ignores Playwright mode outside the local environment', () =>
     Effect.gen(function* () {
       for (const environment of ['staging', 'production']) {

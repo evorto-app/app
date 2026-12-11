@@ -172,6 +172,7 @@ if [[ "$*" == 'compose down --timeout 60 --remove-orphans --volumes' ]]; then
   exit 0
 fi
 if [[ "$*" == ps\ --all\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
+  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
   count_file="$DOCKER_LOG.container-count"
   count=0
   if [[ -f "$count_file" ]]; then
@@ -185,6 +186,7 @@ if [[ "$*" == ps\ --all\ --quiet\ --filter\ label=com.docker.compose.project=* ]
   exit 0
 fi
 if [[ "$*" == network\ ls\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
+  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
   count_file="$DOCKER_LOG.network-count"
   count=0
   if [[ -f "$count_file" ]]; then
@@ -198,6 +200,11 @@ if [[ "$*" == network\ ls\ --quiet\ --filter\ label=com.docker.compose.project=*
   exit 0
 fi
 if [[ "$*" == volume\ ls\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
+  if [[ "$FAKE_EXISTING_PROJECT_VOLUME" == true ]]; then
+    printf 'persistent-project-volume\n'
+    exit 0
+  fi
+  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
   count_file="$DOCKER_LOG.volume-count"
   count=0
   if [[ -f "$count_file" ]]; then
@@ -267,6 +274,7 @@ exit 0
       FAKE_DOWN_FAILURES: String(downFailures),
       FAKE_DOWN_STATUS: String(downStatus),
       FAKE_HOLD_DOWN: String(holdDown),
+      FAKE_EXISTING_PROJECT_VOLUME: 'false',
       FAKE_FAILED_SETUP_SERVICE: '',
       FAKE_MISSING_HEALTHCHECK_SERVICE: '',
       FAKE_MISSING_SERVICE: '',
@@ -1112,6 +1120,23 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
     },
   );
 
+  it('refuses disposable Playwright ownership of a project with preserved volumes', () => {
+    const { environment, logPath } = createFakeDocker();
+    const result = spawnSync('bash', [webserverScript], {
+      encoding: 'utf8',
+      env: {
+        ...environment,
+        FAKE_EXISTING_PROJECT_VOLUME: 'true',
+        FAKE_MISSING_SERVICE: 'db',
+      },
+    });
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain('choose an empty Compose project');
+    const lifecycleLog = fs.readFileSync(logPath, 'utf8');
+    expect(lifecycleLog).not.toMatch(/compose (build|up|down)/u);
+  });
+
   it('terminates Compose up before removing the owned project', async () => {
     const { environment, logPath, upDescendantPidPath } = createFakeDocker({
       upBehavior: 'wait-with-descendant',
@@ -1143,6 +1168,9 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
     await waitForProcessExit(descendantPid);
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose up terminated',
@@ -1236,8 +1264,11 @@ module.exports = async () => {
         STRIPE_TEST_ACCOUNT_ID: 'fixture',
         WEBSERVER_SCRIPT: webserverScript,
       };
+      const testProject = `${project}-playwright`;
       const acquireLease = () =>
-        spawnSync('bash', [leaseScript, 'probe', '--', 'true'], { env }).status;
+        spawnSync('bash', [leaseScript, 'probe', '--', 'true'], {
+          env: { ...env, COMPOSE_PROJECT_NAME: testProject },
+        }).status;
       const child = spawn(
         'bun',
         [require.resolve('@playwright/test/cli'), 'test', '-c', config],
@@ -1275,7 +1306,7 @@ module.exports = async () => {
         await closed;
         expect(acquireLease()).toBe(0);
         expect(fs.readFileSync(logPath, 'utf8')).toContain(
-          `volume ls --quiet --filter label=com.docker.compose.project=${project}`,
+          `volume ls --quiet --filter label=com.docker.compose.project=${testProject}`,
         );
         const next = net.createServer();
         await new Promise<void>((resolve, reject) => {
@@ -1377,6 +1408,9 @@ module.exports = async () => {
     expect(next.status, next.stderr).toBe(0);
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose up terminated',
@@ -1531,6 +1565,9 @@ fs.writeFileSync(process.env.HOST_APP_PID, String(process.pid));
     expect(exit).toEqual({ code: 19, signal: null });
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose up terminated',
@@ -1568,8 +1605,8 @@ fs.writeFileSync(process.env.HOST_APP_PID, String(process.pid));
     expect(
       log.match(/compose down --timeout 60 --remove-orphans --volumes/gu),
     ).toHaveLength(1);
-    expect(log.match(/network ls --quiet/gu)).toHaveLength(1);
-    expect(log.match(/volume ls --quiet/gu)).toHaveLength(1);
+    expect(log.match(/network ls --quiet/gu)).toHaveLength(2);
+    expect(log.match(/volume ls --quiet/gu)).toHaveLength(2);
   });
 
   it('preserves the command failure alongside cancellation-channel removal failure', () => {
@@ -1649,6 +1686,9 @@ exec /bin/rm "$@"
     expect(result.status).toBe(37);
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose down --timeout 60 --remove-orphans --volumes',

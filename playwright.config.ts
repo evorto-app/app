@@ -96,14 +96,20 @@ const webServer = (() => {
     environment.BASE_URL,
   ).toString();
 
+  const project = process.env['COMPOSE_PROJECT_NAME'];
   return {
     command,
+    env: {
+      E2E_NOW_ISO: environment.E2E_NOW_ISO,
+      ...(environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot && project
+        ? { COMPOSE_PROJECT_NAME: `${project}-playwright` }
+        : {}),
+    },
     gracefulShutdown: {
       signal: 'SIGTERM',
       timeout: 300_000,
     },
-    reuseExistingServer:
-      environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot,
+    reuseExistingServer: false,
     // Match CI's 12-minute build plus 5-minute startup bounds so a cold local
     // run can finish building, initialize its services, and reach readiness.
     timeout: 1_020_000,

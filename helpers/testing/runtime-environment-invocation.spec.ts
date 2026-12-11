@@ -79,7 +79,8 @@ const addPackageScripts = (fixture: ReturnType<typeof createFixture>) => {
     'env:run',
     'db:reset',
     'docker:start',
-    'docker:start:walkthrough',
+    'docker:start:foreground',
+    'docker:start:watch',
     'docker:webserver',
     'test:e2e',
     'test:e2e:check',
@@ -552,24 +553,25 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
   );
 
   it.each([
+    { script: 'docker:start', mode: 'start', caller: {} },
+    { script: 'docker:start:foreground', mode: 'start-foreground', caller: {} },
     {
-      script: 'docker:start',
-      caller: {},
-      clock: DEFAULT_E2E_NOW_ISO,
-    },
-    {
-      script: 'docker:start:walkthrough',
+      script: 'docker:start:watch',
+      mode: 'start-watch',
       caller: {
-        E2E_NOW_ISO: '2030-01-02T03:04:05.000Z',
+        E2E_NOW_ISO: DEFAULT_E2E_NOW_ISO,
         E2E_RUNTIME_MODE: 'playwright',
       },
-      clock: '',
     },
   ])(
-    'starts the stack through $script with clock "$clock" and no Playwright runtime mode',
-    ({ script, caller, clock }) => {
+    'starts a live-clock manual stack through $script despite local test settings',
+    ({ script, caller, mode }) => {
       const fixture = createFixture();
       const testingDirectory = addPackageScripts(fixture);
+      fs.writeFileSync(
+        path.join(fixture.cwd, '.env'),
+        'E2E_RUNTIME_MODE=playwright\nE2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
+      );
       fs.writeFileSync(
         path.join(testingDirectory, 'runtime-preflight.ts'),
         `if (process.argv.at(-1) !== 'docker' || process.env.EVORTO_RUNTIME_ENV_READY !== 'true') process.exit(62);\n`,
@@ -606,7 +608,7 @@ printf 'mode=%s\nclock=%s\nruntime=%s\n' "$1" "$clock" "$runtime" \
           .readFileSync(path.join(fixture.directory, 'stack'), 'utf8')
           .trim()
           .split('\n'),
-      ).toEqual(['mode=start', `clock=${clock}`, 'runtime=<unset>']);
+      ).toEqual([`mode=${mode}`, 'clock=', 'runtime=']);
     },
   );
 

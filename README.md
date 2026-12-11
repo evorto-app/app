@@ -43,17 +43,13 @@ into `.env` or exported before Docker can start. `bun run docker:check` reports
 which required values are still missing before any Docker containers are
 stopped, reset, or started.
 
-`bun run docker:start` intentionally resets the Docker-backed local runtime.
+`bun run docker:start` resets the local database and seeds upcoming events
+relative to today. Open **Welcome evening** for a free registration walkthrough.
+Stop the demo with `bun run docker:stop` before running Playwright on the same
+ports. Playwright creates its own stack with fixed dates.
 When a Docker stack has already been initialized and you only need to bring
 stopped containers back, use `bun run docker:resume` to avoid container
 recreation.
-
-`docker:start` seeds and runs the app with the fixed test clock
-(`E2E_NOW_ISO`, 2026-09-15 by default), so the browser's upcoming event list
-can be empty. For a manual walkthrough, `bun run docker:start:walkthrough`
-performs the same reset with seed dates from today and an unpinned web and
-worker clock. Stop that stack with `bun run docker:stop` before running
-Playwright, which would otherwise reuse it.
 
 Use `bun run docker:ps` to inspect the generated worktree Compose project.
 Bare `docker compose ps` does not resolve the worktree runtime environment, so
