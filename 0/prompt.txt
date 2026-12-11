@@ -1,0 +1,39 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/bujumbura directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents.
+The target branch for this workspace is origin/evo-33-application-fee-helper. Use this for actions like diffing (`git diff origin/evo-33-application-fee-helper...`) or creating PRs (`gh pr create --base evo-33-application-fee-helper`). After `gh pr create`, call Conductor's `LinkPullRequest` tool with the URL it printed.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Save screenshots under `.context/` and embed them inline in the final response using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/bujumbura/.context/screenshot.png>)`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Prepare Franz's existing #236/EVO-33/Trail 46 app/30 for Lukas’s merge decision. Preserve existing ownership/branch. Confirm latest agreed fee policy incl Prague exception from canonical issue (supersedes original description), inspect current main callers and open review threads; refresh and verify fee cents saved/sent to mocked Stripe across direct, approval, transfer-claim and add-on paths, threshold/rounding/tenant isolation, no unintended changes to recorded amounts. Keep to fee calculation, no transfer/cancellation or pricing redesign. Start off the shared slot; coordinate behind Nairobi #232 if heavyweight work necessary. Main AGENTS/QUALITY workflow: focused local checks, independent exact-head review/Neon and Copilot, then ready hosted gate. Message Lead at meaningful findings, product decisions and readiness. Hold merge for Lukas; never access live Stripe.
+
+---
+
+Lukas confirmed the reduced fee belongs specifically to Prague and suggested a flag on the tenant entry. Use the simplest tenant-record eligibility flag (default false), with standard 3.5%, Prague 2.5% strictly above 100,000 minor units, threshold/rounding kept in code. Reuse equivalent existing field if present. Enable only for a verified Prague tenant at seed/provisioning where identity is explicit; no hostname inference/backfill, invented ID, admin pricing UI or configurable rate. If no canonical live tenant exists, record how to set it at provisioning instead of updating a guessed tenant. Verify rename/domain reuse, threshold and tenant isolation through the shared helper/four paths with mocked Stripe. Record decision in EVO-33/Trail, preserve existing recorded fees, and report exact limitations and meaningful milestones.
+
+---
+
+You have the focused window directly after Biarritz, Nairobi having yielded. On completion/cleanup hand off to Beijing #219, session 0809ff69-33ec-474e-b423-57424f831f3f. If not ready explicitly yield to Beijing rather than leave slot idle. Notify Lead.
