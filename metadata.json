@@ -5,6 +5,8 @@
   "branch": "heddendorp/own-franz-pr-219",
   "checkpoints_count": 1,
   "files_touched": [
+    "src/server/effect/rpc/handlers/events/events-registration.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-registration.handlers.ts",
     "tests/specs/scanning/scanner.test.ts",
     "tests/test-inventory.md"
   ],
@@ -14,15 +16,15 @@
       "transcript": "/0/full.jsonl",
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
-      "prompt": "/0/prompt.txt"
+      "prompt": ""
     }
   ],
   "token_usage": {
-    "input_tokens": 22715,
+    "input_tokens": 2907,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 2953904,
-    "output_tokens": 4547,
-    "api_call_count": 14
+    "cache_read_tokens": 722344,
+    "output_tokens": 701,
+    "api_call_count": 3
   },
   "redaction": {
     "replacements": 43,
