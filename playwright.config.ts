@@ -40,6 +40,8 @@ const environment = Effect.runSync(
     ),
   ),
 );
+// Use one resolved clock for the web server and its Playwright workers.
+process.env['E2E_NOW_ISO'] = environment.E2E_NOW_ISO;
 const resolvedBaseUrl = environment.BASE_URL;
 const desktopChrome = {
   ...devices['Desktop Chrome'],

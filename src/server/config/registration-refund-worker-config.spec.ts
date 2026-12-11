@@ -5,7 +5,10 @@ import { formatConfigError } from './config-error';
 import { registrationRefundWorkerRuntimeModeConfig } from './registration-refund-worker-config';
 
 const providerFromEntries = (entries: readonly (readonly [string, string])[]) =>
-  ConfigProvider.fromEnv({ env: Object.fromEntries(entries) });
+  ConfigProvider.fromEnv({
+    env: Object.fromEntries(entries),
+    preserveEmptyStrings: true,
+  });
 
 const readRuntimeMode = (entries: readonly (readonly [string, string])[]) =>
   registrationRefundWorkerRuntimeModeConfig

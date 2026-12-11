@@ -45,11 +45,9 @@ stopped, reset, or started.
 
 `bun run docker:start` resets the local database and seeds upcoming events
 relative to today. Open **Welcome evening** for a free registration walkthrough.
-Stop the demo with `bun run docker:stop` before running Playwright on the same
-ports. Playwright creates its own stack with fixed dates.
-When a Docker stack has already been initialized and you only need to bring
-stopped containers back, use `bun run docker:resume` to avoid container
-recreation.
+[Pause the demo](helpers/README.md#pause-the-demo-for-playwright) before
+running Playwright on the same ports. Playwright creates its own stack with
+fixed dates. Use `bun run docker:resume` to restart the paused demo.
 
 Use `bun run docker:ps` to inspect the generated worktree Compose project.
 Bare `docker compose ps` does not resolve the worktree runtime environment, so

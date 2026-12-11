@@ -109,10 +109,8 @@ bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume
 '
 ```
 
-Run `bun run docker:stop` before Playwright uses the same host ports. It
-preserves the manual project's database volume. Playwright uses a separate
-Compose project and removes only its own volumes. It holds both project
-leases while it uses the shared host ports.
+To run Playwright on the same host ports, see
+[Pause the demo for Playwright](#pause-the-demo-for-playwright).
 
 Local databases may be reset at any time. Put shared demo and baseline
 prerequisites in the seed, and have tests create and own any extra fixtures they
@@ -403,6 +401,20 @@ seeded calendar to today.
 `bun run db:reset` also seeds from today's UTC date by default. When resetting
 a deliberately pinned manual stack, pass the same `E2E_NOW_ISO` in the command's
 shell environment.
+
+### Pause the demo for Playwright
+
+Run this command from the demo's worktree to stop its containers under the
+Compose project lease.
+
+```sh
+bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pause-demo -- docker compose stop --timeout 25
+```
+
+Playwright holds both project leases while sharing the host ports and removes
+its own Compose project on exit. Once Playwright finishes, run
+`bun run docker:resume` to restart the existing demo containers with their data
+and clock settings. `bun run docker:stop` removes those containers.
 
 ## Local walkthrough dataset
 

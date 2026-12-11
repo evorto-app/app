@@ -5,6 +5,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
+import { DEFAULT_E2E_NOW_ISO } from '../../src/shared/testing/deterministic-test-defaults';
+
 const resumeScript = path.join(
   process.cwd(),
   'helpers/testing/docker-resume.sh',
@@ -1235,6 +1237,7 @@ module.exports = {
         `
 module.exports = async () => {
   require('node:assert/strict').equal(process.env.COMPOSE_PROJECT_NAME, ${JSON.stringify(testProject)});
+  require('node:assert/strict').equal(process.env.E2E_NOW_ISO, ${JSON.stringify(DEFAULT_E2E_NOW_ISO)});
   require('node:fs').writeFileSync(process.env.DOCKER_LOG + '.setup', 'started');
   await new Promise(() => {});
 };
@@ -1254,6 +1257,7 @@ module.exports = async () => {
         CLIENT_SECRET: 'fixture',
         COMPOSE_PROJECT_NAME: project,
         DATABASE_URL: 'postgres://fixture@localhost/fixture',
+        E2E_NOW_ISO: '',
         E2E_SELECTED_PROJECTS: 'local-chrome-baseline',
         E2E_USE_DOCKER_STACK: 'true',
         FAKE_MISSING_SERVICE: 'db',

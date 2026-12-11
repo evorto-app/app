@@ -427,8 +427,8 @@ credentials must not be printed or committed.
   `public` schema, pushes schema, and resets/seeds the Docker database.
   PostgreSQL data, Mailpit messages, and the Stripe signing secret use
   project-scoped named volumes. The Playwright-owned disposable wrapper removes
-  those volumes on exit; manual `docker:stop` preserves them for
-  `docker:resume`.
+  those volumes on exit. Manual `docker:stop` preserves the named volumes
+  and removes the containers. `docker:resume` requires existing containers.
   Playwright `webServer` uses
   `docker:webserver`, which still builds and starts the Compose stack in the
   foreground but does not force a Compose teardown first. Its wrapper traps
@@ -445,7 +445,7 @@ credentials must not be printed or committed.
   missing SSR output return a non-ready status. Workflow probes require that
   exact `204` without following redirects, so a redirect's final `2xx` cannot
   report a false green. A static asset such as `/robots.txt` is not a valid
-  application readiness check. Stop a manual app with `bun run docker:stop`
+  application readiness check. [Pause the demo](../helpers/README.md#pause-the-demo-for-playwright)
   before running Playwright on the same ports. Playwright starts its own pinned
   stack in a separate Compose project and protects existing containers and
   volumes. CI sets `NO_WEBSERVER=true` after starting its pinned stack explicitly.
