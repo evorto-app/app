@@ -1,0 +1,225 @@
+/plan Answer from the source below without tools. Independently review Evorto PR 216 head 900a23aed27a726a890c84e4b2b956984ff7ab98 against b9d2c67a6aedce54c0345408e7e9e51c6030fbe1. Give at most 200 words: PASS or actionable bug with severity and file/line. Focus on the live-clock manual default, fixed Playwright clock, preserving manual data and same-port concurrency. Explicit shell E2E_NOW_ISO may still pin a deliberate manual start. CI explicitly owns its test stack. Source-only review.
+
+diff --git a/helpers/testing/docker-webserver.sh b/helpers/testing/docker-webserver.sh
+index e992dea20d0..370df116ff0 100644
+--- a/helpers/testing/docker-webserver.sh
++++ b/helpers/testing/docker-webserver.sh
+@@ -32,7 +32,7 @@ ensure_disposable_project() {
+     return 0
+   fi
+   printf '%s\n' \
+-    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Resume it with bun run docker:resume, or intentionally reset it with bun run docker:start.' \
++    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Choose an empty Compose project for Playwright.' \
+     >&2
+   return 3
+ }
+@@ -83,7 +83,7 @@ verify_project_removed() {
+   fi
+ 
+   if [[ -n "${remaining_containers}" || -n "${remaining_networks}" || -n "${remaining_volumes}" ]]; then
+-    printf 'Docker Compose teardown left project containers, networks, or volumes behind.\n' >&2
++    printf 'Docker Compose project still has containers, networks, or volumes.\n' >&2
+     return 1
+   fi
+ 
+@@ -270,9 +270,9 @@ if [[ "${ownership_status}" -ne 0 ]]; then
+   exit "${ownership_status}"
+ fi
+ 
+-# The verification project must be empty before we arm volume-removing cleanup.
+-if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]] && ! verify_project_removed; then
+-  printf '%s\n' 'Refusing to start: the verification Compose project is not empty or could not be inspected.' >&2
++# A stopped manual stack can leave volumes behind even without a database container.
++if ! verify_project_removed; then
++  printf '%s\n' 'Refusing to start Playwright: choose an empty Compose project to protect existing data.' >&2
+   exit 3
+ fi
+ 
+diff --git a/helpers/testing/with-docker-project-lease.sh b/helpers/testing/with-docker-project-lease.sh
+index 3851d9d6a52..3d20ccb979e 100644
+--- a/helpers/testing/with-docker-project-lease.sh
++++ b/helpers/testing/with-docker-project-lease.sh
+@@ -25,61 +25,70 @@ fi
+ 
+ # UID is a readonly Bash identity; caller temporary-directory overrides must not split ownership.
+ readonly lease_directory="/tmp/evorto-docker-project-leases-${UID}"
+-readonly lease_path="${lease_directory}/${compose_project_name}.lock"
+-readonly owner_path="${lease_directory}/${compose_project_name}.owner"
++if command -v flock >/dev/null 2>&1; then
++  lock_command=(flock --nonblock)
++elif command -v lockf >/dev/null 2>&1; then
++  # macOS lockf supports locking an already-open descriptor.
++  lock_command=(lockf -s -t 0)
++else
++  printf '%s\n' 'Cannot protect the Docker project lifecycle: neither flock nor lockf is installed.' >&2
++  exit 69
++fi
+ 
+ umask 077
+ mkdir -p "${lease_directory}"
+ if [[ -L "${lease_directory}" || ! -O "${lease_directory}" ]]; then
+-  printf 'Refusing Docker project ownership in an unsafe lease directory: %s\n' \
+-    "${lease_directory}" >&2
++  printf '%s\n' 'Refusing Docker project ownership in an unsafe lease directory.' >&2
+   exit 69
+ fi
+ chmod 700 "${lease_directory}"
+-exec 9>>"${lease_path}"
+ 
+-lease_acquired='false'
+-if command -v flock >/dev/null 2>&1; then
+-  if flock --nonblock 9; then
+-    lease_acquired='true'
++acquire_lease() {
++  local project="$1"
++  local descriptor="$2"
++  local lease_path="${lease_directory}/${project}.lock"
++  local owner_path="${lease_directory}/${project}.owner"
++  local owner_temporary_path="${owner_path}.$$"
++  if [[ "${descriptor}" == 7 ]]; then
++    exec 7>>"${lease_path}"
++  else
++    exec 9>>"${lease_path}"
+   fi
+-elif command -v lockf >/dev/null 2>&1; then
+-  # macOS lockf supports descriptor mode: lock the already-open FD 9.
+-  if lockf -s -t 0 9; then
+-    lease_acquired='true'
++  if ! "${lock_command[@]}" "${descriptor}"; then
++    printf 'Refusing %s: another command is already modifying Docker project %s.\n' \
++      "${operation}" "${project}" >&2
++    if [[ -s "${owner_path}" ]]; then
++      printf '%s\n' 'Active command details:' >&2
++      sed 's/^/  /' "${owner_path}" >&2
++    else
++      printf '%s\n' 'The active command has not published its details yet.' >&2
++    fi
++    printf '%s\n' 'The lease is released automatically when the active command exits; an old details file cannot keep the project locked.' \
++      >&2
++    exit 75
+   fi
+-else
+-  printf '%s\n' \
+-    'Cannot protect the Docker project lifecycle: neither flock nor lockf is installed.' \
+-    >&2
+-  exit 69
+-fi
+ 
+-if [[ "${lease_acquired}" != 'true' ]]; then
+-  printf 'Refusing %s: another command is already modifying Docker project %s.\n' \
+-    "${operation}" "${compose_project_name}" >&2
+-  if [[ -s "${owner_path}" ]]; then
+-    printf '%s\n' 'Active command details:' >&2
+-    sed 's/^/  /' "${owner_path}" >&2
+-  else
+-    printf '%s\n' \
+-      'The active command has not published its details yet.' >&2
++  rm -f "${owner_path}"
++  {
++    printf 'operation=%s\n' "${operation}"
++    printf 'pid=%s\n' "$$"
++    printf 'working_directory=%s\n' "${PWD}"
++    printf 'started_at=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
++  } >"${owner_temporary_path}"
++  mv -f "${owner_temporary_path}" "${owner_path}"
++}
++
++# The disposable Playwright project uses its parent project's host ports.
++readonly playwright_parent="${EVORTO_PLAYWRIGHT_PARENT_PROJECT:-}"
++if [[ "${operation}" == docker-webserver && -n "${playwright_parent}" ]]; then
++  if [[ ! "${playwright_parent}" =~ ^[a-z0-9][a-z0-9_-]*$ ||
++    "${compose_project_name}" != "${playwright_parent}-playwright" ]]; then
++    printf '%s\n' 'Invalid parent project for disposable Playwright ownership.' >&2
++    exit 2
+   fi
+-  printf '%s\n' \
+-    'The lease is released automatically when the active command exits; an old details file cannot keep the project locked.' \
+-    >&2
+-  exit 75
++  acquire_lease "${playwright_parent}" 7
+ fi
+-
+-rm -f "${owner_path}"
+-readonly owner_temporary_path="${owner_path}.$$"
+-{
+-  printf 'operation=%s\n' "${operation}"
+-  printf 'pid=%s\n' "$$"
+-  printf 'working_directory=%s\n' "${PWD}"
+-  printf 'started_at=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+-} >"${owner_temporary_path}"
+-mv -f "${owner_temporary_path}" "${owner_path}"
++acquire_lease "${compose_project_name}" 9
+ 
+ export EVORTO_DOCKER_PROJECT_LEASE_HELD=true
+ exec "$@"
+diff --git a/package.json b/package.json
+index 9b080590128..d736a61d51a 100644
+--- a/package.json
++++ b/package.json
+@@ -19,9 +19,9 @@
+     "docker:check": "bun run env:run -- bun helpers/testing/runtime-preflight.ts docker",
+     "docker:ps": "bun run env:run -- bash helpers/testing/docker-stack.sh status",
+     "docker:resume": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-resume -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-resume.sh'",
+-    "docker:start": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start'",
+-    "docker:start:foreground": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-foreground -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-foreground'",
+-    "docker:start:watch": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-watch -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-watch'",
++    "docker:start": "E2E_NOW_ISO=\"${E2E_NOW_ISO-}\" E2E_RUNTIME_MODE= bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start'",
++    "docker:start:foreground": "E2E_NOW_ISO=\"${E2E_NOW_ISO-}\" E2E_RUNTIME_MODE= bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-foreground -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-foreground'",
++    "docker:start:watch": "E2E_NOW_ISO=\"${E2E_NOW_ISO-}\" E2E_RUNTIME_MODE= bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-start-watch -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-stack.sh start-watch'",
+     "docker:stop": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-stop -- bash helpers/testing/docker-stack.sh stop",
+     "docker:webserver": "bun run env:run -- bash helpers/testing/with-docker-project-lease.sh docker-webserver -- sh -c 'bun helpers/testing/runtime-preflight.ts docker && exec bash helpers/testing/docker-webserver.sh'",
+     "env:run": "bun helpers/testing/runtime-environment.ts --run",
+diff --git a/playwright.config.ts b/playwright.config.ts
+index 12c5179138a..c7cd3ae89ea 100644
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -96,14 +96,23 @@ const webServer = (() => {
+     environment.BASE_URL,
+   ).toString();
+ 
++  const project = process.env['COMPOSE_PROJECT_NAME'];
+   return {
+     command,
++    env: {
++      E2E_NOW_ISO: environment.E2E_NOW_ISO,
++      ...(environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot && project
++        ? {
++            COMPOSE_PROJECT_NAME: `${project}-playwright`,
++            EVORTO_PLAYWRIGHT_PARENT_PROJECT: project,
++          }
++        : {}),
++    },
+     gracefulShutdown: {
+       signal: 'SIGTERM',
+       timeout: 300_000,
+     },
+-    reuseExistingServer:
+-      environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot,
++    reuseExistingServer: false,
+     // Match CI's 12-minute build plus 5-minute startup bounds so a cold local
+     // run can finish building, initialize its services, and reach readiness.
+     timeout: 1_020_000,
+diff --git a/src/server/config/playwright-runtime-config.ts b/src/server/config/playwright-runtime-config.ts
+index ece50838252..c928cca292b 100644
+--- a/src/server/config/playwright-runtime-config.ts
++++ b/src/server/config/playwright-runtime-config.ts
+@@ -6,7 +6,7 @@ import { applicationEnvironmentConfig } from './deployment-config';
+ const localPlaywrightRuntimeConfig = Config.all({
+   E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
+   E2E_RUNTIME_MODE: Config.option(
+-    Config.Literal('playwright', 'E2E_RUNTIME_MODE'),
++    Config.Literals(['', 'playwright'], 'E2E_RUNTIME_MODE'),
+   ),
+   LOCAL_DATABASE: Config.Boolean('LOCAL_DATABASE').pipe(
+     Config.withDefault(false),
+@@ -15,7 +15,9 @@ const localPlaywrightRuntimeConfig = Config.all({
+ }).pipe(
+   Config.mapEffect(
+     ({ E2E_NOW_ISO, E2E_RUNTIME_MODE, LOCAL_DATABASE, NODE_ENV }) => {
+-      if (Option.isNone(E2E_RUNTIME_MODE)) return Effect.succeed(false);
++      if (Option.getOrUndefined(E2E_RUNTIME_MODE) !== 'playwright') {
++        return Effect.succeed(false);
++      }
+ 
+       const validatedLocalPlaywrightRuntime =
+         Option.getOrUndefined(NODE_ENV) === 'development' &&
