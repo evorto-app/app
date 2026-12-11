@@ -1,0 +1,1 @@
+#232 landed at 5568e5ef30ec3882a731ff0d5f0124cb09449d31, verified on main. #216 has the next window. Refresh against that SHA, verify the resulting diff, obtain exact-head reviews and required CI/gate, and notify Lead when ready or materially blocked. Hold merge for Lukas’s separate approval.

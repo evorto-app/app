@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9KPMDPAMRTG00VZPBCQF23K",
+  "strategy": "manual-commit",
+  "branch": "evo-20-walkthrough-start-uses-today",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "README.md",
+    "helpers/README.md",
+    "helpers/testing/docker-lifecycle.spec.ts",
+    "playwright.config.ts",
+    "src/server/config/registration-refund-worker-config.spec.ts",
+    "tests/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 1188874,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 26172164,
+    "output_tokens": 32855,
+    "api_call_count": 146,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 1379,
+    "layers": {
+      "betterleaks": 113,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 36,
+      "credentialed_uri": 22,
+      "entropy": 1245,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
