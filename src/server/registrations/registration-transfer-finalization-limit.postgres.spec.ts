@@ -1606,6 +1606,7 @@ describe('registration transfer finalization tenant limit', () => {
       Effect.runPromiseExit(
         eventRegistrationHandlers['events.checkInRegistration'](
           {
+            checkInMethod: 'scan',
             expectedAttendeeCheckedIn: false,
             expectedCheckedInGuestCount: 0,
             guestCheckInCount: 0,
