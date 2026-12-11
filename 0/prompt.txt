@@ -1,0 +1,9 @@
+It is so unlikely that the time is off on modern devices that I do not want to take it into consideration
+
+---
+
+I don't want to overcomplicate, i think this is still okay, we would show the user a helpful message if they try to sign up for a full event
+
+---
+
+Sounds good
