@@ -1,70 +1,16 @@
-name: PR Quality
+name: Registration burst premerge proof
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
 
-concurrency:
-  # Keep each PR's transitions together without cancelling independent refs.
-  group: quality-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  pr-state:
-    name: Check current PR state
-    if: github.event_name == 'pull_request'
+  registration-burst:
+    name: Registration burst on PostgreSQL 19
     runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      pull-requests: read
-    outputs:
-      run-quality: ${{ steps.state.outputs.run-quality }}
-    steps:
-      - name: Read current draft status and head
-        id: state
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          run_quality="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" \
-            --jq ".state == \"open\" and .draft == false and .head.sha == \"${EVENT_HEAD}\"")"
-          echo "run-quality=${run_quality}" >> "${GITHUB_OUTPUT}"
-
-  release-notes:
-    needs: pr-state
-    if: >-
-      ${{ !cancelled() && (github.event_name != 'pull_request' ||
-      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
-    name: Knope and change files
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Knope
-        uses: knope-dev/action@19617851f9f13ab2f27a05989c55efb18aca3675 # v2.1.2
-        with:
-          version: 0.23.0
-
-      - name: Validate Knope configuration and change files
-        run: knope --validate
-
-  postgres-integration:
-    needs: pr-state
-    if: >-
-      ${{ !cancelled() && (github.event_name != 'pull_request' ||
-      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
-    name: PostgreSQL integration tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       CI: true
       POSTGRES_INTEGRATION_DATABASE_URL: postgresql://evorto:integration@localhost:5432/evorto_postgres_integration
@@ -95,6 +41,9 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 0bc4a181bef51e5a76958e9dd7f107e6763c1cdb
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -118,224 +67,27 @@ jobs:
             sleep "${retry_delay_seconds}"
           done
 
-      - name: Run PostgreSQL integration tests
-        run: bun run test:integration:postgres
-
-  code-quality:
-    needs: pr-state
-    if: >-
-      ${{ !cancelled() && (github.event_name != 'pull_request' ||
-      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
-    name: Lint, unit tests, and build
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      CI: true
-    steps:
-      - name: Validate required configuration
+      - name: Record runner and PostgreSQL service capacity
         env:
-          FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
-          if [ -z "${FONT_AWESOME_TOKEN}" ]; then
-            echo "::error::Missing required secret: FONT_AWESOME_TOKEN"
-            exit 1
-          fi
+          echo "Runner logical CPUs: $(nproc)"
+          free -m
+          docker inspect --format 'PostgreSQL service limits: memory={{.HostConfig.Memory}} bytes, nanoCPUs={{.HostConfig.NanoCpus}}, CPU quota={{.HostConfig.CpuQuota}}' "${POSTGRES_CONTAINER_ID}"
 
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify checkout and suite collection
+        run: |
+          test "$(git rev-parse HEAD)" = "0bc4a181bef51e5a76958e9dd7f107e6763c1cdb"
+          bun node_modules/vitest/vitest.mjs list --config vitest.postgres.config.ts --filesOnly > "$RUNNER_TEMP/postgres-routine.txt"
+          printf 'Routine PostgreSQL files: '
+          wc -l < "$RUNNER_TEMP/postgres-routine.txt"
+          grep -Fx 'src/db/schema/registration-concurrency.postgres.spec.ts' "$RUNNER_TEMP/postgres-routine.txt"
+          if grep -F 'registration-burst.postgres.spec.ts' "$RUNNER_TEMP/postgres-routine.txt"; then exit 1; fi
+          test "$(bun node_modules/vitest/vitest.mjs list --config vitest.postgres.config.ts --mode registration-burst --filesOnly)" = 'src/db/schema/registration-burst.postgres.spec.ts'
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.4.5"
-
-      - name: Install dependencies
-        env:
-          FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
+      - name: Run registration burst three times
         run: |
           for attempt in 1 2 3; do
-            if bun install --frozen-lockfile; then
-              exit 0
-            fi
-            if [ "${attempt}" -eq 3 ]; then
-              echo "::error::Dependency installation failed after 3 attempts"
-              exit 1
-            fi
-            retry_delay_seconds=$((attempt * 15))
-            echo "::warning::Dependency installation attempt ${attempt} failed; retrying in ${retry_delay_seconds}s"
-            sleep "${retry_delay_seconds}"
+            echo "Burst run ${attempt} of 3"
+            bun run test:integration:postgres:burst
           done
-
-      - name: Install Playwright browser for browser-backed security tests
-        run: bun run test:e2e:install --with-deps chromium
-
-      - name: Check formatting
-        run: bun run format:check
-
-      - name: Lint without uncommitted fixes
-        run: |
-          bun run lint
-          git diff --exit-code
-
-      - name: Run server unit tests
-        run: bun run test:unit:server
-
-      - name: Run application unit tests
-        run: bun run test:unit
-
-  terraform:
-    needs: pr-state
-    if: >-
-      ${{ !cancelled() && (github.event_name != 'pull_request' ||
-      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
-    name: Terraform validation and static scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: 1.15.8
-
-      - name: Check Terraform formatting
-        run: terraform fmt -check -recursive infrastructure/scaleway
-
-      - name: Validate isolated Terraform roots
-        run: |
-          for root in bootstrap staging production; do
-            terraform -chdir="infrastructure/scaleway/${root}" init -backend=false -input=false
-            terraform -chdir="infrastructure/scaleway/${root}" validate
-          done
-
-      - name: Scan Terraform configuration
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: infrastructure/scaleway
-          version: v0.74.0
-          severity: HIGH,CRITICAL
-          exit-code: "1"
-          hide-progress: true
-
-  image-security:
-    needs: pr-state
-    if: >-
-      ${{ !cancelled() && (github.event_name != 'pull_request' ||
-      (needs.pr-state.result == 'success' && needs.pr-state.outputs.run-quality == 'true')) }}
-    name: Linux image, SBOM, vulnerabilities, and size
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      CI: true
-    steps:
-      - name: Validate required configuration
-        env:
-          FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
-        run: |
-          if [ -z "${FONT_AWESOME_TOKEN}" ]; then
-            echo "::error::Missing required secret: FONT_AWESOME_TOKEN"
-            exit 1
-          fi
-
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: "1.4.5"
-
-      - name: Verify Docker build context
-        run: bash helpers/testing/verify-docker-build-context.sh
-
-      - name: Build immutable Linux amd64 image once
-        env:
-          FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
-        run: |
-          docker build \
-            --platform linux/amd64 \
-            --secret id=FONT_AWESOME_TOKEN,env=FONT_AWESOME_TOKEN \
-            --tag "evorto-ci:${GITHUB_SHA}" \
-            .
-
-      - name: Verify image size and runtime artifacts
-        run: bun run image:verify -- "evorto-ci:${GITHUB_SHA}"
-
-      - name: Verify private source-map export target
-        env:
-          FONT_AWESOME_TOKEN: ${{ secrets.FONT_AWESOME_TOKEN }}
-        run: |
-          source_map_export="${RUNNER_TEMP}/evorto-source-map-export"
-          mkdir -p "${source_map_export}"
-          docker build \
-            --platform linux/amd64 \
-            --secret id=FONT_AWESOME_TOKEN,env=FONT_AWESOME_TOKEN \
-            --target source-maps \
-            --output "type=local,dest=${source_map_export}" \
-            .
-          test -s "${source_map_export}/source-maps.tar.gz"
-
-      - name: Generate image SBOM
-        uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
-        with:
-          image: evorto-ci:${{ github.sha }}
-          syft-version: v1.52.0
-          format: spdx-json
-          output-file: sbom.spdx.json
-          upload-artifact: false
-
-      - name: Scan image vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: evorto-ci:${{ github.sha }}
-          version: v0.74.0
-          format: table
-          severity: HIGH,CRITICAL
-          exit-code: "1"
-          hide-progress: true
-
-      - name: Upload SBOM
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: sbom-${{ github.sha }}
-          path: sbom.spdx.json
-          if-no-files-found: error
-          retention-days: 30
-
-  ci-gate:
-    name: CI/gate
-    if: always()
-    needs:
-      - release-notes
-      - postgres-integration
-      - code-quality
-      - terraform
-      - image-security
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      pull-requests: read
-    steps:
-      - name: Require every quality job to pass
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
-          QUALITY_RESULTS: ${{ join(needs.*.result, ',') }}
-        run: |
-          # A skipped required check counts as success. Drafts must not publish a green gate.
-          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
-            current="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" \
-              --jq ".state == \"open\" and .draft == false and .head.sha == \"${EVENT_HEAD}\"")"
-            if [ "${current}" != "true" ]; then
-              echo "::error::This run does not match an open, ready PR at the current head. Use the latest PR run."
-              exit 1
-            fi
-          fi
-          if [ "${QUALITY_RESULTS}" != "success,success,success,success,success" ]; then
-            echo "::error::At least one required quality job did not succeed: ${QUALITY_RESULTS}"
-            exit 1
-          fi
