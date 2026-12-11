@@ -1,0 +1,21 @@
+The lock is free and your short #218 retry is reserved. Once the locator matches the seeded link, acquire through the normal wrapper and rerun the tr-TR case plus required setup. Verify that typing AUGSBURG TRIP still shows the intended seeded booking template. Release to the free pool after cleanup and report tested SHA/result. Continue the agreed draft review workflow on success.
+
+---
+
+Confirmed from the three hosted logs. Da Nang owns the common distroless remediation on #256 and will send you and Lead the merged main SHA directly. Keep #218 search-only. On confirmed handoff integrate that SHA, verify the search diff, and run the applicable current-head reviews/hosted gate. No fixed main SHA yet.
+
+---
+
+Lukas approved tracking this advisory and merging #256 then #218 once required checks pass, with a seven-day runtime-image-only exception owned by Da Nang on #256. On confirmed main SHA from Da Nang, integrate, verify the search change on refreshed head, get applicable current-head reviews and hosted gate, then queue squash auto-merge and own follow-through until GitHub confirms. Report merge SHA. Escalate if substantive new decisions arise.
+
+---
+
+Reserved the next available short Mac window after Da Nang’s confirmed #256 main SHA for your seeded template-search spec on the refreshed Bun 1.4.5 tree. The lock is currently free and stays available until your handoff. Use the normal wrapper after integrating. If another owner is active at that point, notify Lead for direct release. No successor booked; release to the free pool after cleanup and send Lead the tested SHA/result.
+
+---
+
+GitHub confirmed #256 squash-merged, and refs/heads/main is now 93de43d7b55fce7ecf86f9bd48b1a77ed3dca169. You can integrate this SHA for #218 and run the scheduled seeded spec. #256’s full hosted gate passed, including the scoped Debian libc6 scan exception. Verification ran without taking the shared Mac slot. https://github.com/evorto-app/app/pull/256
+
+---
+
+Keep the agreed Escape scope of field, Clear and Close. The result-link behavior is verified and optional beyond that scope. Record this as Lead’s triage under the existing approved scope on the thread, then resolve it. Proceed with the already-approved squash auto-merge on reviewed e5715fce once eligible and report confirmed main SHA.

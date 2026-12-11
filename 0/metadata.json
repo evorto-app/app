@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9K58EWKRS3B75V6EGVCDSYQ",
+  "session_id": "01a2561e-b5e7-75d0-90a9-07487607f360",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-11T18:18:47.3927Z",
+  "branch": "evo-78-template-search",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "tests/specs/templates/template-search.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "b0a091932ebc",
+  "checkpoint_transcript_start": 3022,
+  "transcript_lines_at_start": 3022,
+  "compact_transcript_start": 661,
+  "token_usage": {
+    "input_tokens": 117038,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 41977460,
+    "output_tokens": 33399,
+    "api_call_count": 176,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 11698,
+    "layers": {
+      "betterleaks": 59,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 8,
+      "entropy": 11696,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
