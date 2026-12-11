@@ -96,18 +96,22 @@ const webServer = (() => {
     environment.BASE_URL,
   ).toString();
 
-  const project = process.env['COMPOSE_PROJECT_NAME'];
+  const parentProject =
+    process.env['EVORTO_PLAYWRIGHT_PARENT_PROJECT'] ??
+    process.env['COMPOSE_PROJECT_NAME'];
+  if (
+    environment.E2E_USE_DOCKER_STACK &&
+    !ownsVerificationSlot &&
+    parentProject
+  ) {
+    // Workers also resolve container-backed fixtures in this Compose project.
+    process.env['COMPOSE_PROJECT_NAME'] = `${parentProject}-playwright`;
+    process.env['EVORTO_PLAYWRIGHT_PARENT_PROJECT'] = parentProject;
+  }
+
   return {
     command,
-    env: {
-      E2E_NOW_ISO: environment.E2E_NOW_ISO,
-      ...(environment.E2E_USE_DOCKER_STACK && !ownsVerificationSlot && project
-        ? {
-            COMPOSE_PROJECT_NAME: `${project}-playwright`,
-            EVORTO_PLAYWRIGHT_PARENT_PROJECT: project,
-          }
-        : {}),
-    },
+    env: { E2E_NOW_ISO: environment.E2E_NOW_ISO },
     gracefulShutdown: {
       signal: 'SIGTERM',
       timeout: 300_000,

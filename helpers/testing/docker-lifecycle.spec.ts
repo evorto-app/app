@@ -1187,6 +1187,7 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
       const { environment, logPath } = createFakeDocker({ holdDown: true });
       const directory = path.dirname(logPath);
       const project = path.basename(directory).toLowerCase();
+      const testProject = `${project}-playwright`;
       const leaseScript = path.resolve(
         'helpers/testing/with-docker-project-lease.sh',
       );
@@ -1233,6 +1234,7 @@ module.exports = {
         path.join(directory, 'setup.cjs'),
         `
 module.exports = async () => {
+  require('node:assert/strict').equal(process.env.COMPOSE_PROJECT_NAME, ${JSON.stringify(testProject)});
   require('node:fs').writeFileSync(process.env.DOCKER_LOG + '.setup', 'started');
   await new Promise(() => {});
 };
@@ -1264,7 +1266,6 @@ module.exports = async () => {
         STRIPE_TEST_ACCOUNT_ID: 'fixture',
         WEBSERVER_SCRIPT: webserverScript,
       };
-      const testProject = `${project}-playwright`;
       const acquireLease = (composeProjectName: string) =>
         spawnSync('bash', [leaseScript, 'probe', '--', 'true'], {
           env: { ...env, COMPOSE_PROJECT_NAME: composeProjectName },
