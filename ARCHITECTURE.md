@@ -333,9 +333,8 @@ Google Maps is required production infrastructure for location search and place
 details. Keep provider/configuration failures explicit, and require live
 credential-backed verification before release.
 
-Cloudflare Images is being removed and is not a release dependency. Do not add
-new Cloudflare Images product coupling or treat its credentials/tests as a
-release gate while removal is in progress.
+See [required production integrations](PRODUCT.md#required-production-integrations)
+for provider scope.
 
 ## Storage Boundary
 

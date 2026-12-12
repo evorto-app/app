@@ -101,9 +101,9 @@ and the result transition either way.
       Neon, Resend, R2-specific, or Cloudflare Images runtime dependency.
 - [ ] Private source maps and the SBOM exist at manifest keys and inherit the
       documented retention/lifecycle rules.
-- [ ] The clean 11-test provider suite and live ESNcard release certification
-      passed locally with zero failures, skips, todos, expected failures,
-      retries/flakes, interruptions, or focused tests before the deploy run.
+- [ ] The protected GitHub provider certification passed for the release
+      candidate. Local runs are optional diagnostics and do not satisfy this
+      release check.
 
 ## Acceptance record
 

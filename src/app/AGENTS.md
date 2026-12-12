@@ -12,7 +12,7 @@
 ## Forms (Signal Forms First)
 
 - Use Angular Signal Forms APIs for new form work.
-- Migrate touched form surfaces toward Signal Forms instead of adding new Reactive Forms usage.
+- Migrate an existing form toward Signal Forms when relevant to the change. Do not add new Reactive Forms usage or migrate unrelated forms.
 - Keep validation at schema/field level, and keep templates logic-light.
 - Validation rule: keep `required(...)` validators even when fields are conditionally hidden via `hidden(...)`; hidden fields are excluded from validation automatically.
 
@@ -51,7 +51,3 @@
   source-user discounts must not appear as recipient entitlements.
 - Use `consola/browser` instead of `console.*`.
 - Create scoped loggers with `consola.withTag('app/<feature>')`.
-- After every app file edit, run `bun run lint` and `bun run format:write`.
-- Before calling WebStorm `get_file_problems` on edited app files, run `bun run lint` first.
-- Markdown files do not need a WebStorm `get_file_problems` pass.
-- After editing an app file, run WebStorm `get_file_problems` on that file when possible before finishing.

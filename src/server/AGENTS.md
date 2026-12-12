@@ -35,8 +35,6 @@
   current base prices with recipient-current discounts only, refund each
   original Stripe source exactly, and use database-only completion only when
   the whole bundle is free and no refund is required.
-- Google Maps is required production functionality. Cloudflare Images is being
-  removed and must not gain new product coupling or release-gate requirements.
 - Dispatch each durable email-outbox row at most once. Failed or uncertain
   delivery remains stored and read-only; do not requeue, retry, edit, or resend
   it. An abandoned sending claim becomes delivery-unknown without dispatch.
@@ -53,7 +51,3 @@
   logs and trace exception causes. Keep command identity, exit codes, diagnostic
   labels, and output byte counts.
 - Do not use `consola` or direct `console.*` in server runtime code.
-- After every server file edit, run `bun run lint` and `bun run format:write`.
-- Before calling WebStorm `get_file_problems` on edited server files, run `bun run lint` first.
-- Markdown files do not need a WebStorm `get_file_problems` pass.
-- After editing a server file, run WebStorm `get_file_problems` on that file when possible before finishing.

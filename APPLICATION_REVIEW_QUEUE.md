@@ -1,4 +1,8 @@
-# Application Review Queue
+# Application Review Queue (historical snapshot)
+
+This queue records an earlier review. Use Linear for active decisions and
+[PRODUCT.md](PRODUCT.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
+[QUALITY.md](QUALITY.md) for current rules.
 
 ## Objective
 
@@ -7,8 +11,8 @@ one developer. Find and resolve bugs, inconsistencies, missing implementation,
 security defects, unnecessary complexity, hidden failures, ambitious
 fallbacks, and backwards-compatibility code.
 
-The finished project will be deployed from a fresh schema. Historical data
-import and compatibility behavior are not product requirements.
+The relaunch uses a fresh target schema. This does not rule out a separately
+verified legacy data transfer, and it does not describe later schema upgrades.
 
 ## Review rules
 
