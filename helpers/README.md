@@ -91,10 +91,8 @@ for the disposable test stack. PostgreSQL startup has no host-file mount.
 
 After upgrading an existing worktree from PostgreSQL 17, `bun run docker:start`
 seeds a fresh cluster in `postgres-cluster-data` at `/var/lib/postgresql`.
-If you plan to reuse the worktree's Compose project for disposable Playwright
-tests, remove the legacy volume once you no longer need its local data.
-Playwright's teardown checks all volumes with the project label, including the
-legacy volume. From that worktree, run:
+You can remove the legacy volume once you no longer need its local data.
+From that worktree, run:
 
 ```sh
 bun run docker:stop
@@ -111,12 +109,8 @@ bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pg17-volume
 '
 ```
 
-To retain the existing database volumes, run `bun run docker:stop` with the
-existing Compose project selected. Then set `COMPOSE_PROJECT_NAME` to a fresh
-project name for disposable Playwright runs. A new name still uses the same
-ports, so Playwright can reuse the old stack if it is still running. Teardown
-removes the PostgreSQL 19 volume from the project it owns. The shared Mac
-verification wrapper already creates a fresh project for each run.
+To run Playwright on the same host ports, see
+[Pause the demo for Playwright](#pause-the-demo-for-playwright).
 
 Local databases may be reset at any time. Put shared demo and baseline
 prerequisites in the seed, and have tests create and own any extra fixtures they
@@ -146,7 +140,7 @@ environment variables.
 
 The generated `E2E_USE_DOCKER_STACK=true` environment makes Playwright use
 `bun run docker:webserver`. That wrapper refuses to take ownership when an
-existing project database container is present, builds and starts the full
+existing project has containers, networks, or volumes. It builds and starts the full
 stack, and uses
 `--abort-on-container-failure` so a failed one-shot setup service ends startup
 immediately, while successful one-shot services leave the long-running app
@@ -157,9 +151,8 @@ containers, networks, and disposable named volumes do not linger. Each Compose
 teardown call has a 90-second wall-clock watchdog, and each container, network,
 or volume verification call has a 10-second watchdog.
 Playwright allows five minutes for teardown, watchdog termination grace,
-verification, removal, and an additional shutdown buffer. When it reuses
-a stack that was already serving the app, it never starts that wrapper and the
-user-owned stack remains running. Send SIGINT or SIGTERM to the running
+verification, removal, and an additional shutdown buffer. Managed Playwright
+runs require a free application port and their own stack. Send SIGINT or SIGTERM to the running
 Playwright test CLI to interrupt a Docker-backed suite. The CLI handles the
 first termination request as an interrupt and waits for webserver teardown.
 Resume an initialized stopped project with
@@ -264,10 +257,9 @@ internal listener (`http://localhost:4200`). Server-side rendering uses
 `SSR_RPC_ORIGIN` for in-container RPC calls; browser-side RPC calls still use the
 normal `/rpc` relative path. The generated runtime environment and app container
 set `NODE_ENV=development` explicitly so tenant outbound URLs may use the
-worktree's loopback `BASE_URL`, including its mapped port. The generated runtime
-environment also supplies the shared deterministic `E2E_NOW_ISO` and
-`E2E_SEED_KEY` values to database seeding and the app container so seeded event
-windows and server timing decisions use the same clock.
+worktree's loopback `BASE_URL`, including its mapped port. Playwright uses the same pinned `E2E_NOW_ISO` for
+seeding, web and worker timing, and the browser. Manual Docker starts use
+today's UTC date for seeding and leave the runtime clock live.
 
 Auth0 callback URLs are configured outside this repository. The runtime helper
 may generate a non-4200 app port for worktree isolation, but authenticated local
@@ -392,16 +384,40 @@ existing Dependabot entries propose image updates.
 
 ## Manual walkthrough clock
 
-Automated test runs use a fixed `E2E_NOW_ISO`. For a manual walkthrough against
-existing data, clear that pin after runtime environment generation so the browser,
-web server, and worker use the current time. Rebuild only the running app services;
-this preserves the database and skips setup services:
+A fresh `bun run docker:start`, `docker:start:foreground`, or
+`docker:start:watch` uses today's UTC date for seeding by default. The web
+server and worker use the live clock. A shell-level `E2E_NOW_ISO` override
+can pin a manual run to a specific date. `docker:resume` keeps the current data and clock
+configuration. To switch an existing pinned stack to a live clock without
+reseeding, rebuild just the two app services from the same worktree and with
+the same port overrides used to start the stack.
 
 ```sh
-APP_HOST_PORT=4200 bun run env:run -- env -u E2E_RUNTIME_MODE E2E_NOW_ISO= docker compose up --detach --build --no-deps evorto worker
+E2E_NOW_ISO= E2E_RUNTIME_MODE= bun run env:run -- \
+  bash helpers/testing/with-docker-project-lease.sh rebuild-demo -- \
+  docker compose up --detach --build --no-deps evorto worker
 ```
 
-Keep the fixed clock when running deterministic Playwright suites.
+This keeps the existing event dates. Use a fresh `docker:start` to shift the
+seeded calendar to today.
+
+`bun run db:reset` also seeds from today's UTC date by default. When resetting
+a deliberately pinned manual stack, pass the same `E2E_NOW_ISO` in the command's
+shell environment.
+
+### Pause the demo for Playwright
+
+Run this command from the demo's worktree to stop its containers under the
+Compose project lease.
+
+```sh
+bun run env:run -- bash helpers/testing/with-docker-project-lease.sh pause-demo -- docker compose stop --timeout 25
+```
+
+Playwright holds both project leases while sharing the host ports and removes
+its own Compose project on exit. Once Playwright finishes, run
+`bun run docker:resume` to restart the existing demo containers with their data
+and clock settings. `bun run docker:stop` removes those containers.
 
 ## Local walkthrough dataset
 
@@ -437,12 +453,6 @@ Paid registrations and provider outcomes are created through Stripe test mode,
 not fabricated by the seed. Start a checkout from Sunday football to review
 payment, payment cancellation, and subsequent refund behavior. Start a transfer
 from Lakeside picnic to review its code, claim, and cancellation flows.
-
-For a fresh walkthrough, use the supported `bun run db:reset` against the local
-stack with `E2E_NOW_ISO` set to today's date, then restart the app and worker
-with the manual clock unpinned (`E2E_NOW_ISO=` and `E2E_RUNTIME_MODE` unset).
-This intentionally replaces local walkthrough data. Ordinary `docker:resume`
-continues to preserve it.
 
 Members Hub also seeds a small resource list (shared drive, calendar, and a sample
 team email). Admins and explicitly assigned event managers can manage it; ordinary

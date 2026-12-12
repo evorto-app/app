@@ -207,9 +207,9 @@ verification without blanket certificate-error overrides.
   states across the organizer scanner result, participant Profile, and durable
   refund history. This is deterministic local
   workflow evidence, not certification of live bank or card-network settlement.
-- Compose only passes through `E2E_RUNTIME_MODE`; ordinary `docker:start` and
-  `docker:resume` do not force it. The disposable Docker Playwright server,
-  host Playwright server, and E2E CI launch paths set `E2E_RUNTIME_MODE=playwright`. Server startup
+- The manual Docker starts use a live clock. The disposable Docker
+  Playwright server, host Playwright server, and E2E CI launch paths set
+  `E2E_RUNTIME_MODE=playwright` and pin the clock. Server startup
   validates local test mode together with `NODE_ENV=development`,
   `LOCAL_DATABASE=true`, and the pinned `E2E_NOW_ISO`, then pauses only the
   recurring registration-refund worker so refund assertions and
@@ -248,8 +248,6 @@ verification without blanket certificate-error overrides.
   destructive start commands) removes the container and its test objects. Tests
   do not run deletion calls against developer-configured remote object-storage
   endpoints.
-  When repeatedly reusing one already-running stack, stop that stack after the
-  run to discard its temporary objects.
 
 ## Test Titles and Optional Tags
 
@@ -348,7 +346,7 @@ credentials must not be printed or committed.
 - Check whether required local Docker secrets are available:
   `bun run docker:check`
 - Show the generated worktree Compose project status: `bun run docker:ps`
-- Start the local runtime stack: `bun run docker:start`
+- Start a fresh manual demo with dates relative to today: `bun run docker:start`
 - Resume an existing local runtime stack without recreating containers:
   `bun run docker:resume`. Resume requires the existing `db`, `minio`,
   `mailpit`, `stripe`, `worker`, and `evorto` containers plus successfully
@@ -429,8 +427,8 @@ credentials must not be printed or committed.
   `public` schema, pushes schema, and resets/seeds the Docker database.
   PostgreSQL data, Mailpit messages, and the Stripe signing secret use
   project-scoped named volumes. The Playwright-owned disposable wrapper removes
-  those volumes on exit; manual `docker:stop` preserves them for
-  `docker:resume`.
+  those volumes on exit. Manual `docker:stop` preserves the named volumes
+  and removes the containers. `docker:resume` requires existing containers.
   Playwright `webServer` uses
   `docker:webserver`, which still builds and starts the Compose stack in the
   foreground but does not force a Compose teardown first. Its wrapper traps
@@ -447,15 +445,13 @@ credentials must not be printed or committed.
   missing SSR output return a non-ready status. Workflow probes require that
   exact `204` without following redirects, so a redirect's final `2xx` cannot
   report a false green. A static asset such as `/robots.txt` is not a valid
-  application readiness check. A pre-existing stack selected through
-  `reuseExistingServer` never starts the wrapper and remains running. Any
-  existing PostgreSQL container is also protected: the disposable wrapper
-  refuses to take ownership and directs the operator to `docker:resume` or an
-  intentional `docker:start` reset.
-  A final local gate must not trust an unknown reused server: stop it and let
-  Playwright own a fresh stack, or explicitly start the exact checkout being
-  pushed and verify that provenance. `/readyz` proves behavior, not commit or
-  image identity.
+  application readiness check. [Pause the demo](../helpers/README.md#pause-the-demo-for-playwright)
+  before running Playwright on the same ports. Playwright starts its own pinned
+  stack in a separate Compose project and protects existing containers and
+  volumes. CI sets `NO_WEBSERVER=true` after starting its pinned stack explicitly.
+  If you use `NO_WEBSERVER=true` or `E2E_USE_DOCKER_STACK=false`, point
+  `DATABASE_URL` at a dedicated disposable test database. The Playwright
+  database setup resets and reseeds that database in either mode.
   Saved authentication state is validated before the shared test context is
   created and before an explicitly authenticated helper creates another context.
   The saved-state contract requires complete serialized cookies and canonical
@@ -603,14 +599,13 @@ Optional overrides:
 - `E2E_NOW_ISO`
 - `E2E_SEED_KEY`
 
-Keep `E2E_NOW_ISO` ahead of the real current date or deterministic checkout expiry behavior will break.
 The `testClock` fixture uses the full configured timestamp; `seedDate` remains
 the UTC start of that day. Do not reconstruct the current time as noon from
 `seedDate`, because supported overrides can pin any time of day.
 
-The generated `.env.dev` passes the same clock and seed key to Docker database
-setup and the app container; do not seed against one clock while evaluating
-registration or check-in windows against another.
+The resolved test invocation uses the same clock and seed key for Docker
+database setup, the app runtime, and browser fixtures. Checkout expiry respects
+Stripe's wall-clock minimum even when the test date is in the past.
 
 Primary pages and additional authenticated contexts start at the same seeded
 browser time and advance with elapsed `performance.now()` time. Do not freeze
