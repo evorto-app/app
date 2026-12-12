@@ -1,4 +1,9 @@
-import type { EventsEventListUserSignUpState } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
+import type {
+  EventsEventListFillLevel,
+  EventsEventListOrganizerSlots,
+  EventsEventListParticipantSignUp,
+  EventsEventListUserSignUpState,
+} from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
 import { RpcForbiddenError } from '@shared/errors/rpc-errors';
 import {
@@ -11,6 +16,7 @@ import {
   EventConflictError,
   EventNotFoundError,
 } from '@shared/rpc-contracts/app-rpcs/events.errors';
+import { resolveTenantDiscountProviders } from '@shared/tenant-config';
 import {
   and,
   arrayOverlaps,
@@ -25,7 +31,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { Effect } from 'effect';
+import { Effect, Option } from 'effect';
 import { groupBy } from 'effect/Array';
 import { DateTime } from 'luxon';
 
@@ -42,6 +48,9 @@ import {
   tenantStripeTaxRates,
   transactions,
 } from '../../../../../db/schema';
+import { getServerNow } from '../../../../clock';
+import { serverClockConfig } from '../../../../config/server-config';
+import { resolveRegistrationDiscount } from '../../../../discounts/registration-discount';
 import { verifiedDiscountCardCoversEvent } from '../../../../discounts/verified-discount-card';
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
 import { RpcAccess } from '../shared/rpc-access.service';
@@ -273,6 +282,160 @@ export const eventRegistrationOptionsBypassEligibility = ({
   canInspectAllTenantEvents ||
   (status !== 'APPROVED' && (canEdit || canReview || canSeeDrafts));
 
+export type EventListSignUpOption = Pick<
+  typeof eventRegistrationOptions.$inferSelect,
+  | 'closeRegistrationTime'
+  | 'confirmedSpots'
+  | 'id'
+  | 'openRegistrationTime'
+  | 'organizingRegistration'
+  | 'price'
+  | 'registrationMode'
+  | 'reservedSpots'
+  | 'roleIds'
+  | 'spots'
+>;
+
+/**
+ * Whether the viewer may see one registration option; mirrors the
+ * `events.findOne` rule (bypass for inspectors/editors, else role eligibility).
+ */
+export const eventListOptionVisible = ({
+  allowUnrestricted,
+  bypass,
+  roleIds,
+  viewerRoleIds,
+}: {
+  allowUnrestricted: boolean;
+  bypass: boolean;
+  roleIds: readonly string[];
+  viewerRoleIds: ReadonlySet<string>;
+}): boolean =>
+  bypass ||
+  (allowUnrestricted && roleIds.length === 0) ||
+  roleIds.some((roleId) => viewerRoleIds.has(roleId));
+
+/**
+ * Aggregates the already-visible options of ONE event into the list card
+ * summaries. The schedule spans all accessible participant options, including
+ * gaps. Capacity reflects only the options currently accepting sign-up.
+ * Applications can remain open when all places are taken.
+ * Members only get a coarse fill level for open sign-up with places remaining.
+ * Exact spot counts (`exactSpots`) are sent only when the viewer sees an
+ * organizer option, i.e. may organize the event (same condition as
+ * `organizerSlots`), so they never reach members over the network.
+ * Reusable for the EVO-69 "hide full" filter via `availability`.
+ */
+export const eventListSignUpSummary = (
+  now: Date,
+  options: readonly EventListSignUpOption[],
+  priceForOption = (option: EventListSignUpOption) => option.price,
+): {
+  organizerSlots: EventsEventListOrganizerSlots | null;
+  participantSignUp: EventsEventListParticipantSignUp | null;
+} => {
+  const organizerOptions = options.filter(
+    (option) => option.organizingRegistration,
+  );
+  const participantOptions = options.filter(
+    (option) => !option.organizingRegistration,
+  );
+  const sum = (values: readonly number[]) =>
+    values.reduce((total, value) => total + value, 0);
+  const taken = (option: EventListSignUpOption) =>
+    option.confirmedSpots + option.reservedSpots;
+  const opensAt = Math.min(
+    ...participantOptions.map((option) =>
+      option.openRegistrationTime.getTime(),
+    ),
+  );
+  const closesAt = Math.max(
+    ...participantOptions.map((option) =>
+      option.closeRegistrationTime.getTime(),
+    ),
+  );
+  const windowOptions = participantOptions.filter(
+    (option) =>
+      option.openRegistrationTime <= now && now <= option.closeRegistrationTime,
+  );
+  const capacity = sum(windowOptions.map((option) => option.spots));
+  const spotsLeft = sum(
+    windowOptions.map((option) => Math.max(0, option.spots - taken(option))),
+  );
+  const isFull =
+    windowOptions.length > 0 &&
+    windowOptions.every(
+      (option) =>
+        option.registrationMode !== 'application' &&
+        taken(option) >= option.spots,
+    );
+  const availability =
+    now.getTime() < opensAt
+      ? 'opens'
+      : now.getTime() > closesAt
+        ? 'closed'
+        : isFull
+          ? 'full'
+          : 'open';
+  // Expire the current capacity snapshot when the set of open options changes.
+  const capacityValidUntil = Math.min(
+    ...windowOptions.map(
+      (option) => option.closeRegistrationTime.getTime() + 1,
+    ),
+    ...participantOptions
+      .filter((option) => option.openRegistrationTime > now)
+      .map((option) => option.openRegistrationTime.getTime()),
+  );
+  const prices = participantOptions.map((option) => priceForOption(option));
+  const fillLevel = (): EventsEventListFillLevel | null => {
+    if (availability !== 'open' || spotsLeft === 0) return null;
+    const quota = (capacity - spotsLeft) / capacity;
+    if (quota < 0.5) return 'many';
+    return quota < 0.8 ? 'some' : 'few';
+  };
+
+  return {
+    organizerSlots:
+      organizerOptions.length === 0
+        ? null
+        : {
+            capacity: sum(organizerOptions.map((option) => option.spots)),
+            filled: sum(
+              organizerOptions.map((option) =>
+                Math.min(option.spots, taken(option)),
+              ),
+            ),
+          },
+    participantSignUp:
+      participantOptions.length === 0
+        ? null
+        : {
+            availability,
+            capacityValidUntil:
+              windowOptions.length === 0
+                ? null
+                : new Date(capacityValidUntil).toISOString(),
+            closesAt: new Date(closesAt).toISOString(),
+            exactSpots:
+              organizerOptions.length === 0 || windowOptions.length === 0
+                ? null
+                : { capacity, spotsLeft },
+            fillLevel: fillLevel(),
+            highestPrice: Math.max(...prices),
+            lowestPrice: Math.min(...prices),
+            opensAt: new Date(opensAt).toISOString(),
+          },
+  };
+};
+
+// A broken clock configuration is a deployment defect: fail loudly.
+const eventListNow = serverClockConfig.pipe(
+  Effect.map(({ E2E_NOW_ISO }) =>
+    getServerNow(Option.getOrUndefined(E2E_NOW_ISO)).toJSDate(),
+  ),
+  Effect.orDie,
+);
+
 const eventListPageSizeBucket = (limit: number): string => {
   if (limit === 0) return 'zero';
   if (limit <= 10) return '1-10';
@@ -390,6 +553,7 @@ export const eventQueryHandlers = {
           database
             .select({
               announcementRoleIds: eventInstances.announcementRoleIds,
+              creatorId: eventInstances.creatorId,
               hasRegistrationOptions: exists(
                 database
                   .select()
@@ -530,16 +694,153 @@ export const eventQueryHandlers = {
         ]),
       );
 
-      const eventRecords = selectedEvents.map((event) => ({
-        announcementRoleCount: event.announcementRoleIds.length,
-        hasRegistrationOptions: Boolean(event.hasRegistrationOptions),
-        icon: event.icon,
-        id: event.id,
-        start: event.start.toISOString(),
-        status: event.status,
-        title: event.title,
-        userSignUpState: userSignUpStateByEventId.get(event.id) ?? null,
-      }));
+      // Tenant isolation: option rows are only read for event ids that the
+      // tenant-filtered query above selected. One batched query, no per-event reads.
+      const signUpOptionRows =
+        selectedEvents.length === 0
+          ? []
+          : yield* databaseEffect((database) =>
+              database
+                .select({
+                  closeRegistrationTime:
+                    eventRegistrationOptions.closeRegistrationTime,
+                  confirmedSpots: eventRegistrationOptions.confirmedSpots,
+                  eventId: eventRegistrationOptions.eventId,
+                  id: eventRegistrationOptions.id,
+                  openRegistrationTime:
+                    eventRegistrationOptions.openRegistrationTime,
+                  organizingRegistration:
+                    eventRegistrationOptions.organizingRegistration,
+                  price: eventRegistrationOptions.price,
+                  registrationMode: eventRegistrationOptions.registrationMode,
+                  reservedSpots: eventRegistrationOptions.reservedSpots,
+                  roleIds: eventRegistrationOptions.roleIds,
+                  spots: eventRegistrationOptions.spots,
+                })
+                .from(eventRegistrationOptions)
+                .where(
+                  inArray(
+                    eventRegistrationOptions.eventId,
+                    selectedEvents.map((event) => event.id),
+                  ),
+                ),
+            );
+      const enabledDiscountTypes = new Set(
+        Object.entries(resolveTenantDiscountProviders(tenant.discountProviders))
+          .filter(([, provider]) => provider?.status === 'enabled')
+          .map(([type]) => type),
+      );
+      const paidParticipantOptionIds = signUpOptionRows
+        .filter((option) => !option.organizingRegistration && option.price > 0)
+        .map((option) => option.id);
+      const cards =
+        user &&
+        enabledDiscountTypes.size > 0 &&
+        paidParticipantOptionIds.length > 0
+          ? yield* databaseEffect((database) =>
+              database.query.userDiscountCards.findMany({
+                columns: { type: true, validFrom: true, validTo: true },
+                where: { status: 'verified', userId: user.id },
+              }),
+            )
+          : [];
+      const discounts =
+        cards.length > 0
+          ? yield* databaseEffect((database) =>
+              database
+                .select({
+                  discountedPrice:
+                    eventRegistrationOptionDiscounts.discountedPrice,
+                  discountType: eventRegistrationOptionDiscounts.discountType,
+                  registrationOptionId:
+                    eventRegistrationOptionDiscounts.registrationOptionId,
+                })
+                .from(eventRegistrationOptionDiscounts)
+                .where(
+                  inArray(
+                    eventRegistrationOptionDiscounts.registrationOptionId,
+                    paidParticipantOptionIds,
+                  ),
+                ),
+            )
+          : [];
+      const discountsByOptionId = groupBy(
+        discounts,
+        (discount) => discount.registrationOptionId,
+      );
+      const signUpOptionsByEventId = new Map<
+        string,
+        (typeof signUpOptionRows)[number][]
+      >();
+      for (const row of signUpOptionRows) {
+        const rows = signUpOptionsByEventId.get(row.eventId);
+        if (rows) {
+          rows.push(row);
+        } else {
+          signUpOptionsByEventId.set(row.eventId, [row]);
+        }
+      }
+      // Use the registration clock for the initial server snapshot.
+      const listNow = yield* eventListNow;
+      const viewerRoleIds = new Set(user?.roleIds ?? rolesToFilterBy);
+      const allowUnrestrictedOptions =
+        user !== null || rolesToFilterBy.length > 0;
+      const canReviewEvents = includesPermission(
+        'events:review',
+        userPermissions,
+      );
+      const canSeeDrafts =
+        canInspectAllTenantEvents ||
+        includesPermission('events:seeDrafts', userPermissions);
+
+      const eventRecords = selectedEvents.map((event) => {
+        const bypass = eventRegistrationOptionsBypassEligibility({
+          canEdit: user
+            ? canEditEvent({
+                creatorId: event.creatorId,
+                permissions: user.permissions,
+                userId: user.id,
+              })
+            : false,
+          canInspectAllTenantEvents,
+          canReview: canReviewEvents,
+          canSeeDrafts,
+          status: event.status,
+        });
+        const summary = eventListSignUpSummary(
+          listNow,
+          (signUpOptionsByEventId.get(event.id) ?? []).filter((option) =>
+            eventListOptionVisible({
+              allowUnrestricted: allowUnrestrictedOptions,
+              bypass:
+                bypass &&
+                (option.organizingRegistration || event.status !== 'APPROVED'),
+              roleIds: option.roleIds,
+              viewerRoleIds,
+            }),
+          ),
+          (option) =>
+            resolveRegistrationDiscount({
+              basePrice: option.price,
+              cards,
+              discounts: discountsByOptionId[option.id] ?? [],
+              enabledTypes: enabledDiscountTypes,
+              eventStart: event.start,
+            }).effectivePrice,
+        );
+        return {
+          announcementRoleCount: event.announcementRoleIds.length,
+          hasRegistrationOptions: Boolean(event.hasRegistrationOptions),
+          icon: event.icon,
+          id: event.id,
+          organizerSlots: summary.organizerSlots,
+          participantSignUp: summary.participantSignUp,
+          start: event.start.toISOString(),
+          status: event.status,
+          title: event.title,
+          userSignUpState: userSignUpStateByEventId.get(event.id) ?? null,
+        };
+      });
 
       return groupEventsByTenantDay(eventRecords, tenant.timezone);
     }),
