@@ -2375,7 +2375,9 @@ const createTrustedUrlDatabaseFixture = () => {
         }
         if (statement.includes(` from "${getTableName(tenants)}"`)) {
           expect(parameters).toEqual(['tenant-1']);
-          return [['acct_123']];
+          if (statement.startsWith('select "id" ')) return [['tenant-1']];
+          expect(statement).toContain('"reduced_application_fee_eligible"');
+          return [[false, 'acct_123']];
         }
         throw new Error(`Unexpected trusted URL fixture SQL: ${statement}`);
       }),

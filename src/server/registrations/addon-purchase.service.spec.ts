@@ -88,7 +88,7 @@ const createAddonPurchaseTaxFixture = ({
             : [];
         }
         if (statement.includes(' from "tenants"')) {
-          return [['EUR', 'tenant.example.com', 'acct_tenant']];
+          return [['EUR', 'tenant.example.com', false, 'acct_tenant']];
         }
         if (statement.includes(' from "event_addons"')) {
           return [
@@ -354,6 +354,7 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 2,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: null,
         taxRatePercentage: null,
         unitPrice: 100,
@@ -367,6 +368,7 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 2,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: false,
         taxRatePercentage: '19',
         unitPrice: 100,
@@ -380,6 +382,7 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 2,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: true,
         taxRatePercentage: '19',
         unitPrice: 100,
@@ -396,6 +399,7 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 0,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: null,
         taxRatePercentage: null,
         unitPrice: 100,
@@ -404,11 +408,29 @@ describe('registration add-on purchase policy', () => {
     expect(
       resolveRegistrationAddonPurchaseAmounts({
         quantity: 1,
+        reducedApplicationFeeEligible: false,
         taxRateInclusive: null,
         taxRatePercentage: '19',
         unitPrice: 100,
       }),
     ).toBeUndefined();
+  });
+
+  it('uses the gross amount for the Prague fee threshold on an add-on', () => {
+    expect(
+      resolveRegistrationAddonPurchaseAmounts({
+        quantity: 1,
+        reducedApplicationFeeEligible: true,
+        taxRateInclusive: true,
+        taxRatePercentage: '20',
+        unitPrice: 108_000,
+      }),
+    ).toEqual({
+      applicationFeeAmount: 2700,
+      baseAmount: 108_000,
+      expectedGrossAmount: 108_000,
+      taxAmount: 18_000,
+    });
   });
 
   it.effect(
