@@ -5,6 +5,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
+import { DEFAULT_E2E_NOW_ISO } from '../../src/shared/testing/deterministic-test-defaults';
+
 const resumeScript = path.join(
   process.cwd(),
   'helpers/testing/docker-resume.sh',
@@ -172,6 +174,7 @@ if [[ "$*" == 'compose down --timeout 60 --remove-orphans --volumes' ]]; then
   exit 0
 fi
 if [[ "$*" == ps\ --all\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
+  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
   count_file="$DOCKER_LOG.container-count"
   count=0
   if [[ -f "$count_file" ]]; then
@@ -185,6 +188,7 @@ if [[ "$*" == ps\ --all\ --quiet\ --filter\ label=com.docker.compose.project=* ]
   exit 0
 fi
 if [[ "$*" == network\ ls\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
+  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
   count_file="$DOCKER_LOG.network-count"
   count=0
   if [[ -f "$count_file" ]]; then
@@ -198,6 +202,11 @@ if [[ "$*" == network\ ls\ --quiet\ --filter\ label=com.docker.compose.project=*
   exit 0
 fi
 if [[ "$*" == volume\ ls\ --quiet\ --filter\ label=com.docker.compose.project=* ]]; then
+  if [[ "$FAKE_EXISTING_PROJECT_VOLUME" == true ]]; then
+    printf 'persistent-project-volume\n'
+    exit 0
+  fi
+  [[ -f "$DOCKER_LOG.down-count" ]] || exit 0
   count_file="$DOCKER_LOG.volume-count"
   count=0
   if [[ -f "$count_file" ]]; then
@@ -267,6 +276,7 @@ exit 0
       FAKE_DOWN_FAILURES: String(downFailures),
       FAKE_DOWN_STATUS: String(downStatus),
       FAKE_HOLD_DOWN: String(holdDown),
+      FAKE_EXISTING_PROJECT_VOLUME: 'false',
       FAKE_FAILED_SETUP_SERVICE: '',
       FAKE_MISSING_HEALTHCHECK_SERVICE: '',
       FAKE_MISSING_SERVICE: '',
@@ -1112,6 +1122,23 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
     },
   );
 
+  it('refuses disposable Playwright ownership of a project with preserved volumes', () => {
+    const { environment, logPath } = createFakeDocker();
+    const result = spawnSync('bash', [webserverScript], {
+      encoding: 'utf8',
+      env: {
+        ...environment,
+        FAKE_EXISTING_PROJECT_VOLUME: 'true',
+        FAKE_MISSING_SERVICE: 'db',
+      },
+    });
+
+    expect(result.status).toBe(3);
+    expect(result.stderr).toContain('choose an empty Compose project');
+    const lifecycleLog = fs.readFileSync(logPath, 'utf8');
+    expect(lifecycleLog).not.toMatch(/compose (build|up|down)/u);
+  });
+
   it('terminates Compose up before removing the owned project', async () => {
     const { environment, logPath, upDescendantPidPath } = createFakeDocker({
       upBehavior: 'wait-with-descendant',
@@ -1143,6 +1170,9 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
     await waitForProcessExit(descendantPid);
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose up terminated',
@@ -1159,6 +1189,7 @@ if (errors.length) throw new AggregateError(errors, 'Private IPC fixture failed'
       const { environment, logPath } = createFakeDocker({ holdDown: true });
       const directory = path.dirname(logPath);
       const project = path.basename(directory).toLowerCase();
+      const testProject = `${project}-playwright`;
       const leaseScript = path.resolve(
         'helpers/testing/with-docker-project-lease.sh',
       );
@@ -1205,6 +1236,8 @@ module.exports = {
         path.join(directory, 'setup.cjs'),
         `
 module.exports = async () => {
+  require('node:assert/strict').equal(process.env.COMPOSE_PROJECT_NAME, ${JSON.stringify(testProject)});
+  require('node:assert/strict').equal(process.env.E2E_NOW_ISO, ${JSON.stringify(DEFAULT_E2E_NOW_ISO)});
   require('node:fs').writeFileSync(process.env.DOCKER_LOG + '.setup', 'started');
   await new Promise(() => {});
 };
@@ -1224,6 +1257,7 @@ module.exports = async () => {
         CLIENT_SECRET: 'fixture',
         COMPOSE_PROJECT_NAME: project,
         DATABASE_URL: 'postgres://fixture@localhost/fixture',
+        E2E_NOW_ISO: '',
         E2E_SELECTED_PROJECTS: 'local-chrome-baseline',
         E2E_USE_DOCKER_STACK: 'true',
         FAKE_MISSING_SERVICE: 'db',
@@ -1236,8 +1270,10 @@ module.exports = async () => {
         STRIPE_TEST_ACCOUNT_ID: 'fixture',
         WEBSERVER_SCRIPT: webserverScript,
       };
-      const acquireLease = () =>
-        spawnSync('bash', [leaseScript, 'probe', '--', 'true'], { env }).status;
+      const acquireLease = (composeProjectName: string) =>
+        spawnSync('bash', [leaseScript, 'probe', '--', 'true'], {
+          env: { ...env, COMPOSE_PROJECT_NAME: composeProjectName },
+        }).status;
       const child = spawn(
         'bun',
         [require.resolve('@playwright/test/cli'), 'test', '-c', config],
@@ -1261,7 +1297,8 @@ module.exports = async () => {
         expect(child.exitCode, diagnostics).toBeNull();
         expect(child.kill(signal)).toBe(true);
         await waitForFileContents(`${logPath}.down-ready`);
-        expect(acquireLease()).toBe(75);
+        expect(acquireLease(testProject)).toBe(75);
+        expect(acquireLease(project)).toBe(75);
         // Playwright debounces interrupts for one second. A later SIGTERM must
         // still leave the first cancellation's teardown in control.
         await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -1269,13 +1306,15 @@ module.exports = async () => {
         await new Promise((resolve) => setTimeout(resolve, 100));
         expect(child.exitCode).toBeNull();
         expect(child.signalCode).toBeNull();
-        expect(acquireLease()).toBe(75);
+        expect(acquireLease(testProject)).toBe(75);
+        expect(acquireLease(project)).toBe(75);
         fs.writeFileSync(`${logPath}.down-release`, 'release');
         await expect.poll(() => child.exitCode, { timeout: 6000 }).toBe(130);
         await closed;
-        expect(acquireLease()).toBe(0);
+        expect(acquireLease(testProject)).toBe(0);
+        expect(acquireLease(project)).toBe(0);
         expect(fs.readFileSync(logPath, 'utf8')).toContain(
-          `volume ls --quiet --filter label=com.docker.compose.project=${project}`,
+          `volume ls --quiet --filter label=com.docker.compose.project=${testProject}`,
         );
         const next = net.createServer();
         await new Promise<void>((resolve, reject) => {
@@ -1301,17 +1340,24 @@ module.exports = async () => {
           child.kill('SIGINT');
         await closed;
         if (fs.existsSync(`${logPath}.port`)) {
-          await expect.poll(acquireLease, { timeout: 6000 }).toBe(0);
+          await expect
+            .poll(() => acquireLease(testProject), { timeout: 6000 })
+            .toBe(0);
+          await expect
+            .poll(() => acquireLease(project), { timeout: 6000 })
+            .toBe(0);
         }
-        // No other invocation uses this fixture's freshly generated project.
+        // Both project names belong to this fixture.
         const leaseRoot = path.join(
           '/tmp',
           `evorto-docker-project-leases-${process.getuid?.()}`,
         );
-        for (const suffix of ['lock', 'owner']) {
-          fs.rmSync(path.join(leaseRoot, `${project}.${suffix}`), {
-            force: true,
-          });
+        for (const name of [project, testProject]) {
+          for (const suffix of ['lock', 'owner']) {
+            fs.rmSync(path.join(leaseRoot, `${name}.${suffix}`), {
+              force: true,
+            });
+          }
         }
       }
     },
@@ -1377,6 +1423,9 @@ module.exports = async () => {
     expect(next.status, next.stderr).toBe(0);
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose up terminated',
@@ -1531,6 +1580,9 @@ fs.writeFileSync(process.env.HOST_APP_PID, String(process.pid));
     expect(exit).toEqual({ code: 19, signal: null });
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose up terminated',
@@ -1568,8 +1620,8 @@ fs.writeFileSync(process.env.HOST_APP_PID, String(process.pid));
     expect(
       log.match(/compose down --timeout 60 --remove-orphans --volumes/gu),
     ).toHaveLength(1);
-    expect(log.match(/network ls --quiet/gu)).toHaveLength(1);
-    expect(log.match(/volume ls --quiet/gu)).toHaveLength(1);
+    expect(log.match(/network ls --quiet/gu)).toHaveLength(2);
+    expect(log.match(/volume ls --quiet/gu)).toHaveLength(2);
   });
 
   it('preserves the command failure alongside cancellation-channel removal failure', () => {
@@ -1649,6 +1701,9 @@ exec /bin/rm "$@"
     expect(result.status).toBe(37);
     expect(fs.readFileSync(logPath, 'utf8').trim().split('\n')).toEqual([
       'compose ps --all -q db',
+      'ps --all --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'network ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
+      'volume ls --quiet --filter label=com.docker.compose.project=evorto-test-project',
       'compose build',
       'compose up --no-build --abort-on-container-failure',
       'compose down --timeout 60 --remove-orphans --volumes',

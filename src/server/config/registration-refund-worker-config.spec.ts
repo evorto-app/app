@@ -5,7 +5,10 @@ import { formatConfigError } from './config-error';
 import { registrationRefundWorkerRuntimeModeConfig } from './registration-refund-worker-config';
 
 const providerFromEntries = (entries: readonly (readonly [string, string])[]) =>
-  ConfigProvider.fromEnv({ env: Object.fromEntries(entries) });
+  ConfigProvider.fromEnv({
+    env: Object.fromEntries(entries),
+    preserveEmptyStrings: true,
+  });
 
 const readRuntimeMode = (entries: readonly (readonly [string, string])[]) =>
   registrationRefundWorkerRuntimeModeConfig
@@ -52,6 +55,22 @@ describe('registration-refund-worker-config', () => {
         ]),
       ).toBe('disabledForPlaywright');
     }),
+  );
+
+  it.effect(
+    'enables the worker for a manual local stack with explicit empty overrides',
+    () =>
+      Effect.gen(function* () {
+        expect(
+          yield* readRuntimeMode([
+            ['APP_ENVIRONMENT', 'local'],
+            ['E2E_NOW_ISO', ''],
+            ['E2E_RUNTIME_MODE', ''],
+            ['LOCAL_DATABASE', 'true'],
+            ['NODE_ENV', 'development'],
+          ]),
+        ).toBe('enabled');
+      }),
   );
 
   it.effect('ignores Playwright mode outside the local environment', () =>

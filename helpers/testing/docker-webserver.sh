@@ -32,7 +32,7 @@ ensure_disposable_project() {
     return 0
   fi
   printf '%s\n' \
-    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Resume it with bun run docker:resume, or intentionally reset it with bun run docker:start.' \
+    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Choose an empty Compose project for Playwright.' \
     >&2
   return 3
 }
@@ -83,7 +83,7 @@ verify_project_removed() {
   fi
 
   if [[ -n "${remaining_containers}" || -n "${remaining_networks}" || -n "${remaining_volumes}" ]]; then
-    printf 'Docker Compose teardown left project containers, networks, or volumes behind.\n' >&2
+    printf 'Docker Compose project still has containers, networks, or volumes.\n' >&2
     return 1
   fi
 
@@ -270,9 +270,9 @@ if [[ "${ownership_status}" -ne 0 ]]; then
   exit "${ownership_status}"
 fi
 
-# The verification project must be empty before we arm volume-removing cleanup.
-if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]] && ! verify_project_removed; then
-  printf '%s\n' 'Refusing to start: the verification Compose project is not empty or could not be inspected.' >&2
+# A stopped manual stack can leave volumes behind even without a database container.
+if ! verify_project_removed; then
+  printf '%s\n' 'Refusing to start Playwright: choose an empty Compose project to protect existing data.' >&2
   exit 3
 fi
 
