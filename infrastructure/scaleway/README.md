@@ -333,19 +333,29 @@ private maintenance connection with a role authorized to provision tenants.
 Pass the verified ID to `psql` with
 `--set=prague_tenant_id="$PRAGUE_TENANT_ID" --set=ON_ERROR_STOP=1`.
 
-Run the commands below in order. Verify the identity returned by the first
-query before running the update. If the row is missing or differs from the
-provisioning record, run `ROLLBACK` and stop. Confirm the update returns that
-same ID with the flag set before committing.
+Run one block at a time in the same interactive `psql` session. First, lock
+and inspect the tenant record.
 
 ```sql
 BEGIN;
 SELECT id, name, reduced_application_fee_eligible
 FROM tenants WHERE id = :'prague_tenant_id' FOR UPDATE;
+```
 
+Verify that exactly one row matches the approved ID and name. Otherwise,
+run `ROLLBACK;` and stop. Only then enable the exception.
+
+```sql
 UPDATE tenants SET reduced_application_fee_eligible = TRUE
 WHERE id = :'prague_tenant_id'
 RETURNING id, name, reduced_application_fee_eligible;
+```
+
+Confirm that the update returned exactly that tenant with the flag set to
+true. Otherwise, run `ROLLBACK;` and stop. If confirmed, commit and verify
+the saved flag.
+
+```sql
 COMMIT;
 
 SELECT id, name, reduced_application_fee_eligible
