@@ -165,7 +165,7 @@ test.describe('Event list card sign-up details', () => {
 
     await openEventList(page);
     const card = eventCard(page, title);
-    await expect(card).toContainText('Opens');
+    await expect(card).toContainText(/Opens .*GMT[+-]\d{2}:\d{2}/u);
     await expect(card.locator('time')).toHaveAttribute(
       'datetime',
       opening.toISOString(),
@@ -270,6 +270,14 @@ test.describe('Event list card sign-up details', () => {
       await expect(card).toContainText(label);
       await expect(card).not.toContainText(/\d+\s+of\s+\d+\s+spots/iu);
       await expect(card).not.toContainText(/\d+\s+spots?\s+left/iu);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ contrast: 'more' });
+      await card.click();
+      await expect(card).toHaveAttribute('aria-current', 'page');
+      await expect(card.getByText(label, { exact: true })).toHaveCSS(
+        'color',
+        await card.evaluate((element) => getComputedStyle(element).color),
+      );
     });
   }
 

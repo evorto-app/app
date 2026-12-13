@@ -75,7 +75,8 @@
             class="rounded-2xl bg-surface px-4 py-2 text-on-surface relative overflow-hidden {{
               event.userSignUpState ? 'ring-2 ring-inset ring-primary' : ''
             }}"
-            routerLinkActive="bg-secondary-container! text-on-secondary-container!"
+            ariaCurrentWhenActive="page"
+            routerLinkActive="bg-secondary-container! text-on-secondary-container! [&_.card-detail]:text-inherit!"
           >
             @switch (event.status) {
               @case ("DRAFT") {
@@ -110,9 +111,9 @@
                   {{ event.title }}
                 </h2>
                 <div
-                  class="text-on-surface-variant flex shrink-0 flex-row items-center gap-2 pt-1 whitespace-nowrap tabular-nums"
+                  class="card-detail text-on-surface-variant flex shrink-0 flex-row items-center gap-2 pt-1 whitespace-nowrap tabular-nums"
                 >
-                  <fa-icon [icon]="faClock" aria-hidden="true" />
+                  <fa-duotone-icon [icon]="faClock" aria-hidden="true" />
                   <p>{{ event.start | date: "shortTime" }}</p>
                 </div>
               </div>
@@ -125,11 +126,12 @@
                       <p>
                         {{ availability.text }}
                         <time [attr.datetime]="availability.opensAt">{{
-                          availability.opensAt | date: "MMM d, HH:mm"
+                          availability.opensAt | date: "MMM d, HH:mm OOOO"
                         }}</time>
                       </p>
                     } @else {
                       <p
+                        class="card-detail"
                         [class.text-error]="availability.kind === 'full'"
                         [class.text-success]="
                           availability.kind === 'open' &&
@@ -162,9 +164,9 @@
               }
               @if (details.organizers; as organizers) {
                 <div
-                  class="text-on-surface-variant flex flex-row items-center gap-2"
+                  class="card-detail text-on-surface-variant flex flex-row items-center gap-2"
                 >
-                  <fa-icon [icon]="faUsersGear" aria-hidden="true" />
+                  <fa-duotone-icon [icon]="faUsersGear" aria-hidden="true" />
                   <p>{{ organizers }}</p>
                 </div>
               }
