@@ -1,0 +1,38 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/bern directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents. Put anything that doesn't need a backup and is cheap to rebuild in .context/tmp, which may be lost when the workspace is archived. Don't put large derived files (build output, dependencies, extra clones or worktrees) elsewhere in .context.
+Don't create files or folders in /Users/hedde/conductor/workspaces outside existing workspaces; it holds only Conductor's workspaces, so put extra clones or worktrees in .context/tmp.
+The target branch for this workspace is origin/evo-97-event-list-card-details. Use this for actions like diffing (`git diff origin/evo-97-event-list-card-details...`) or creating PRs (`gh pr create --base evo-97-event-list-card-details`). Link every pull request you create to this workspace by calling Conductor's `LinkPullRequest` tool with its URL, including pull requests you open from a branch that isn't checked out here.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Whenever you mention a pull request, include its link, as a plain URL or a Markdown link, not only its number.
+
+Save screenshots for your final response under `.context/` and embed them inline using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/bern/.context/screenshot.png>)`. Save other screenshots under `.context/tmp/`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Lukas wants Franz's existing PR #237 done, with real mobile AND desktop screenshots for all visual changes. Own this PR through merge-readiness. Preserve Franz, original commits/branch evo-97-event-list-card-details at 3727aca2ca, work in this workspace, fast-forward publication to same PR. Lead session 6879904e-7253-4067-8b3d-0ca3c12892d5. Read current main guidance including #263, Entire, relevant UI skills and canonical EVO-97 including comments and Trail 47/app/31. Record plan/ownership in existing issue before edits. Refresh on latest main. Triage all 11 conversations against current code and recorded decisions, address real outstanding issues including high contrast and unambiguous timezone, check discount refresh and inspector scope against prior direction. Preserve checkout discounts for accessible options even closed/upcoming/full, role-appropriate counts, outer time interval including gaps, accepted device clock and five-minute visible refresh with registration enforcing capacity. Keep scope tight. Verify member and organizer behavior via focused tests and seeded browser, real screenshots paired mobile and desktop covering each affected UI/state including meaningful variants, inspect results and fix visual defects. Save under .context with a self-contained, clearly labelled Conductor visual report using actual screenshots, publish the local artifact and send Lead its id/version and source paths as soon as ready. You have first shared Mac slot under normal lock. On cleanup notify Lead and #247 worker 807b3c94-438d-4a8b-a3bd-20d3b3c3ca3b for handoff, coordinate directly for repeats. No blanket duplicate full Mac gate. Follow current policy, request Copilot on draft, independent read-only Astra GPT-6.3 medium worker plus Gemini 4 Neon review on actual final head, triage, resolve substantiated threads and run full hosted ready gate. All Conductor workers GPT-6.3 Astra medium. Update evidence in PR, Linear, Entire and notify Lead directly on progress, visual report, material decisions and readiness. #237 gets first merge window. Hold merge/auto-merge for Lukas's visual review and approval.
+
+---
+
+Kuala Lumpur EVO-45 is next for shared Mac verification. Please notify me directly on release. Preparing off-slot now.
