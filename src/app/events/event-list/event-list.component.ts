@@ -222,8 +222,8 @@ export class EventListComponent {
       if (visible) this.cardTime.set(Date.now());
       this.listVisible.set(visible);
     };
-    const observer = new IntersectionObserver(([entry]) => {
-      intersects = entry?.isIntersecting ?? false;
+    const observer = new IntersectionObserver((entries) => {
+      intersects = entries.at(-1)?.isIntersecting ?? false;
       updateVisibility();
     });
     observer.observe(this.list().nativeElement);

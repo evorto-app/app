@@ -14,6 +14,7 @@ import { provideRouter } from '@angular/router';
 import { createRpcQueryKey } from '@heddendorp/effect-angular-query';
 import { provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/query-core';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../core/config.service';
@@ -448,6 +449,84 @@ describe('EventListComponent load recovery', () => {
 
     expect(fetchNextPage).toHaveBeenCalledOnce();
     expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+  });
+
+  it('resumes the countdown and capacity deadline when a batch ends visible', () => {
+    const day = listedEvents[0];
+    const event = day?.events[0];
+    if (!day || !event) throw new Error('Expected a listed event');
+    const visibility = new Subject<boolean[]>();
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+          visibility.subscribe((states) =>
+            notify(states.map((isIntersecting) => ({ isIntersecting }))),
+          );
+        }
+        readonly observe = vi.fn();
+        readonly disconnect = vi.fn();
+      },
+    );
+    try {
+      eventQueryState.set('success');
+      const service = TestBed.inject(EventListService);
+      service.lastCapacityRefreshAt.set(Date.now());
+      const at = (seconds: number) =>
+        new Date(Date.now() + seconds * 1000).toISOString();
+      vi.spyOn(service, 'eventDays').mockReturnValue([
+        {
+          ...day,
+          events: [
+            {
+              ...event,
+              participantSignUp: {
+                highestPrice: 0,
+                lowestPrice: 0,
+                snapshotAt: at(0),
+                windows: [
+                  {
+                    closesAt: at(600),
+                    exactSpots: null,
+                    fillLevel: 'many',
+                    opensAt: at(180),
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ]);
+      const fixture = TestBed.createComponent(EventListComponent);
+      fixture.detectChanges();
+      visibility.next([true]);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 3 minutes');
+      visibility.next([true, false]);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 3 minutes');
+      visibility.next([false, true]);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 2 minutes');
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 1 minute');
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Many free spots');
+      vi.advanceTimersByTime(119_999);
+      expect(refetchEvents).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(refetchEvents).toHaveBeenCalledOnce();
+      fixture.destroy();
+    } finally {
+      visibility.complete();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the full refresh deadline across pagination and list recreation', () => {

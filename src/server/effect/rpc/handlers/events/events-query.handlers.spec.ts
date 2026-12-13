@@ -322,6 +322,13 @@ describe('eventListSignUpSummary', () => {
     });
   });
 
+  it('counts a reserved organizer place as occupied without a confirmation', () => {
+    const summary = eventListSignUpSummary(listNow, [
+      option({ organizingRegistration: true, reservedSpots: 1, spots: 1 }),
+    ]);
+    expect(summary.organizerSlots).toEqual({ capacity: 1, filled: 1 });
+  });
+
   it('keeps participant and organizer options apart', () => {
     const summary = eventListSignUpSummary(listNow, [
       option({ confirmedSpots: 4, reservedSpots: 1, spots: 10 }),
