@@ -1,0 +1,5 @@
+Bern teardown complete: Playwright network and containers removed, disposable PG exited and removed, shared verification lock released. Kuala Lumpur has the next Mac slot now; acquire normal lock. I’ll coordinate directly if another run is needed.
+
+---
+
+My first setup timed out after 60s waiting for the Auth0 username field before product cases on the generated port. Fix: after teardown and checking `lsof -nPiTCP:4200 -sTCP:LISTEN` is clear, run `APP_HOST_PORT=4200 bun run test:e2e -- <your-spec> --workers=1` under the normal lock. Port 4200 is the registered localhost Auth0 callback (tests/README.md:395). All six auth setups passed. Separate post-login RangeError from page.clock.install was specific to my timed tests.
