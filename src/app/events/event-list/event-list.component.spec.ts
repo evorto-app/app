@@ -33,6 +33,7 @@ import {
 import { EventPreviewService } from './event-preview.service';
 
 const eventQueryState = signal<'error' | 'success'>('error');
+const fetching = signal(false);
 const hasNextPage = signal(false);
 const nextPageError = signal(false);
 const fetchNextPage = vi.fn(() => Promise.resolve());
@@ -113,6 +114,7 @@ const normalizeText = (fixture: ComponentFixture<EventListComponent>) =>
 describe('EventListComponent load recovery', () => {
   beforeEach(async () => {
     eventQueryState.set('error');
+    fetching.set(false);
     hasNextPage.set(false);
     nextPageError.set(false);
     fetchNextPage.mockClear();
@@ -147,7 +149,7 @@ describe('EventListComponent load recovery', () => {
               fetchNextPage,
               hasNextPage,
               isError: () => eventQueryState() === 'error',
-              isFetching: () => false,
+              isFetching: fetching,
               isFetchingNextPage: () => false,
               isFetchNextPageError: nextPageError,
               isPending: () => false,
@@ -432,6 +434,44 @@ describe('EventListComponent load recovery', () => {
     loadMoreButton?.click();
 
     expect(fetchNextPage).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the full refresh deadline when loading another page', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          private readonly notify: (
+            entries: { isIntersecting: boolean }[],
+          ) => void,
+        ) {}
+        observe() {
+          this.notify([{ isIntersecting: true }]);
+        }
+        readonly disconnect = vi.fn();
+      },
+    );
+    try {
+      eventQueryState.set('success');
+      const fixture = TestBed.createComponent(EventListComponent);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      vi.advanceTimersByTime(240_000);
+      fetching.set(true);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(10_000);
+      fetching.set(false);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(49_999);
+      expect(refetchEvents).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(refetchEvents).toHaveBeenCalledOnce();
+      fixture.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it('keeps loaded events visible and explains a later page failure', () => {
