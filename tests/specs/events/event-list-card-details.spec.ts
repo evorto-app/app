@@ -243,9 +243,11 @@ test.describe('Event list card sign-up details', () => {
       expect(serverHtml).toContain(`datetime="${opening}"`);
       await expect(card.locator('time')).toHaveAttribute('datetime', opening);
       await expect(card).toContainText('Opens in 3 minutes');
-      await page.clock.fastForward(65_000);
+      await page.clock.fastForward(45_000);
       await expect(card).toContainText('Opens in 2 minutes');
-      await page.clock.fastForward(100_000);
+      await page.clock.fastForward(60_000);
+      await expect(card).toContainText('Opens in 1 minute');
+      await page.clock.fastForward(60_000);
       await expect(card).toContainText('Check availability');
       await page.clock.fastForward(60_000);
       await expect(card).toContainText('Check availability');

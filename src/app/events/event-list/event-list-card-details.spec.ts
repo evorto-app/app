@@ -2,6 +2,7 @@ import type { EventsEventListRecord } from '@shared/rpc-contracts/app-rpcs/event
 
 import { describe, expect, it } from 'vitest';
 
+import { nextOpeningChange } from '../opening-countdown';
 import { eventListCardDetails } from './event-list-card-details';
 
 const signUp: NonNullable<EventsEventListRecord['participantSignUp']> = {
@@ -154,6 +155,18 @@ describe('eventListCardDetails', () => {
     expect(eventListCardDetails(gap, reopening).availability?.text).toBe(
       'Check availability',
     );
+  });
+
+  it('schedules each label change at the rounding or unit boundary', () => {
+    const now = Date.parse(signUp.opensAt);
+    const delay = (remaining: number) =>
+      nextOpeningChange(now + remaining, now) - now;
+    expect(delay(61_000)).toBe(1000);
+    expect(delay(60_000)).toBe(60_000);
+    expect(delay(3_600_000)).toBe(1);
+    expect(delay(7_200_000)).toBe(1_800_001);
+    expect(delay(86_400_000)).toBe(1);
+    expect(delay(172_800_000)).toBe(43_200_001);
   });
 
   it('counts down to opening without claiming unverified places', () => {

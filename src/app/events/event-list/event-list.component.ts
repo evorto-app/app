@@ -29,6 +29,7 @@ import { Shape } from '../../shared/components/shape/shape';
 import { TwoColumnLayoutComponent } from '../../shared/components/two-column-layout/two-column-layout.component';
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { EventListService } from '../event-list.service';
+import { nextOpeningChange } from '../opening-countdown';
 import { eventListCardDetails } from './event-list-card-details';
 import {
   eventPreviewRelativeDate,
@@ -104,7 +105,10 @@ export class EventListComponent {
       events.flatMap(({ participantSignUp }) =>
         participantSignUp
           ? [
-              Date.parse(participantSignUp.opensAt),
+              nextOpeningChange(
+                Date.parse(participantSignUp.opensAt),
+                this.cardTime() ?? 0,
+              ),
               Date.parse(participantSignUp.closesAt) + 1,
               ...(participantSignUp.gapEndsAt
                 ? [Date.parse(participantSignUp.gapEndsAt)]
@@ -179,7 +183,7 @@ export class EventListComponent {
         if (boundary > now) next = Math.min(next, boundary);
       }
       if (!Number.isFinite(next)) return;
-      const delay = Math.min(60_000, Math.max(0, next - Date.now()));
+      const delay = Math.min(capacityRefreshMs, Math.max(0, next - Date.now()));
       const timer = setTimeout(() => this.cardTime.set(Date.now()), delay);
       onCleanup(() => clearTimeout(timer));
     });
