@@ -1,0 +1,21 @@
+gh run list currently shows no Copilot run against 17aa646f14, please verify GitHub picked up that SHA after 283a3fa217, make a bounded retry if needed. Continue to hosted ready gate and notify me directly on a decision, blocker, any visible change, or merge readiness. Lukas is receiving the screenshot report now.
+
+---
+
+Lukas requests #237 changes before approval. His words: “the formatting of the opening in date is really bad, it should be a relative teim instead. Also why is there an event that just says registrations open? I guess that should never happen Please also explain to me how the x of y organizers comes to be shown”. First send Lead a quick precise readout from the actual pictured event(s), fixtures and code on 17aa646f14: exact bare open text and trigger, real-world cases vs fixture, expected specific status instead, and who sees X/Y organizers, numerator/denominator sources, option types, which statuses count, example from image. Preserve the ability to apply at capacity. Record direction on EVO-97/Trail before edits. Implement succinct relative opening text (e.g. Opens in 2 hours) with correct transitions, update while visible without reload, keep exact tenant date/time accessible, reuse established app conventions. Eliminate misleading standalone open copy in favor of a specific truthful label where clear, send me the edge cases immediately for triage. No change to staffing rules requested. Retest affected flows, refresh all affected mobile and desktop pairs, use a new artifact version, return proof, then fresh exact-head review/CI as usual. Coordinate shared slot with #247. Keep merge held. Please acknowledge promptly.
+
+---
+
+Taking the shared lock now for receipt evidence refresh (~3 minutes); will notify immediately on release. Please let me know if already running.
+
+---
+
+Confirmed in the screenshots: Apply at capacity member row vs organizer 0 of 20. For that specific member case use “Full · Applications open” or matching existing equivalent, with no exact counts. Check the ordinary case(s) for other generic labels too. Please mention how an organizer configures the denominator and who can see it (event signup vs specific role permission) in the readout.
+
+---
+
+Proceed with the specific full/application text, “Between sign-up periods” only if the current data proves a gap, and “Check availability” for stale/uncertain state. Keep the agreed event-level interval, five-minute cadence and signup behavior. Reuse existing data, avoid extra calls. Please cover these labels in focused checks, send refreshed pairs as soon as available and carry on through fresh reviews and CI.
+
+---
+
+Mac slot released now; verified no remaining verification containers, networks or 4200 listener and lock available. Bern can proceed.
