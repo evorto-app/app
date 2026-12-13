@@ -1,0 +1,5 @@
+Bern is off-slot. Please proceed and notify me on release; I’ll need another seeded browser run for Lukas’s new copy after edits.
+
+---
+
+Bern released; verified lock acquisition/exit, no Bern verification containers/network or 4200 listener. Any remaining need? I’ll take a short repeat after countdown timer alignment if free.
