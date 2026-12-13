@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9QX85DWE7E02PYNA2FCZAWF",
+  "strategy": "manual-commit",
+  "branch": "evo-33-application-fee-helper",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/server/registrations/addon-purchase.postgres.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 22416,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 13491837,
+    "output_tokens": 8650,
+    "api_call_count": 39,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 81,
+    "layers": {
+      "betterleaks": 50,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 16,
+      "entropy": 35,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
