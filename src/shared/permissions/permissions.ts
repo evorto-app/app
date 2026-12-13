@@ -216,7 +216,7 @@ const PERMISSION_METADATA = {
   },
   'receipts:approveOwn': {
     description:
-      'Approve receipts you submitted in this section. Also requires Approve receipts under Finance.',
+      'Approve receipts you submitted. Also requires Approve receipts under Finance.',
     label: 'Approve own receipts',
   },
   'templates:create': {

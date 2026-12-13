@@ -45,7 +45,9 @@
       <h2 class="title-small mb-2">Permissions</h2>
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         @for (group of permissionGroups(); track group.key) {
-          <div class="bg-surface text-on-surface space-y-2 rounded-2xl p-4">
+          <div
+            class="bg-surface text-on-surface min-w-0 space-y-2 rounded-2xl p-4 wrap-anywhere"
+          >
             <div class="flex items-center gap-2 font-medium">
               <fa-icon [icon]="group.icon" />
               <span>{{ group.label }}</span>
