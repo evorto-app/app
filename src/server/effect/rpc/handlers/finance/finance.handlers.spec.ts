@@ -2729,7 +2729,7 @@ const reviewFixtureInput = {
   id: 'receipt-1',
 } as const;
 
-const selfApprovalMessage = 'Another approver must review your own receipt.';
+const selfApprovalMessage = 'Another approver must approve your receipt.';
 
 const reviewReceiptAs = (
   status: 'approved' | 'rejected',

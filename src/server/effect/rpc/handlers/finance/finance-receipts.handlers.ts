@@ -384,7 +384,7 @@ export const financeReceiptsHandlers = {
   'finance.receipts.findOneForApproval': ({ id }, _options) =>
     Effect.gen(function* () {
       yield* RpcAccess.ensurePermission('finance:approveReceipts');
-      const { tenant } = yield* RpcAccess.current();
+      const { permissions, tenant } = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
       const receipts = yield* databaseEffect((database) =>
         database
@@ -432,7 +432,7 @@ export const financeReceiptsHandlers = {
         receiptEvidenceAvailable: signedReceipt.receiptEvidenceAvailable,
         selfApprovalBlocked:
           signedReceipt.submittedByUserId === user.id &&
-          !isReceiptSelfApprovalAllowed(user.permissions),
+          !isReceiptSelfApprovalAllowed(permissions),
         submittedByEmail: financeReceiptSubmitterEmail(signedReceipt),
         submittedByFirstName: signedReceipt.submittedByFirstName,
         submittedByLastName: signedReceipt.submittedByLastName,
@@ -678,7 +678,7 @@ export const financeReceiptsHandlers = {
   'finance.receipts.review': (input, _options) =>
     Effect.gen(function* () {
       yield* RpcAccess.ensurePermission('finance:approveReceipts');
-      const { tenant } = yield* RpcAccess.current();
+      const { permissions, tenant } = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
       yield* ensureValidFinanceReceiptAmounts(input);
       yield* ensureValidFinanceReceiptCalendarDate(input.receiptDate);
@@ -748,10 +748,10 @@ export const financeReceiptsHandlers = {
             if (
               input.status === 'approved' &&
               receiptRecord.submittedByUserId === user.id &&
-              !isReceiptSelfApprovalAllowed(user.permissions)
+              !isReceiptSelfApprovalAllowed(permissions)
             ) {
               return yield* new RpcBadRequestError({
-                message: 'Another approver must review your own receipt.',
+                message: 'Another approver must approve your receipt.',
                 reason: 'selfApprovalNotAllowed',
               });
             }
