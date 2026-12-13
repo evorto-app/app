@@ -156,6 +156,7 @@ describe('EventListComponent load recovery', () => {
               isSuccess: () => eventQueryState() === 'success',
               refetch: refetchEvents,
             },
+            lastCapacityRefreshAt: signal(Date.now()),
           },
         },
         {
@@ -436,7 +437,7 @@ describe('EventListComponent load recovery', () => {
     expect(fetchNextPage).toHaveBeenCalledOnce();
   });
 
-  it('keeps the full refresh deadline when loading another page', () => {
+  it('keeps the full refresh deadline across pagination and list recreation', () => {
     vi.useFakeTimers();
     vi.stubGlobal(
       'IntersectionObserver',
@@ -454,6 +455,7 @@ describe('EventListComponent load recovery', () => {
     );
     try {
       eventQueryState.set('success');
+      TestBed.inject(EventListService).lastCapacityRefreshAt.set(Date.now());
       const fixture = TestBed.createComponent(EventListComponent);
       fixture.detectChanges();
       fixture.detectChanges();
@@ -468,6 +470,14 @@ describe('EventListComponent load recovery', () => {
       vi.advanceTimersByTime(1);
       expect(refetchEvents).toHaveBeenCalledOnce();
       fixture.destroy();
+      vi.advanceTimersByTime(301_000);
+      expect(refetchEvents).toHaveBeenCalledOnce();
+      const returned = TestBed.createComponent(EventListComponent);
+      returned.detectChanges();
+      returned.detectChanges();
+      vi.advanceTimersByTime(1);
+      expect(refetchEvents).toHaveBeenCalledTimes(2);
+      returned.destroy();
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();

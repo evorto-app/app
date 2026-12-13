@@ -153,13 +153,14 @@ export class EventListComponent {
       this.previewReady.set(true);
       this.watchListVisibility();
     });
-    const nextRefreshAt = signal(Date.now() + capacityRefreshMs);
     effect((onCleanup) => {
       if (!this.listVisible() || this.eventQuery.isFetching()) return;
-      const delay = Math.max(0, nextRefreshAt() - Date.now());
+      const nextRefreshAt =
+        this.eventListService.lastCapacityRefreshAt() + capacityRefreshMs;
+      const delay = Math.max(0, nextRefreshAt - Date.now());
       const timer = setTimeout(
         () => {
-          nextRefreshAt.set(Date.now() + capacityRefreshMs);
+          this.eventListService.lastCapacityRefreshAt.set(Date.now());
           void this.eventQuery.refetch({ cancelRefetch: false });
         },
         Math.min(delay, capacityRefreshMs),
