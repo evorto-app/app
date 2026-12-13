@@ -58,6 +58,11 @@ describe('RoleDetailsComponent effective permissions', () => {
   });
 
   it.each<{ permissions: TenantRolePermission[]; visible: string[] }>([
+    { permissions: [], visible: [] },
+    {
+      permissions: ['receipts:approveOwn'],
+      visible: ['Receipt exceptions', 'Approve own receipts'],
+    },
     {
       permissions: ['admin:*', 'users:*'],
       visible: [
@@ -99,6 +104,10 @@ describe('RoleDetailsComponent effective permissions', () => {
           );
         }
         const content = element.textContent;
+        expect(content).toContain('Organization support');
+        if (!permissions.includes('receipts:approveOwn')) {
+          expect(content).not.toContain('Receipt exceptions');
+        }
         for (const label of visible) expect(content).toContain(label);
         expect(content).not.toContain('Create events');
       });

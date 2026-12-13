@@ -48,6 +48,10 @@ const requireReceiptCountrySettings = (tenant: ReceiptCountryConfigTenant) => {
   };
 };
 
+export const isReceiptSelfApprovalAllowed = (
+  permissions: readonly Permission[],
+): boolean => includesPermission('receipts:approveOwn', permissions);
+
 export const databaseEffect = <A>(
   operation: (database: DatabaseClient) => Effect.Effect<A, unknown, never>,
 ): Effect.Effect<A, never, Database> =>
@@ -171,6 +175,7 @@ export const financeReceiptView = {
   reviewedAt: financeReceipts.reviewedAt,
   status: financeReceipts.status,
   submittedByUserId: financeReceipts.submittedByUserId,
+  submittedTotalAmount: financeReceipts.submittedTotalAmount,
   taxAmount: financeReceipts.taxAmount,
   tenantId: financeReceipts.tenantId,
   totalAmount: financeReceipts.totalAmount,
@@ -198,6 +203,7 @@ export const normalizeFinanceReceiptBaseRecord = (receipt: {
   reviewedAt: Date | null;
   status: 'approved' | 'refunded' | 'rejected' | 'submitted';
   submittedByUserId: string;
+  submittedTotalAmount: null | number;
   taxAmount: number;
   totalAmount: number;
   updatedAt: Date;
@@ -222,6 +228,7 @@ export const normalizeFinanceReceiptBaseRecord = (receipt: {
   reviewedAt: receipt.reviewedAt?.toISOString() ?? null,
   status: receipt.status,
   submittedByUserId: receipt.submittedByUserId,
+  submittedTotalAmount: receipt.submittedTotalAmount ?? null,
   taxAmount: receipt.taxAmount,
   totalAmount: receipt.totalAmount,
   updatedAt: receipt.updatedAt.toISOString(),

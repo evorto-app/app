@@ -68,6 +68,7 @@ const FINANCE_GROUP = {
 
 // Union type of all effective permissions and permission checks.
 export type Permission =
+  | 'receipts:approveOwn'
   | AdminPermissions
   | EventsPermissions
   | FinancePermissions
@@ -213,6 +214,11 @@ const PERMISSION_METADATA = {
       'Open Members Hub to see organization roles and members that are marked for display there.',
     label: 'View Members Hub',
   },
+  'receipts:approveOwn': {
+    description:
+      'Approve receipts you submitted. Also requires Approve receipts under Finance.',
+    label: 'Approve own receipts',
+  },
   'templates:create': {
     description:
       'Create reusable event templates with default sign-up choices.',
@@ -310,6 +316,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     permissions: FINANCE_GROUP.permissions.map((perm) =>
       permissionMeta(`${FINANCE_GROUP.key}:${perm}` as TenantRolePermission),
     ),
+  },
+  {
+    icon: faLock,
+    key: 'receipts',
+    label: 'Receipt exceptions',
+    permissions: [permissionMeta('receipts:approveOwn')],
   },
 ] as const;
 
