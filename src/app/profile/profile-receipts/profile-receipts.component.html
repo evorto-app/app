@@ -55,7 +55,12 @@
                 {{ receipt.receiptDate | date: "mediumDate" }}
               </p>
               <p class="text-sm">
-                {{ receipt.totalAmount | receiptAmount: receipt.currency }}
+                {{
+                  (receipt.status === "rejected"
+                    ? (receipt.submittedTotalAmount ?? receipt.totalAmount)
+                    : receipt.totalAmount
+                  ) | receiptAmount: receipt.currency
+                }}
               </p>
               @if (
                 receipt.status === "approved" ||

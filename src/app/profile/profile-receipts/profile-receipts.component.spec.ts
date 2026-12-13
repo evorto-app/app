@@ -302,6 +302,8 @@ describe('ProfileReceiptsComponent load recovery', () => {
     const details = rootElement().querySelector('details');
     expect(details?.textContent).toContain('Reviewed by');
     expect(details?.textContent).not.toContain('Approved amount');
+    expect(rootElement().textContent).toContain('20.00');
+    expect(rootElement().textContent).not.toContain('12.50');
   });
 
   it('shows the approver for a receipt reviewed before submitted amounts were kept', async () => {
