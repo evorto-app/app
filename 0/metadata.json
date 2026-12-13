@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9QZTYKN1T9P0SDQARXC87PB",
+  "session_id": "01a26fd5-4bc3-72f1-befc-92ed2cad4ced",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-13T15:20:13.879237Z",
+  "branch": "heddendorp/pr-247-self-approval",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "ARCHITECTURE.md",
+    "src/app/admin/components/role-form/role-form.component.html",
+    "src/app/admin/role-details/role-details.component.spec.ts",
+    "src/app/profile/profile-receipts/profile-receipts.component.html",
+    "src/shared/permissions/permissions.spec.ts",
+    "tests/specs/finance/receipts-flows.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "d42872459468",
+  "checkpoint_transcript_start": 781,
+  "transcript_lines_at_start": 781,
+  "compact_transcript_start": 142,
+  "token_usage": {
+    "input_tokens": 257022,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 7223207,
+    "output_tokens": 12689,
+    "api_call_count": 53
+  },
+  "redaction": {
+    "replacements": 19962,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 6,
+      "entropy": 20429,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

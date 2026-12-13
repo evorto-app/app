@@ -1,0 +1,5 @@
+Bern repeat passed, teardown confirmed, lock released. Kuala Lumpur can take the Mac now for mobile overflow.
+
+---
+
+Lukas says “The self approval seems fine visually”. Record as visual acceptance of #247 v2 in the existing work record. Continue to refresh affected pairs following your Copilot fixes, report the changes and final review and hosted CI. Coordinate slot with Bern who has #237 visual changes. Hold merge/auto-merge for the separate merge decision.
