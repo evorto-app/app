@@ -892,6 +892,12 @@ describe('optionless announcement discovery', () => {
         highestPrice: 1600,
         lowestPrice: 200,
       });
+      const inspector = authenticatedContext({
+        permissions: ['globalAdmin:manageTenants'],
+        roleIds: [matchingRoleId],
+        userId: matchingUserId,
+      });
+      expect(await summaryFor(inspector)).toMatchObject({ lowestPrice: 500 });
       expect(await summaryFor(viewer)).toMatchObject({
         availability: 'open',
         closesAt: '2100-01-01T23:00:00.000Z',

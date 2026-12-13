@@ -25,7 +25,7 @@ const openEventList = async (page: Page): Promise<void> => {
 };
 
 test.describe('Event list card sign-up details', () => {
-  test.use({ storageState: userStateFile });
+  test.use({ storageState: userStateFile, usePlaywrightClock: true });
 
   test('refreshes available spots on the visible list', async ({
     database,
@@ -56,7 +56,7 @@ test.describe('Event list card sign-up details', () => {
       .set({ confirmedSpots: option.spots })
       .where(eq(schema.eventRegistrationOptions.id, optionId));
 
-    await page.clock.install();
+    await page.setViewportSize({ width: 390, height: 844 });
     await openEventList(page);
     const card = eventCard(page, title);
     await expect(card).toContainText('Event is full');
@@ -67,6 +67,15 @@ test.describe('Event list card sign-up details', () => {
       .where(eq(schema.eventRegistrationOptions.id, optionId));
     await page.clock.fastForward(5 * 60 * 1000 + 1000);
     await expect(card).toContainText('Many free spots');
+    await card.click();
+    await expect(card).toBeHidden();
+    await database
+      .update(schema.eventRegistrationOptions)
+      .set({ confirmedSpots: option.spots })
+      .where(eq(schema.eventRegistrationOptions.id, optionId));
+    await page.clock.fastForward(301_000);
+    await page.goBack();
+    await expect(card).toContainText('Event is full');
   });
 
   test('shows sign-up open while a full application still accepts submissions', async ({
@@ -217,7 +226,6 @@ test.describe('Event list card sign-up details', () => {
       title: 'Second window',
     });
 
-    await page.clock.install({ time: at(0) });
     const response = await page.goto('/events');
     const opening = at(60).toISOString();
     const card = eventCard(page, title);

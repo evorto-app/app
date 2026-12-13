@@ -87,6 +87,7 @@ interface BaseFixtures {
   seedDate: Date;
   storageStateValidation: void;
   testClock: DateTime;
+  usePlaywrightClock: boolean;
   tenantDomain?: string;
 }
 
@@ -180,36 +181,39 @@ export const test = base.extend<BaseFixtures>({
     }
   },
   page: [
-    async ({ page, testClock }, use) => {
+    async ({ page, testClock, usePlaywrightClock }, use) => {
       const fixedNow = testClock.toMillis();
-      await page.addInitScript((value) => {
-        const hostname = globalThis.location?.hostname ?? '';
-        if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-          return;
-        }
-        const realDate = Date;
-        const startedAt = performance.now();
-        const currentTime = () =>
-          Math.floor(value + (performance.now() - startedAt));
-        class FixedDate extends realDate {
-          constructor(...args: [] | ConstructorParameters<typeof realDate>) {
-            if (args.length === 0) {
-              super(currentTime());
-              return;
+      if (usePlaywrightClock) {
+        await page.clock.install({ time: fixedNow });
+      } else
+        await page.addInitScript((value) => {
+          const hostname = globalThis.location?.hostname ?? '';
+          if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+            return;
+          }
+          const realDate = Date;
+          const startedAt = performance.now();
+          const currentTime = () =>
+            Math.floor(value + (performance.now() - startedAt));
+          class FixedDate extends realDate {
+            constructor(...args: [] | ConstructorParameters<typeof realDate>) {
+              if (args.length === 0) {
+                super(currentTime());
+                return;
+              }
+              super(...args);
             }
-            super(...args);
+
+            static override now() {
+              return currentTime();
+            }
           }
 
-          static override now() {
-            return currentTime();
-          }
-        }
-
-        FixedDate.parse = realDate.parse;
-        FixedDate.UTC = realDate.UTC;
-        // @ts-expect-error Browser runtime override for deterministic tests.
-        globalThis.Date = FixedDate;
-      }, fixedNow);
+          FixedDate.parse = realDate.parse;
+          FixedDate.UTC = realDate.UTC;
+          // @ts-expect-error Browser runtime override for deterministic tests.
+          globalThis.Date = FixedDate;
+        }, fixedNow);
 
       let teardownPageUrl: string | undefined;
       page.on('pageerror', (error) => {
@@ -273,4 +277,5 @@ export const test = base.extend<BaseFixtures>({
     },
     { auto: true },
   ],
+  usePlaywrightClock: [false, { option: true }],
 });

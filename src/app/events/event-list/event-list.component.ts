@@ -156,10 +156,19 @@ export class EventListComponent {
     effect((onCleanup) => {
       if (!this.listVisible()) return;
 
-      const interval = setInterval(() => {
-        void this.eventQuery.refetch({ cancelRefetch: false });
-      }, capacityRefreshMs);
-      onCleanup(() => clearInterval(interval));
+      const updatedAt = Math.max(
+        this.eventQuery.dataUpdatedAt(),
+        this.eventQuery.errorUpdatedAt(),
+      );
+      if (!updatedAt) return;
+      const delay = Math.max(0, updatedAt + capacityRefreshMs - Date.now());
+      const timer = setTimeout(
+        () => {
+          void this.eventQuery.refetch({ cancelRefetch: false });
+        },
+        Math.min(delay, capacityRefreshMs),
+      );
+      onCleanup(() => clearTimeout(timer));
     });
     effect((onCleanup) => {
       const now = this.cardTime();
