@@ -1,0 +1,1 @@
+Keep all Conductor workers Astra 6.3 medium. For the secondary read-only Neon opinion, #236 used ~/.gemini/bin/agy --mode plan --model gemini-4-neon-high --print-timeout 300s --print with just the scoped source review packet. Check help, use sandbox in scratch, no tools or external actions. Send the screenshot report promptly when ready.
