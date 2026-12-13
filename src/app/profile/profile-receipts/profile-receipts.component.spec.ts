@@ -267,7 +267,9 @@ describe('ProfileReceiptsComponent load recovery', () => {
   ])(
     'does not flag the amount when the submitted amount is $label',
     async ({ submittedTotalAmount }) => {
-      await renderReceipts([{ ...receipt, submittedTotalAmount }]);
+      await renderReceipts([
+        { ...receipt, status: 'approved', submittedTotalAmount },
+      ]);
       expect(rootElement().textContent).not.toContain('Amount changed');
     },
   );

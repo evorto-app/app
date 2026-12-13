@@ -202,9 +202,11 @@ override as a tenant role or membership. Ordinary users still require membership
 current onboarding, and valid persisted role grants. The current tax permission is `admin:tax`; the retired `admin:manageTaxes` alias is
 not accepted by role forms or request resolution.
 
-For the `receipts:approveOwn` rollout, pause role edits until all older web
-instances have drained and require administrators to reload open tabs before
-editing roles. Older readers cannot decode the new grant. Once written, use
+For the `receipts:approveOwn` rollout, pause role edits and receipt traffic
+until all older web instances have drained. Require administrators and receipt
+reviewers to reload open tabs before reopening those flows. Older servers
+can allow self-approval without preserving submitted totals, and older
+readers cannot decode the new grant. Once written, use
 forward recovery, not an older server image. Existing explicit grant lists
 remain unchanged, even if they previously listed every permission.
 
