@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9R2PN5BWWXW3CDQ546WADQH",
+  "session_id": "01a26fd5-200a-7f02-911d-2b78a50d9369",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-13T16:10:19.255075Z",
+  "branch": "heddendorp/pr-237-visual-gate",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/show-event-list-card-sign-up-details.md",
+    "src/app/events/event-list/event-list-card-details.spec.ts",
+    "src/app/events/event-list/event-list-card-details.ts",
+    "src/app/events/event-list/event-list.component.html",
+    "src/app/events/event-list/event-list.component.spec.ts",
+    "src/app/events/event-list/event-list.component.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.ts",
+    "src/server/effect/rpc/handlers/events/events-rpcs.schema.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts",
+    "tests/docs/events/event-discovery.doc.ts",
+    "tests/specs/events/event-list-card-details.spec.ts",
+    "tests/test-inventory.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "556d15dfecb9",
+  "checkpoint_transcript_start": 1534,
+  "transcript_lines_at_start": 1534,
+  "compact_transcript_start": 285,
+  "token_usage": {
+    "input_tokens": 242995,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 10198376,
+    "output_tokens": 23373,
+    "api_call_count": 75,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 59782,
+    "layers": {
+      "betterleaks": 27,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 3,
+      "credentialed_uri": 11,
+      "entropy": 59788,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}

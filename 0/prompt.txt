@@ -1,0 +1,13 @@
+Go ahead with the repeat. Please notify on release; will rerun receipt flow after new fixture cleanup shortly.
+
+---
+
+No further slot needed. Verified fixture deletion is already handled by disposable MinIO teardown per tests/README.md and run log; remaining changes unit fixture and rollout documentation only.
+
+---
+
+Lukas requested changes to #237. He says “The new labels make no sense to me, either it will open in the future or it is open or all sign up options are closed. There should not really be more to it. While the sign up is open, we should show the space info”. Reopen work on Franz’s existing PR in draft, hold merge and auto-merge. #247 has Lukas’s approval and is merging first, incorporate its main before final verification. Record this product correction in EVO-97/Trail 47. Implement three states for eligible sign-up options. Any currently open window takes priority and the card shows space information (existing member fill indication or Full, organizer remaining/total count, including zero for full application options). Otherwise show relative Opens in … for earliest future window including gaps. If none remain show Sign-up closed. Remove the special gap, availability, generic open and application labels. Handle transitions including stale snapshots without a fourth label or invented capacity. Keep role visibility, organizer staffing, application and actual booking rules, exact detail time and existing periodic refresh policy. Test the boundaries and overlap and capture real mobile and desktop pairs for all visual changes, including full applications and gaps. Send updated visual report as soon as ready and check in on blockers. Carry through focused proof under normal shared lock, exact-head reviews and hosted gate. Use Astra 6.3 medium for Conductor workers. No merge until separate approval.
+
+---
+
+#247 merge verified. Current main f988bf4b5bcae4006141b8c4a9f4d2fbe2ee6c47. You have the next focused Mac window under the usual lock. Keep me posted with screenshots and later gate results, and hold #237 for Lukas.
