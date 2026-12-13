@@ -58,7 +58,9 @@
                 {{ receipt.totalAmount | receiptAmount: receipt.currency }}
               </p>
               @if (
-                receipt.reviewedAt !== null ||
+                receipt.status === "approved" ||
+                receipt.status === "refunded" ||
+                receiptReviewerName(receipt) ||
                 receipt.submittedTotalAmount !== null
               ) {
                 <details class="mt-2 text-sm" data-testid="receipt-details">

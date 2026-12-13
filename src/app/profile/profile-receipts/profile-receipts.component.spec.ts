@@ -272,6 +272,19 @@ describe('ProfileReceiptsComponent load recovery', () => {
     },
   );
 
+  it('omits empty details on a legacy rejection without a reviewer name', async () => {
+    await renderReceipts([
+      {
+        ...receipt,
+        rejectionReason: 'Wrong event',
+        reviewedAt: '2030-01-03T12:00:00.000Z',
+        status: 'rejected',
+      },
+    ]);
+    expect(rootElement().querySelector('details')).toBeNull();
+    expect(rootElement().textContent).toContain('Wrong event');
+  });
+
   it('does not flag a changed amount on a rejected receipt', async () => {
     await renderReceipts([
       {
