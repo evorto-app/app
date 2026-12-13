@@ -1,0 +1,5 @@
+Use the #236 route for the secondary read-only opinion. Verify ~/.gemini/bin/agy --help and models, then use agy --mode plan --model gemini-4-neon-high --sandbox --print-timeout 300s --print with only the scoped source review packet in a scratch directory, no tools or external actions. Keep all Conductor workers Astra 6.3 medium. If that route is unavailable, report and continue with Astra and Copilot. Send the screenshot report promptly when ready.
+
+---
+
+Ready for verification when you finish. Please confirm handoff directly to 807b3c94-438d-4a8b-a3bd-20d3b3c3ca3b after teardown. No need to interrupt your run.
