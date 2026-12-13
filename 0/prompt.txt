@@ -1,0 +1,5 @@
+Copilot caught pagination resetting the card refresh deadline. Need a focused repeat on the shared slot after your teardown. Please notify me directly when released; no interruption.
+
+---
+
+Please send updated artifact ID/version after verifying the role-detail fix at 390px, with the 16 paired states. GitHub’s #247 title still describes a section setting. Make sure the PR accurately describes the separate permission at handoff, preserving Franz’s original proposal and history. Continue through exact-head reviews and the hosted gate, holding merge for Lukas.
