@@ -16,6 +16,10 @@ it('keeps own receipt approval explicit outside finance and available to all-per
     'receipts:approveOwn',
   );
   expect(includesPermission(permission, ['finance:*'])).toBe(false);
+  const previousGrants = ALL_PERMISSIONS.filter(
+    (grant) => grant !== permission,
+  );
+  expect(includesPermission(permission, previousGrants)).toBe(false);
   expect(includesPermission(permission, ALL_PERMISSIONS)).toBe(true);
   expect(includesPermission('finance:approveReceipts', [permission])).toBe(
     false,

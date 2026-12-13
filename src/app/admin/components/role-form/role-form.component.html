@@ -33,7 +33,7 @@
       @for (group of groupStates(); track group.key) {
         <div class="bg-surface text-on-surface rounded-2xl p-2">
           @if (group.permissions.length === 1) {
-            <h3 class="px-3 py-2 font-medium">{{ group.label }}</h3>
+            <div class="px-3 py-2 font-medium">{{ group.label }}</div>
           } @else {
             <mat-checkbox
               [checked]="group.checked"

@@ -202,6 +202,12 @@ override as a tenant role or membership. Ordinary users still require membership
 current onboarding, and valid persisted role grants. The current tax permission is `admin:tax`; the retired `admin:manageTaxes` alias is
 not accepted by role forms or request resolution.
 
+For the `receipts:approveOwn` rollout, pause role edits until all older web
+instances have drained and require administrators to reload open tabs before
+editing roles. Older readers cannot decode the new grant. Once written, use
+forward recovery, not an older server image. Existing explicit grant lists
+remain unchanged, even if they previously listed every permission.
+
 Tenant onboarding is part of the auth boundary. A cross-tenant join records
 acceptance of the tenant's current privacy policy and answers to required
 tenant-wide onboarding questions before creating the tenant membership. That

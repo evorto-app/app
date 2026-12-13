@@ -486,6 +486,19 @@ test('blocks self-approval until explicitly granted and shows the changed amount
   const receiptFileName = `self-approval-${seedDate.getTime()}.pdf`;
   registerDatabaseCleanup(async (cleanupDatabase) => {
     await cleanupDatabase
+      .delete(schema.emailOutbox)
+      .where(
+        and(
+          eq(schema.emailOutbox.tenantId, tenant.id),
+          eq(
+            schema.emailOutbox.idempotencyKey,
+            `receipt-reviewed/${tenant.id}/${receiptId}/approved`,
+          ),
+        ),
+      );
+  });
+  registerDatabaseCleanup(async (cleanupDatabase) => {
+    await cleanupDatabase
       .delete(schema.financeReceiptUploads)
       .where(eq(schema.financeReceiptUploads.id, receiptUploadId));
   });
