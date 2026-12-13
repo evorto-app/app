@@ -3,6 +3,8 @@ import type {
   EventsEventListRecord,
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
+import { openingCountdown } from '../opening-countdown';
+
 export type EventListCardAvailability =
   | {
       readonly fillLevel: EventsEventListFillLevel | null;
@@ -46,7 +48,9 @@ const openText = (
     const count = `${spotsLeft} of ${capacity} spots left`;
     return spotsLeft === 0 ? `${count} · Applications open` : count;
   }
-  return signUp.fillLevel ? fillLevelText[signUp.fillLevel] : 'Sign-up open';
+  return signUp.fillLevel
+    ? fillLevelText[signUp.fillLevel]
+    : 'Full · Applications open';
 };
 
 const availability = (
@@ -55,17 +59,28 @@ const availability = (
 ): EventListCardAvailability => {
   if (now !== null) {
     if (now < Date.parse(signUp.opensAt)) {
-      return { kind: 'opens', opensAt: signUp.opensAt, text: 'Opens' };
+      return {
+        kind: 'opens',
+        opensAt: signUp.opensAt,
+        text: `Opens ${openingCountdown(Date.parse(signUp.opensAt) - now)}`,
+      };
     }
     if (now > Date.parse(signUp.closesAt)) {
       return { kind: 'closed', text: 'Sign-up closed' };
     }
-    if (
-      signUp.capacityValidUntil === null ||
-      now >= Date.parse(signUp.capacityValidUntil)
-    ) {
-      return { fillLevel: null, kind: 'open', text: 'Sign-up open' };
-    }
+  }
+  if (
+    signUp.gapEndsAt &&
+    (now === null || now < Date.parse(signUp.gapEndsAt))
+  ) {
+    return { fillLevel: null, kind: 'open', text: 'Between sign-up periods' };
+  }
+  if (
+    (now !== null || signUp.availability === 'open') &&
+    (signUp.capacityValidUntil === null ||
+      (now !== null && now >= Date.parse(signUp.capacityValidUntil)))
+  ) {
+    return { fillLevel: null, kind: 'open', text: 'Check availability' };
   }
 
   switch (signUp.availability) {

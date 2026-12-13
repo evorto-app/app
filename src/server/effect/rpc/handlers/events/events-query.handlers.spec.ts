@@ -497,6 +497,7 @@ describe('eventListSignUpSummary', () => {
       closesAt: '2026-07-20T00:00:00.000Z',
       exactSpots: null,
       fillLevel: null,
+      gapEndsAt: '2026-07-15T00:00:00.000Z',
       opensAt: '2026-07-01T00:00:00.000Z',
     });
   });

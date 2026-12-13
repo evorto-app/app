@@ -106,6 +106,9 @@ export class EventListComponent {
           ? [
               Date.parse(participantSignUp.opensAt),
               Date.parse(participantSignUp.closesAt) + 1,
+              ...(participantSignUp.gapEndsAt
+                ? [Date.parse(participantSignUp.gapEndsAt)]
+                : []),
               ...(participantSignUp.capacityValidUntil === null
                 ? []
                 : [Date.parse(participantSignUp.capacityValidUntil)]),
@@ -176,7 +179,7 @@ export class EventListComponent {
         if (boundary > now) next = Math.min(next, boundary);
       }
       if (!Number.isFinite(next)) return;
-      const delay = Math.min(capacityRefreshMs, Math.max(0, next - Date.now()));
+      const delay = Math.min(60_000, Math.max(0, next - Date.now()));
       const timer = setTimeout(() => this.cardTime.set(Date.now()), delay);
       onCleanup(() => clearTimeout(timer));
     });

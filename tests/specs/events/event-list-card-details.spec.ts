@@ -78,7 +78,7 @@ test.describe('Event list card sign-up details', () => {
     await expect(card).toContainText('Event is full');
   });
 
-  test('shows sign-up open while a full application still accepts submissions', async ({
+  test('shows applications remain open at capacity without member counts', async ({
     database,
     page,
     registerDatabaseCleanup,
@@ -108,7 +108,8 @@ test.describe('Event list card sign-up details', () => {
 
     await openEventList(page);
     const card = eventCard(page, title);
-    await expect(card).toContainText('Sign-up open');
+    await expect(card).toContainText('Full · Applications open');
+    await expect(card).not.toContainText(/\d+ of \d+/u);
     await expect(card).toContainText('Free');
   });
 
@@ -156,9 +157,7 @@ test.describe('Event list card sign-up details', () => {
       closeRegistrationInDays: 1,
       startInDays: 1,
     });
-    const opening = DateTime.fromJSDate(window.closeRegistrationTime)
-      .minus({ hours: 6 })
-      .toJSDate();
+    const opening = new Date((serverNowUnixSeconds() + 7200) * 1000);
     const { eventId } = await seedFreeAddonRegistrationEvent({
       database,
       registerDatabaseCleanup,
@@ -174,73 +173,87 @@ test.describe('Event list card sign-up details', () => {
 
     await openEventList(page);
     const card = eventCard(page, title);
-    await expect(card).toContainText(/Opens .*GMT[+-]\d{2}:\d{2}/u);
+    await expect(card).toContainText('Opens in 2 hours');
+    await expect(card.locator('time')).toHaveAttribute(
+      'title',
+      /GMT[+-]\d{2}:\d{2}/u,
+    );
     await expect(card.locator('time')).toHaveAttribute(
       'datetime',
       opening.toISOString(),
     );
   });
 
-  test('changes the scheduled card state without reloading', async ({
-    database,
-    page,
-    registerDatabaseCleanup,
-    seeded,
-    tenant,
-  }) => {
-    const title = `Timed card ${getId().slice(0, 8)}`;
-    const now = serverNowUnixSeconds() * 1000;
-    const at = (seconds: number) => new Date(now + seconds * 1000);
-    const { eventId } = await seedFreeAddonRegistrationEvent({
+  for (const startsInGap of [false, true]) {
+    test(`changes the scheduled card state without reloading from ${startsInGap ? 'a gap' : 'before opening'}`, async ({
       database,
+      page,
       registerDatabaseCleanup,
-      sourceEventId: seeded.scenario.events.freeOpen.eventId,
-      sourceOptionId: seeded.scenario.events.freeOpen.optionId,
-      tenantId: tenant.id,
-      window: {
-        ...futureServerEventWindow({ startInDays: 1 }),
-        closeRegistrationTime: at(90),
-        openRegistrationTime: at(60),
-      },
-    });
-    await database
-      .update(schema.eventInstances)
-      .set({ title })
-      .where(eq(schema.eventInstances.id, eventId));
-    const secondOptionId = getId();
-    registerDatabaseCleanup(async (cleanupDatabase) => {
-      await cleanupDatabase
-        .delete(schema.eventRegistrationOptions)
-        .where(eq(schema.eventRegistrationOptions.id, secondOptionId));
-    });
-    await database.insert(schema.eventRegistrationOptions).values({
-      closeRegistrationTime: at(150),
-      eventId,
-      id: secondOptionId,
-      isPaid: false,
-      openRegistrationTime: at(120),
-      organizingRegistration: false,
-      price: 0,
-      registrationMode: 'fcfs',
-      spots: 10,
-      title: 'Second window',
-    });
+      seeded,
+      tenant,
+    }) => {
+      const title = `Timed card ${getId().slice(0, 8)}`;
+      const now = serverNowUnixSeconds() * 1000;
+      const at = (seconds: number) => new Date(now + seconds * 1000);
+      const { eventId } = await seedFreeAddonRegistrationEvent({
+        database,
+        registerDatabaseCleanup,
+        sourceEventId: seeded.scenario.events.freeOpen.eventId,
+        sourceOptionId: seeded.scenario.events.freeOpen.optionId,
+        tenantId: tenant.id,
+        window: {
+          ...futureServerEventWindow({ startInDays: 1 }),
+          closeRegistrationTime: at(startsInGap ? -60 : 210),
+          openRegistrationTime: at(startsInGap ? -180 : 160),
+        },
+      });
+      await database
+        .update(schema.eventInstances)
+        .set({ title })
+        .where(eq(schema.eventInstances.id, eventId));
+      const secondOptionId = getId();
+      registerDatabaseCleanup(async (cleanupDatabase) => {
+        await cleanupDatabase
+          .delete(schema.eventRegistrationOptions)
+          .where(eq(schema.eventRegistrationOptions.id, secondOptionId));
+      });
+      await database.insert(schema.eventRegistrationOptions).values({
+        closeRegistrationTime: at(270),
+        eventId,
+        id: secondOptionId,
+        isPaid: false,
+        openRegistrationTime: at(240),
+        organizingRegistration: false,
+        price: 0,
+        registrationMode: 'fcfs',
+        spots: 10,
+        title: 'Second window',
+      });
 
-    const response = await page.goto('/events');
-    const opening = at(60).toISOString();
-    const card = eventCard(page, title);
-    const serverHtml = await response?.text();
-    expect(serverHtml).toContain(`datetime="${opening}"`);
-    await expect(card.locator('time')).toHaveAttribute('datetime', opening);
-
-    await page.clock.fastForward(65_000);
-    await expect(card).toContainText('Sign-up open');
-    await page.clock.fastForward(30_000);
-    await expect(card).toContainText('Sign-up open');
-    await page.clock.fastForward(60_000);
-    await expect(card).toContainText('Sign-up closed');
-    await expect(card).toContainText('Free');
-  });
+      const response = await page.goto('/events');
+      const opening = at(160).toISOString();
+      const card = eventCard(page, title);
+      const serverHtml = await response?.text();
+      if (startsInGap) {
+        await expect(card).toContainText('Between sign-up periods');
+        await page.clock.fastForward(245_000);
+        await expect(card).toContainText('Check availability');
+        return;
+      }
+      expect(serverHtml).toContain(`datetime="${opening}"`);
+      await expect(card.locator('time')).toHaveAttribute('datetime', opening);
+      await expect(card).toContainText('Opens in 3 minutes');
+      await page.clock.fastForward(65_000);
+      await expect(card).toContainText('Opens in 2 minutes');
+      await page.clock.fastForward(100_000);
+      await expect(card).toContainText('Check availability');
+      await page.clock.fastForward(60_000);
+      await expect(card).toContainText('Check availability');
+      await page.clock.fastForward(50_000);
+      await expect(card).toContainText('Sign-up closed');
+      await expect(card).toContainText('Free');
+    });
+  }
 
   for (const { confirmedSpots, label } of [
     { confirmedSpots: 4, label: 'Many free spots' },

@@ -457,6 +457,7 @@ export const EventsEventListParticipantSignUp = Schema.Struct({
   closesAt: Schema.NonEmptyString,
   exactSpots: Schema.NullOr(EventsEventListExactSpots),
   fillLevel: Schema.NullOr(EventsEventListFillLevel),
+  gapEndsAt: Schema.optionalKey(Schema.NonEmptyString),
   highestPrice: nonNegativeNumber,
   lowestPrice: nonNegativeNumber,
   opensAt: Schema.NonEmptyString,

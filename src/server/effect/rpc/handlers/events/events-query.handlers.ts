@@ -421,6 +421,10 @@ export const eventListSignUpSummary = (
                 ? null
                 : { capacity, spotsLeft },
             fillLevel: fillLevel(),
+            ...(availability === 'open' &&
+              windowOptions.length === 0 && {
+                gapEndsAt: new Date(capacityValidUntil).toISOString(),
+              }),
             highestPrice: Math.max(...prices),
             lowestPrice: Math.min(...prices),
             opensAt: new Date(opensAt).toISOString(),

@@ -123,12 +123,17 @@
                 >
                   @if (details.availability; as availability) {
                     @if (availability.kind === "opens") {
-                      <p>
+                      @let exactOpening =
+                        availability.opensAt | date: "MMM d, y, HH:mm OOOO";
+                      <time
+                        [attr.datetime]="availability.opensAt"
+                        [attr.title]="exactOpening"
+                      >
                         {{ availability.text }}
-                        <time [attr.datetime]="availability.opensAt">{{
-                          availability.opensAt | date: "MMM d, HH:mm OOOO"
-                        }}</time>
-                      </p>
+                        <span [class.sr-only]="cardTime() !== null">{{
+                          exactOpening
+                        }}</span>
+                      </time>
                     } @else {
                       <p
                         class="card-detail"
@@ -203,8 +208,8 @@
           <button
             mat-button
             type="button"
-            [disabled]="eventQuery.isFetchingNextPage()"
-            (click)="eventQuery.fetchNextPage()"
+            [disabled]="eventQuery.isFetching()"
+            (click)="eventQuery.fetchNextPage({ cancelRefetch: false })"
           >
             Load more
           </button>

@@ -276,7 +276,7 @@ describe('EventListComponent load recovery', () => {
         ?.textContent?.replaceAll(/\s+/g, ' ');
 
     expect(cardText('full-event')).toContain('Event is full');
-    expect(cardText('later-event')).toContain('Opens Dec 1, 10:00 GMT+01:00');
+    expect(cardText('later-event')).toContain('Dec 1, 2098, 10:00 GMT+01:00');
     expect(
       fixture.nativeElement
         .querySelector(':scope a[href="/later-event"] time')
@@ -432,9 +432,15 @@ describe('EventListComponent load recovery', () => {
       button.textContent?.includes('Load more'),
     );
     expect(loadMoreButton).toBeDefined();
+    fetching.set(true);
+    fixture.detectChanges();
+    expect(loadMoreButton.disabled).toBe(true);
+    fetching.set(false);
+    fixture.detectChanges();
     loadMoreButton?.click();
 
     expect(fetchNextPage).toHaveBeenCalledOnce();
+    expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
   });
 
   it('keeps the full refresh deadline across pagination and list recreation', () => {

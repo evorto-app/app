@@ -81,7 +81,7 @@ describe('eventListCardDetails', () => {
     expect(
       eventListCardDetails(snapshot, Date.parse('2030-01-10T12:00:00.001Z'))
         .availability,
-    ).toEqual({ fillLevel: null, kind: 'open', text: 'Sign-up open' });
+    ).toEqual({ fillLevel: null, kind: 'open', text: 'Check availability' });
   });
 
   it('reports a full event', () => {
@@ -133,10 +133,44 @@ describe('eventListCardDetails', () => {
     ).toEqual({ fillLevel: 'few', kind: 'open', text: '1 spot left' });
   });
 
-  it('falls back to a plain label when no fill level is sent', () => {
+  it('distinguishes a full application choice from a gap and stale capacity', () => {
     expect(
       eventListCardDetails(record({ ...signUp, fillLevel: null })).availability,
-    ).toEqual({ fillLevel: null, kind: 'open', text: 'Sign-up open' });
+    ).toEqual({
+      fillLevel: null,
+      kind: 'open',
+      text: 'Full · Applications open',
+    });
+    const gap = record({
+      ...signUp,
+      capacityValidUntil: null,
+      fillLevel: null,
+      gapEndsAt: '2030-01-02T12:00:00.000Z',
+    });
+    const reopening = Date.parse('2030-01-02T12:00:00.000Z');
+    expect(eventListCardDetails(gap, reopening - 1).availability?.text).toBe(
+      'Between sign-up periods',
+    );
+    expect(eventListCardDetails(gap, reopening).availability?.text).toBe(
+      'Check availability',
+    );
+  });
+
+  it('counts down to opening without claiming unverified places', () => {
+    const upcoming = record({
+      ...signUp,
+      availability: 'opens',
+      capacityValidUntil: null,
+      fillLevel: null,
+    });
+    const before = (ms: number) =>
+      eventListCardDetails(upcoming, Date.parse(signUp.opensAt) - ms)
+        .availability?.text;
+    expect(before(172_800_000)).toBe('Opens in 2 days');
+    expect(before(7_200_000)).toBe('Opens in 2 hours');
+    expect(before(60_001)).toBe('Opens in 2 minutes');
+    expect(before(60_000)).toBe('Opens in 1 minute');
+    expect(before(0)).toBe('Check availability');
   });
 
   it('shows the organizer count while applications remain open at capacity', () => {
