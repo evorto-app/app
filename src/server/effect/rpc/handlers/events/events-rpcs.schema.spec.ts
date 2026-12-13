@@ -116,15 +116,17 @@ describe('events RPC list record schema', () => {
   });
 
   it('accepts populated sign-up summaries and rejects malformed ones', () => {
-    const participantSignUp = {
-      availability: 'open',
-      capacityValidUntil: '2026-07-14T10:00:00.001Z',
+    const window = {
       closesAt: '2026-07-14T10:00:00.000Z',
       exactSpots: { capacity: 20, spotsLeft: 3 },
       fillLevel: 'few',
+      opensAt: '2026-07-01T10:00:00.000Z',
+    };
+    const participantSignUp = {
       highestPrice: 1500,
       lowestPrice: 0,
-      opensAt: '2026-07-01T10:00:00.000Z',
+      snapshotAt: '2026-07-02T10:00:00.000Z',
+      windows: [window],
     };
     expect(() =>
       Schema.decodeUnknownSync(EventsEventListRecord)({
@@ -139,41 +141,28 @@ describe('events RPC list record schema', () => {
         ...record,
         participantSignUp: {
           ...participantSignUp,
-          exactSpots: null,
-          fillLevel: null,
+          windows: [{ ...window, exactSpots: null, fillLevel: 'full' }],
         },
         userSignUpState: null,
       }),
     ).not.toThrow();
     for (const bad of [
-      {
+      ...[
+        { exactSpots: { capacity: 20, spotsLeft: -1 } },
+        { exactSpots: { capacity: 20 } },
+        { fillLevel: 'none' },
+        { fillLevel: undefined },
+        { exactSpots: undefined },
+        { opensAt: '' },
+        { closesAt: 'invalid' },
+      ].map((fields) => ({
         participantSignUp: {
           ...participantSignUp,
-          exactSpots: { capacity: 20, spotsLeft: -1 },
+          windows: [{ ...window, ...fields }],
         },
-      },
-      {
-        participantSignUp: {
-          ...participantSignUp,
-          exactSpots: { capacity: 20 },
-        },
-      },
-      { participantSignUp: { ...participantSignUp, fillLevel: 'none' } },
-      { participantSignUp: { ...participantSignUp, fillLevel: undefined } },
-      { participantSignUp: { ...participantSignUp, exactSpots: undefined } },
-      {
-        participantSignUp: {
-          availability: 'open',
-          capacity: 20,
-          closesAt: '2026-07-14T10:00:00.000Z',
-          highestPrice: 1500,
-          lowestPrice: 0,
-          opensAt: '2026-07-01T10:00:00.000Z',
-          spotsLeft: 3,
-        },
-      },
-      { participantSignUp: { ...participantSignUp, opensAt: '' } },
-      { participantSignUp: { ...participantSignUp, availability: 'soon' } },
+      })),
+      { participantSignUp: { ...participantSignUp, snapshotAt: '' } },
+      { participantSignUp: { ...participantSignUp, windows: undefined } },
       { participantSignUp: { capacity: 1 } },
       { organizerSlots: { capacity: 4 } },
       { organizerSlots: { capacity: 4, filled: -1 } },

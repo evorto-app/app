@@ -30,7 +30,10 @@ import { TwoColumnLayoutComponent } from '../../shared/components/two-column-lay
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { EventListService } from '../event-list.service';
 import { nextOpeningChange } from '../opening-countdown';
-import { eventListCardDetails } from './event-list-card-details';
+import {
+  currentOrNextWindow,
+  eventListCardDetails,
+} from './event-list-card-details';
 import {
   eventPreviewRelativeDate,
   EventPreviewService,
@@ -100,27 +103,23 @@ export class EventListComponent {
   protected readonly eventListSignUpStateLabel = eventListSignUpStateLabel;
   protected readonly eventQuery = this.eventListService.eventQuery;
   protected readonly eventListCardDetails = eventListCardDetails;
-  private readonly cardBoundaries = computed(() =>
-    this.eventDays().flatMap(({ events }) =>
-      events.flatMap(({ participantSignUp }) =>
-        participantSignUp
-          ? [
-              nextOpeningChange(
-                Date.parse(participantSignUp.opensAt),
-                this.cardTime() ?? 0,
-              ),
-              Date.parse(participantSignUp.closesAt) + 1,
-              ...(participantSignUp.gapEndsAt
-                ? [Date.parse(participantSignUp.gapEndsAt)]
-                : []),
-              ...(participantSignUp.capacityValidUntil === null
-                ? []
-                : [Date.parse(participantSignUp.capacityValidUntil)]),
-            ]
-          : [],
-      ),
-    ),
-  );
+  private readonly cardBoundaries = computed(() => {
+    const now = this.cardTime();
+    if (now === null) return [];
+    return this.eventDays().flatMap(({ events }) =>
+      events.flatMap(({ participantSignUp }) => {
+        if (!participantSignUp) return [];
+        const window = currentOrNextWindow(participantSignUp, now);
+        if (!window) return [];
+        const opening = Date.parse(window.opensAt);
+        return [
+          opening > now
+            ? nextOpeningChange(opening, now)
+            : Date.parse(window.closesAt) + 1,
+        ];
+      }),
+    );
+  });
   protected readonly faClock = faClock;
   protected readonly faUsersGear = faUsersGear;
   protected readonly outletActive = signal(false);

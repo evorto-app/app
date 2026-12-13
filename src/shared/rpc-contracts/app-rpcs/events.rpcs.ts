@@ -406,28 +406,12 @@ export type EventsEventListUserSignUpState = Schema.Schema.Type<
   typeof EventsEventListUserSignUpState
 >;
 
-/**
- * Sign-up state of the options a list card describes, decided on the server
- * with the registration clock: `open` with places left, `full`, `opens`
- * later, or `closed`.
- */
-export const EventsEventListSignUpAvailability = literalUnion(
-  'closed',
+export const EventsEventListFillLevel = literalUnion(
+  'few',
   'full',
-  'open',
-  'opens',
+  'many',
+  'some',
 );
-
-export type EventsEventListSignUpAvailability = Schema.Schema.Type<
-  typeof EventsEventListSignUpAvailability
->;
-
-/**
- * How full an open sign-up is, as v3 showed it to members: taken / capacity
- * below 0.5 is `many`, below 0.8 `some`, otherwise `few` (full is
- * `availability: 'full'`).
- */
-export const EventsEventListFillLevel = literalUnion('few', 'many', 'some');
 
 export type EventsEventListFillLevel = Schema.Schema.Type<
   typeof EventsEventListFillLevel
@@ -443,24 +427,18 @@ export type EventsEventListExactSpots = Schema.Schema.Type<
   typeof EventsEventListExactSpots
 >;
 
-/**
- * Participant sign-up summary over the registration options the viewer may
- * see. Prices are in cents after eligible discounts across all of those
- * participant options. The schedule spans those options, including gaps.
- * Capacity reflects the options open when the snapshot was taken and expires
- * when that set changes. Exact counts are restricted to viewers with organizer
- * options.
- */
 export const EventsEventListParticipantSignUp = Schema.Struct({
-  availability: EventsEventListSignUpAvailability,
-  capacityValidUntil: Schema.NullOr(Schema.NonEmptyString),
-  closesAt: Schema.NonEmptyString,
-  exactSpots: Schema.NullOr(EventsEventListExactSpots),
-  fillLevel: Schema.NullOr(EventsEventListFillLevel),
-  gapEndsAt: Schema.optionalKey(Schema.NonEmptyString),
   highestPrice: nonNegativeNumber,
   lowestPrice: nonNegativeNumber,
-  opensAt: Schema.NonEmptyString,
+  snapshotAt: CanonicalUtcTimestamp,
+  windows: Schema.Array(
+    Schema.Struct({
+      closesAt: CanonicalUtcTimestamp,
+      exactSpots: Schema.NullOr(EventsEventListExactSpots),
+      fillLevel: EventsEventListFillLevel,
+      opensAt: CanonicalUtcTimestamp,
+    }),
+  ),
 });
 
 export type EventsEventListParticipantSignUp = Schema.Schema.Type<

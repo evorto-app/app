@@ -332,23 +332,11 @@ describe('eventListSignUpSummary', () => {
         spots: 5,
       }),
     ]);
-    expect(summary.participantSignUp).toMatchObject({
+    expect(summary.participantSignUp?.windows[0]).toMatchObject({
       exactSpots: { capacity: 10, spotsLeft: 5 },
       fillLevel: 'some',
     });
     expect(summary.organizerSlots).toEqual({ capacity: 5, filled: 3 });
-  });
-
-  it('reports a full event with zero spots left', () => {
-    expect(
-      eventListSignUpSummary(listNow, [
-        option({ confirmedSpots: 8, reservedSpots: 2, spots: 10 }),
-      ]).participantSignUp,
-    ).toMatchObject({
-      availability: 'full',
-      exactSpots: null,
-      fillLevel: null,
-    });
   });
 
   it('never reports negative spots or overfilled organizer slots', () => {
@@ -361,72 +349,89 @@ describe('eventListSignUpSummary', () => {
         spots: 10,
       }),
     ]);
-    expect(summary.participantSignUp?.exactSpots).toEqual({
-      capacity: 10,
-      spotsLeft: 0,
+    expect(summary.participantSignUp?.windows[0]).toMatchObject({
+      exactSpots: { capacity: 10, spotsLeft: 0 },
+      fillLevel: 'full',
     });
-    expect(summary.participantSignUp?.availability).toBe('full');
     expect(summary.organizerSlots).toEqual({ capacity: 10, filled: 10 });
   });
 
-  it('spans the price range, the earliest opening and the latest closing', () => {
-    expect(
-      eventListSignUpSummary(listNow, [
-        option({
-          closeRegistrationTime: new Date('2026-07-10T00:00:00.000Z'),
-          openRegistrationTime: new Date('2026-07-05T00:00:00.000Z'),
-          price: 1500,
-          spots: 5,
-        }),
-        option({
-          closeRegistrationTime: new Date('2026-07-12T00:00:00.000Z'),
-          openRegistrationTime: new Date('2026-07-02T00:00:00.000Z'),
-          price: 500,
-          spots: 7,
-        }),
-      ]).participantSignUp,
-    ).toEqual({
-      availability: 'open',
-      capacityValidUntil: '2026-07-10T00:00:00.001Z',
-      closesAt: '2026-07-12T00:00:00.000Z',
-      exactSpots: null,
-      fillLevel: 'many',
-      highestPrice: 1500,
-      lowestPrice: 500,
-      opensAt: '2026-07-02T00:00:00.000Z',
-    });
-  });
-
-  it('shows capacity from the open options within the full schedule', () => {
-    const summary = eventListSignUpSummary(listNow, [
+  it('combines only concurrently active choices, including the closing millisecond', () => {
+    const at = (offset: number) => new Date(listNow.getTime() + offset);
+    const options = [
       option({
-        closeRegistrationTime: new Date('2026-07-05T00:00:00.000Z'),
-        openRegistrationTime: new Date('2026-07-01T00:00:00.000Z'),
+        closeRegistrationTime: at(20),
+        confirmedSpots: 6,
+        openRegistrationTime: at(10),
+        price: 1500,
+        spots: 6,
+      }),
+      option({
+        closeRegistrationTime: at(10),
+        openRegistrationTime: at(0),
+        price: 500,
+        reservedSpots: 1,
         spots: 4,
       }),
       option({
-        closeRegistrationTime: new Date('2026-07-10T00:00:00.000Z'),
-        confirmedSpots: 3,
-        openRegistrationTime: new Date('2026-07-02T00:00:00.000Z'),
-        price: 800,
-        spots: 3,
+        closeRegistrationTime: at(40),
+        openRegistrationTime: at(30),
+        price: 700,
+        spots: 1,
       }),
-      option({
-        closeRegistrationTime: new Date('2026-07-20T00:00:00.000Z'),
-        openRegistrationTime: new Date('2026-07-15T00:00:00.000Z'),
-        spots: 9,
-      }),
-    ]).participantSignUp;
-    expect(summary).toEqual({
-      availability: 'full',
-      capacityValidUntil: '2026-07-10T00:00:00.001Z',
-      closesAt: '2026-07-20T00:00:00.000Z',
-      exactSpots: null,
-      fillLevel: null,
-      highestPrice: 800,
-      lowestPrice: 0,
-      opensAt: '2026-07-01T00:00:00.000Z',
+    ];
+    const member = eventListSignUpSummary(listNow, options).participantSignUp;
+    expect(member).toEqual({
+      highestPrice: 1500,
+      lowestPrice: 500,
+      snapshotAt: listNow.toISOString(),
+      windows: [
+        {
+          closesAt: at(9).toISOString(),
+          exactSpots: null,
+          fillLevel: 'many',
+          opensAt: at(0).toISOString(),
+        },
+        {
+          closesAt: at(10).toISOString(),
+          exactSpots: null,
+          fillLevel: 'some',
+          opensAt: at(10).toISOString(),
+        },
+        {
+          closesAt: at(20).toISOString(),
+          exactSpots: null,
+          fillLevel: 'full',
+          opensAt: at(11).toISOString(),
+        },
+        {
+          closesAt: at(40).toISOString(),
+          exactSpots: null,
+          fillLevel: 'many',
+          opensAt: at(30).toISOString(),
+        },
+      ],
     });
+    const organizer = eventListSignUpSummary(listNow, [
+      ...options,
+      option({ organizingRegistration: true }),
+    ]).participantSignUp;
+    expect(organizer?.windows.map((window) => window.exactSpots)).toEqual([
+      { capacity: 4, spotsLeft: 3 },
+      { capacity: 10, spotsLeft: 3 },
+      { capacity: 6, spotsLeft: 0 },
+      { capacity: 1, spotsLeft: 1 },
+    ]);
+  });
+
+  it('handles a simultaneous opening and expiry without adding a gap or double counting', () => {
+    const summary = eventListSignUpSummary(listNow, [
+      option({ closeRegistrationTime: listNow, confirmedSpots: 10 }),
+      option({ openRegistrationTime: new Date(listNow.getTime() + 1) }),
+    ]);
+    expect(
+      summary.participantSignUp?.windows.map((window) => window.fillLevel),
+    ).toEqual(['full', 'many']);
   });
 
   it.each([
@@ -453,79 +458,26 @@ describe('eventListSignUpSummary', () => {
         option({ price: 2000 }),
       ]);
       expect(summary.participantSignUp).toMatchObject({
-        availability: 'open',
         highestPrice: 2000,
         lowestPrice: 500,
       });
     },
   );
 
-  it('keeps applications open at capacity without advertising free spots', () => {
+  it('reports full application capacity to members without disclosing counts', () => {
     const summary = eventListSignUpSummary(listNow, [
-      option({
-        confirmedSpots: 10,
-        price: 1500,
-        registrationMode: 'application',
-      }),
+      option({ confirmedSpots: 10, registrationMode: 'application' }),
     ]);
-
-    expect(summary.participantSignUp).toMatchObject({
-      availability: 'open',
-      fillLevel: null,
-      highestPrice: 1500,
-      lowestPrice: 1500,
-    });
-  });
-
-  it('treats a gap as inside the event schedule without advertising spots', () => {
-    expect(
-      eventListSignUpSummary(listNow, [
-        option({
-          closeRegistrationTime: new Date('2026-07-05T00:00:00.000Z'),
-          openRegistrationTime: new Date('2026-07-01T00:00:00.000Z'),
-          spots: 4,
-        }),
-        option({
-          closeRegistrationTime: new Date('2026-07-20T00:00:00.000Z'),
-          openRegistrationTime: new Date('2026-07-15T00:00:00.000Z'),
-          spots: 9,
-        }),
-      ]).participantSignUp,
-    ).toMatchObject({
-      availability: 'open',
-      capacityValidUntil: null,
-      closesAt: '2026-07-20T00:00:00.000Z',
+    expect(summary.participantSignUp?.windows[0]).toMatchObject({
       exactSpots: null,
-      fillLevel: null,
-      gapEndsAt: '2026-07-15T00:00:00.000Z',
-      opensAt: '2026-07-01T00:00:00.000Z',
-    });
-  });
-
-  it('keeps both outer endpoints when every option has closed', () => {
-    expect(
-      eventListSignUpSummary(listNow, [
-        option({
-          closeRegistrationTime: new Date('2026-07-03T00:00:00.000Z'),
-          openRegistrationTime: new Date('2026-07-01T00:00:00.000Z'),
-        }),
-        option({
-          closeRegistrationTime: new Date('2026-07-05T00:00:00.000Z'),
-          openRegistrationTime: new Date('2026-07-02T00:00:00.000Z'),
-        }),
-      ]).participantSignUp,
-    ).toMatchObject({
-      availability: 'closed',
-      closesAt: '2026-07-05T00:00:00.000Z',
-      fillLevel: null,
-      opensAt: '2026-07-01T00:00:00.000Z',
+      fillLevel: 'full',
     });
   });
 
   describe('fillLevel', () => {
     const fillLevelFor = (confirmedSpots: number) =>
       eventListSignUpSummary(listNow, [option({ confirmedSpots, spots: 10 })])
-        .participantSignUp?.fillLevel;
+        .participantSignUp?.windows[0]?.fillLevel;
 
     it('is many below half full', () => {
       expect(fillLevelFor(0)).toBe('many');
@@ -542,30 +494,15 @@ describe('eventListSignUpSummary', () => {
       expect(fillLevelFor(9)).toBe('few');
     });
 
-    it('is null when full, not yet open or closed', () => {
-      expect(fillLevelFor(10)).toBeNull();
-      expect(
-        eventListSignUpSummary(listNow, [
-          option({
-            closeRegistrationTime: new Date('2026-07-20T00:00:00.000Z'),
-            openRegistrationTime: new Date('2026-07-15T00:00:00.000Z'),
-          }),
-        ]).participantSignUp?.fillLevel,
-      ).toBeNull();
-      expect(
-        eventListSignUpSummary(listNow, [
-          option({
-            closeRegistrationTime: new Date('2026-07-03T00:00:00.000Z'),
-          }),
-        ]).participantSignUp?.fillLevel,
-      ).toBeNull();
+    it('reports full when there are no places', () => {
+      expect(fillLevelFor(10)).toBe('full');
     });
 
     it('counts reserved spots as taken', () => {
       expect(
         eventListSignUpSummary(listNow, [
           option({ confirmedSpots: 3, reservedSpots: 2, spots: 10 }),
-        ]).participantSignUp?.fillLevel,
+        ]).participantSignUp?.windows[0]?.fillLevel,
       ).toBe('some');
     });
   });
@@ -574,7 +511,7 @@ describe('eventListSignUpSummary', () => {
     it('is hidden from viewers without organizer options', () => {
       expect(
         eventListSignUpSummary(listNow, [option({ confirmedSpots: 2 })])
-          .participantSignUp?.exactSpots,
+          .participantSignUp?.windows[0]?.exactSpots,
       ).toBeNull();
     });
 
@@ -583,7 +520,7 @@ describe('eventListSignUpSummary', () => {
         eventListSignUpSummary(listNow, [
           option({ confirmedSpots: 2, reservedSpots: 1, spots: 10 }),
           option({ organizingRegistration: true, spots: 2 }),
-        ]).participantSignUp?.exactSpots,
+        ]).participantSignUp?.windows[0]?.exactSpots,
       ).toEqual({ capacity: 10, spotsLeft: 7 });
     });
 
@@ -592,11 +529,10 @@ describe('eventListSignUpSummary', () => {
         eventListSignUpSummary(listNow, [
           option({ confirmedSpots: 10, spots: 10 }),
           option({ organizingRegistration: true, spots: 2 }),
-        ]).participantSignUp,
+        ]).participantSignUp?.windows[0],
       ).toMatchObject({
-        availability: 'full',
         exactSpots: { capacity: 10, spotsLeft: 0 },
-        fillLevel: null,
+        fillLevel: 'full',
       });
     });
   });

@@ -315,17 +315,63 @@ export const eventListOptionVisible = ({
   (allowUnrestricted && roleIds.length === 0) ||
   roleIds.some((roleId) => viewerRoleIds.has(roleId));
 
-/**
- * Aggregates the already-visible options of ONE event into the list card
- * summaries. The schedule spans all accessible participant options, including
- * gaps. Capacity reflects only the options currently accepting sign-up.
- * Applications can remain open when all places are taken.
- * Members only get a coarse fill level for open sign-up with places remaining.
- * Exact spot counts (`exactSpots`) are sent only when the viewer sees an
- * organizer option, i.e. may organize the event (same condition as
- * `organizerSlots`), so they never reach members over the network.
- * Reusable for the EVO-69 "hide full" filter via `availability`.
- */
+const fillLevel = (
+  capacity: number,
+  spotsLeft: number,
+): EventsEventListFillLevel => {
+  if (spotsLeft === 0) return 'full';
+  const quota = (capacity - spotsLeft) / capacity;
+  if (quota < 0.5) return 'many';
+  return quota < 0.8 ? 'some' : 'few';
+};
+
+const participantWindows = (
+  options: readonly EventListSignUpOption[],
+  showCounts: boolean,
+) => {
+  const changes = new Map<
+    number,
+    { active: number; capacity: number; spotsLeft: number }
+  >();
+  for (const option of options) {
+    const remaining = Math.max(
+      0,
+      option.spots - option.confirmedSpots - option.reservedSpots,
+    );
+    const change = (at: number, direction: number) => {
+      const delta = changes.get(at) ?? { active: 0, capacity: 0, spotsLeft: 0 };
+      delta.active += direction;
+      delta.capacity += direction * option.spots;
+      delta.spotsLeft += direction * remaining;
+      changes.set(at, delta);
+    };
+    change(option.openRegistrationTime.getTime(), 1);
+    change(option.closeRegistrationTime.getTime() + 1, -1);
+  }
+  const windows: EventsEventListParticipantSignUp['windows'][number][] = [];
+  let active = 0;
+  let capacity = 0;
+  let spotsLeft = 0;
+  let start = 0;
+  for (const [at, delta] of [...changes].toSorted(
+    ([left], [right]) => left - right,
+  )) {
+    if (active > 0) {
+      windows.push({
+        closesAt: new Date(at - 1).toISOString(),
+        exactSpots: showCounts ? { capacity, spotsLeft } : null,
+        fillLevel: fillLevel(capacity, spotsLeft),
+        opensAt: new Date(start).toISOString(),
+      });
+    }
+    active += delta.active;
+    capacity += delta.capacity;
+    spotsLeft += delta.spotsLeft;
+    start = at;
+  }
+  return windows;
+};
+
 export const eventListSignUpSummary = (
   now: Date,
   options: readonly EventListSignUpOption[],
@@ -344,55 +390,7 @@ export const eventListSignUpSummary = (
     values.reduce((total, value) => total + value, 0);
   const taken = (option: EventListSignUpOption) =>
     option.confirmedSpots + option.reservedSpots;
-  const opensAt = Math.min(
-    ...participantOptions.map((option) =>
-      option.openRegistrationTime.getTime(),
-    ),
-  );
-  const closesAt = Math.max(
-    ...participantOptions.map((option) =>
-      option.closeRegistrationTime.getTime(),
-    ),
-  );
-  const windowOptions = participantOptions.filter(
-    (option) =>
-      option.openRegistrationTime <= now && now <= option.closeRegistrationTime,
-  );
-  const capacity = sum(windowOptions.map((option) => option.spots));
-  const spotsLeft = sum(
-    windowOptions.map((option) => Math.max(0, option.spots - taken(option))),
-  );
-  const isFull =
-    windowOptions.length > 0 &&
-    windowOptions.every(
-      (option) =>
-        option.registrationMode !== 'application' &&
-        taken(option) >= option.spots,
-    );
-  const availability =
-    now.getTime() < opensAt
-      ? 'opens'
-      : now.getTime() > closesAt
-        ? 'closed'
-        : isFull
-          ? 'full'
-          : 'open';
-  // Expire the current capacity snapshot when the set of open options changes.
-  const capacityValidUntil = Math.min(
-    ...windowOptions.map(
-      (option) => option.closeRegistrationTime.getTime() + 1,
-    ),
-    ...participantOptions
-      .filter((option) => option.openRegistrationTime > now)
-      .map((option) => option.openRegistrationTime.getTime()),
-  );
   const prices = participantOptions.map((option) => priceForOption(option));
-  const fillLevel = (): EventsEventListFillLevel | null => {
-    if (availability !== 'open' || spotsLeft === 0) return null;
-    const quota = (capacity - spotsLeft) / capacity;
-    if (quota < 0.5) return 'many';
-    return quota < 0.8 ? 'some' : 'few';
-  };
 
   return {
     organizerSlots:
@@ -410,24 +408,13 @@ export const eventListSignUpSummary = (
       participantOptions.length === 0
         ? null
         : {
-            availability,
-            capacityValidUntil:
-              windowOptions.length === 0
-                ? null
-                : new Date(capacityValidUntil).toISOString(),
-            closesAt: new Date(closesAt).toISOString(),
-            exactSpots:
-              organizerOptions.length === 0 || windowOptions.length === 0
-                ? null
-                : { capacity, spotsLeft },
-            fillLevel: fillLevel(),
-            ...(availability === 'open' &&
-              windowOptions.length === 0 && {
-                gapEndsAt: new Date(capacityValidUntil).toISOString(),
-              }),
             highestPrice: Math.max(...prices),
             lowestPrice: Math.min(...prices),
-            opensAt: new Date(opensAt).toISOString(),
+            snapshotAt: now.toISOString(),
+            windows: participantWindows(
+              participantOptions,
+              organizerOptions.length > 0,
+            ),
           },
   };
 };

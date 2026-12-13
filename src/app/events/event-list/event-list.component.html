@@ -137,7 +137,10 @@
                     } @else {
                       <p
                         class="card-detail"
-                        [class.text-error]="availability.kind === 'full'"
+                        [class.text-error]="
+                          availability.kind === 'open' &&
+                          availability.fillLevel === 'full'
+                        "
                         [class.text-success]="
                           availability.kind === 'open' &&
                           availability.fillLevel === 'many'

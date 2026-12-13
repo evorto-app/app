@@ -5,15 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { nextOpeningChange } from '../opening-countdown';
 import { eventListCardDetails } from './event-list-card-details';
 
-const signUp: NonNullable<EventsEventListRecord['participantSignUp']> = {
-  availability: 'open',
-  capacityValidUntil: '2030-01-10T12:00:00.001Z',
-  closesAt: '2030-01-20T12:00:00.000Z',
+const window = {
+  closesAt: '2030-01-10T12:00:00.000Z',
   exactSpots: null,
-  fillLevel: 'many',
+  fillLevel: 'many' as const,
+  opensAt: '2030-01-01T12:00:00.000Z',
+};
+const signUp: NonNullable<EventsEventListRecord['participantSignUp']> = {
   highestPrice: 0,
   lowestPrice: 0,
-  opensAt: '2030-01-01T12:00:00.000Z',
+  snapshotAt: window.opensAt,
+  windows: [window],
 };
 const record = (
   participantSignUp: EventsEventListRecord['participantSignUp'],
@@ -29,136 +31,54 @@ describe('eventListCardDetails', () => {
     });
   });
 
-  it('announces when sign-up opens', () => {
-    expect(
-      eventListCardDetails(
-        record({
-          ...signUp,
-          availability: 'opens',
-          opensAt: '2030-01-12T08:00:00.000Z',
-        }),
-      ).availability,
-    ).toEqual({
+  it('uses the snapshot for SSR and the device clock for each inclusive window', () => {
+    const second = {
+      ...window,
+      closesAt: '2030-01-10T15:00:00.000Z',
+      fillLevel: 'full' as const,
+      opensAt: '2030-01-10T14:00:00.000Z',
+    };
+    const snapshot = record({
+      ...signUp,
+      snapshotAt: '2030-01-10T13:00:00.000Z',
+      windows: [window, second],
+    });
+    const at = (time: number) =>
+      eventListCardDetails(snapshot, time).availability?.text;
+    expect(eventListCardDetails(snapshot).availability).toMatchObject({
       kind: 'opens',
-      opensAt: '2030-01-12T08:00:00.000Z',
-      text: 'Opens',
+      opensAt: second.opensAt,
     });
+    expect(at(Date.parse(window.opensAt))).toBe('Many free spots');
+    expect(at(Date.parse(window.closesAt))).toBe('Many free spots');
+    expect(at(Date.parse(window.closesAt) + 1)).toBe('Opens in 2 hours');
+    expect(at(Date.parse(second.opensAt) - 1)).toBe('Opens in 1 minute');
+    expect(at(Date.parse(second.opensAt))).toBe('Full');
+    expect(at(Date.parse(second.closesAt))).toBe('Full');
+    expect(at(Date.parse(second.closesAt) + 1)).toBe('Sign-up closed');
   });
 
-  it('reports closed sign-up', () => {
-    expect(
-      eventListCardDetails(record({ ...signUp, availability: 'closed' }))
-        .availability,
-    ).toEqual({ kind: 'closed', text: 'Sign-up closed' });
-  });
-
-  it('applies the outer schedule after the initial snapshot renders', () => {
-    const snapshot = record({
-      ...signUp,
-      availability: 'opens',
-      capacityValidUntil: null,
-      fillLevel: null,
-    });
-    const labelAt = (time: string) =>
-      eventListCardDetails(snapshot, Date.parse(time)).availability?.kind;
-
-    expect(eventListCardDetails(snapshot).availability?.kind).toBe('opens');
-    expect(labelAt('2030-01-01T11:59:59.999Z')).toBe('opens');
-    expect(labelAt('2030-01-01T12:00:00.000Z')).toBe('open');
-    expect(labelAt('2030-01-20T12:00:00.000Z')).toBe('open');
-    expect(labelAt('2030-01-20T12:00:00.001Z')).toBe('closed');
-  });
-
-  it('drops stale capacity at an internal boundary without closing the card', () => {
-    const snapshot = record({
-      ...signUp,
-      availability: 'full',
-      fillLevel: null,
-    });
-    expect(
-      eventListCardDetails(snapshot, Date.parse('2030-01-10T12:00:00.000Z'))
-        .availability?.kind,
-    ).toBe('full');
-    expect(
-      eventListCardDetails(snapshot, Date.parse('2030-01-10T12:00:00.001Z'))
-        .availability,
-    ).toEqual({ fillLevel: null, kind: 'open', text: 'Check availability' });
-  });
-
-  it('reports a full event', () => {
-    expect(
-      eventListCardDetails(
-        record({ ...signUp, availability: 'full', fillLevel: null }),
-      ).availability,
-    ).toEqual({ kind: 'full', text: 'Event is full' });
-  });
-
-  it('describes how full an open event is without exact counts', () => {
-    const text = (fillLevel: 'few' | 'many' | 'some') =>
-      eventListCardDetails(record({ ...signUp, fillLevel })).availability;
-    expect(text('many')).toEqual({
-      fillLevel: 'many',
-      kind: 'open',
-      text: 'Many free spots',
-    });
-    expect(text('some')).toEqual({
-      fillLevel: 'some',
-      kind: 'open',
-      text: 'Some spots left',
-    });
-    expect(text('few')).toEqual({
-      fillLevel: 'few',
-      kind: 'open',
-      text: 'Few spots left',
-    });
-  });
-
-  it('shows exact spots with singular and plural wording for organizers', () => {
-    expect(
-      eventListCardDetails(
-        record({
-          ...signUp,
-          exactSpots: { capacity: 20, spotsLeft: 8 },
-          fillLevel: 'some',
-        }),
-      ).availability,
-    ).toEqual({ fillLevel: 'some', kind: 'open', text: '8 of 20 spots left' });
-    expect(
-      eventListCardDetails(
-        record({
-          ...signUp,
-          exactSpots: { capacity: 20, spotsLeft: 1 },
-          fillLevel: 'few',
-        }),
-      ).availability,
-    ).toEqual({ fillLevel: 'few', kind: 'open', text: '1 spot left' });
-  });
-
-  it('distinguishes a full application choice from a gap and stale capacity', () => {
-    expect(
-      eventListCardDetails(record({ ...signUp, fillLevel: null })).availability,
-    ).toEqual({
-      fillLevel: null,
-      kind: 'open',
-      text: 'Full · Applications open',
-    });
-    const gap = record({
-      ...signUp,
-      capacityValidUntil: null,
-      fillLevel: null,
-      gapEndsAt: '2030-01-02T12:00:00.000Z',
-    });
-    const reopening = Date.parse('2030-01-02T12:00:00.000Z');
-    expect(eventListCardDetails(gap, reopening - 1).availability?.text).toBe(
-      'Between sign-up periods',
-    );
-    expect(eventListCardDetails(gap, reopening).availability?.text).toBe(
-      'Check availability',
-    );
-  });
+  it.each([0, 1, 8])(
+    'shows %i remaining places and the total to organizers',
+    (spotsLeft) => {
+      const snapshot = record({
+        ...signUp,
+        windows: [
+          {
+            ...window,
+            exactSpots: { capacity: 20, spotsLeft },
+            fillLevel: spotsLeft === 0 ? 'full' : 'few',
+          },
+        ],
+      });
+      expect(eventListCardDetails(snapshot).availability?.text).toBe(
+        `${spotsLeft} of 20 spots left`,
+      );
+    },
+  );
 
   it('schedules each label change at the rounding or unit boundary', () => {
-    const now = Date.parse(signUp.opensAt);
+    const now = Date.parse(window.opensAt);
     const delay = (remaining: number) =>
       nextOpeningChange(now + remaining, now) - now;
     expect(delay(61_000)).toBe(1000);
@@ -169,37 +89,16 @@ describe('eventListCardDetails', () => {
     expect(delay(172_800_000)).toBe(43_200_001);
   });
 
-  it('counts down to opening without claiming unverified places', () => {
-    const upcoming = record({
-      ...signUp,
-      availability: 'opens',
-      capacityValidUntil: null,
-      fillLevel: null,
-    });
+  it('counts down to the capacity recorded for the opening window', () => {
+    const upcoming = record(signUp);
     const before = (ms: number) =>
-      eventListCardDetails(upcoming, Date.parse(signUp.opensAt) - ms)
+      eventListCardDetails(upcoming, Date.parse(window.opensAt) - ms)
         .availability?.text;
     expect(before(172_800_000)).toBe('Opens in 2 days');
     expect(before(7_200_000)).toBe('Opens in 2 hours');
     expect(before(60_001)).toBe('Opens in 2 minutes');
     expect(before(60_000)).toBe('Opens in 1 minute');
-    expect(before(0)).toBe('Check availability');
-  });
-
-  it('shows the organizer count while applications remain open at capacity', () => {
-    expect(
-      eventListCardDetails(
-        record({
-          ...signUp,
-          exactSpots: { capacity: 20, spotsLeft: 0 },
-          fillLevel: null,
-        }),
-      ).availability,
-    ).toEqual({
-      fillLevel: null,
-      kind: 'open',
-      text: '0 of 20 spots left · Applications open',
-    });
+    expect(before(0)).toBe('Many free spots');
   });
 
   it('shows the starting price when sign-up is closed', () => {
@@ -207,9 +106,9 @@ describe('eventListCardDetails', () => {
       eventListCardDetails(
         record({
           ...signUp,
-          availability: 'closed',
           highestPrice: 2000,
           lowestPrice: 500,
+          snapshotAt: '2031-01-01T00:00:00.000Z',
         }),
       ).price,
     ).toEqual({ amountCents: 500, kind: 'from', prefix: 'From ' });

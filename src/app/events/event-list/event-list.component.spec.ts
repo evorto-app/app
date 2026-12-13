@@ -213,15 +213,17 @@ describe('EventListComponent load recovery', () => {
       title: id,
       userSignUpState: null,
     });
-    const signUp = {
-      availability: 'open' as const,
-      capacityValidUntil: '2099-02-01T00:00:00.001Z',
+    const window = {
       closesAt: '2099-02-01T00:00:00.000Z',
       exactSpots: null,
       fillLevel: 'many' as const,
+      opensAt: '2020-01-01T00:00:00.000Z',
+    };
+    const signUp = {
       highestPrice: 0,
       lowestPrice: 0,
-      opensAt: '2020-01-01T00:00:00.000Z',
+      snapshotAt: '2026-01-01T00:00:00.000Z',
+      windows: [window],
     };
     const days: readonly EventsEventListDayRecord[] = [
       {
@@ -229,25 +231,30 @@ describe('EventListComponent load recovery', () => {
         events: [
           card('full-event', {
             ...signUp,
-            availability: 'full',
-            fillLevel: null,
+            windows: [{ ...window, fillLevel: 'full' }],
           }),
           card('later-event', {
             ...signUp,
-            availability: 'opens',
-            capacityValidUntil: null,
-            opensAt: '2098-12-01T09:00:00.000Z',
+            windows: [{ ...window, opensAt: '2098-12-01T09:00:00.000Z' }],
           }),
           card('many-event', signUp),
-          card('some-event', { ...signUp, fillLevel: 'some' }),
-          card('few-event', { ...signUp, fillLevel: 'few' }),
+          card('some-event', {
+            ...signUp,
+            windows: [{ ...window, fillLevel: 'some' }],
+          }),
+          card('few-event', {
+            ...signUp,
+            windows: [{ ...window, fillLevel: 'few' }],
+          }),
           card(
             'paid-event',
             {
               ...signUp,
-              exactSpots: { capacity: 20, spotsLeft: 20 },
               highestPrice: 1250,
               lowestPrice: 1250,
+              windows: [
+                { ...window, exactSpots: { capacity: 20, spotsLeft: 20 } },
+              ],
             },
             { capacity: 4, filled: 1 },
           ),
@@ -275,7 +282,7 @@ describe('EventListComponent load recovery', () => {
         .querySelector(`a[href="/${CSS.escape(id)}"]`)
         ?.textContent?.replaceAll(/\s+/g, ' ');
 
-    expect(cardText('full-event')).toContain('Event is full');
+    expect(cardText('full-event')).toContain('Full');
     expect(cardText('later-event')).toContain('Dec 1, 2098, 10:00 GMT+01:00');
     expect(
       fixture.nativeElement
@@ -305,7 +312,7 @@ describe('EventListComponent load recovery', () => {
     expect(availability('few-event', 'Few spots left')?.className).toContain(
       'text-warning',
     );
-    expect(availability('full-event', 'Event is full')?.className).toContain(
+    expect(availability('full-event', 'Full')?.className).toContain(
       'text-error',
     );
     const paidCard: HTMLElement | null = fixture.nativeElement.querySelector(

@@ -766,15 +766,15 @@ describe('optionless announcement discovery', () => {
     const expectedSummary = {
       organizerSlots: null,
       participantSignUp: {
-        availability: 'opens',
-        closesAt: '2100-01-01T23:00:00.000Z',
-        // Neither viewer sees an organizer option: no exact spots, and a
-        // sign-up that has not opened has no fill level.
-        exactSpots: null,
-        fillLevel: null,
         highestPrice: 0,
         lowestPrice: 0,
-        opensAt: '2099-12-01T00:00:00.000Z',
+        windows: [
+          {
+            closesAt: '2100-01-01T23:00:00.000Z',
+            exactSpots: null,
+            opensAt: '2099-12-01T00:00:00.000Z',
+          },
+        ],
       },
     };
     const findListed = (
@@ -888,7 +888,6 @@ describe('optionless announcement discovery', () => {
       };
 
       expect(await summaryFor(discountedViewer)).toMatchObject({
-        availability: 'open',
         highestPrice: 1600,
         lowestPrice: 200,
       });
@@ -899,11 +898,21 @@ describe('optionless announcement discovery', () => {
       });
       expect(await summaryFor(inspector)).toMatchObject({ lowestPrice: 500 });
       expect(await summaryFor(viewer)).toMatchObject({
-        availability: 'open',
-        closesAt: '2100-01-01T23:00:00.000Z',
         highestPrice: 1600,
         lowestPrice: 500,
-        opensAt: '2000-01-01T00:00:00.000Z',
+        windows: [
+          {
+            closesAt: '2099-01-01T00:00:00.000Z',
+            exactSpots: null,
+            fillLevel: 'some',
+            opensAt: '2000-01-01T00:00:00.000Z',
+          },
+          {
+            closesAt: '2100-01-01T23:00:00.000Z',
+            exactSpots: null,
+            opensAt: '2099-12-01T00:00:00.000Z',
+          },
+        ],
       });
       expect(
         await summaryFor({
@@ -911,7 +920,6 @@ describe('optionless announcement discovery', () => {
           tenant: discountedViewer.tenant,
         }),
       ).toMatchObject({
-        availability: 'open',
         highestPrice: 1600,
         lowestPrice: 500,
       });

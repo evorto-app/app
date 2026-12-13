@@ -34,7 +34,7 @@ test.describe('Event list card sign-up details', () => {
     seeded,
     tenant,
   }) => {
-    const title = `Full card ${getId().slice(0, 8)}`;
+    const title = `Capacity card ${getId().slice(0, 8)}`;
     const { eventId, optionId } = await seedFreeAddonRegistrationEvent({
       database,
       registerDatabaseCleanup,
@@ -59,7 +59,7 @@ test.describe('Event list card sign-up details', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openEventList(page);
     const card = eventCard(page, title);
-    await expect(card).toContainText('Event is full');
+    await expect(card.getByText('Full', { exact: true })).toBeVisible();
 
     await database
       .update(schema.eventRegistrationOptions)
@@ -75,10 +75,10 @@ test.describe('Event list card sign-up details', () => {
       .where(eq(schema.eventRegistrationOptions.id, optionId));
     await page.clock.fastForward(301_000);
     await page.goBack();
-    await expect(card).toContainText('Event is full');
+    await expect(card.getByText('Full', { exact: true })).toBeVisible();
   });
 
-  test('shows applications remain open at capacity without member counts', async ({
+  test('shows full capacity without member counts and still allows applications', async ({
     database,
     page,
     registerDatabaseCleanup,
@@ -108,9 +108,13 @@ test.describe('Event list card sign-up details', () => {
 
     await openEventList(page);
     const card = eventCard(page, title);
-    await expect(card).toContainText('Full · Applications open');
+    await expect(card.getByText('Full', { exact: true })).toBeVisible();
     await expect(card).not.toContainText(/\d+ of \d+/u);
     await expect(card).toContainText('Free');
+    await card.click();
+    await expect(
+      page.getByRole('button', { name: 'Apply', exact: true }),
+    ).toBeEnabled();
   });
 
   test('keeps the price visible when sign-up is closed', async ({
@@ -184,8 +188,8 @@ test.describe('Event list card sign-up details', () => {
     );
   });
 
-  for (const startsInGap of [false, true]) {
-    test(`changes the scheduled card state without reloading from ${startsInGap ? 'a gap' : 'before opening'}`, async ({
+  for (const schedule of ['upcoming', 'gap', 'overlap']) {
+    test(`changes the scheduled card state without reloading: ${schedule}`, async ({
       database,
       page,
       registerDatabaseCleanup,
@@ -203,8 +207,8 @@ test.describe('Event list card sign-up details', () => {
         tenantId: tenant.id,
         window: {
           ...futureServerEventWindow({ startInDays: 1 }),
-          closeRegistrationTime: at(startsInGap ? -60 : 210),
-          openRegistrationTime: at(startsInGap ? -180 : 160),
+          closeRegistrationTime: at(schedule === 'gap' ? -60 : 210),
+          openRegistrationTime: at(schedule === 'upcoming' ? 160 : -180),
         },
       });
       await database
@@ -217,16 +221,18 @@ test.describe('Event list card sign-up details', () => {
           .delete(schema.eventRegistrationOptions)
           .where(eq(schema.eventRegistrationOptions.id, secondOptionId));
       });
+      const secondCapacity = schedule === 'overlap' ? 20 : 10;
       await database.insert(schema.eventRegistrationOptions).values({
         closeRegistrationTime: at(270),
+        confirmedSpots: secondCapacity,
         eventId,
         id: secondOptionId,
         isPaid: false,
-        openRegistrationTime: at(240),
+        openRegistrationTime: at(schedule === 'overlap' ? 60 : 240),
         organizingRegistration: false,
         price: 0,
         registrationMode: 'fcfs',
-        spots: 10,
+        spots: secondCapacity,
         title: 'Second window',
       });
 
@@ -234,10 +240,22 @@ test.describe('Event list card sign-up details', () => {
       const opening = at(160).toISOString();
       const card = eventCard(page, title);
       const serverHtml = await response?.text();
-      if (startsInGap) {
-        await expect(card).toContainText('Between sign-up periods');
+      if (schedule === 'overlap') {
+        await expect(card).toContainText('Many free spots');
+        await page.clock.fastForward(65_000);
+        await expect(card).toContainText('Some spots left');
+        await page.clock.fastForward(150_000);
+        await expect(card.getByText('Full', { exact: true })).toBeVisible();
+        return;
+      }
+      if (schedule === 'gap') {
+        await expect(card).toContainText('Opens in 4 minutes');
+        await expect(card.locator('time')).toHaveAttribute(
+          'datetime',
+          at(240).toISOString(),
+        );
         await page.clock.fastForward(245_000);
-        await expect(card).toContainText('Check availability');
+        await expect(card.getByText('Full', { exact: true })).toBeVisible();
         return;
       }
       expect(serverHtml).toContain(`datetime="${opening}"`);
@@ -248,10 +266,12 @@ test.describe('Event list card sign-up details', () => {
       await page.clock.fastForward(60_000);
       await expect(card).toContainText('Opens in 1 minute');
       await page.clock.fastForward(60_000);
-      await expect(card).toContainText('Check availability');
+      await expect(card).toContainText('Many free spots');
       await page.clock.fastForward(60_000);
-      await expect(card).toContainText('Check availability');
-      await page.clock.fastForward(50_000);
+      await expect(card).toContainText('Opens in 1 minute');
+      await page.clock.fastForward(20_000);
+      await expect(card.getByText('Full', { exact: true })).toBeVisible();
+      await page.clock.fastForward(30_000);
       await expect(card).toContainText('Sign-up closed');
       await expect(card).toContainText('Free');
     });
@@ -407,5 +427,14 @@ test.describe('Event list card sign-up details for organizers', () => {
     await expect(card).not.toContainText(
       /Many free spots|Some spots left|Few spots left/u,
     );
+    await database
+      .update(schema.eventRegistrationOptions)
+      .set({ confirmedSpots: 20, registrationMode: 'application' })
+      .where(eq(schema.eventRegistrationOptions.id, optionId));
+    await page.reload();
+    await expect(
+      card.getByText('0 of 20 spots left', { exact: true }),
+    ).toBeVisible();
+    await expect(card).toContainText('1 of 3 organizers');
   });
 });
