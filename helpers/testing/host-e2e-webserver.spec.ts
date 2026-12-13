@@ -81,6 +81,7 @@ esac
     `#!${process.execPath}
 const fs = require('node:fs');
 if (process.argv.slice(2).join(' ') !== 'run dev:ng serve --port 4400 --allowed-hosts') throw new Error('Unexpected app command');
+if (process.env.E2E_RUNTIME_MODE !== 'playwright') throw new Error('Host Playwright app did not select the test runtime');
 fs.writeFileSync(process.env.TEST_HOST_APP_READY, 'ready');
 process.once('SIGTERM', () => fs.writeFileSync(process.env.TEST_HOST_APP_STOPPING, 'stopping'));
 const timer = setInterval(() => {
@@ -95,6 +96,7 @@ const timer = setInterval(() => {
       ...process.env,
       APP_HOST_PORT: '4400',
       COMPOSE_PROJECT_NAME: project,
+      E2E_RUNTIME_MODE: '',
       EVORTO_DOCKER_PROJECT_LEASE_HELD: '',
       MINIO_HOST_PORT: '4401',
       PATH: `${directory}${path.delimiter}${process.env['PATH'] ?? ''}`,

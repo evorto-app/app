@@ -175,7 +175,6 @@ const createUser = (permissions: readonly Permission[]) => ({
 
 interface TestReceiptSettings {
   allowOther: boolean;
-  allowSelfApproval?: boolean;
   receiptCountries: string[];
 }
 
@@ -2730,13 +2729,12 @@ const reviewFixtureInput = {
   id: 'receipt-1',
 } as const;
 
-const selfApprovalMessage =
-  'Another approver must review your own receipt. An admin can allow self-approval in the receipt settings.';
+const selfApprovalMessage = 'Another approver must review your own receipt.';
 
 const reviewReceiptAs = (
   status: 'approved' | 'rejected',
   fixture: ReturnType<typeof databaseWithReceiptReviewLifecycle>,
-  receiptSettings?: TestReceiptSettings,
+  permissions: readonly Permission[] = ['finance:approveReceipts'],
   input: Partial<typeof receiptFieldsInput> = {},
 ) =>
   financeHandlers['finance.receipts.review'](
@@ -2749,10 +2747,9 @@ const reviewReceiptAs = (
     receiptReviewOptions,
   ).pipe(
     Effect.provide(
-      createContextLayer(['finance:approveReceipts'], {
+      createContextLayer(permissions, {
         database: fixture.database,
         receiptMediaService: { objectExists: () => Effect.succeed(true) },
-        ...(receiptSettings && { receiptSettings }),
       }),
     ),
   );
@@ -2780,18 +2777,31 @@ describe('finance receipt self-approval', () => {
       }),
   );
 
-  it.effect('blocks approving your own receipt when the setting is false', () =>
+  it.effect(
+    'blocks approving your own receipt with finance wildcard alone',
+    () =>
+      Effect.gen(function* () {
+        const fixture = databaseWithReceiptReviewLifecycle({
+          submittedByUserId: 'user-1',
+        });
+        const error = yield* reviewReceiptAs('approved', fixture, [
+          'finance:*',
+        ]).pipe(Effect.flip);
+
+        expect(error).toMatchObject({ reason: 'selfApprovalNotAllowed' });
+        expect(fixture.operations).not.toContain('receipt:update');
+      }),
+  );
+
+  it.effect('requires ordinary approval even with the own receipt grant', () =>
     Effect.gen(function* () {
       const fixture = databaseWithReceiptReviewLifecycle({
         submittedByUserId: 'user-1',
       });
-      const error = yield* reviewReceiptAs('approved', fixture, {
-        allowOther: false,
-        allowSelfApproval: false,
-        receiptCountries: ['NL'],
-      }).pipe(Effect.flip);
-
-      expect(error).toMatchObject({ reason: 'selfApprovalNotAllowed' });
+      const error = yield* reviewReceiptAs('approved', fixture, [
+        'receipts:approveOwn',
+      ]).pipe(Effect.flip);
+      expect(error._tag).toBe('RpcForbiddenError');
       expect(fixture.operations).not.toContain('receipt:update');
     }),
   );
@@ -2801,18 +2811,17 @@ describe('finance receipt self-approval', () => {
       const fixture = databaseWithReceiptReviewLifecycle({
         submittedByUserId: 'user-1',
       });
-      const result = yield* reviewReceiptAs('approved', fixture, {
-        allowOther: false,
-        allowSelfApproval: true,
-        receiptCountries: ['NL'],
-      });
+      const result = yield* reviewReceiptAs('approved', fixture, [
+        'finance:approveReceipts',
+        'receipts:approveOwn',
+      ]);
 
       expect(result).toEqual({ id: 'receipt-1', status: 'approved' });
       expect(fixture.operations).toContain('receipt:update');
     }),
   );
 
-  it.effect('approves another submitter receipt without the setting', () =>
+  it.effect('approves another submitter receipt without self-approval', () =>
     Effect.gen(function* () {
       const fixture = databaseWithReceiptReviewLifecycle({
         submittedByUserId: 'user-2',
@@ -2825,7 +2834,7 @@ describe('finance receipt self-approval', () => {
   );
 
   it.effect(
-    'still lets you reject your own receipt when the setting is off',
+    'still lets you reject your own receipt without self-approval',
     () =>
       Effect.gen(function* () {
         const fixture = databaseWithReceiptReviewLifecycle({
@@ -2887,27 +2896,32 @@ describe('finance receipt self-approval', () => {
   );
 
   it.effect.each([
-    { allowed: undefined, blocked: true, submitter: 'user-1' },
     { allowed: false, blocked: true, submitter: 'user-1' },
     { allowed: true, blocked: false, submitter: 'user-1' },
-    { allowed: undefined, blocked: false, submitter: 'user-2' },
+    { allowed: false, blocked: false, submitter: 'user-2' },
   ])(
-    'reports selfApprovalBlocked=$blocked for submitter $submitter and setting $allowed',
+    'reports selfApprovalBlocked=$blocked for submitter $submitter and grant $allowed',
     ({ allowed, blocked, submitter }) =>
       Effect.gen(function* () {
         const result = yield* financeHandlers[
           'finance.receipts.findOneForApproval'
         ]({ id: 'receipt-1' }, receiptFindOneForApprovalOptions).pipe(
           Effect.provide(
-            createContextLayer(['finance:approveReceipts'], {
-              database: databaseWithApprovalReceipt(submitter),
-              receiptMediaService: { objectExists: () => Effect.succeed(true) },
-              receiptSettings: {
-                allowOther: false,
-                ...(allowed !== undefined && { allowSelfApproval: allowed }),
-                receiptCountries: ['NL'],
+            createContextLayer(
+              allowed
+                ? ['finance:approveReceipts', 'receipts:approveOwn']
+                : ['finance:approveReceipts'],
+              {
+                database: databaseWithApprovalReceipt(submitter),
+                receiptMediaService: {
+                  objectExists: () => Effect.succeed(true),
+                },
+                receiptSettings: {
+                  allowOther: false,
+                  receiptCountries: ['NL'],
+                },
               },
-            }),
+            ),
           ),
         );
 

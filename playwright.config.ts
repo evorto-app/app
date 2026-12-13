@@ -40,6 +40,8 @@ const environment = Effect.runSync(
     ),
   ),
 );
+// Use one resolved clock for the web server and its Playwright workers.
+process.env['E2E_NOW_ISO'] = environment.E2E_NOW_ISO;
 const resolvedBaseUrl = environment.BASE_URL;
 const desktopChrome = {
   ...devices['Desktop Chrome'],
@@ -49,7 +51,9 @@ const integrationOnlyTestTagPattern = /@needs-(auth0-management|google-maps)\b/;
 const externalServiceTestTagPattern =
   /@needs-(auth0-management|google-maps|live-esncard)\b/;
 const liveEsncardTestTagPattern = /@needs-live-esncard\b/;
-const safeUiBaseline = process.env['PLAYWRIGHT_SAFE_UI_BASELINE'] === '1';
+const ownsVerificationSlot = process.env['EVORTO_SLOT_VERIFICATION'] === '1';
+const safeUiBaseline =
+  !ownsVerificationSlot && process.env['PLAYWRIGHT_SAFE_UI_BASELINE'] === '1';
 const projectPolicy = resolvePlaywrightProjectPolicy(safeUiBaseline);
 
 const createModeProject = (
@@ -94,13 +98,27 @@ const webServer = (() => {
     environment.BASE_URL,
   ).toString();
 
+  const parentProject =
+    process.env['EVORTO_PLAYWRIGHT_PARENT_PROJECT'] ??
+    process.env['COMPOSE_PROJECT_NAME'];
+  if (
+    environment.E2E_USE_DOCKER_STACK &&
+    !ownsVerificationSlot &&
+    parentProject
+  ) {
+    // Workers also resolve container-backed fixtures in this Compose project.
+    process.env['COMPOSE_PROJECT_NAME'] = `${parentProject}-playwright`;
+    process.env['EVORTO_PLAYWRIGHT_PARENT_PROJECT'] = parentProject;
+  }
+
   return {
     command,
+    env: { E2E_NOW_ISO: environment.E2E_NOW_ISO },
     gracefulShutdown: {
       signal: 'SIGTERM',
       timeout: 300_000,
     },
-    reuseExistingServer: environment.E2E_USE_DOCKER_STACK,
+    reuseExistingServer: false,
     // Match CI's 12-minute build plus 5-minute startup bounds so a cold local
     // run can finish building, initialize its services, and reach readiness.
     timeout: 1_020_000,

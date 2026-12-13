@@ -34,8 +34,9 @@ code. For existing remote work, explicit `--repo gh/evorto-app/app` with
 `--branch <existing-branch>` and `--base <actual-base>` links that branch without
 pushing a local checkout. Inspect existing work first to avoid duplicate Trails.
 `entire trail ci-pr <repository/change>` links or creates the supporting PR;
-verify it reused the intended PR. These operations can trigger automation, so
-complete required local verification before publishing any new code.
+verify it reused the intended PR. Keep the PR in draft during iteration and
+run the [relevant local checks](../QUALITY.md#pr-verification). Mark it ready
+to start the required GitHub gate. Keep merge approval separate.
 
 Use `entire trail show <trail> --project gh/evorto-app --json` to inspect the
 changes and exact heads. Use the returned change URL and repository/change

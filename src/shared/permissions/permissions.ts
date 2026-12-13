@@ -29,6 +29,7 @@ const EVENTS_GROUP = {
     'editAll',
     'review',
     'organizeAll',
+    'checkInManually',
     'seeDrafts',
   ] as const,
 } as const;
@@ -67,6 +68,7 @@ const FINANCE_GROUP = {
 
 // Union type of all effective permissions and permission checks.
 export type Permission =
+  | 'receipts:approveOwn'
   | AdminPermissions
   | EventsPermissions
   | FinancePermissions
@@ -151,6 +153,11 @@ const PERMISSION_METADATA = {
       'Choose which organization roles can find announcements without sign-up choices. People with a direct link can still open them, and this choice does not give members new permissions or send them a message.',
     label: 'Change who can find announcements',
   },
+  'events:checkInManually': {
+    description:
+      'Check in attendees and their guests from the attendee list of events you can organize, without scanning their ticket.',
+    label: 'Manual check-in',
+  },
   'events:create': {
     description:
       'Create events for the current organization, starting with a blank event or a template.',
@@ -206,6 +213,11 @@ const PERMISSION_METADATA = {
     description:
       'Open Members Hub to see organization roles and members that are marked for display there.',
     label: 'View Members Hub',
+  },
+  'receipts:approveOwn': {
+    description:
+      'Approve receipts you submitted in this section. Also requires Approve receipts under Finance.',
+    label: 'Approve own receipts',
   },
   'templates:create': {
     description:
@@ -304,6 +316,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     permissions: FINANCE_GROUP.permissions.map((perm) =>
       permissionMeta(`${FINANCE_GROUP.key}:${perm}` as TenantRolePermission),
     ),
+  },
+  {
+    icon: faLock,
+    key: 'receipts',
+    label: 'Receipt exceptions',
+    permissions: [permissionMeta('receipts:approveOwn')],
   },
 ] as const;
 

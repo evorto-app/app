@@ -2,10 +2,10 @@
 default: patch
 ---
 
-# Make receipt self-approval a section setting
+# Make receipt self-approval an explicit permission
 
-- Block approvers from approving their own receipts unless the section allows
-  self-approval in its receipt settings (off by default).
+- Block approvers from approving their own receipts unless they also have
+  Approve own receipts in that section. Finance access alone does not include it.
 - Keep recording one's own reimbursement possible, since Evorto only records
   money already sent outside the app.
 - Keep the submitted amount when an approver changes a receipt total, flag the

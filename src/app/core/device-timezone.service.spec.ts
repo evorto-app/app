@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { shouldShowTimezone } from './device-timezone.service';
 
@@ -8,6 +8,18 @@ describe('timezone label visibility', () => {
   });
 
   it('recognizes aliases for the same timezone', () => {
+    // Chromium canonicalizes these aliases. The host ICU may preserve them.
+    const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+    using _browserTimezones = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockImplementation(function (this: Intl.DateTimeFormat) {
+        const options = resolvedOptions.call(this);
+        if (options.timeZone === 'Etc/UTC')
+          return { ...options, timeZone: 'UTC' };
+        if (options.timeZone === 'US/Eastern')
+          return { ...options, timeZone: 'America/New_York' };
+        return options;
+      });
     expect(shouldShowTimezone('UTC', 'Etc/UTC')).toBe(false);
     expect(shouldShowTimezone('America/New_York', 'US/Eastern')).toBe(false);
   });

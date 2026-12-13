@@ -63,15 +63,14 @@ describe('PostgreSQL IPv6 transport and TLS options', () => {
     'preserves connection semantics for $identity',
     ({ expectedHost, queryHost, tlsServerName, overrides = '' }) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
-          '--experimental-strip-types',
           '--input-type=module',
           '--eval',
-          `import assert from 'node:assert/strict';
+          `import { mock } from 'bun:test';
+import assert from 'node:assert/strict';
 import net from 'node:net';
 import tls from 'node:tls';
-import { syncBuiltinESMExports } from 'node:module';
 import { Duplex } from 'node:stream';
 
 let networkAttempts = 0;
@@ -79,18 +78,23 @@ const denyConnection = () => {
   networkAttempts += 1;
   throw new Error('Unexpected network connection in IPv6 transport test');
 };
+// Mock both default and named builtin exports before either driver loads.
+// The delegates keep the network guard or fake transport active for each phase.
+let connect = denyConnection;
 net.Socket.prototype.connect = denyConnection;
-net.connect = denyConnection;
+net.connect = (options) => connect(options);
 net.createConnection = denyConnection;
 globalThis.fetch = denyConnection;
 
 const tlsGuard = new Error('TLS options captured without opening a socket');
 let capturedTlsOptions;
-tls.connect = (options) => {
+let connectTls = (options) => {
   capturedTlsOptions = options;
   throw tlsGuard;
 };
-syncBuiltinESMExports();
+tls.connect = (options) => connectTls(options);
+mock.module('node:net', () => ({ ...net, default: net }));
+mock.module('node:tls', () => ({ ...tls, default: tls }));
 
 const { Client } = await import('pg');
 const { Effect } = await import('effect');
@@ -225,7 +229,7 @@ const stream = new Duplex({
     callback();
   },
 });
-net.connect = (options) => {
+connect = (options) => {
   assert.equal(options.host, process.env.EXPECTED_HOST);
   assert.equal(options.port, expectedPort);
   assert.equal(options.path, undefined);
@@ -233,13 +237,12 @@ net.connect = (options) => {
   queueMicrotask(() => stream.emit('connect'));
   return stream;
 };
-tls.connect = (options) => {
+connectTls = (options) => {
   capturedTlsOptions = options;
   assert.equal(options.socket, stream);
   queueMicrotask(() => stream.emit('secureConnect'));
   return stream;
 };
-syncBuiltinESMExports();
 capturedTlsOptions = undefined;
 await Effect.runPromise(Effect.scoped(PgConnection.make(effectConfig)));
 assert.equal(connected, true);

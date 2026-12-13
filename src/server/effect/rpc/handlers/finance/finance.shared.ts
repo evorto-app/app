@@ -32,7 +32,6 @@ interface ReceiptCountryConfigTenant {
     | undefined
     | {
         allowOther?: unknown;
-        allowSelfApproval?: boolean | undefined;
         receiptCountries?: readonly string[] | undefined;
       };
 }
@@ -50,8 +49,8 @@ const requireReceiptCountrySettings = (tenant: ReceiptCountryConfigTenant) => {
 };
 
 export const isReceiptSelfApprovalAllowed = (
-  tenant: ReceiptCountryConfigTenant,
-): boolean => tenant.receiptSettings?.allowSelfApproval === true;
+  permissions: readonly Permission[],
+): boolean => includesPermission('receipts:approveOwn', permissions);
 
 export const databaseEffect = <A>(
   operation: (database: DatabaseClient) => Effect.Effect<A, unknown, never>,

@@ -42,7 +42,7 @@ containment and overlap predicates retain explicit `varchar[]` casts so
 PostgreSQL does not resolve them as `text[]`. Existing PostgreSQL tests verify
 role deletion, visibility, ownership, and tenant boundaries through this path.
 
-Bun 1.4.4 is now the package-manager, formatter, Docker and CI baseline. Its
+Bun 1.4.5 is now the package-manager, formatter, Docker and CI baseline. Its
 Node HTTP bridge can close a socket without closing the associated rejected
 request stream. The application closes that stream when its socket closes and
 removes the temporary drain observers when request cleanup finishes. The

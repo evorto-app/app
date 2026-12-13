@@ -446,7 +446,7 @@ test('receipt dialog shows Other option when tenant allows it', async ({
   await expect(otherCountryOption).toBeVisible();
 });
 
-test('blocks self-approval until the section allows it and shows the changed amount to the submitter', async ({
+test('blocks self-approval until explicitly granted and shows the changed amount to the submitter', async ({
   database,
   page,
   registerDatabaseCleanup,
@@ -464,15 +464,22 @@ test('blocks self-approval until the section allows it and shows the changed amo
   const existingTenant = await database.query.tenants.findFirst({
     where: { id: tenant.id },
   });
-  if (!submitterRecord || !existingTenant) {
+  const role = await database.query.roles.findFirst({
+    where: { tenantId: tenant.id, name: 'Admin' },
+  });
+  if (!submitterRecord || !existingTenant || !role) {
     throw new Error('Expected administrator and tenant before self-approval');
   }
   const currency = existingTenant.currency;
+  const roleScope = and(
+    eq(schema.roles.id, role.id),
+    eq(schema.roles.tenantId, tenant.id),
+  );
   registerDatabaseCleanup(async (cleanupDatabase) => {
     await cleanupDatabase
-      .update(schema.tenants)
-      .set({ receiptSettings: existingTenant.receiptSettings })
-      .where(eq(schema.tenants.id, tenant.id));
+      .update(schema.roles)
+      .set({ permissions: role.permissions })
+      .where(roleScope);
   });
   const receiptId = getId();
   const receiptUploadId = getId();
@@ -494,14 +501,13 @@ test('blocks self-approval until the section allows it and shows the changed amo
   });
 
   await database
-    .update(schema.tenants)
+    .update(schema.roles)
     .set({
-      receiptSettings: {
-        ...existingTenant.receiptSettings,
-        allowSelfApproval: false,
-      },
+      permissions: role.permissions.filter(
+        (permission) => permission !== 'receipts:approveOwn',
+      ),
     })
-    .where(eq(schema.tenants.id, tenant.id));
+    .where(roleScope);
   await seedPendingReceiptForApproval({
     currency,
     database,
@@ -524,16 +530,21 @@ test('blocks self-approval until the section allows it and shows the changed amo
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled();
 
-  await database
-    .update(schema.tenants)
-    .set({
-      receiptSettings: {
-        ...existingTenant.receiptSettings,
-        allowSelfApproval: true,
-      },
-    })
-    .where(eq(schema.tenants.id, tenant.id));
-  await page.reload();
+  await page.goto(`/admin/roles/${role.id}/edit`);
+  const ownApproval = page.getByRole('checkbox', {
+    name: 'Approve own receipts',
+    exact: true,
+  });
+  await expect(ownApproval).not.toBeChecked();
+  await ownApproval.check();
+  await page.getByRole('button', { name: 'Save role' }).click();
+  await expect(page).toHaveURL(
+    new URL(`/admin/roles/${role.id}`, page.url()).href,
+  );
+  await expect(
+    page.getByText('Approve own receipts', { exact: true }),
+  ).toBeVisible();
+  await page.goto(`/finance/receipts-approval/${receiptId}`);
   await expectReceiptPdfPreviewAvailable({ page });
   await expect(page.getByTestId('self-approval-note')).toHaveCount(0);
   await page.getByLabel(`Total amount (${currency})`).fill('12');

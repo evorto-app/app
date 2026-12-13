@@ -24,10 +24,8 @@ import {
 } from '../config/environment';
 import { runDatabaseCleanups } from '../utils/database-cleanup';
 import { validateStorageStateBeforeUse } from '../utils/storage-state';
-import {
-  closeApplicationPages,
-  routeLocalTenantRequests,
-} from '../utils/tenant-request-routing';
+import { closeApplicationPages } from '../utils/application-page-cleanup';
+import { selectLocalTestTenant } from '../utils/local-tenant-cookie';
 import { withProtectedValueCaptureOptions } from '../utils/fill-protected-value';
 
 const dedupeLength = 4;
@@ -93,6 +91,16 @@ interface BaseFixtures {
 }
 
 export const test = base.extend<BaseFixtures>({
+  context: async ({ context, tenantDomain }, use) => {
+    if (tenantDomain) {
+      await selectLocalTestTenant({
+        baseUrl: environment.BASE_URL,
+        context,
+        tenantDomain,
+      });
+    }
+    await use(context);
+  },
   database: [
     async ({ databaseCleanups, databaseUrl }, use) => {
       const pool = new Pool(createNodePgPoolConfig({ databaseUrl }));
@@ -172,7 +180,7 @@ export const test = base.extend<BaseFixtures>({
     }
   },
   page: [
-    async ({ page, tenantDomain, testClock }, use) => {
+    async ({ page, testClock }, use) => {
       const fixedNow = testClock.toMillis();
       await page.addInitScript((value) => {
         const hostname = globalThis.location?.hostname ?? '';
@@ -203,13 +211,6 @@ export const test = base.extend<BaseFixtures>({
         globalThis.Date = FixedDate;
       }, fixedNow);
 
-      if (tenantDomain) {
-        await routeLocalTenantRequests({
-          baseUrl: environment.BASE_URL,
-          context: page.context(),
-          tenantDomain,
-        });
-      }
       let teardownPageUrl: string | undefined;
       page.on('pageerror', (error) => {
         const url = teardownPageUrl ?? page.url();

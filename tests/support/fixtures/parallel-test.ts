@@ -29,6 +29,7 @@ const buildRunId = (seed: string) =>
 export const seededEsnCardIdentifier = 'DE-2026-000184';
 
 interface BaseFixtures {
+  demoSeed: boolean;
   discounts: {
     database: Awaited<
       ReturnType<ReturnType<typeof createDiscountCardFixtureLease>['acquire']>
@@ -108,14 +109,16 @@ interface BaseFixtures {
 }
 
 export const test = base.extend<BaseFixtures & { seeded: SeedTenantResult }>({
+  demoSeed: [false, { option: true }],
   seeded: [
-    async ({ database, falsoSeed, seedDate }, use, testInfo) => {
+    async ({ database, demoSeed, falsoSeed, seedDate }, use, testInfo) => {
       const runId = buildRunId(`${falsoSeed}:retry-${testInfo.retry}`);
       const result = await seedTenant(database, {
         currency: 'EUR',
         domain: parallelOrganizationDomain(runId),
+        includeExampleUsers: demoSeed,
         name: fixtureOrganizationName,
-        profile: 'test',
+        profile: demoSeed ? 'demo' : 'test',
         runId,
         seedDate,
       });

@@ -1034,6 +1034,7 @@ const createTransferTaxFixture = ({
                 'tenant-1',
                 0,
                 'Tenant',
+                false,
                 24,
               ],
             ];
@@ -1330,36 +1331,35 @@ describe('persisted transfer Checkout resume', () => {
     }),
   );
 
-  it.effect(
-    'sends exactly 100 stored lines to Checkout without truncation',
-    () =>
-      Effect.gen(function* () {
-        const snapshot = persistedCheckoutSnapshot(100);
-        const fixture = createPersistedCheckoutFixture(snapshot);
-        const service = yield* RegistrationTransferService.make;
-        const result = yield* service
-          .retryCheckout({ ...transferInput, transferId: 'transfer-1' })
-          .pipe(Effect.provide(fixture.layer), Effect.flip);
-        expect(result).toBeInstanceOf(RegistrationTransferInternalError);
-        expect(result).not.toHaveProperty('cause');
-        expect(result.message).toBe(
-          'Transfer payment setup is still pending. Retry without creating another transfer.',
-        );
-        expect(fixture.checkout).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            customer_email: snapshot.customerEmail,
-            line_items: snapshot.lineItems.map((line) => ({
-              price_data: {
-                currency: 'EUR',
-                product_data: { name: line.name },
-                unit_amount: line.unitAmount,
-              },
-              quantity: line.quantity,
-            })),
-          }),
-          expect.objectContaining({ stripeAccount: 'acct_tenant' }),
-        );
-        expect(fixture.writes).toEqual([]);
-      }),
+  it.effect('sends the stored fee and all 100 saved lines to Checkout', () =>
+    Effect.gen(function* () {
+      const snapshot = persistedCheckoutSnapshot(100);
+      const fixture = createPersistedCheckoutFixture(snapshot);
+      const service = yield* RegistrationTransferService.make;
+      const result = yield* service
+        .retryCheckout({ ...transferInput, transferId: 'transfer-1' })
+        .pipe(Effect.provide(fixture.layer), Effect.flip);
+      expect(result).toBeInstanceOf(RegistrationTransferInternalError);
+      expect(result).not.toHaveProperty('cause');
+      expect(result.message).toBe(
+        'Transfer payment setup is still pending. Retry without creating another transfer.',
+      );
+      expect(fixture.checkout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          customer_email: snapshot.customerEmail,
+          line_items: snapshot.lineItems.map((line) => ({
+            price_data: {
+              currency: 'EUR',
+              product_data: { name: line.name },
+              unit_amount: line.unitAmount,
+            },
+            quantity: line.quantity,
+          })),
+          payment_intent_data: { application_fee_amount: 35 },
+        }),
+        expect.objectContaining({ stripeAccount: 'acct_tenant' }),
+      );
+      expect(fixture.writes).toEqual([]);
+    }),
   );
 });

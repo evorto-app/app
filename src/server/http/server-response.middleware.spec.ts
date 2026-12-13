@@ -519,7 +519,7 @@ describe('server response middleware', () => {
     }),
   );
 
-  it('retires pooled Node client sockets through the real Bun HTTP server', async ({
+  it('retires pooled HTTP client sockets through the real Bun HTTP server', async ({
     signal,
   }) => {
     const { stderr, stdout } = await execFileAsync(
@@ -548,6 +548,11 @@ describe('server response middleware', () => {
     expect(
       safeServerRequestRoute('/qr/registration/sensitive-registration-id'),
     ).toBe('/qr/registration/:registrationId');
+    expect(
+      safeServerRequestRoute(
+        '/exports/events/sensitive-event-id/registrations.xlsx?x=1',
+      ),
+    ).toBe('/exports/events/:eventId/registrations.xlsx');
     expect(
       safeServerRequestRoute('/tenant-assets/tenant-1/logo/file-name.png'),
     ).toBe('/tenant-assets/:tenantId/:kind/:fileName');

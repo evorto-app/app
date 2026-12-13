@@ -821,7 +821,7 @@ describe('receipt review and reimbursement serialization', () => {
     });
   });
 
-  it('blocks self-approval until the section allows it and keeps the submitted total', async () => {
+  it('blocks self-approval until explicitly granted and keeps the submitted total', async () => {
     const fixture = await seedReceipt('submitted');
     const fields = {
       alcoholAmount: 0,
@@ -835,8 +835,11 @@ describe('receipt review and reimbursement serialization', () => {
       taxAmount: 20,
       totalAmount: 80,
     };
-    const approveOwnReceipt = (allowSelfApproval: boolean | undefined) =>
+    const approveOwnReceipt = (grant: boolean) =>
       Effect.gen(function* () {
+        const permissions = grant
+          ? (['finance:*', 'receipts:approveOwn'] as const)
+          : (['finance:*'] as const);
         const media = yield* ReceiptMediaService;
         return yield* financeHandlers['finance.receipts.review'](fields, {
           headers: {},
@@ -847,19 +850,14 @@ describe('receipt review and reimbursement serialization', () => {
           }),
           Effect.provideService(RpcRequestContext, {
             ...fixture.requestContext,
-            tenant: {
-              ...fixture.requestContext.tenant,
-              receiptSettings: {
-                ...fixture.requestContext.tenant.receiptSettings,
-                ...(allowSelfApproval !== undefined && { allowSelfApproval }),
-              },
-            },
+            permissions,
+            user: { ...fixture.requestContext.user, permissions },
           }),
         );
       }).pipe(Effect.provide(fixture.handlerLayer));
 
     const error = await trackHandlerOperation(
-      Effect.runPromise(approveOwnReceipt(undefined).pipe(Effect.flip)),
+      Effect.runPromise(approveOwnReceipt(false).pipe(Effect.flip)),
     );
     expect(error).toMatchObject({
       _tag: 'RpcBadRequestError',

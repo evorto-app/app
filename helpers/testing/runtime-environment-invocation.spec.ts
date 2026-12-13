@@ -8,6 +8,7 @@ import { Client } from 'pg';
 
 import { resolveLocalDatabaseEnvironment } from '../local-database-preflight';
 
+import { DEFAULT_E2E_NOW_ISO } from './deterministic-test-defaults';
 import {
   resolveInvocationEnvironment,
   resolveRuntimePorts,
@@ -77,6 +78,11 @@ const addPackageScripts = (fixture: ReturnType<typeof createFixture>) => {
   for (const name of [
     'env:run',
     'db:reset',
+    'dev:ng',
+    'dev:start',
+    'docker:start',
+    'docker:start:foreground',
+    'docker:start:watch',
     'docker:webserver',
     'test:e2e',
     'test:e2e:check',
@@ -258,20 +264,22 @@ const addPlaywrightDispatchProbe = (
   fixture: ReturnType<typeof createFixture>,
 ) => {
   const testingDirectory = addPackageScripts(fixture);
-  const binaryDirectory = path.join(fixture.directory, 'bin');
-  fs.mkdirSync(binaryDirectory);
+  const playwrightDirectory = path.join(
+    fixture.cwd,
+    'node_modules/@playwright/test',
+  );
+  fs.mkdirSync(playwrightDirectory, { recursive: true });
   const marker = path.join(fixture.directory, 'preflight-ran');
   fs.writeFileSync(
     path.join(testingDirectory, 'runtime-preflight.ts'),
     `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(marker)}, 'ran');\n`,
   );
-  const playwright = path.join(binaryDirectory, 'playwright');
+  const playwright = path.join(playwrightDirectory, 'cli.js');
   fs.writeFileSync(
     playwright,
-    `#!/usr/bin/env node\n${captureEnvironmentSource}\nprocess.stdout.write(JSON.stringify(capture()));\n`,
+    `${captureEnvironmentSource}\nprocess.stdout.write(JSON.stringify(capture()));\n`,
   );
-  fs.chmodSync(playwright, 0o700);
-  return { marker, path: `${binaryDirectory}:${process.env['PATH'] ?? ''}` };
+  return marker;
 };
 
 afterEach(async () => {
@@ -301,6 +309,13 @@ describe('runtime environment invocation', () => {
       preflightError: undefined,
     },
     {
+      label: 'explicit pinned seed date',
+      accountId: 'acct_fixture',
+      nowIso: DEFAULT_E2E_NOW_ISO,
+      expectedStatus: 73,
+      preflightError: undefined,
+    },
+    {
       label: 'missing seed account',
       accountId: undefined,
       nowIso: undefined,
@@ -319,6 +334,10 @@ describe('runtime environment invocation', () => {
     ({ accountId, nowIso, expectedStatus, preflightError }) => {
       const fixture = createFixture();
       addPackageScripts(fixture);
+      fs.writeFileSync(
+        path.join(fixture.cwd, '.env'),
+        'E2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
+      );
       const preflightMarker = path.join(
         fixture.directory,
         'seed-preflight.json',
@@ -367,6 +386,7 @@ syncBuiltinESMExports();
 if (process.argv.some((argument) => argument.endsWith('helpers/database.ts'))) {
   fs.writeFileSync(${JSON.stringify(preflightMarker)}, JSON.stringify({
     preflight: process.env.STAGING_SEED_PREFLIGHT_ONLY,
+    clock: process.env.E2E_NOW_ISO,
     confirmation: process.env.LOCAL_DATABASE_CONFIRM_RESET ?? null,
   }));
 }
@@ -413,6 +433,7 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
       expect(fs.existsSync(networkMarker)).toBe(false);
       expect(JSON.parse(fs.readFileSync(preflightMarker, 'utf8'))).toEqual({
         preflight: 'true',
+        clock: nowIso ?? '',
         confirmation: null,
       });
       if (preflightError) {
@@ -456,7 +477,6 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
         encoding: 'utf8',
         env: environmentFor(fixture, {
           APP_HOST_PORT: callerPort,
-          PATH: probe.path,
           POSTGRES_DB: undefined,
           POSTGRES_HOST_PORT: undefined,
         }),
@@ -474,7 +494,7 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
         sharedOnly: 'shared-value',
       });
       expect(captured).not.toHaveProperty('unsupportedAutoFile');
-      expect(fs.existsSync(probe.marker)).toBe(true);
+      expect(fs.existsSync(probe)).toBe(true);
     },
   );
 
@@ -532,18 +552,122 @@ mock.module(${JSON.stringify(path.join(process.cwd(), 'helpers/testing/reset-pub
       const result = spawnSync(bunExecutable, ['run', 'test:e2e:check'], {
         cwd: fixture.cwd,
         encoding: 'utf8',
-        env: environmentFor(fixture, { ...environment, PATH: probe.path }),
+        env: environmentFor(fixture, environment),
         timeout: 5000,
       });
       expect(result.status, result.stderr).not.toBe(0);
       expect(result.stderr).toMatch(
         /DATABASE_URL|POSTGRES_DB|LOCAL_DATABASE|non-local database host/u,
       );
-      expect(fs.existsSync(probe.marker)).toBe(false);
+      expect(fs.existsSync(probe)).toBe(false);
       expect(
         fs.existsSync(path.join(leaseRoot, `${fixture.projectName}.owner`)),
       ).toBe(false);
       expect(fs.existsSync(path.join(fixture.cwd, '.env.dev'))).toBe(false);
+    },
+  );
+
+  it.each([
+    { script: 'docker:start', mode: 'start', caller: {}, clock: '' },
+    {
+      script: 'docker:start:foreground',
+      mode: 'start-foreground',
+      caller: {},
+      clock: '',
+    },
+    {
+      script: 'docker:start:watch',
+      mode: 'start-watch',
+      clock: DEFAULT_E2E_NOW_ISO,
+      caller: {
+        E2E_NOW_ISO: DEFAULT_E2E_NOW_ISO,
+        E2E_RUNTIME_MODE: 'playwright',
+      },
+    },
+  ])(
+    'starts the manual stack through $script with the explicit shell clock or the live clock',
+    ({ script, caller, mode, clock }) => {
+      const fixture = createFixture();
+      const testingDirectory = addPackageScripts(fixture);
+      fs.writeFileSync(
+        path.join(fixture.cwd, '.env'),
+        'E2E_RUNTIME_MODE=playwright\nE2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
+      );
+      fs.writeFileSync(
+        path.join(testingDirectory, 'runtime-preflight.ts'),
+        `if (process.argv.at(-1) !== 'docker' || process.env.EVORTO_RUNTIME_ENV_READY !== 'true') process.exit(62);\n`,
+      );
+      // Record what Compose would receive: a blank clock stays set, so the
+      // seed uses today and the web server and worker stay unpinned.
+      fs.writeFileSync(
+        path.join(testingDirectory, 'docker-stack.sh'),
+        String.raw`#!/usr/bin/env bash
+set -euo pipefail
+clock="$(printenv E2E_NOW_ISO || printf '<unset>')"
+runtime="$(printenv E2E_RUNTIME_MODE || printf '<unset>')"
+printf 'mode=%s\nclock=%s\nruntime=%s\n' "$1" "$clock" "$runtime" \
+  > "$TEST_DIRECTORY/stack"
+`,
+        { mode: 0o700 },
+      );
+
+      const result = spawnSync(
+        bunExecutable,
+        ['--no-env-file', 'run', script],
+        {
+          cwd: fixture.cwd,
+          encoding: 'utf8',
+          env: environmentFor(fixture, caller),
+          timeout: 10_000,
+        },
+      );
+
+      expect(result.error, result.stderr).toBeUndefined();
+      expect(result.status, result.stderr).toBe(0);
+      expect(
+        fs
+          .readFileSync(path.join(fixture.directory, 'stack'), 'utf8')
+          .trim()
+          .split('\n'),
+      ).toEqual([`mode=${mode}`, `clock=${clock}`, 'runtime=']);
+    },
+  );
+
+  it.each([
+    { callerClock: undefined, clock: '' },
+    { callerClock: DEFAULT_E2E_NOW_ISO, clock: DEFAULT_E2E_NOW_ISO },
+  ])(
+    'starts the host development server with clock "$clock" and no Playwright runtime mode',
+    ({ callerClock, clock }) => {
+      const fixture = createFixture();
+      addPackageScripts(fixture);
+      fs.writeFileSync(
+        path.join(fixture.cwd, '.env'),
+        'E2E_RUNTIME_MODE=playwright\nE2E_NOW_ISO=2030-01-02T03:04:05.000Z\n',
+      );
+      const cli = path.join(fixture.cwd, 'node_modules/@angular/cli/bin');
+      fs.mkdirSync(cli, { recursive: true });
+      fs.writeFileSync(
+        path.join(cli, 'ng.js'),
+        `console.log(JSON.stringify({
+          arguments: process.argv.slice(2),
+          clock: process.env.E2E_NOW_ISO,
+          runtime: process.env.E2E_RUNTIME_MODE,
+        }));`,
+      );
+
+      const result = spawnSync(bunExecutable, ['run', 'dev:start'], {
+        cwd: fixture.cwd,
+        encoding: 'utf8',
+        env: environmentFor(fixture, { E2E_NOW_ISO: callerClock }),
+        timeout: 10_000,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        arguments: ['serve', '--port', '4301'],
+        clock,
+        runtime: '',
+      });
     },
   );
 

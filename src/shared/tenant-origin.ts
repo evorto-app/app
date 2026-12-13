@@ -1,4 +1,6 @@
 const loopbackHostnames = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
+export const isLoopbackHostname = (hostname: string): boolean =>
+  loopbackHostnames.has(hostname.toLowerCase());
 const tenantDomainValidationMessage =
   'Enter the main website address only, for example section.example.org.';
 
@@ -86,7 +88,7 @@ const normalizeLoopbackDevelopmentOrigin = (value: string): null | string => {
     const url = parseOrigin(value, 'BASE_URL');
     if (
       (url.protocol !== 'http:' && url.protocol !== 'https:') ||
-      !loopbackHostnames.has(url.hostname.toLowerCase())
+      !isLoopbackHostname(url.hostname)
     ) {
       return null;
     }

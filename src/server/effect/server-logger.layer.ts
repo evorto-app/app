@@ -62,14 +62,17 @@ const releaseJsonLogger = (
     ),
   );
 
+const formattedServerLogger = Effect.gen(function* () {
+  const deployment = yield* deploymentConfig;
+  return resolveServerLogFormat(deployment.APP_ENVIRONMENT) === 'pretty'
+    ? Logger.consolePretty()
+    : releaseJsonLogger(serverReleaseLogAnnotations(deployment));
+});
+
 const configuredServerLogger = Effect.gen(function* () {
   const configuredServerConfig = yield* serverLoggingConfig;
-  const deployment = yield* deploymentConfig;
+  const configuredLogger = yield* formattedServerLogger;
   const minimumLogLevel = resolveServerLogLevel(configuredServerConfig);
-  const configuredLogger =
-    resolveServerLogFormat(deployment.APP_ENVIRONMENT) === 'pretty'
-      ? Logger.consolePretty()
-      : releaseJsonLogger(serverReleaseLogAnnotations(deployment));
 
   return Logger.make((options) => {
     if (LogLevel.isGreaterThanOrEqualTo(options.logLevel, minimumLogLevel)) {
@@ -79,3 +82,9 @@ const configuredServerLogger = Effect.gen(function* () {
 });
 
 export const serverLoggerLayer = Logger.layer([configuredServerLogger]);
+
+// Same format and release annotations, but not filtered by SERVER_LOG_LEVEL:
+// for startup diagnostics that must stay visible.
+export const serverDiagnosticLoggerLayer = Logger.layer([
+  formattedServerLogger,
+]);

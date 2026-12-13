@@ -604,7 +604,7 @@ describe('receipt review component mutation outcomes', () => {
     expect(approvalButton(fixture, 'Approve').disabled).toBe(true);
     expect(approvalButton(fixture, 'Reject').disabled).toBe(false);
     expect(receiptSelfApprovalNotice).toBe(
-      'You submitted this receipt. Another approver must approve it. An admin can allow self-approval in the receipt settings.',
+      'You submitted this receipt. Another approver must approve it.',
     );
   });
 

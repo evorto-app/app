@@ -74,7 +74,7 @@ export const receiptReviewActionDisabled = ({
 }): boolean => formInvalid || receiptPending || mutationPending;
 
 export const receiptSelfApprovalNotice =
-  'You submitted this receipt. Another approver must approve it. An admin can allow self-approval in the receipt settings.';
+  'You submitted this receipt. Another approver must approve it.';
 
 export const receiptApprovalDisabled = ({
   evidenceAvailable,

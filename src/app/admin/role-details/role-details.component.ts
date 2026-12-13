@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { RouterLink } from '@angular/router';
@@ -25,7 +30,13 @@ export class RoleDetailsComponent {
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly faEdit = faEdit;
 
-  protected readonly permissionGroups = PERMISSION_GROUPS;
+  protected readonly permissionGroups = computed(() =>
+    PERMISSION_GROUPS.filter((group) =>
+      group.permissions.some((permission) =>
+        this.hasPermission(permission.key),
+      ),
+    ),
+  );
 
   private readonly rpc = AppRpc.injectClient();
   protected readonly roleQuery = injectQuery(() =>

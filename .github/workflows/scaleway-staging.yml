@@ -503,6 +503,12 @@ jobs:
           generated_status="$(curl "${curl_args[@]}" --output /dev/null --write-out '%{http_code}' "${generated_endpoint}")"
           test "${generated_status}" = "404"
 
+      - name: Setup Bun for the report-only latency baseline
+        continue-on-error: true
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
       - name: Capture report-only deployment latency baseline
         continue-on-error: true
         run: |

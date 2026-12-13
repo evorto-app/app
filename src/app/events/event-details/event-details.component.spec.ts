@@ -1879,7 +1879,12 @@ describe('EventDetailsComponent review action outcomes', () => {
       expect(queryClient.getMutationCache().getAll()[0]?.state.status).toBe(
         'success',
       );
-      expect(rootElement().textContent).toContain('Event could not be loaded');
+      await vi.waitFor(async () => {
+        await fixture?.whenStable();
+        expect(rootElement().textContent).toContain(
+          'Event could not be loaded',
+        );
+      });
       expect(rootElement().textContent).not.toContain(
         'The outcome could not be confirmed.',
       );

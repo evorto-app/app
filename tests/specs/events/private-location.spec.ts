@@ -6,10 +6,8 @@ import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { seedFreeAddonRegistrationEvent } from '../../support/utils/seed-registration-addons';
 import { futureServerEventWindow } from '../../support/utils/server-test-clock';
-import {
-  closeApplicationContext,
-  routeLocalTenantRequests,
-} from '../../support/utils/tenant-request-routing';
+import { closeApplicationContext } from '../../support/utils/application-page-cleanup';
+import { selectLocalTestTenant } from '../../support/utils/local-tenant-cookie';
 
 test.use({ storageState: userStateFile });
 
@@ -159,7 +157,7 @@ test('reveals joining details only to the current confirmed ticket holder, inclu
       .update(schema.eventRegistrations)
       .set({ status: 'CONFIRMED' })
       .where(eq(schema.eventRegistrations.id, registrationId));
-    await routeLocalTenantRequests({
+    await selectLocalTestTenant({
       baseUrl,
       context: visitor,
       tenantDomain: tenant.domain,

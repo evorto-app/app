@@ -432,7 +432,7 @@ export const financeReceiptsHandlers = {
         receiptEvidenceAvailable: signedReceipt.receiptEvidenceAvailable,
         selfApprovalBlocked:
           signedReceipt.submittedByUserId === user.id &&
-          !isReceiptSelfApprovalAllowed(tenant),
+          !isReceiptSelfApprovalAllowed(user.permissions),
         submittedByEmail: financeReceiptSubmitterEmail(signedReceipt),
         submittedByFirstName: signedReceipt.submittedByFirstName,
         submittedByLastName: signedReceipt.submittedByLastName,
@@ -748,11 +748,10 @@ export const financeReceiptsHandlers = {
             if (
               input.status === 'approved' &&
               receiptRecord.submittedByUserId === user.id &&
-              !isReceiptSelfApprovalAllowed(tenant)
+              !isReceiptSelfApprovalAllowed(user.permissions)
             ) {
               return yield* new RpcBadRequestError({
-                message:
-                  'Another approver must review your own receipt. An admin can allow self-approval in the receipt settings.',
+                message: 'Another approver must review your own receipt.',
                 reason: 'selfApprovalNotAllowed',
               });
             }

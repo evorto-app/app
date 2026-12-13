@@ -15,6 +15,7 @@ import { test } from '../../support/fixtures/base-test';
 import { hasAuth0ManagementEnvironment } from '../../support/config/environment';
 import { takeScreenshot } from '../../support/reporters/documentation-reporter';
 import { fillProtectedValue } from '../../support/utils/fill-protected-value';
+import { clearCookiesExceptLocalTenant } from '../../support/utils/local-tenant-cookie';
 
 // test.use({ storageState: defaultStateFile });
 
@@ -244,7 +245,7 @@ This guide assumes that you are signed in but have not completed setup for the c
 ## Sign in
 Open the app page and select **Sign in**.`,
       });
-      await page.context().clearCookies();
+      await clearCookiesExceptLocalTenant(page.context());
       await page.goto('/logout');
       await page.goto('.');
       const signInLink = page.getByRole('link', { name: 'Sign in' }).first();

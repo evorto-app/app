@@ -3,10 +3,8 @@ import { Buffer } from 'node:buffer';
 import { adminStateFile } from '../../../helpers/user-data';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { takeScreenshot } from '../../support/reporters/documentation-reporter';
-import {
-  closeApplicationContext,
-  routeLocalTenantRequests,
-} from '../../support/utils/tenant-request-routing';
+import { closeApplicationContext } from '../../support/utils/application-page-cleanup';
+import { selectLocalTestTenant } from '../../support/utils/local-tenant-cookie';
 
 test.use({ storageState: adminStateFile });
 
@@ -695,7 +693,7 @@ The privacy policy stays on **New member setup** with required member questions.
     storageState: { cookies: [], origins: [] },
   });
   registerDatabaseCleanup(async () => closeApplicationContext(publicContext));
-  await routeLocalTenantRequests({
+  await selectLocalTestTenant({
     baseUrl: tenantUrl.origin,
     context: publicContext,
     tenantDomain: tenant.domain,

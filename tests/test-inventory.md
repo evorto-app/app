@@ -89,6 +89,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/events/manual-approval.spec.ts [stripe]
   - specs/events/negative-registration-states.spec.ts
   - specs/events/organize-email-lists.spec.ts
+  - specs/events/organizer-registration-export.spec.ts
   - specs/events/organizer-signup.spec.ts
   - specs/events/registration-addons.test.ts
   - specs/events/registration-page-readiness.test.ts [offline helper]
@@ -111,11 +112,13 @@ component regressions retain retry recovery for temporary failures.
   - specs/smoke/load-application.test.ts
   - specs/smoke/semantic-theme-colors.test.ts
   - specs/smoke/tenant-request-routing.test.ts
+  - specs/smoke/local-tenant-isolation.test.ts
   - specs/template-categories/template-categories.test.ts
   - specs/templates/event-discount-snapshot.spec.ts
   - specs/templates/paid-option-requires-tax-rate.spec.ts [finance]
   - specs/templates/registration-configuration.spec.ts
   - specs/templates/template-actions-permissions.spec.ts [permissions]
+  - specs/templates/template-search.spec.ts
   - specs/templates/templates.test.ts
 
 ## Suite Ownership
@@ -253,9 +256,11 @@ component regressions retain retry recovery for temporary failures.
     wiring, reusable template add-ons, scenario handles, confirmed
     registrations, and checked-in scanner aggregates.
   - `specs/smoke/load-application.test.ts`
-  - `specs/smoke/tenant-request-routing.test.ts` verifies local tenant headers
-    stay on the application origin, including when the browser follows an
-    external redirect.
+  - `specs/smoke/tenant-request-routing.test.ts` verifies the host-scoped test
+    cookie with popups and cross-host redirects, document disposal, and project
+    connection defaults.
+  - `specs/smoke/local-tenant-isolation.test.ts` verifies tenant isolation in SSR
+    and browser RPC across concurrent contexts on the same local origin.
   - `specs/smoke/semantic-theme-colors.test.ts` verifies the rendered success
     and warning role pairs for Evorto and ESN themes in light, dark, and
     increased-contrast modes.
@@ -700,6 +705,31 @@ ESNcard provider credential path.
     success state is recorded for both buyer-plus-guest and later-guest-arrival
     flows, and both page-backed scanner paths now assert the organizer overview
     checked-in aggregate after scanner writes.
+  - Organize-list check-in (EVO-67): the scanner spec checks in a confirmed
+    attendee only from the organizer overview's row action, then the later
+    guests through "Check in guests" (dialog starts at 1 guest, singular
+    snackbar), asserting that the attendee check-in time stays unchanged, the
+    guest count and option counter update, and the checked-in aggregate
+    matches. The first guest response is lost after commit. Try again uses
+    the same operation, confirms the guest, and leaves both counts unchanged.
+    The active dialog shows prior arrivals, and a read-only history
+    stays available after the last check-in. A scanner-only organizer
+    (confirmed organizing ticket, role without `events:checkInManually`) sees
+    no manual check-in action, can still reach scanner confirmation, and gets
+    the manual action once the permission is granted. The
+    confirm dialog still blocks check-in outside the window.
+    `docs/scanning/check-in.doc.ts` documents the same flow, the "Manual
+    check-in" permission and the later-guest step. App and server coverage
+    pins row-action visibility (`canCheckInManually`, confirmed, not
+    checked in or guests left, not the viewer's own row), the dialog's guest
+    bounds (Signal Forms field, locked while the write is pending), blocking
+    states (a failed or offline-paused ticket reload, a ticket transferred
+    to someone else) and error copy. Server coverage refuses a manual
+    check-in whose expected attendee no longer owns the ticket, before and
+    under the registration lock, and decodes a payload without a method as
+    a scan. The dialog sends EVO-26's operation key (kept across a retry
+    whose outcome is unknown) and the expected attendee and guest state it
+    showed.
   - Ticket QR deep links (EVO-26): `specs/scanning/scanner.test.ts` proves a
     signed-out visitor is redirected to sign-in with the ticket path as the
     return target and no check-in, a phone-sized signed-in helper sees the

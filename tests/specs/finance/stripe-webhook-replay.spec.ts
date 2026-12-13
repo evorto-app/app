@@ -228,7 +228,9 @@ type SignedCheckoutWebhookInput = {
     }
 );
 
-const buildSignedCheckoutWebhook = (input: SignedCheckoutWebhookInput) => {
+const buildSignedCheckoutWebhook = async (
+  input: SignedCheckoutWebhookInput,
+) => {
   const isCompleted = input.eventType === 'checkout.session.completed';
   const payload = JSON.stringify({
     account: stripeAccountId,
@@ -273,7 +275,7 @@ const buildSignedCheckoutWebhook = (input: SignedCheckoutWebhookInput) => {
 
   return {
     payload,
-    signature: Stripe.webhooks.generateTestHeaderString({
+    signature: await Stripe.webhooks.generateTestHeaderStringAsync({
       payload,
       secret: webhookSecret,
     }),
@@ -364,7 +366,7 @@ const assertCheckoutOwnershipRejected = async (input: {
 
   const signedWebhook =
     input.scenario.eventType === 'checkout.session.completed'
-      ? buildSignedCheckoutWebhook({
+      ? await buildSignedCheckoutWebhook({
           eventId: stripeEventId,
           eventType: input.scenario.eventType,
           paymentIntentId,
@@ -373,7 +375,7 @@ const assertCheckoutOwnershipRejected = async (input: {
           tenantId: input.tenantId,
           transactionId,
         })
-      : buildSignedCheckoutWebhook({
+      : await buildSignedCheckoutWebhook({
           eventId: stripeEventId,
           eventType: input.scenario.eventType,
           registrationId: metadataRegistrationId,
@@ -557,7 +559,7 @@ test('an exact pending transaction and checkout session match completes once und
     type: 'checkout.session.completed',
   });
 
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -778,7 +780,7 @@ test('competing completion and expiry webhooks leave one coherent registration o
     transactionId,
   });
 
-  const completedWebhook = buildSignedCheckoutWebhook({
+  const completedWebhook = await buildSignedCheckoutWebhook({
     chargeId: settledPayment.chargeId,
     eventId: `evt_test_${getId()}`,
     eventType: 'checkout.session.completed',
@@ -788,7 +790,7 @@ test('competing completion and expiry webhooks leave one coherent registration o
     tenantId: tenant.id,
     transactionId,
   });
-  const expiredWebhook = buildSignedCheckoutWebhook({
+  const expiredWebhook = await buildSignedCheckoutWebhook({
     eventId: `evt_test_${getId()}`,
     eventType: 'checkout.session.expired',
     registrationId,
@@ -927,7 +929,7 @@ test('checkout completion rejects a mismatched connected account without mutatin
     },
     type: 'checkout.session.completed',
   });
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -1085,7 +1087,7 @@ test('invalid checkout bindings and stale state leave registrations, payments, a
         ? 'checkout.session.expired'
         : 'checkout.session.completed',
     });
-    const signature = Stripe.webhooks.generateTestHeaderString({
+    const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
       payload,
       secret: webhookSecret,
     });
@@ -1229,7 +1231,7 @@ test('expired checkout webhook resolves the persisted session and releases reser
     type: 'checkout.session.expired',
   });
 
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -1330,7 +1332,7 @@ test('duplicate webhook delivery is retryable while the original event claim is 
     type: 'checkout.session.completed',
   });
 
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -1467,7 +1469,7 @@ test('stale webhook claims are reclaimed so Stripe retries can finish processing
     type: 'checkout.session.completed',
   });
 
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -1634,7 +1636,7 @@ test('checkout webhook rejects missing ownership metadata even when the payment 
     type: 'checkout.session.completed',
   });
 
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });
@@ -1747,7 +1749,7 @@ test('checkout webhook does not confirm unpaid completed sessions @finance @stri
     type: 'checkout.session.completed',
   });
 
-  const signature = Stripe.webhooks.generateTestHeaderString({
+  const signature = await Stripe.webhooks.generateTestHeaderStringAsync({
     payload,
     secret: webhookSecret,
   });

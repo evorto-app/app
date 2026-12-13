@@ -32,7 +32,7 @@ ensure_disposable_project() {
     return 0
   fi
   printf '%s\n' \
-    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Resume it with bun run docker:resume, or intentionally reset it with bun run docker:start.' \
+    'Refusing disposable Playwright ownership because this project already has a PostgreSQL container. Choose an empty Compose project for Playwright.' \
     >&2
   return 3
 }
@@ -83,7 +83,7 @@ verify_project_removed() {
   fi
 
   if [[ -n "${remaining_containers}" || -n "${remaining_networks}" || -n "${remaining_volumes}" ]]; then
-    printf 'Docker Compose teardown left project containers, networks, or volumes behind.\n' >&2
+    printf 'Docker Compose project still has containers, networks, or volumes.\n' >&2
     return 1
   fi
 
@@ -92,11 +92,15 @@ verify_project_removed() {
 
 teardown_compose_project() {
   local down_status
+  local -a down=(docker compose down --timeout 60 --remove-orphans --volumes)
+  if [[ "${EVORTO_SLOT_VERIFICATION:-}" == '1' ]]; then
+    down+=(--rmi local)
+  fi
 
   bun "${wall_clock_timeout_script}" \
     "${teardown_attempt_timeout_seconds}" \
     "${timeout_termination_grace_seconds}" \
-    docker compose down --timeout 60 --remove-orphans --volumes
+    "${down[@]}"
   down_status="$?"
   if [[ "${down_status}" -ne 0 ]]; then
     printf 'Docker Compose teardown failed (status %s).\n' \
@@ -264,6 +268,12 @@ ensure_disposable_project
 ownership_status="$?"
 if [[ "${ownership_status}" -ne 0 ]]; then
   exit "${ownership_status}"
+fi
+
+# A stopped manual stack can leave volumes behind even without a database container.
+if ! verify_project_removed; then
+  printf '%s\n' 'Refusing to start Playwright: choose an empty Compose project to protect existing data.' >&2
+  exit 3
 fi
 
 export E2E_RUNTIME_MODE=playwright
