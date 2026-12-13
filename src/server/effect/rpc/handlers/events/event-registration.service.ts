@@ -65,11 +65,11 @@ import {
   enqueueManualApprovalEmail,
   enqueueRegistrationConfirmedEmail,
 } from '../../../../notifications/email-delivery';
+import { applicationFeeAmount } from '../../../../payments/application-fee';
 import {
   isPersistableNonNegativeInteger,
   maximumPersistedPaymentAmount,
 } from '../../../../payments/payment-amount';
-import { lockTenantStripeAccount } from '../../../../payments/pending-stripe-obligations';
 import { recordCheckoutSessionIncident } from '../../../../registrations/checkout-session-incident';
 import { validateRegistrationQuestionAnswers } from '../../../../registrations/event-question-answer-guard';
 import {
@@ -314,6 +314,20 @@ const registrationPaymentClaimSelection = {
   stripeCheckoutUrl: transactions.stripeCheckoutUrl,
   targetUserId: transactions.targetUserId,
 };
+
+const lockRegistrationPaymentSettings = Effect.fn(
+  'lockRegistrationPaymentSettings',
+)(function* (tx: Pick<DatabaseClient, 'select'>, tenantId: string) {
+  const [settings] = yield* tx
+    .select({
+      reducedApplicationFeeEligible: tenants.reducedApplicationFeeEligible,
+      stripeAccountId: tenants.stripeAccountId,
+    })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .for('update');
+  return settings;
+});
 
 const registrationPaymentClaimTuplePredicate = (input: {
   readonly amount: number;
@@ -2207,7 +2221,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           });
         const effectiveTotalPrice = checkoutPriceBreakdown.totalPrice;
         const requiresCheckout = effectiveTotalPrice > 0;
-        const appFee = Math.round(effectiveTotalPrice * 0.035);
         const eventUrl = yield* tenantOutboundUrl(
           tenant,
           `/events/${encodeURIComponent(eventId)}`,
@@ -2402,9 +2415,10 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   );
                 }
 
-                const lockedStripeAccount = mustLockStripeAccount
-                  ? yield* lockTenantStripeAccount(tx, tenant.id)
+                const paymentSettings = mustLockStripeAccount
+                  ? yield* lockRegistrationPaymentSettings(tx, tenant.id)
                   : undefined;
+                const lockedStripeAccount = paymentSettings?.stripeAccountId;
                 if (mustLockStripeAccount && !lockedStripeAccount) {
                   return yield* Effect.fail(
                     requiresCheckout
@@ -2503,7 +2517,10 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     .insert(transactions)
                     .values({
                       amount: effectiveTotalPrice,
-                      appFee,
+                      appFee: applicationFeeAmount(
+                        effectiveTotalPrice,
+                        paymentSettings?.reducedApplicationFeeEligible === true,
+                      ),
                       comment: `Registration approval for event ${registration.event.title} ${registration.eventId}`,
                       currency: tenant.currency,
                       eventId: registration.eventId,
@@ -3412,7 +3429,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         let directCheckout:
           | undefined
           | {
-              appFee: number;
               request: RegistrationCheckoutSnapshot;
               transactionId: string;
             };
@@ -3477,7 +3493,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
             );
           }
           directCheckout = {
-            appFee: Math.round(effectiveTotalPrice * 0.035),
             request: {
               customerEmail: user.email,
               eventTitle: registrationOption.event.title,
@@ -3572,9 +3587,10 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   );
                 }
 
-                const lockedStripeAccount = mustLockStripeAccount
-                  ? yield* lockTenantStripeAccount(tx, tenant.id)
+                const paymentSettings = mustLockStripeAccount
+                  ? yield* lockRegistrationPaymentSettings(tx, tenant.id)
                   : undefined;
+                const lockedStripeAccount = paymentSettings?.stripeAccountId;
                 if (mustLockStripeAccount && !lockedStripeAccount) {
                   return yield* Effect.fail(
                     directCheckout
@@ -3991,7 +4007,10 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     .insert(transactions)
                     .values({
                       amount: effectiveTotalPrice,
-                      appFee: directCheckout.appFee,
+                      appFee: applicationFeeAmount(
+                        effectiveTotalPrice,
+                        paymentSettings?.reducedApplicationFeeEligible === true,
+                      ),
                       comment: `Registration for event ${registrationOption.event.title} ${registrationOption.eventId}`,
                       currency: tenant.currency,
                       eventId: registrationOption.eventId,

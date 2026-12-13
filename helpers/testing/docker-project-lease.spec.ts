@@ -109,7 +109,7 @@ describe('Docker project lifecycle lease', () => {
       );
     }
     expect(packageJson.scripts['db:studio']).toContain(
-      'helpers/testing/with-docker-project-lease.sh database-studio -- drizzle-kit studio',
+      'helpers/testing/with-docker-project-lease.sh database-studio -- bun ./node_modules/drizzle-kit/bin.js studio',
     );
   });
 

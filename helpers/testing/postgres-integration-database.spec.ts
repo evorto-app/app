@@ -59,18 +59,19 @@ describe('local PostgreSQL integration database', () => {
 
 describe('standalone PostgreSQL integration bootstrap', () => {
   const originalArguments = process.argv;
+  const originalSpawn = Bun.spawn;
   afterEach(() => {
     process.argv = originalArguments;
     vi.doUnmock('pg');
     vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
+    Object.defineProperty(Bun, 'spawn', { value: originalSpawn });
     vi.resetModules();
   });
 
   const prepareRunner = async ({
     exists = false,
     local = false,
-    version = '170010',
+    version = '190000',
   } = {}) => {
     process.argv = [
       process.execPath,
@@ -98,7 +99,7 @@ describe('standalone PostgreSQL integration bootstrap', () => {
         _options: { env: Readonly<Record<string, string>> },
       ) => ({ exited: Promise.resolve(0) }),
     );
-    vi.stubGlobal('Bun', { spawn });
+    Object.defineProperty(Bun, 'spawn', { value: spawn });
     vi.doMock('pg', async (importOriginal) => {
       const actual = await importOriginal<typeof import('pg')>();
       return {
@@ -270,9 +271,9 @@ describe('standalone PostgreSQL integration bootstrap', () => {
   });
 
   it('rejects an unsupported server version before creation, reset, or child commands', async () => {
-    const probe = await prepareRunner({ version: '160010' });
+    const probe = await prepareRunner({ version: '170011' });
     await expect(import('./run-postgres-integration')).rejects.toThrow(
-      'PostgreSQL 17 is required',
+      'PostgreSQL 19 is required',
     );
     expect(probe.creates).not.toHaveBeenCalled();
     expect(probe.schemaResets).toEqual([]);

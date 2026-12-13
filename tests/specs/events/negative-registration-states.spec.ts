@@ -5,6 +5,10 @@ import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { waitForRegistrationPage as waitForRegistrationStatus } from '../../support/utils/event-registration-page';
 import { seedRequiredRegistrationQuestion } from '../../support/utils/seed-registration-addons';
+import {
+  captureSeededRegistrationSnapshot,
+  deleteRegistrationsWithAcquisitionLedger,
+} from '../../support/utils/registration-acquisition-cleanup';
 import { futureServerEventWindow } from '../../support/utils/server-test-clock';
 
 const regularUser = usersToAuthenticate.find((user) => user.roles === 'user');
@@ -26,45 +30,29 @@ test.describe('Negative registration states', () => {
       }
 
       const targetEventId = seeded.scenario.events.closedReg.eventId;
-      const originalRegistrations = await database
-        .select()
-        .from(schema.eventRegistrations)
-        .where(
-          and(
-            eq(schema.eventRegistrations.eventId, targetEventId),
-            eq(schema.eventRegistrations.tenantId, tenant.id),
-            eq(schema.eventRegistrations.userId, regularUser.id),
-          ),
-        );
-
-      registerDatabaseCleanup(async () => {
-        if (originalRegistrations.length) {
-          await database
-            .insert(schema.eventRegistrations)
-            .values(originalRegistrations);
-        }
+      const originalRegistrations = await captureSeededRegistrationSnapshot({
+        database,
+        eventId: targetEventId,
+        tenantId: tenant.id,
+        userId: regularUser.id,
       });
+
+      registerDatabaseCleanup(originalRegistrations.restore);
       registerDatabaseCleanup(async () => {
-        await database
-          .delete(schema.eventRegistrations)
-          .where(
-            and(
-              eq(schema.eventRegistrations.eventId, targetEventId),
-              eq(schema.eventRegistrations.tenantId, tenant.id),
-              eq(schema.eventRegistrations.userId, regularUser.id),
-            ),
-          );
+        await deleteRegistrationsWithAcquisitionLedger({
+          database,
+          eventId: targetEventId,
+          tenantId: tenant.id,
+          userId: regularUser.id,
+        });
       });
       {
-        await database
-          .delete(schema.eventRegistrations)
-          .where(
-            and(
-              eq(schema.eventRegistrations.eventId, targetEventId),
-              eq(schema.eventRegistrations.tenantId, tenant.id),
-              eq(schema.eventRegistrations.userId, regularUser.id),
-            ),
-          );
+        await deleteRegistrationsWithAcquisitionLedger({
+          database,
+          eventId: targetEventId,
+          tenantId: tenant.id,
+          userId: regularUser.id,
+        });
 
         await page.goto(`/events/${targetEventId}`);
         await expect(page).toHaveURL(`/events/${targetEventId}`);
@@ -110,16 +98,12 @@ test.describe('Negative registration states', () => {
       if (!targetEvent) {
         throw new Error('Expected seeded freeOpen event');
       }
-      const originalRegistrations = await database
-        .select()
-        .from(schema.eventRegistrations)
-        .where(
-          and(
-            eq(schema.eventRegistrations.eventId, targetEventId),
-            eq(schema.eventRegistrations.tenantId, tenant.id),
-            eq(schema.eventRegistrations.userId, regularUser.id),
-          ),
-        );
+      const originalRegistrations = await captureSeededRegistrationSnapshot({
+        database,
+        eventId: targetEventId,
+        tenantId: tenant.id,
+        userId: regularUser.id,
+      });
       const serverEventWindow = futureServerEventWindow();
       const registrationQuestion = await seedRequiredRegistrationQuestion({
         database,
@@ -161,34 +145,22 @@ test.describe('Negative registration states', () => {
             ),
           );
       });
+      registerDatabaseCleanup(originalRegistrations.restore);
       registerDatabaseCleanup(async () => {
-        if (originalRegistrations.length) {
-          await database
-            .insert(schema.eventRegistrations)
-            .values(originalRegistrations);
-        }
-      });
-      registerDatabaseCleanup(async () => {
-        await database
-          .delete(schema.eventRegistrations)
-          .where(
-            and(
-              eq(schema.eventRegistrations.eventId, targetEventId),
-              eq(schema.eventRegistrations.tenantId, tenant.id),
-              eq(schema.eventRegistrations.userId, regularUser.id),
-            ),
-          );
+        await deleteRegistrationsWithAcquisitionLedger({
+          database,
+          eventId: targetEventId,
+          tenantId: tenant.id,
+          userId: regularUser.id,
+        });
       });
       {
-        await database
-          .delete(schema.eventRegistrations)
-          .where(
-            and(
-              eq(schema.eventRegistrations.eventId, targetEventId),
-              eq(schema.eventRegistrations.tenantId, tenant.id),
-              eq(schema.eventRegistrations.userId, regularUser.id),
-            ),
-          );
+        await deleteRegistrationsWithAcquisitionLedger({
+          database,
+          eventId: targetEventId,
+          tenantId: tenant.id,
+          userId: regularUser.id,
+        });
         await database
           .update(schema.eventRegistrationOptions)
           .set({
@@ -358,16 +330,12 @@ test.describe('Negative registration states', () => {
       if (!targetOption) {
         throw new Error('Expected seeded freeOpen registration option');
       }
-      const originalRegistrations = await database
-        .select()
-        .from(schema.eventRegistrations)
-        .where(
-          and(
-            eq(schema.eventRegistrations.eventId, targetEventId),
-            eq(schema.eventRegistrations.tenantId, tenant.id),
-            eq(schema.eventRegistrations.userId, regularUser.id),
-          ),
-        );
+      const originalRegistrations = await captureSeededRegistrationSnapshot({
+        database,
+        eventId: targetEventId,
+        tenantId: tenant.id,
+        userId: regularUser.id,
+      });
 
       registerDatabaseCleanup(async () => {
         await database
@@ -375,34 +343,22 @@ test.describe('Negative registration states', () => {
           .set({ roleIds: targetOption.roleIds })
           .where(eq(schema.eventRegistrationOptions.id, targetOptionId));
       });
+      registerDatabaseCleanup(originalRegistrations.restore);
       registerDatabaseCleanup(async () => {
-        if (originalRegistrations.length) {
-          await database
-            .insert(schema.eventRegistrations)
-            .values(originalRegistrations);
-        }
-      });
-      registerDatabaseCleanup(async () => {
-        await database
-          .delete(schema.eventRegistrations)
-          .where(
-            and(
-              eq(schema.eventRegistrations.eventId, targetEventId),
-              eq(schema.eventRegistrations.tenantId, tenant.id),
-              eq(schema.eventRegistrations.userId, regularUser.id),
-            ),
-          );
+        await deleteRegistrationsWithAcquisitionLedger({
+          database,
+          eventId: targetEventId,
+          tenantId: tenant.id,
+          userId: regularUser.id,
+        });
       });
       {
-        await database
-          .delete(schema.eventRegistrations)
-          .where(
-            and(
-              eq(schema.eventRegistrations.eventId, targetEventId),
-              eq(schema.eventRegistrations.tenantId, tenant.id),
-              eq(schema.eventRegistrations.userId, regularUser.id),
-            ),
-          );
+        await deleteRegistrationsWithAcquisitionLedger({
+          database,
+          eventId: targetEventId,
+          tenantId: tenant.id,
+          userId: regularUser.id,
+        });
         await database
           .update(schema.eventRegistrationOptions)
           .set({ roleIds: [organizerOnlyRole.id] })

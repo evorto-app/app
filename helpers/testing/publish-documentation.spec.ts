@@ -3,7 +3,6 @@ import { Predicate } from 'effect';
 import childProcess, { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
@@ -248,9 +247,6 @@ const withPublisherBoundaryFixture = (
       stdout,
     });
 
-    // Run this after every builtin spy has been restored, even if another
-    // cleanup fails, so named exports do not retain a fixture implementation.
-    cleanups.push(() => syncBuiltinESMExports());
     const resolveSpy = vi.spyOn(path, 'resolve');
     cleanups.push(() => resolveSpy.mockRestore());
     resolveSpy.mockImplementation((...segments) =>
@@ -259,8 +255,6 @@ const withPublisherBoundaryFixture = (
         : resolvePath(...segments),
     );
 
-    // The publisher imports the named builtin. Synchronize that binding both
-    // after installing the default-export spy and after restoring it.
     const spawnSpy = vi.spyOn(childProcess, 'spawnSync');
     cleanups.push(() => spawnSpy.mockRestore());
     spawnSpy.mockImplementation((command, args, options) => {
@@ -275,7 +269,10 @@ const withPublisherBoundaryFixture = (
         }
         return spawnResult(response);
       }
-      if (command === 'bunx') {
+      if (
+        command === 'bun' &&
+        args?.[0] === './node_modules/@playwright/test/cli.js'
+      ) {
         const docsDirectory = options?.env?.['DOCS_OUT_DIR'];
         const imagesDirectory = options?.env?.['DOCS_IMG_OUT_DIR'];
         if (!docsDirectory || !imagesDirectory) {
@@ -302,13 +299,14 @@ const withPublisherBoundaryFixture = (
         fs.cpSync(raw.images, imagesDirectory, { recursive: true });
         return spawnResult();
       }
-      if (command === 'node') {
+      if (command === process.execPath) {
         const sourceRoot = path.join(requireStagingRoot(), 'consumer');
         if (
-          args?.length !== 3 ||
-          args[0] !== syncScript ||
-          args[1] !== '--source' ||
-          args[2] !== sourceRoot ||
+          args?.length !== 4 ||
+          args[0] !== '--no-env-file' ||
+          args[1] !== syncScript ||
+          args[2] !== '--source' ||
+          args[3] !== sourceRoot ||
           options?.cwd !== consumerRoot
         ) {
           throw new Error('Unexpected publisher consumer invocation');
@@ -321,12 +319,6 @@ const withPublisherBoundaryFixture = (
       }
       throw new Error(`Unexpected publisher child process: ${command}`);
     });
-    syncBuiltinESMExports();
-    if (!Object.is(spawnSync, spawnSpy)) {
-      throw new Error(
-        'Publisher spawnSync binding did not receive the fixture mock',
-      );
-    }
 
     const removeSpy = vi.spyOn(fs, 'rmSync');
     cleanups.push(() => removeSpy.mockRestore());
@@ -405,7 +397,7 @@ describe('documentation publishing', () => {
     expect(
       resolveDocumentationPublishPlaywrightArguments({ CI: 'true' }),
     ).toEqual([
-      'playwright',
+      './node_modules/@playwright/test/cli.js',
       'test',
       '--project=docs-baseline',
       '--project=docs-integration',

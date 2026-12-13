@@ -77,6 +77,7 @@ import {
   stripeCheckoutMinimumRemainingMinutes,
 } from '../integrations/stripe-checkout';
 import { enqueueRegistrationTransferredEmail } from '../notifications/email-delivery';
+import { applicationFeeAmount } from '../payments/application-fee';
 import { lockTenantStripeAccount } from '../payments/pending-stripe-obligations';
 import {
   createRegistrationRefundClaim,
@@ -2682,6 +2683,8 @@ const claim = Effect.fn('RegistrationTransferService.claim')(function* ({
               maxActiveRegistrationsPerUser:
                 tenants.maxActiveRegistrationsPerUser,
               name: tenants.name,
+              reducedApplicationFeeEligible:
+                tenants.reducedApplicationFeeEligible,
               transferDeadlineHoursBeforeStart:
                 tenants.transferDeadlineHoursBeforeStart,
             })
@@ -3185,7 +3188,10 @@ const claim = Effect.fn('RegistrationTransferService.claim')(function* ({
               });
             }
             const paymentClaim: RegistrationTransferPaymentClaim = {
-              appFee: Math.round(totalPrice * 0.035),
+              appFee: applicationFeeAmount(
+                totalPrice,
+                lockedTenant.reducedApplicationFeeEligible,
+              ),
               currency: lockedTenant.currency,
               id: paymentTransactionId,
               request: {

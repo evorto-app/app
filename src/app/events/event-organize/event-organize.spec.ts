@@ -59,6 +59,8 @@ import {
   EventOrganize,
   groupEventOrganizeRegistrationOptions,
   invalidateEventOrganizeStateQueries,
+  manualCheckInSuccessMessage,
+  organizerManualCheckInAction,
   organizerRegistrationActionDisabled,
   organizerRegistrationApprovalDisabled,
   organizerRegistrationApprovalLabel,
@@ -111,12 +113,28 @@ describe('event organizer error notifications', () => {
         template: `
           <button type="button" (click)="cancelRegistration({
             checkedIn: false, firstName: 'Alex', lastName: 'Able',
-            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED'
+            paymentPending: false, registrationId: 'registration-1', status: 'CONFIRMED',
+            userId: 'attendee-1'
           })">Cancel registration</button>
           <button type="button" (click)="approveRegistration({
             manualApprovalAvailable: true, paymentSetupRequired: false,
             registrationId: 'registration-1'
           })">Approve application</button>
+          <button type="button" (click)="checkInRegistration({
+            firstName: 'Alex', lastName: 'Able', registrationId: 'registration-1', userId: 'attendee-1'
+          }, 'attendee')">Check in registration</button>
+          <button type="button" (click)="checkInRegistration({
+            firstName: 'Alex', lastName: 'Able', registrationId: 'registration-1', userId: 'attendee-1'
+          }, 'guests')">Check in guests registration</button>
+          @if (manualCheckInAction({ checkedIn: false, remainingGuestCount: 0, status: 'CONFIRMED', userId: 'attendee-1' }, { canCheckInManually: true }) === 'checkIn') {
+            <span>Check-in available for attendee-1</span>
+          }
+          @if (manualCheckInAction({ checkedIn: true, remainingGuestCount: 2, status: 'CONFIRMED', userId: 'attendee-2' }, { canCheckInManually: true }) === 'checkInGuests') {
+            <span>Guest check-in available for attendee-2</span>
+          }
+          @if (manualCheckInAction({ checkedIn: false, remainingGuestCount: 0, status: 'CONFIRMED', userId: 'self-1' }, { canCheckInManually: true }) !== null) {
+            <span>Check-in available for self-1</span>
+          }
         `,
       },
     });
@@ -189,6 +207,7 @@ describe('event organizer error notifications', () => {
             users: {
               canUseScanner: inactiveQuery('scanner-access'),
               events: inactiveQuery('user-events'),
+              maybeSelf: inactiveQuery('self'),
             },
           },
         },
@@ -201,6 +220,152 @@ describe('event organizer error notifications', () => {
     queryClient.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  const mockManualCheckInClose = (
+    result?: { alreadyCheckedIn: boolean; checkedInGuestCount: number },
+    unconfirmed = false,
+  ) => {
+    dialogOpen.mockReturnValue({
+      beforeClosed: () => of(result),
+      componentInstance: { checkInUnconfirmed: () => unconfirmed },
+    });
+  };
+
+  it('opens the manual check-in dialog and confirms a completed check-in', async () => {
+    mockManualCheckInClose({ alreadyCheckedIn: false, checkedInGuestCount: 0 });
+    clickAction('Check in registration');
+
+    await vi.waitFor(() => {
+      expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+        'Alex Able is checked in',
+      );
+    });
+    expect(dialogOpen).toHaveBeenCalledOnce();
+    expect(dialogOpen.mock.calls[0]?.[1]).toMatchObject({
+      data: {
+        attendeeName: 'Alex Able',
+        mode: 'attendee',
+        registrationId: 'registration-1',
+        userId: 'attendee-1',
+      },
+    });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
+      { exact: true, queryKey: ['organizer-overview'] },
+      { throwOnError: true },
+    );
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { count: 1, message: '1 guest of Alex Able is checked in' },
+    { count: 3, message: '3 guests of Alex Able are checked in' },
+  ])(
+    'opens the guest check-in and reports $count guests',
+    async ({ count, message }) => {
+      mockManualCheckInClose({
+        alreadyCheckedIn: true,
+        checkedInGuestCount: count,
+      });
+      clickAction('Check in guests registration');
+
+      await vi.waitFor(() => {
+        expect(showSuccess).toHaveBeenCalledExactlyOnceWith(message);
+      });
+      expect(dialogOpen.mock.calls[0]?.[1]).toMatchObject({
+        data: {
+          attendeeName: 'Alex Able',
+          mode: 'guests',
+          registrationId: 'registration-1',
+          userId: 'attendee-1',
+        },
+      });
+      expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
+        { exact: true, queryKey: ['organizer-overview'] },
+        { throwOnError: true },
+      );
+      expect(showError).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports a refresh failure after a completed manual check-in', async () => {
+    mockManualCheckInClose({ alreadyCheckedIn: false, checkedInGuestCount: 0 });
+    vi.mocked(queryClient.invalidateQueries).mockRejectedValue(
+      new Error('Private refresh detail'),
+    );
+    clickAction('Check in registration');
+
+    await vi.waitFor(() => {
+      expect(showError).toHaveBeenCalledExactlyOnceWith(
+        'The page could not be updated. Load the page again to check the current sign-up details.',
+      );
+    });
+    expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+      'Alex Able is checked in',
+    );
+  });
+
+  it('reports an already checked-in ticket', async () => {
+    mockManualCheckInClose({ alreadyCheckedIn: true, checkedInGuestCount: 0 });
+    clickAction('Check in registration');
+
+    await vi.waitFor(() => {
+      expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+        'Alex Able was already checked in',
+      );
+    });
+  });
+
+  it('shows nothing when the manual check-in dialog is cancelled', async () => {
+    mockManualCheckInClose(undefined);
+    clickAction('Check in registration');
+
+    await vi.waitFor(() => {
+      expect(dialogOpen).toHaveBeenCalledOnce();
+    });
+    expect(showSuccess).not.toHaveBeenCalled();
+    expect(showError).not.toHaveBeenCalled();
+    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('reads back only the event overview after an unconfirmed dismissal', async () => {
+    mockManualCheckInClose(undefined, true);
+    clickAction('Check in registration');
+
+    await vi.waitFor(() => {
+      expect(queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith(
+        { exact: true, queryKey: ['organizer-overview'] },
+        { throwOnError: true },
+      );
+    });
+    expect(showSuccess).not.toHaveBeenCalled();
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('offers manual check-in from the option capability and the current user', async () => {
+    const rpc = TestBed.inject(APP_RPC_CLIENT);
+    const users = rpc.users;
+    const resolving = (name: string, data: unknown) => ({
+      queryKey: () => [name],
+      queryOptions: () => ({
+        queryFn: () => Promise.resolve(data),
+        queryKey: [name],
+      }),
+    });
+    Object.assign(users, {
+      maybeSelf: resolving('self', { id: 'self-1' }),
+    });
+    const fixture = TestBed.createComponent(EventOrganize);
+    fixture.componentRef.setInput('eventId', 'event-1');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const text = fixture.nativeElement.textContent ?? '';
+      expect(text).toContain('Check-in available for attendee-1');
+      expect(text).toContain('Guest check-in available for attendee-2');
+    });
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Check-in available for self-1',
+    );
   });
 
   const clickAction = (label: string) => {
@@ -288,6 +453,123 @@ describe('event organizer error notifications', () => {
       },
     );
   }
+});
+
+describe('organizerManualCheckInAction', () => {
+  const eligible = {
+    canCheckInManually: true,
+    checkedIn: false,
+    remainingGuestCount: 0,
+    selfUserId: 'organizer-1',
+    status: 'CONFIRMED',
+    userId: 'attendee-1',
+  } as const;
+
+  it.each([
+    {
+      expected: 'checkIn',
+      name: 'confirmed attendee who has not arrived',
+      overrides: {},
+    },
+    {
+      expected: 'checkIn',
+      name: 'confirmed attendee with guests who has not arrived',
+      overrides: { remainingGuestCount: 2 },
+    },
+    {
+      expected: null,
+      name: 'no manual check-in capability',
+      overrides: { canCheckInManually: false },
+    },
+    {
+      expected: null,
+      name: 'pending sign-up',
+      overrides: { status: 'PENDING' },
+    },
+    {
+      expected: null,
+      name: 'waitlist sign-up',
+      overrides: { status: 'WAITLIST' },
+    },
+    {
+      expected: null,
+      name: 'own ticket',
+      overrides: { userId: 'organizer-1' },
+    },
+    {
+      expected: null,
+      name: 'unknown current user',
+      overrides: { selfUserId: null },
+    },
+    {
+      expected: 'viewCheckInHistory',
+      name: 'checked in without remaining guests',
+      overrides: { checkedIn: true, remainingGuestCount: 0 },
+    },
+    {
+      expected: 'checkInGuests',
+      name: 'checked in with remaining guests',
+      overrides: { checkedIn: true, remainingGuestCount: 1 },
+    },
+    {
+      expected: null,
+      name: 'checked in with remaining guests but no capability',
+      overrides: {
+        canCheckInManually: false,
+        checkedIn: true,
+        remainingGuestCount: 1,
+      },
+    },
+    {
+      expected: null,
+      name: 'checked in with remaining guests on own ticket',
+      overrides: {
+        checkedIn: true,
+        remainingGuestCount: 1,
+        userId: 'organizer-1',
+      },
+    },
+  ] as const)('is $expected for $name', ({ expected, overrides }) => {
+    expect(organizerManualCheckInAction({ ...eligible, ...overrides })).toBe(
+      expected,
+    );
+  });
+});
+
+describe('manualCheckInSuccessMessage', () => {
+  it.each([
+    {
+      expected: 'Alex Able is checked in',
+      result: { alreadyCheckedIn: false, checkedInGuestCount: 0 },
+    },
+    {
+      expected: 'Alex Able was already checked in',
+      result: { alreadyCheckedIn: true, checkedInGuestCount: 0 },
+    },
+    {
+      expected: 'Alex Able and 1 guest are checked in',
+      result: { alreadyCheckedIn: false, checkedInGuestCount: 1 },
+    },
+    {
+      expected: 'Alex Able and 2 guests are checked in',
+      result: { alreadyCheckedIn: false, checkedInGuestCount: 2 },
+    },
+    {
+      expected: '1 guest of Alex Able is checked in',
+      result: { alreadyCheckedIn: true, checkedInGuestCount: 1 },
+    },
+    {
+      expected: '2 guests of Alex Able are checked in',
+      result: { alreadyCheckedIn: true, checkedInGuestCount: 2 },
+    },
+  ] as const)('says "$expected"', ({ expected, result }) => {
+    expect(
+      manualCheckInSuccessMessage({
+        attendeeName: 'Alex Able',
+        result,
+      }),
+    ).toBe(expected);
+  });
 });
 
 describe('computeEventOrganizeStats', () => {
@@ -529,6 +811,7 @@ class OrganizerCancellationTestComponent extends EventOrganize {
       paymentPending: expectedPaymentPending,
       registrationId: 'registration-1',
       status: expectedStatus,
+      userId: 'attendee-1',
     });
   }
 }
@@ -628,6 +911,10 @@ describe('organizer cancellation outcome feedback', () => {
             users: {
               canUseScanner: { queryKey: () => ['scanner-access'] },
               events: { queryKey: () => ['user-events'] },
+              maybeSelf: {
+                queryKey: () => ['self'],
+                queryOptions: () => ({ enabled: false, queryKey: ['self'] }),
+              },
             },
           },
         },
@@ -684,6 +971,7 @@ describe('organizer cancellation outcome feedback', () => {
           eventId: 'event-1',
           expectedPaymentPending,
           expectedStatus,
+          expectedUserId: 'attendee-1',
           registrationId: 'registration-1',
         },
         expect.anything(),
@@ -1166,6 +1454,14 @@ describe('EventOrganize receipt submission outcomes', () => {
               },
             },
             queryFilter,
+            users: {
+              canUseScanner: { queryKey: () => ['scanner-access'] },
+              events: { queryKey: () => ['user-events'] },
+              maybeSelf: {
+                queryKey: () => ['self'],
+                queryOptions: () => ({ enabled: false, queryKey: ['self'] }),
+              },
+            },
           },
         },
       ],
@@ -2455,6 +2751,7 @@ describe('EventOrganize email list copying', () => {
     paymentPending: false,
     paymentSetupRequired: false,
     registrationId: `registration-${email}`,
+    remainingGuestCount: 0,
     status: 'CONFIRMED',
     userId: `user-${email}`,
   });
@@ -2465,6 +2762,7 @@ describe('EventOrganize email list copying', () => {
   ): Overview['registrationOptions'][number] => ({
     canApproveRegistrations: false,
     canCancelRegistrations: false,
+    canCheckInManually: false,
     organizingRegistration,
     registrationOptionId: id,
     registrationOptionTitle: id,
@@ -2537,6 +2835,11 @@ describe('EventOrganize email list copying', () => {
                   }),
                 },
                 submit: { mutationOptions: () => ({ mutationKey: ['s'] }) },
+              },
+            },
+            users: {
+              maybeSelf: {
+                queryOptions: () => ({ enabled: false, queryKey: ['self'] }),
               },
             },
           },
@@ -2680,5 +2983,259 @@ describe('EventOrganize email list copying', () => {
         'Copy email addresses of attendees not checked in',
       ].map((name) => button(name).textContent?.trim()),
     ).toEqual(['Organizers', 'Attendees', 'Checked in', 'Not checked in']);
+  });
+});
+
+describe('EventOrganize registration workbook downloads', () => {
+  type Client = ReturnType<typeof AppRpc.injectClient>;
+  type EventOptions = ReturnType<Client['events']['findOne']['queryOptions']>;
+  type OverviewOptions = ReturnType<
+    Client['events']['getOrganizeOverview']['queryOptions']
+  >;
+  type ByEventOptions = ReturnType<
+    Client['finance']['receipts']['byEvent']['queryOptions']
+  >;
+  type EventRecord = Awaited<ReturnType<Client['events']['findOne']['call']>>;
+  type OverviewState = 'error' | 'pending' | 'success';
+  const eventRecord: EventRecord = {
+    addOns: [],
+    announcementRoleCount: 1,
+    announcementRoleIds: ['role-attendee'],
+    creatorId: 'creator-1',
+    description: '<p>Export workshop</p>',
+    end: '2030-01-02T12:00:00.000Z',
+    hasRegistrationOptions: false,
+    icon: { iconColor: 2, iconName: 'calendar:fas' },
+    id: 'event-1',
+    location: null,
+    registrationOptions: [],
+    registrationOptionsHiddenByEligibility: false,
+    reviewer: null,
+    start: '2030-01-02T10:00:00.000Z',
+    status: 'APPROVED',
+    statusComment: null,
+    title: 'Export workshop',
+    userIsCreator: true,
+  };
+  let queryClient: QueryClient | undefined;
+  let fixture: ComponentFixture<EventOrganize> | undefined;
+
+  const render = async (state: OverviewState) => {
+    const client = new QueryClient({
+      defaultOptions: {
+        mutations: { retry: false },
+        queries: { gcTime: 0, retry: false },
+      },
+    });
+    queryClient = client;
+    const tenant = new ClientTenantConfig({
+      cancellationDeadlineHoursBeforeStart: 24,
+      currency: 'EUR',
+      defaultLocation: undefined,
+      discountProviders: { esnCard: { config: {}, status: 'disabled' } },
+      domain: 'tenant.example.test',
+      emailSenderEmail: undefined,
+      emailSenderName: undefined,
+      faviconUrl: undefined,
+      id: 'tenant-1',
+      legalNoticeText: undefined,
+      legalNoticeUrl: undefined,
+      logoUrl: undefined,
+      maxActiveRegistrationsPerUser: 3,
+      name: 'Tenant',
+      paymentsConfigured: true,
+      privacyPolicyText: undefined,
+      privacyPolicyUrl: undefined,
+      receiptSettings: { allowOther: false, receiptCountries: ['DE', 'NL'] },
+      refundFeesOnCancellation: false,
+      seoDescription: undefined,
+      seoTitle: undefined,
+      termsText: undefined,
+      termsUrl: undefined,
+      theme: 'evorto',
+      timezone: 'Europe/Berlin',
+      transferDeadlineHoursBeforeStart: 24,
+    });
+    const unused = (name: string) => ({
+      mutationFn: async () => {
+        throw new Error(`${name} must not run while downloading the CSV.`);
+      },
+      mutationKey: [`unused-${name}`],
+    });
+    await TestBed.configureTestingModule({
+      imports: [EventOrganize],
+      providers: [
+        provideRouter([]),
+        provideTanStackQuery(client),
+        { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        {
+          provide: ConfigService,
+          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+            ConfigService,
+            'tenant' | 'updateTitle'
+          >,
+        },
+        {
+          provide: NotificationService,
+          useValue: {
+            showError: vi.fn(),
+            showSuccess: vi.fn(),
+          } satisfies Pick<NotificationService, 'showError' | 'showSuccess'>,
+        },
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            events: {
+              approveRegistration: {
+                mutationOptions: () => unused('approval'),
+              },
+              cancelEventRegistration: {
+                mutationOptions: () => unused('cancellation'),
+              },
+              findOne: {
+                queryOptions: (input: { id: string }): EventOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'findOne'],
+                    queryFn: async () => ({ ...eventRecord, id: input.id }),
+                  }),
+              },
+              getOrganizeOverview: {
+                queryOptions: (input: { eventId: string }): OverviewOptions =>
+                  createTestRpcQueryOptions({
+                    input,
+                    keyPrefix: 'rpc',
+                    pathSegments: ['events', 'getOrganizeOverview'],
+                    queryFn: async () => {
+                      if (state === 'pending') {
+                        return new Promise<never>(() => {
+                          /* Keep the overview pending. */
+                        });
+                      }
+                      if (state === 'error') {
+                        throw new RpcForbiddenError({
+                          message: 'Private permission detail',
+                        });
+                      }
+                      return {
+                        registrationOptions: [],
+                        stats: { capacity: 0, checkedIn: 0, registered: 0 },
+                      };
+                    },
+                  }),
+              },
+            },
+            finance: {
+              receiptMedia: {
+                createUpload: { mutationOptions: () => unused('upload') },
+                finalizeUpload: { mutationOptions: () => unused('finalize') },
+              },
+              receipts: {
+                byEvent: {
+                  queryKey: (input: { eventId: string }) =>
+                    createRpcQueryKey(['finance', 'receipts', 'byEvent'], {
+                      input,
+                      keyPrefix: 'rpc',
+                      type: 'query',
+                    }),
+                  queryOptions: (input: { eventId: string }): ByEventOptions =>
+                    createTestRpcQueryOptions({
+                      input,
+                      keyPrefix: 'rpc',
+                      pathSegments: ['finance', 'receipts', 'byEvent'],
+                      queryFn: async () => [],
+                    }),
+                },
+                submit: { mutationOptions: () => unused('submit') },
+              },
+            },
+            users: {
+              maybeSelf: {
+                queryOptions: () => ({ enabled: false, queryKey: ['self'] }),
+              },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    const created = TestBed.createComponent(EventOrganize);
+    fixture = created;
+    created.componentRef.setInput('eventId', 'event-1');
+    created.detectChanges();
+    await vi.waitFor(() => {
+      created.detectChanges();
+      const text = created.nativeElement.textContent ?? '';
+      expect(
+        state === 'pending'
+          ? text.includes('Loading attendees')
+          : state === 'error'
+            ? text.includes('Attendees could not be loaded')
+            : text.includes('Places filled'),
+      ).toBe(true);
+    });
+    const root: unknown = created.nativeElement;
+    if (!(root instanceof HTMLElement))
+      throw new Error('Expected the organizer component root.');
+    return root;
+  };
+
+  const actionsTrigger = (root: HTMLElement) =>
+    root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open event actions"]',
+    );
+
+  const downloadMenuItem = (label = 'Download roster') =>
+    [
+      ...document.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]'),
+    ].find((link) => link.textContent?.trim() === label);
+
+  afterEach(() => {
+    fixture?.destroy();
+    fixture = undefined;
+    queryClient?.clear();
+    queryClient = undefined;
+    TestBed.resetTestingModule();
+  });
+
+  it('offers both registration workbooks once the overview loads', async () => {
+    const root = await render('success');
+    const trigger = actionsTrigger(root);
+
+    expect(trigger).not.toBeNull();
+    expect(downloadMenuItem()).toBeUndefined();
+
+    trigger?.click();
+    await vi.waitFor(() => {
+      fixture?.detectChanges();
+      expect(downloadMenuItem()).toBeDefined();
+    });
+    const item = downloadMenuItem();
+
+    expect(item?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.xlsx',
+    );
+    expect(item?.hasAttribute('download')).toBe(true);
+    expect(item?.textContent?.trim()).toBe('Download roster');
+    const withAnswers = downloadMenuItem(
+      'Download roster with registration answers',
+    );
+    expect(withAnswers?.getAttribute('href')).toBe(
+      '/exports/events/event-1/registrations.xlsx?includeRegistrationAnswers=true',
+    );
+    expect(withAnswers?.hasAttribute('download')).toBe(true);
+  });
+
+  it('hides the event actions menu while the overview is pending', async () => {
+    const root = await render('pending');
+
+    expect(actionsTrigger(root)).toBeNull();
+  });
+
+  it('hides the event actions menu when the overview failed to load', async () => {
+    const root = await render('error');
+
+    expect(actionsTrigger(root)).toBeNull();
   });
 });

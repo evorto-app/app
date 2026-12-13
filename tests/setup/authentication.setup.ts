@@ -1,8 +1,10 @@
 import path from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 
 import { readOptionalE2eRuntimeState } from '../../helpers/testing/e2e-runtime-state';
 import { usersToAuthenticate } from '../../helpers/user-data';
+import { localTestTenantDomainCookie } from '../../src/shared/request-routing';
 import { test as setup } from '../support/fixtures/base-test';
 import { fillProtectedValue } from '../support/utils/fill-protected-value';
 
@@ -80,7 +82,18 @@ for (const userData of usersToAuthenticate) {
         ).toBeVisible();
       }
 
-      await page.context().storageState({ path: userData.stateFile });
+      const state = await page.context().storageState();
+      await mkdir(path.dirname(userData.stateFile), { recursive: true });
+      await writeFile(
+        userData.stateFile,
+        JSON.stringify({
+          ...state,
+          cookies: state.cookies.filter(
+            ({ name }) => name !== localTestTenantDomainCookie,
+          ),
+        }),
+        { mode: 0o600 },
+      );
     },
   );
 }

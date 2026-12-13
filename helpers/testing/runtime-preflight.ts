@@ -266,8 +266,8 @@ const playwrightBrowserCheck = (
     };
   }
 
-  const result = runCommand('bunx', [
-    'playwright',
+  const result = runCommand('bun', [
+    './node_modules/@playwright/test/cli.js',
     'install',
     '--dry-run',
     'chromium',
@@ -421,8 +421,8 @@ export const evaluateRuntimePreflight = (
     ),
     commandCheck(
       'Playwright CLI',
-      'bunx',
-      ['playwright', '--version'],
+      'bun',
+      ['./node_modules/@playwright/test/cli.js', '--version'],
       'warning',
       runCommand,
     ),

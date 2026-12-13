@@ -7,7 +7,7 @@ import path from "node:path";
 const [lockfilePath, cacheRoot] = process.argv.slice(2);
 if (!lockfilePath || !cacheRoot) {
   throw new Error(
-    "usage: node prime-bun-fontawesome-cache.mjs LOCKFILE CACHE_ROOT",
+    "usage: bun prime-bun-fontawesome-cache.mjs LOCKFILE CACHE_ROOT",
   );
 }
 

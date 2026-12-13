@@ -23,6 +23,7 @@ import {
   EventsCancelEventRegistration,
   EventsCancellableRegistrationStatus,
   EventsCancelRegistration,
+  EventsCheckInRegistration,
   EventsCreateRegistrationOptionInput,
   EventsEventListInput,
   EventsEventListRecord,
@@ -36,6 +37,7 @@ import {
   EventsPurchaseRegistrationAddonResult,
   EventsRegisterForEventPayload,
   EventsRegistrationAddonRecord,
+  EventsRegistrationScanned,
   EventsRegistrationStatus,
   EventsRegistrationStatusRecord,
 } from '../../../../../shared/rpc-contracts/app-rpcs/events.rpcs';
@@ -480,6 +482,7 @@ describe('events RPC registration status schema', () => {
         paymentPending: false,
         paymentSetupRequired: false,
         registrationId: 'registration-1',
+        remainingGuestCount: 0,
         status: 'CONFIRMED',
         userId: 'user-1',
       }),
@@ -502,7 +505,13 @@ describe('events RPC cancellation precondition schema', () => {
     ).toThrow();
   });
 
-  it('requires the confirmed status and payment state on both cancellation RPCs', () => {
+  it('requires the confirmed status and payment state, and the confirmed owner for organizers', () => {
+    const organizerConfirmation = {
+      eventId: 'event-1',
+      expectedPaymentPending: true,
+      expectedStatus: 'PENDING',
+      registrationId: 'registration-1',
+    };
     expect(() =>
       Schema.decodeUnknownSync(EventsCancelRegistration.payloadSchema)({
         expectedPaymentPending: false,
@@ -512,18 +521,79 @@ describe('events RPC cancellation precondition schema', () => {
     ).not.toThrow();
     expect(() =>
       Schema.decodeUnknownSync(EventsCancelEventRegistration.payloadSchema)({
-        eventId: 'event-1',
-        expectedPaymentPending: true,
-        expectedStatus: 'PENDING',
-        registrationId: 'registration-1',
+        ...organizerConfirmation,
+        expectedUserId: 'attendee-1',
       }),
     ).not.toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCancelEventRegistration.payloadSchema)(
+        organizerConfirmation,
+      ),
+    ).toThrow(/expectedUserId/);
     expect(() =>
       Schema.decodeUnknownSync(EventsCancelRegistration.payloadSchema)({
         expectedStatus: 'CONFIRMED',
         registrationId: 'registration-1',
       }),
     ).toThrow();
+  });
+});
+
+describe('events RPC check-in payload schema', () => {
+  it('treats a payload without a check-in method as a scan', () => {
+    const scanPayload = {
+      expectedAttendeeCheckedIn: false,
+      expectedCheckedInGuestCount: 0,
+      guestCheckInCount: 0,
+      operationKey: 'operation-1',
+      registrationId: 'registration-1',
+    };
+    expect(
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)(
+        scanPayload,
+      ),
+    ).toEqual({ ...scanPayload, checkInMethod: 'scan' });
+    expect(
+      Schema.decodeUnknownSync(EventsRegistrationScanned.payloadSchema)({
+        registrationId: 'registration-1',
+      }),
+    ).toEqual({ checkInMethod: 'scan', registrationId: 'registration-1' });
+  });
+
+  it('carries the attendee a manual check-in expects', () => {
+    const manualPayload = {
+      checkInMethod: 'manual',
+      expectedAttendeeCheckedIn: true,
+      expectedCheckedInGuestCount: 0,
+      expectedUserId: 'attendee-1',
+      guestCheckInCount: 1,
+      operationKey: 'operation-1',
+      registrationId: 'registration-1',
+    };
+    expect(
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)(
+        manualPayload,
+      ),
+    ).toEqual(manualPayload);
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)({
+        ...manualPayload,
+        expectedUserId: '',
+      }),
+    ).toThrow();
+  });
+
+  it('rejects a manual check-in without an expected attendee', () => {
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)({
+        checkInMethod: 'manual',
+        expectedAttendeeCheckedIn: false,
+        expectedCheckedInGuestCount: 0,
+        guestCheckInCount: 0,
+        operationKey: 'operation-1',
+        registrationId: 'registration-1',
+      }),
+    ).toThrow(/expectedUserId/);
   });
 });
 

@@ -1,44 +1,13 @@
-import { Config, ConfigProvider, Effect, Option } from 'effect';
+import { Config } from 'effect';
 
-import { optionalTrimmedString } from './config-string';
+import { playwrightRuntimeConfig } from './playwright-runtime-config';
 
 export type RegistrationRefundWorkerRuntimeMode =
   'disabledForPlaywright' | 'enabled';
 
-const configFailure = (message: string) =>
-  new Config.ConfigError(new ConfigProvider.SourceError({ message }));
-
-const enabledMode: RegistrationRefundWorkerRuntimeMode = 'enabled';
-const disabledForPlaywrightMode: RegistrationRefundWorkerRuntimeMode =
-  'disabledForPlaywright';
-
-export const registrationRefundWorkerRuntimeModeConfig = Config.all({
-  E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
-  E2E_RUNTIME_MODE: Config.option(
-    Config.Literal('playwright', 'E2E_RUNTIME_MODE'),
-  ),
-  LOCAL_DATABASE: Config.Boolean('LOCAL_DATABASE').pipe(
-    Config.withDefault(false),
-  ),
-  NODE_ENV: optionalTrimmedString('NODE_ENV'),
-}).pipe(
-  Config.mapEffect(
-    ({ E2E_NOW_ISO, E2E_RUNTIME_MODE, LOCAL_DATABASE, NODE_ENV }) => {
-      if (Option.isNone(E2E_RUNTIME_MODE)) {
-        return Effect.succeed(enabledMode);
-      }
-
-      const validatedLocalPlaywrightRuntime =
-        Option.getOrUndefined(NODE_ENV) === 'development' &&
-        LOCAL_DATABASE &&
-        Option.isSome(E2E_NOW_ISO);
-      return validatedLocalPlaywrightRuntime
-        ? Effect.succeed(disabledForPlaywrightMode)
-        : Effect.fail(
-            configFailure(
-              'E2E_RUNTIME_MODE=playwright may disable the registration refund worker only with NODE_ENV=development, LOCAL_DATABASE=true, and E2E_NOW_ISO configured',
-            ),
-          );
-    },
-  ),
-);
+export const registrationRefundWorkerRuntimeModeConfig =
+  playwrightRuntimeConfig.pipe(
+    Config.map((enabled): RegistrationRefundWorkerRuntimeMode =>
+      enabled ? 'disabledForPlaywright' : 'enabled',
+    ),
+  );

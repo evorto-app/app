@@ -47,7 +47,7 @@ const successfulCommand = (command: string, args: readonly string[]) => {
     };
   }
 
-  if (joined === 'bunx playwright --version') {
+  if (joined === 'bun ./node_modules/@playwright/test/cli.js --version') {
     return {
       status: 0,
       stderr: '',
@@ -55,7 +55,10 @@ const successfulCommand = (command: string, args: readonly string[]) => {
     };
   }
 
-  if (joined === 'bunx playwright install --dry-run chromium') {
+  if (
+    joined ===
+    'bun ./node_modules/@playwright/test/cli.js install --dry-run chromium'
+  ) {
     return {
       status: 0,
       stderr: '',

@@ -1,0 +1,219 @@
+<h2 mat-dialog-title>{{ title() }}</h2>
+<mat-dialog-content>
+  @if (scanResultQuery.isPending()) {
+    <p role="status">Loading ticket…</p>
+  } @else if (scanResultQuery.isError()) {
+    <div
+      class="bg-error-container text-on-error-container rounded p-3"
+      role="alert"
+    >
+      <p>{{ queryErrorMessage() }}</p>
+    </div>
+  } @else if (scanResultQuery.isSuccess()) {
+    @let scanResult = scanResultQuery.data();
+    <p class="body-medium">{{ scanResult.registrationOption.title }}</p>
+    @if (scanResult.guestCount > 0) {
+      <p class="body-small text-on-surface-variant mt-1">
+        Includes {{ scanResult.guestCount }}
+        {{ scanResult.guestCount === 1 ? "guest" : "guests" }}.
+        {{ scanResult.checkedInGuestCount }} checked in,
+        {{ scanResult.remainingGuestCount }} remaining.
+      </p>
+    }
+    @if (!ownerChanged()) {
+      <h3 class="title-small mt-4">Check-in history</h3>
+      <ul class="body-small space-y-1">
+        @if (scanResult.checkInHistory?.attendeeCheckedInAt; as checkedInAt) {
+          <li>
+            Attendee checked in
+            <time [attr.datetime]="checkedInAt">{{
+              checkedInAt | date: "medium"
+            }}</time>
+          </li>
+        } @else if (scanResult.attendeeCheckedIn) {
+          <li>Attendee checked in · Time unavailable</li>
+        } @else {
+          <li>Attendee awaiting check-in</li>
+        }
+        @for (
+          arrival of scanResult.checkInHistory?.guestArrivals ?? [];
+          track $index
+        ) {
+          <li>
+            {{ arrival.guestCount }}
+            {{ arrival.guestCount === 1 ? "guest" : "guests" }} checked in
+            <time [attr.datetime]="arrival.checkedInAt">{{
+              arrival.checkedInAt | date: "medium"
+            }}</time>
+          </li>
+        }
+        @if (guestsWithoutCheckInTime(); as count) {
+          <li>
+            {{ count }} {{ count === 1 ? "guest" : "guests" }} checked in · Time
+            unavailable
+          </li>
+        }
+      </ul>
+      @if (
+        showHistoryTimezone() &&
+        (scanResult.checkInHistory?.attendeeCheckedInAt ||
+          scanResult.checkInHistory?.guestArrivals.length)
+      ) {
+        <p class="body-small text-on-surface-variant">
+          Times shown in {{ historyTimezone }}.
+        </p>
+      }
+    }
+    @let timingIssue =
+      scanCheckInTimingIssueCopy(scanResult.checkInTimingIssue);
+    @if (data.mode !== "history" && timingIssue) {
+      <div
+        class="bg-error-container text-on-error-container mt-3 rounded p-3"
+        role="alert"
+      >
+        <p class="title-small">{{ timingIssue.title }}</p>
+        <p>{{ timingIssue.body }}</p>
+      </div>
+    }
+    @let statusIssue =
+      scanRegistrationStatusIssueCopy(scanResult.registrationStatus);
+    @if (data.mode !== "history" && statusIssue) {
+      <div
+        class="bg-error-container text-on-error-container mt-3 rounded p-3"
+        role="alert"
+      >
+        <p class="title-small">{{ statusIssue.title }}</p>
+        <p>{{ statusIssue.body }}</p>
+      </div>
+    }
+    @if (ownerChanged()) {
+      <div
+        class="bg-error-container text-on-error-container mt-3 rounded p-3"
+        role="alert"
+      >
+        <p class="title-small">
+          This ticket now belongs to {{ scanResult.user.firstName }}
+          {{ scanResult.user.lastName }}
+        </p>
+        <p>
+          It was transferred after the list loaded. Close this dialog and check
+          the updated list.
+        </p>
+      </div>
+    }
+    @if (scanResult.sameUserIssue) {
+      <div
+        class="bg-error-container text-on-error-container mt-3 rounded p-3"
+        role="alert"
+      >
+        <p class="title-small">This is your own ticket</p>
+        <p>Ask another organizer to check in this ticket.</p>
+      </div>
+    }
+    @if (data.mode !== "history" && scanResult.alreadyCheckedInIssue) {
+      <div
+        class="bg-tertiary-container text-on-tertiary-container mt-3 rounded p-3"
+      >
+        <p class="title-small">Already checked in</p>
+        <p>This ticket has already been checked in.</p>
+      </div>
+    }
+    @if (
+      data.mode !== "history" &&
+      scanResult.allowCheckin &&
+      !ownerChanged() &&
+      scanResult.remainingGuestCount > 0
+    ) {
+      <mat-form-field appearance="outline" class="mt-4 w-full">
+        <mat-label>Guests to check in now</mat-label>
+        <input
+          matInput
+          type="number"
+          inputmode="numeric"
+          step="1"
+          [formField]="guestForm.guestCount"
+        />
+        <mat-hint>
+          {{ scanSpotCountLabel(selectedSpotCheckInCount()) }}
+        </mat-hint>
+        @if (guestForm.guestCount().invalid()) {
+          <mat-error>
+            Enter a whole number from 0 to {{ remainingGuestCount() }}.
+          </mat-error>
+        }
+      </mat-form-field>
+    }
+  }
+  <div aria-live="polite" role="status">
+    @switch (checkInState()) {
+      @case ("sending") {
+        <p class="body-small text-on-surface-variant mt-3">
+          Waiting for the check-in result. Keep this dialog open.
+        </p>
+      }
+      @case ("retrying") {
+        <p class="body-small text-on-surface-variant mt-3">
+          Connection problem. Retrying check-in…
+        </p>
+      }
+    }
+  </div>
+  @switch (checkInState()) {
+    @case ("notConfirmed") {
+      <div
+        class="bg-error-container text-on-error-container mt-3 rounded p-3"
+        role="alert"
+      >
+        <p class="title-small">Check-in not confirmed</p>
+        @if (checkInServerUnconfirmed()) {
+          <p>
+            The server could not confirm whether this check-in was saved. Select
+            Try again. It will not be counted twice. If this keeps happening,
+            contact an Evorto administrator.
+          </p>
+        } @else {
+          <p>
+            The connection dropped, so it is unclear whether this check-in was
+            saved. Select Try again. It will not be counted twice.
+          </p>
+        }
+      </div>
+    }
+    @case ("failed") {
+      <div
+        class="bg-error-container text-on-error-container mt-3 rounded p-3"
+        role="alert"
+      >
+        <p>
+          {{ checkInErrorMessage() }}
+        </p>
+      </div>
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    mat-button
+    [mat-dialog-close]="undefined"
+    type="button"
+    [disabled]="checkInMutation.isPending()"
+  >
+    {{ data.mode === "history" ? "Close" : "Cancel" }}
+  </button>
+  @if (data.mode !== "history") {
+    <button
+      mat-flat-button
+      type="button"
+      (click)="checkIn()"
+      [disabled]="confirmDisabled()"
+    >
+      {{
+        scanCheckInButtonLabel({
+          completed: false,
+          spotCount: selectedSpotCheckInCount(),
+          state: checkInState(),
+        })
+      }}
+    </button>
+  }
+</mat-dialog-actions>

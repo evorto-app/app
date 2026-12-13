@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { makeServerResponseMiddleware } from '../../src/server/http/server-response.middleware';
 
 const execFileAsync = promisify(execFile);
-const nodeClientSource = String.raw`
+const clientSource = String.raw`
 import assert from 'node:assert/strict';
 import { Agent, request } from 'node:http';
 
@@ -105,14 +105,14 @@ BunRuntime.runMain(
     }
     const { stderr, stdout } = yield* Effect.tryPromise((signal) =>
       execFileAsync(
-        'node',
-        ['--input-type=module', '-e', nodeClientSource, String(address.port)],
+        process.execPath,
+        ['--input-type=module', '-e', clientSource, String(address.port)],
         { signal, timeout: 5000 },
       ),
     );
     if (stderr !== '') {
       return yield* Effect.die(
-        new Error(`Node transport regression wrote stderr: ${stderr}`),
+        new Error(`HTTP transport regression wrote stderr: ${stderr}`),
       );
     }
     return stdout;

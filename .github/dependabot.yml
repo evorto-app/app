@@ -53,6 +53,8 @@ updates:
           - "*"
   - package-ecosystem: "docker"
     directory: "/"
+    exclude-paths:
+      - "repos/**"
     schedule:
       interval: "weekly"
     cooldown:
@@ -63,6 +65,8 @@ updates:
           - "*"
   - package-ecosystem: "docker-compose"
     directory: "/"
+    exclude-paths:
+      - "repos/**"
     schedule:
       interval: "weekly"
     cooldown:
@@ -71,3 +75,17 @@ updates:
       docker-compose-images:
         patterns:
           - "*"
+
+  # GitHub can start npm security updates from alerts in vendored manifests.
+  # exclude-paths and the PR limit only affect version updates.
+  - package-ecosystem: "npm"
+    directories:
+      - "/repos"
+      - "/repos/**/*"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: "*"
+        versions:
+          - ">= 0"

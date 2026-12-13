@@ -41,7 +41,16 @@ export const makeRuntimeConfigProvider = (
   options: RuntimeConfigProviderOptions = {},
 ) =>
   Effect.gen(function* () {
-    let provider = ConfigProvider.fromEnv({ preserveEmptyStrings: true });
+    // Vite's client BASE_URL is a path. Server configuration needs the origin
+    // that env:run provides through the process environment.
+    let provider = ConfigProvider.fromEnv({
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      ),
+      preserveEmptyStrings: true,
+    });
 
     for (const filePath of resolveRuntimeConfigFilePaths(options)) {
       const dotEnvironmentProvider =

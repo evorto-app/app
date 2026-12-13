@@ -69,7 +69,7 @@ describe.each(['true', 'false'])(
       'uses an unbracketed connection host and verifies $identity',
       ({ servername, subjectaltname, tlsServerName }) => {
         const result = spawnSync(
-          'node',
+          'bun',
           [
             '--input-type=module',
             '--eval',
@@ -150,7 +150,7 @@ describe('managed Drizzle effective connection host', () => {
     'uses pg host precedence and verifies its TLS identity for $query',
     ({ query, host, san, override }) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -207,7 +207,7 @@ describe('managed Drizzle effective credentials', () => {
     '?host=database.example&port=5433&user=query-user&password=query-password',
   ])('matches the pinned PostgreSQL client for %s', (query) => {
     const result = spawnSync(
-      'node',
+      'bun',
       [
         '--input-type=module',
         '--eval',
@@ -244,7 +244,7 @@ assert.equal(actual.ssl.ca, process.env.DATABASE_TLS_CA_CERTIFICATE);
     'matches the pinned database pathname decoding for %s',
     (pathname) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -286,7 +286,7 @@ assert.equal(config.dbCredentials.database, expected.database);
     'rejects unsupported managed query option %s instead of dropping it',
     (option) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -318,7 +318,7 @@ await assert.rejects(import(${JSON.stringify(configUrl)}), {
     'rejects URL TLS option %s when a CA is supplied',
     (option) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -350,7 +350,7 @@ await assert.rejects(import(${JSON.stringify(configUrl)}), {
     'rejects invalid effective managed port %s instead of coercing it',
     (port) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -382,7 +382,7 @@ await assert.rejects(import(${JSON.stringify(configUrl)}), {
 describe('managed Drizzle explicit configuration boundary', () => {
   it('preserves driver URL settings when no CA is supplied', () => {
     const result = spawnSync(
-      'node',
+      'bun',
       [
         '--input-type=module',
         '--eval',
@@ -410,7 +410,7 @@ assert.deepEqual(config.dbCredentials, { url: process.env.DATABASE_URL });
 
   it('uses URL credentials and the explicit default port without ambient PG fallbacks', () => {
     const result = spawnSync(
-      'node',
+      'bun',
       [
         '--input-type=module',
         '--eval',
@@ -456,7 +456,7 @@ assert.equal(client.ssl.checkServerIdentity('ignored', { subjectaltname: 'DNS:da
     'rejects missing managed URL credentials without ambient PG fallback for %s',
     (databaseUrl) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -500,7 +500,7 @@ describe('managed TLS identity bracket validation', () => {
     'rejects malformed or non-IP bracketed TLS identity %s before normalization',
     (tlsServerName) => {
       const result = spawnSync(
-        'node',
+        'bun',
         [
           '--input-type=module',
           '--eval',
@@ -540,7 +540,7 @@ describe.each(['true', 'false'])(
       'accepts a final TCP query host without an authority: %s',
       (databaseUrl) => {
         const result = spawnSync(
-          'node',
+          'bun',
           [
             '--input-type=module',
             '--eval',
@@ -586,7 +586,7 @@ assert.ok(config.dbCredentials.ssl.checkServerIdentity('ignored', { subjectaltna
       (databaseUrl) => {
         for (const tlsServerName of ['', 'certificate.example']) {
           const result = spawnSync(
-            'node',
+            'bun',
             [
               '--input-type=module',
               '--eval',

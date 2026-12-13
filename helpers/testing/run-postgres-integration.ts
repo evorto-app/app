@@ -25,19 +25,20 @@ const runCommand = async (
   });
   const exitCode = await subprocess.exited;
   if (exitCode !== 0) {
-    throw new Error(`${command[0]} failed with exit code ${exitCode}`);
+    throw new Error(
+      `${command.slice(0, 2).join(' ')} failed with exit code ${exitCode}`,
+    );
   }
 };
 
 const arguments_ = process.argv.slice(2);
-if (
-  arguments_.length > 1 ||
-  arguments_.some((argument) => argument !== '--local')
-) {
-  throw new Error('Usage: run-postgres-integration.ts [--local]');
+const local = arguments_.includes('--local');
+const burst = arguments_.includes('--burst');
+if (arguments_.length !== Number(local) + Number(burst)) {
+  throw new Error('Usage: run-postgres-integration.ts [--local] [--burst]');
 }
 const integrationEnvironment = await resolvePostgresIntegrationEnvironment({
-  local: arguments_[0] === '--local',
+  local,
 });
 const pool = new Pool({
   ...createNodePgPoolConfig({
@@ -78,10 +79,17 @@ const childEnvironment = {
   LOCAL_DATABASE: 'true',
 };
 await runCommand(
-  ['bunx', '--bun', 'drizzle-kit', 'push', '--force'],
+  ['bun', './node_modules/drizzle-kit/bin.js', 'push', '--force'],
   childEnvironment,
 );
 await runCommand(
-  ['bunx', 'vitest', 'run', '--config', 'vitest.postgres.config.ts'],
+  [
+    'bun',
+    './node_modules/vitest/vitest.mjs',
+    'run',
+    '--config',
+    'vitest.postgres.config.ts',
+    ...(burst ? ['--mode', 'registration-burst'] : []),
+  ],
   childEnvironment,
 );

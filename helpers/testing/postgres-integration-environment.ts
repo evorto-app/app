@@ -1,4 +1,4 @@
-const POSTGRES_MAJOR_VERSION = 17;
+const POSTGRES_MAJOR_VERSION = 19;
 export const postgresIntegrationDatabaseName = 'evorto_postgres_integration';
 const localHosts = new Set(['127.0.0.1', '::1', 'localhost']);
 const allowedConnectionParameters = new Set(['sslmode']);

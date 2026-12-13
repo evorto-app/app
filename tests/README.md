@@ -78,19 +78,6 @@ not replace it with aspirational documentation.
 
 ## Fixture Contract
 
-Cleanup operations that remain pending for ten seconds emit a fixed stage label
-to the test log. These diagnostics distinguish browser document disposal, request
-settlement/draining, route removal, page/context closure, fixture callbacks, and pool
-closure. They contain no request URLs, SQL, or fixture data and do not change
-timeouts, retries, cleanup ordering, or failure propagation.
-
-Application cleanup waits for the replacement `about:blank` document to finish
-loading before closing its page. Closing immediately after navigation commits
-can leave Chromium's target open on Linux even after it acknowledges the close.
-The navigation has a 30-second deadline so a stuck resource still reaches
-request cancellation and page disposal; its timeout remains a reported failure.
-Keep the existing request settlement and drain ownership around page disposal.
-
 - `tests/support/fixtures/parallel-test.ts` seeds a fresh tenant per test with `profile: 'test'`
 - `tests/setup/database.setup.ts` seeds the shared docs tenant with `profile: 'docs'`
 - Specs should consume deterministic scenario handles from `seeded.scenario`
@@ -100,67 +87,31 @@ The automatic `falsoSeed` fixture scopes deterministic data by project, file,
 title path, repetition index, and retry. Use `--repeat-each` for diagnostic
 repetitions; each repetition receives a distinct fixture seed.
 
-Local tenant selection uses the scoped routing helper in
-`tests/support/utils/tenant-request-routing.ts`. Use the returned `close()`
-method for pages created with `openAuthenticatedTestPage`. That helper and
-separately owned application contexts use `closeApplicationContext`, which
-prepares their documents and attempts outer context disposal even if preparation
-fails. Reserve raw `closeTenantRequestContext` for routing-level probes.
-The base page
-fixture uses `closeApplicationPages` to leave each owned application document
-through `about:blank` before cancelling its pending requests. This prevents
-intentional teardown cancellation from rejecting a still-running application
-initializer. Document preparation and cancellation share the routing owner: it
-also leaves a page obtained from an intercepted request and rechecks the page
-inventory before closure. This covers pages exposed after cancellation begins.
-An initial popup navigation can arrive before Playwright has an available frame;
-that specific absence has no document to prepare, so cancellation still proceeds.
-Unexpected frame-access failures remain visible.
-If document preparation fails, cancellation is still attempted; cleanup reports
-both the preparation failure and any cancellation failure.
-Error listeners retain the original page URL during this transition,
-so an already-raised application error remains visible. The existing
-`closeTenantRequestPages` barrier then cancels pending intercepted browser
-requests before closing the context's current pages. Chromium can otherwise replay
-a paused request without its tenant header as the page closes. Cancellation and
-fulfillment share one terminal action, so an upstream fetch that completes during
-cleanup cannot settle the browser request twice. The independent upstream fetch
-and context request client remain alive until cleanup drains all admitted work,
-then removes the exact owned route. Upstream, cancellation and closure failures
-remain visible. If a page
-remains open, cleanup fails and retains routing for Playwright's outer context
-teardown; it does not retry page closure or remove interception from live pages.
-The fixture exclusively owns this final page cleanup. Custom application contexts
-use `closeApplicationContext` to prepare their documents before the cancellation,
-page-close and drain sequence followed by owned context closure. Routing-level
-probes that do not own application documents use `closeTenantRequestContext`.
-Both attempt outer context closure if page cleanup fails and join remaining
-callbacks only after confirming the context is closed.
-Normal and emergency cleanup share one context-close attempt; a rejected or
-unproven closure is not retried, and all known failures remain visible.
-The routing barrier checks settlements again before each page and context closes, including
-callbacks arriving while an earlier page closes. It attempts cancellation before
-reading the page inventory, so an inventory failure cannot bypass that step or
-discard an earlier cancellation failure.
-If cleanup starts while a request is still reading its headers, that request
-is canceled without starting an upstream fetch when the headers arrive.
-If page cleanup cannot reach the drain, it also reports routing failures
-already recorded while retaining them for the outer cleanup owner. It does
-not wait for unfinished requests that still need context disposal.
-Do not replace the scoped drain with
-`unrouteAll`, which can release other active requests before their handlers
-finish.
+The base browser context selects its seeded tenant with a host-scoped session
+cookie. Install it with `selectLocalTestTenant` before navigating a custom
+context. Each context has its own cookie, including contexts on the same
+localhost origin. Popups inherit the opener's context. Auth0 storage snapshots
+contain the authenticated session and each test selects its own tenant after
+restoring the snapshots. The standalone API request fixture can still select a
+local tenant with the explicit `x-evorto-local-test-tenant-domain` request
+header. Use `clearCookiesExceptLocalTenant` to sign out within a test context
+and continue browsing the same seeded tenant.
+
+Use the returned `close()` for `openAuthenticatedTestPage` and
+`closeApplicationContext` for separately owned application contexts.
+Application cleanup waits for `about:blank` to finish loading before requesting
+page closure. Closing as soon as navigation commits can leave Chromium's target
+open on Linux. The navigation has a 30-second deadline, and cleanup attempts
+closure and reports failures even if navigation fails. Error listeners retain
+the original page URL while the base page fixture discards its document.
+Cleanup operations pending for ten seconds log a fixed stage label, covering
+document disposal, page and context closure, fixture callbacks, and pool closure.
 
 Playwright Test sets `Connection: close` from the first request because its API
-client shares idle connections across contexts. The local routing helper
-overrides incoming connection headers before fetching. The server also returns
-`Connection: close` when that option was requested, so pooled Node clients retire
-the socket as soon as its response finishes. The request header alone does not
-guarantee retirement when an upstream omits the response header. Keep this policy
-when supplying custom context or request headers. Project defaults cover browser contexts and
-the independent request fixture, including external provider requests; standalone
-clients outside Playwright Test must supply their own connection policy.
-Requests are still issued once and all request failures remain visible.
+client shares idle connections across contexts. The server returns
+`Connection: close` when requested so pooled Node clients retire the socket as
+soon as the response finishes. Project defaults cover browser contexts and the
+independent request fixture. Keep the policy when supplying custom headers.
 
 Register database cleanup through `registerDatabaseCleanup` before the first
 write. Its callbacks run in reverse order while the owning database pool is
@@ -256,15 +207,18 @@ verification without blanket certificate-error overrides.
   states across the organizer scanner result, participant Profile, and durable
   refund history. This is deterministic local
   workflow evidence, not certification of live bank or card-network settlement.
-- Compose only passes through `E2E_RUNTIME_MODE`; ordinary `docker:start` and
-  `docker:resume` do not force it. The disposable Docker Playwright server and
-  E2E CI launch paths set `E2E_RUNTIME_MODE=playwright`. Server startup
-  accepts that mode only together with `NODE_ENV=development`,
+- The manual Docker starts use a live clock. The disposable Docker
+  Playwright server, host Playwright server, and E2E CI launch paths set
+  `E2E_RUNTIME_MODE=playwright` and pin the clock. Server startup
+  validates local test mode together with `NODE_ENV=development`,
   `LOCAL_DATABASE=true`, and the pinned `E2E_NOW_ISO`, then pauses only the
   recurring registration-refund worker so refund assertions and
   signed webhook transitions cannot race it. Immediate refund processing still
   runs through production code. Outside that validated local mode the worker is
-  enabled by default; an attempted production override fails server startup.
+  enabled by default. The web runtime uses the same validated local mode for the
+  tenant cookie on loopback requests. When reusing a ready local test web server,
+  start it with this mode enabled so browser contexts can select their fixtures.
+  Staging and production web use normal host resolution.
 
 ## Receipt Submission Coverage
 
@@ -287,11 +241,6 @@ verification without blanket certificate-error overrides.
   closed while rejection remains available. These helpers require the
   generated `MINIO_HOST_PORT` and never use developer or remote `S3_ENDPOINT`
   values.
-- The tenant-routing fixture grants Chromium local-network access only to the
-  exact loopback application origin, allowing its PDF iframe to load the
-  separate local MinIO origin. This accounts for Chromium treating Playwright's
-  fulfilled application document as an unknown network address space. The
-  permission ends with the test context; external origins receive no grant.
 - The documentation readback accepts any configured HTTP(S) S3-compatible
   endpoint while requiring the exact tenant/event/user-bound bucket-key suffix.
   Receipt/upload database rows are deleted by the journey. The Docker MinIO
@@ -299,8 +248,6 @@ verification without blanket certificate-error overrides.
   destructive start commands) removes the container and its test objects. Tests
   do not run deletion calls against developer-configured remote object-storage
   endpoints.
-  When repeatedly reusing one already-running stack, stop that stack after the
-  run to discard its temporary objects.
 
 ## Test Titles and Optional Tags
 
@@ -316,11 +263,11 @@ when the listed output remains readable.
 
 ## Commands
 
-The commands below support focused diagnosis and iteration. Forwarded file,
-filter, project, shard, `--changed`, or reporter arguments make a run partial;
-that result never satisfies the mandatory local CI gate. Before any
-CI-triggering action, use the canonical unfiltered command set in the root
-`README.md` and require every collected test to pass.
+Use these commands for relevant local verification. Forwarded file, filter,
+project, shard, `--changed`, or reporter arguments produce targeted evidence,
+not a complete suite. Record the scope and result under the
+[PR verification rules](../QUALITY.md#pr-verification). Keep the canonical
+unfiltered suite for full baselines and release certification.
 
 `bun run test:e2e:docs` always enables the documentation exporter, including
 with `CI=true`, alongside protected-value redaction and completeness checks.
@@ -351,14 +298,21 @@ tests or invent substitute values.
 
 ## PostgreSQL Integration Suite
 
-`bun run test:integration:postgres` owns every `*.postgres.spec.ts` test. It
-validates its disposable target and verifies PostgreSQL major version 17
+`bun run test:integration:postgres` runs the routine `*.postgres.spec.ts` tests. It
+validates its disposable target and verifies PostgreSQL major version 19
 through the server's `postgres` maintenance database, then creates the reserved
 integration database if missing. It resets only that database's `public` schema,
-applies the current Drizzle schema, and runs the database tests serially. It is part of the mandatory local-first CI gate and must finish with
-every collected test passing. Keep `fileParallelism: false` and `maxWorkers: 1`
+applies the current Drizzle schema, and runs the database tests serially. The
+complete suite runs in hosted PR Quality and must pass every collected test. Keep `fileParallelism: false` and `maxWorkers: 1`
 in `vitest.postgres.config.ts`: the files share one disposable database. Review
 collection and isolation changes with the configuration and full suite results.
+
+The Registration burst workflow runs the dedicated four-case signup suite on
+GitHub-hosted Linux every Sunday at 03:23 UTC and on manual dispatch. The suite
+also runs with `bun run test:integration:postgres:burst` against the same
+disposable PostgreSQL 19 setup. The burst exercises three five-connection pools
+with one observer connection. It asserts capacity and fake Checkout bindings
+and reports latency and lock waits as diagnostics for the isolated test setup.
 
 The runner refuses to start unless
 `POSTGRES_INTEGRATION_DISPOSABLE=true` and an explicit
@@ -392,7 +346,7 @@ credentials must not be printed or committed.
 - Check whether required local Docker secrets are available:
   `bun run docker:check`
 - Show the generated worktree Compose project status: `bun run docker:ps`
-- Start the local runtime stack: `bun run docker:start`
+- Start a fresh manual demo with dates relative to today: `bun run docker:start`
 - Resume an existing local runtime stack without recreating containers:
   `bun run docker:resume`. Resume requires the existing `db`, `minio`,
   `mailpit`, `stripe`, `worker`, and `evorto` containers plus successfully
@@ -415,7 +369,8 @@ credentials must not be printed or committed.
   `bun run docker:start:foreground`
 - Start the local runtime stack in watch mode: `bun run docker:start:watch`
 - Stop the local runtime stack: `bun run docker:stop`
-- Local Docker runs use the pinned plain PostgreSQL 17 container.
+- Local Docker and the disposable CI integration service use the same pinned
+  PostgreSQL 19 image.
 - Mailpit captures local transactional email and the worker runs as a separate
   polling process from the same image as web.
 - Docker Compose includes a one-shot `db-setup` service that runs the equivalent of `db:reset` before `evorto` starts. It first drops and recreates the Docker database `public` schema so Drizzle does not require interactive confirmation inside the container.
@@ -472,8 +427,8 @@ credentials must not be printed or committed.
   `public` schema, pushes schema, and resets/seeds the Docker database.
   PostgreSQL data, Mailpit messages, and the Stripe signing secret use
   project-scoped named volumes. The Playwright-owned disposable wrapper removes
-  those volumes on exit; manual `docker:stop` preserves them for
-  `docker:resume`.
+  those volumes on exit. Manual `docker:stop` preserves the named volumes
+  and removes the containers. `docker:resume` requires existing containers.
   Playwright `webServer` uses
   `docker:webserver`, which still builds and starts the Compose stack in the
   foreground but does not force a Compose teardown first. Its wrapper traps
@@ -490,15 +445,13 @@ credentials must not be printed or committed.
   missing SSR output return a non-ready status. Workflow probes require that
   exact `204` without following redirects, so a redirect's final `2xx` cannot
   report a false green. A static asset such as `/robots.txt` is not a valid
-  application readiness check. A pre-existing stack selected through
-  `reuseExistingServer` never starts the wrapper and remains running. Any
-  existing PostgreSQL container is also protected: the disposable wrapper
-  refuses to take ownership and directs the operator to `docker:resume` or an
-  intentional `docker:start` reset.
-  A final local gate must not trust an unknown reused server: stop it and let
-  Playwright own a fresh stack, or explicitly start the exact checkout being
-  pushed and verify that provenance. `/readyz` proves behavior, not commit or
-  image identity.
+  application readiness check. [Pause the demo](../helpers/README.md#pause-the-demo-for-playwright)
+  before running Playwright on the same ports. Playwright starts its own pinned
+  stack in a separate Compose project and protects existing containers and
+  volumes. CI sets `NO_WEBSERVER=true` after starting its pinned stack explicitly.
+  If you use `NO_WEBSERVER=true` or `E2E_USE_DOCKER_STACK=false`, point
+  `DATABASE_URL` at a dedicated disposable test database. The Playwright
+  database setup resets and reseeds that database in either mode.
   Saved authentication state is validated before the shared test context is
   created and before an explicitly authenticated helper creates another context.
   The saved-state contract requires complete serialized cookies and canonical
@@ -598,7 +551,7 @@ Install the browser binaries after dependency installation and whenever the Play
 bun run test:e2e:install
 ```
 
-CI runs `bunx playwright install --with-deps`, but local macOS/Linux development only needs the package script unless the host is missing OS-level browser dependencies.
+CI runs `bun run test:e2e:install --with-deps chromium`, but local macOS/Linux development only needs the package script unless the host is missing OS-level browser dependencies.
 
 Local runs use Playwright's bundled Chromium by default. For exploratory runs
 on a machine that already has Google Chrome installed, set
@@ -646,14 +599,13 @@ Optional overrides:
 - `E2E_NOW_ISO`
 - `E2E_SEED_KEY`
 
-Keep `E2E_NOW_ISO` ahead of the real current date or deterministic checkout expiry behavior will break.
 The `testClock` fixture uses the full configured timestamp; `seedDate` remains
 the UTC start of that day. Do not reconstruct the current time as noon from
 `seedDate`, because supported overrides can pin any time of day.
 
-The generated `.env.dev` passes the same clock and seed key to Docker database
-setup and the app container; do not seed against one clock while evaluating
-registration or check-in windows against another.
+The resolved test invocation uses the same clock and seed key for Docker
+database setup, the app runtime, and browser fixtures. Checkout expiry respects
+Stripe's wall-clock minimum even when the test date is in the past.
 
 Primary pages and additional authenticated contexts start at the same seeded
 browser time and advance with elapsed `performance.now()` time. Do not freeze
