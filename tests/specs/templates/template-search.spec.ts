@@ -177,6 +177,7 @@ test('Escape closes search from both focused search buttons', async ({
   await searchButton.click();
   await expect(searchField).toBeFocused();
   await searchField.fill('trip');
+  await expect(clearButton).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(clearButton).toBeFocused();
   await page.keyboard.press('Escape');
