@@ -1,0 +1,22 @@
+Please generate the guide from our docs tests from latest main to&#x20;
+
+### Where to generate the guides
+
+Use this directory as the base on your machine.
+```text
+/Users/hedde/.codex/worktrees/9b02/evorto-pages/apps/marketing-page/
+```
+
+| Content     | Relative path                               |
+| ----------- | ------------------------------------------- |
+| Markdown    | `src/content/generated-docs/<slug>/page.md` |
+| Screenshots | `public/docs/<slug>/`                       |
+
+---
+
+Do you think we can make the highlight in our screenshots a bit nicer?
+This pink one is a bit ugly, maybe we can darken the other part of the ui instead or something
+
+---
+
+Please do that and land it on main
