@@ -2374,6 +2374,33 @@ const freeManualApprovalRegistration = {
 
 const transactionCurrencySchema = Schema.Literals(['EUR', 'CZK', 'AUD']);
 
+const checkoutFeeCases = [
+  {
+    domain: 'tenant.example.com',
+    expectedFee: 35,
+    price: 1000,
+    reducedApplicationFeeEligible: false,
+  },
+  {
+    domain: 'cu-prague.esn.world',
+    expectedFee: 3501,
+    price: 100_020,
+    reducedApplicationFeeEligible: false,
+  },
+  {
+    domain: 'prague-renamed.example',
+    expectedFee: 3500,
+    price: 100_000,
+    reducedApplicationFeeEligible: true,
+  },
+  {
+    domain: 'prague-renamed.example',
+    expectedFee: 2501,
+    price: 100_020,
+    reducedApplicationFeeEligible: true,
+  },
+];
+
 type ManualApprovalClaim = Pick<
   typeof transactions.$inferSelect,
   | 'amount'
@@ -2400,6 +2427,7 @@ const createManualApprovalDatabase = ({
   notificationTenantAvailable = true,
   operationOrder = [],
   persistCommittedEmail = true,
+  reducedApplicationFeeEligible = false,
   registration = paidManualApprovalRegistration,
   registrationStatuses = ['PENDING'],
   registrationUser = paidManualApprovalRegistration.user,
@@ -2417,6 +2445,7 @@ const createManualApprovalDatabase = ({
   notificationTenantAvailable?: boolean;
   operationOrder?: string[];
   persistCommittedEmail?: boolean;
+  reducedApplicationFeeEligible?: boolean;
   registration?: ManualApprovalRegistrationFixture;
   registrationStatuses?: readonly ('CANCELLED' | 'PENDING')[];
   registrationUser?: null | typeof paidManualApprovalRegistration.user;
@@ -2668,7 +2697,8 @@ const createManualApprovalDatabase = ({
             }
             expect(statement).toContain(' for update');
             expect(parameters).toEqual(['tenant-1']);
-            return [[lockedStripeAccountId]];
+            expect(statement).toContain('"reduced_application_fee_eligible"');
+            return [[reducedApplicationFeeEligible, lockedStripeAccountId]];
           }
           if (
             statement.startsWith('select ') &&
@@ -3045,11 +3075,13 @@ const runManualApproval = ({
   executiveUserId = 'organizer-1',
   stripe,
   stripeAccountId = 'acct_123',
+  tenantDomain = tenantPublicOrigin.domain,
 }: {
   database: DatabaseClient;
   executiveUserId?: null | string;
   stripe: Stripe;
   stripeAccountId?: string | undefined;
+  tenantDomain?: string;
 }) =>
   EventRegistrationService.approveManualRegistration({
     executiveUserId,
@@ -3058,6 +3090,7 @@ const runManualApproval = ({
     targetTenant: {
       ...tenantPublicOrigin,
       currency: 'EUR',
+      domain: tenantDomain,
       emailSenderEmail: null,
       emailSenderName: null,
       id: 'tenant-1',
@@ -3082,6 +3115,7 @@ const createDirectCheckoutDatabase = ({
   lockedStripeAccountId = 'acct_123',
   lockedUserRoleIds = ['role-1'],
   operationOrder = [],
+  reducedApplicationFeeEligible = false,
   registrationOption = {},
 }: {
   beforeBind?: Effect.Effect<void>;
@@ -3096,6 +3130,7 @@ const createDirectCheckoutDatabase = ({
   lockedStripeAccountId?: string;
   lockedUserRoleIds?: readonly string[];
   operationOrder?: string[];
+  reducedApplicationFeeEligible?: boolean;
   registrationOption?: {
     isPaid?: boolean;
     price?: number;
@@ -3423,6 +3458,7 @@ const createDirectCheckoutDatabase = ({
       );
       const amount = option.price * (requireRegistration().guestCount + 1);
       const id = Schema.decodeUnknownSync(Schema.String)(parameters[0]);
+      const appFee = Schema.decodeUnknownSync(Schema.Number)(parameters[3]);
       const request = Schema.decodeUnknownSync(
         RegistrationCheckoutSnapshotSchema,
       )(JSON.parse(Schema.decodeUnknownSync(Schema.String)(parameters[12])));
@@ -3430,7 +3466,7 @@ const createDirectCheckoutDatabase = ({
         id,
         'tenant-1',
         amount,
-        Math.round(amount * 0.035),
+        appFee,
         'Registration for event Approved event event-1',
         'EUR',
         'event-1',
@@ -3448,7 +3484,7 @@ const createDirectCheckoutDatabase = ({
       claimStatus = 'pending';
       claim = {
         amount,
-        appFee: Math.round(amount * 0.035),
+        appFee,
         currency: 'EUR',
         id,
         stripeAccountId: lockedStripeAccountId,
@@ -3830,7 +3866,8 @@ const createDirectCheckoutDatabase = ({
       }
       if (statement.includes(` from "${getTableName(tenants)}"`)) {
         expect(parameters).toEqual(['tenant-1']);
-        return [[lockedStripeAccountId]];
+        expect(statement).toContain('"reduced_application_fee_eligible"');
+        return [[reducedApplicationFeeEligible, lockedStripeAccountId]];
       }
       if (
         statement.includes(` from "${getTableName(registrationAcquisitions)}"`)
@@ -3897,10 +3934,12 @@ const runDirectCheckout = ({
   database,
   stripe,
   stripeAccountId = 'acct_123',
+  tenantDomain = tenantPublicOrigin.domain,
 }: {
   database: DatabaseClient;
   stripe: Stripe;
   stripeAccountId?: string;
+  tenantDomain?: string;
 }) =>
   EventRegistrationService.registerForEvent({
     eventId: 'event-1',
@@ -3909,6 +3948,7 @@ const runDirectCheckout = ({
     tenant: {
       ...tenantPublicOrigin,
       currency: 'EUR',
+      domain: tenantDomain,
       id: 'tenant-1',
       stripeAccountId,
     },
@@ -7408,11 +7448,20 @@ describe('EventRegistrationService', () => {
     }),
   );
 
-  it.effect(
-    'persists a paid approval claim before Stripe and returns payment pending',
-    () =>
+  it.effect.each(checkoutFeeCases)(
+    'persists and sends the approval fee of $expectedFee for $domain at $price',
+    ({ domain, expectedFee, price, reducedApplicationFeeEligible }) =>
       Effect.gen(function* () {
-        const approvalDatabase = yield* createManualApprovalDatabase();
+        const approvalDatabase = yield* createManualApprovalDatabase({
+          reducedApplicationFeeEligible,
+          registration: {
+            ...paidManualApprovalRegistration,
+            registrationOption: {
+              ...paidManualApprovalRegistration.registrationOption,
+              price,
+            },
+          },
+        });
         const checkoutStripeClient = createStripeTestClient();
         const createSession = vi.fn(
           (parameters?: Stripe.Checkout.SessionCreateParams) => {
@@ -7434,6 +7483,7 @@ describe('EventRegistrationService', () => {
           database: approvalDatabase.database,
           executiveUserId: null,
           stripe: checkoutStripeClient,
+          tenantDomain: domain,
         });
 
         expect(result).toEqual({ status: 'paymentPending' });
@@ -7455,17 +7505,17 @@ describe('EventRegistrationService', () => {
         ]);
         expect(approvalDatabase.getClaim()).toEqual(
           expect.objectContaining({
-            appFee: 35,
+            appFee: expectedFee,
             id: expect.any(String),
             stripeCheckoutRequest: expect.objectContaining({
               customerEmail: 'alice.contact@example.com',
-              eventUrl: 'https://tenant.example.com/events/event-1',
+              eventUrl: `https://${domain}/events/event-1`,
               lineItems: [
                 expect.objectContaining({
                   name: 'Registration fee for Approved event',
                   quantity: 1,
                   taxRateId: 'txr_19',
-                  unitAmount: 1000,
+                  unitAmount: price,
                 }),
               ],
               notificationEmail: 'alice.contact@example.com',
@@ -7473,6 +7523,12 @@ describe('EventRegistrationService', () => {
             stripeCheckoutSessionId: 'cs_test_1',
             stripeCheckoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_1',
           }),
+        );
+        expect(createSession).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            payment_intent_data: { application_fee_amount: expectedFee },
+          }),
+          expect.objectContaining({ stripeAccount: 'acct_123' }),
         );
       }),
   );
@@ -7668,11 +7724,14 @@ describe('EventRegistrationService', () => {
       }),
   );
 
-  it.effect(
-    'persists a direct payment claim before Stripe and binds the returned session',
-    () =>
+  it.effect.each(checkoutFeeCases)(
+    'persists and sends the direct fee of $expectedFee for $domain at $price',
+    ({ domain, expectedFee, price, reducedApplicationFeeEligible }) =>
       Effect.gen(function* () {
-        const directDatabase = yield* createDirectCheckoutDatabase();
+        const directDatabase = yield* createDirectCheckoutDatabase({
+          reducedApplicationFeeEligible,
+          registrationOption: { price },
+        });
         const checkoutStripeClient = createStripeTestClient();
         const createSession = vi.fn(
           (parameters?: Stripe.Checkout.SessionCreateParams) => {
@@ -7693,6 +7752,7 @@ describe('EventRegistrationService', () => {
         yield* runDirectCheckout({
           database: directDatabase.database,
           stripe: checkoutStripeClient,
+          tenantDomain: domain,
         });
 
         expect(directDatabase.operationOrder).toEqual([
@@ -7708,15 +7768,16 @@ describe('EventRegistrationService', () => {
         const claim = directDatabase.getClaim();
         expect(claim).toEqual(
           expect.objectContaining({
+            appFee: expectedFee,
             stripeCheckoutRequest: expect.objectContaining({
               customerEmail: 'alice.contact@example.com',
-              eventUrl: 'https://tenant.example.com/events/event-1',
+              eventUrl: `https://${domain}/events/event-1`,
               lineItems: [
                 {
                   name: 'Registration fee for Approved event',
                   quantity: 1,
                   taxRateId: 'txr_19',
-                  unitAmount: 1000,
+                  unitAmount: price,
                 },
               ],
               notificationEmail: 'alice.contact@example.com',
@@ -7733,6 +7794,7 @@ describe('EventRegistrationService', () => {
               transactionId: claim?.id,
               userId: 'user-1',
             },
+            payment_intent_data: { application_fee_amount: expectedFee },
           }),
           {
             idempotencyKey: `registration:${directDatabase.getRegistrationId()}:transaction:${claim?.id}`,
@@ -7813,6 +7875,8 @@ describe('EventRegistrationService', () => {
         const lockedUserRoleIds = ['role-1'];
         const directDatabase = yield* createDirectCheckoutDatabase({
           lockedUserRoleIds,
+          reducedApplicationFeeEligible: true,
+          registrationOption: { price: 100_020 },
         });
         const stripe = createStripeTestClient();
         const createSession = vi
@@ -7823,6 +7887,7 @@ describe('EventRegistrationService', () => {
           stripe,
         }).pipe(Effect.flip);
         expect(firstError).toBeInstanceOf(EventRegistrationInternalError);
+        const originalClaim = directDatabase.getClaim();
         for (const removeRole of [false, true]) {
           if (removeRole) lockedUserRoleIds.length = 0;
           const retryError = yield* runDirectCheckout({
@@ -7837,10 +7902,12 @@ describe('EventRegistrationService', () => {
         expect(createSession).toHaveBeenCalledOnce();
         expect(directDatabase.getClaim()).toEqual(
           expect.objectContaining({
+            appFee: 2501,
             stripeCheckoutIncidentSessionId: null,
             stripeCheckoutSessionId: null,
           }),
         );
+        expect(directDatabase.getClaim()).toEqual(originalClaim);
         expect(directDatabase.claimInsertCount()).toBe(1);
         expect(directDatabase.reservationUpdateCount()).toBe(1);
         expect(directDatabase.bindingUpdateCount()).toBe(0);

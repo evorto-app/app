@@ -275,7 +275,7 @@ describe('ops schema operations', () => {
     expect(analysis.unsafeReasons).toEqual([]);
   });
 
-  it('rejects an rc.6 index on an existing table without a concurrency flag', () => {
+  it('accepts a new non-unique index on an existing table', () => {
     const analysis = analyzeSchemaPlan({
       ...emptyPlan(),
       statements: [
@@ -291,10 +291,8 @@ describe('ops schema operations', () => {
       ],
     });
 
-    expect(analysis.safe).toBe(false);
-    expect(analysis.unsafeReasons).toEqual([
-      'Statement 1 (create_index) is not an approved expand operation',
-    ]);
+    expect(analysis.safe).toBe(true);
+    expect(analysis.unsafeReasons).toEqual([]);
   });
 
   it('binds the plan digest to supplementary statement metadata', () => {

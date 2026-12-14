@@ -233,6 +233,11 @@ rebuilds and seeds the database again.
 The production workflow and Terraform roots remain dormant future configuration.
 Do not dispatch production or enable it as part of staging delivery.
 
+The production schema plan allows new non-unique indexes on existing tables.
+Standard PostgreSQL index creation allows reads and blocks writes to the affected
+table until the build finishes. Measure the build on representative data and
+schedule a maintenance window that accounts for the write pause.
+
 Both the managed database instance and the application database declare
 `prevent_destroy`. This blocks Terraform destruction or replacement while their
 resource blocks remain in the configuration; removing a resource block also
@@ -318,3 +323,46 @@ Staging is not accepted merely because Terraform applies. Complete
 [STAGING_ACCEPTANCE.md](STAGING_ACCEPTANCE.md), including restore, drift,
 forward-recovery, browser, and live-provider evidence, before considering
 production enablement.
+
+## Provisioning the Prague application fee exception
+
+New and existing tenants default to the standard fee. After applying the schema
+and before enabling Prague's payments, get its Evorto tenant ID from the
+approved Charles University Prague provisioning record. Use the database's
+private maintenance connection with a role authorized to provision tenants.
+Pass the verified ID to `psql` with
+`--set=prague_tenant_id="$PRAGUE_TENANT_ID" --set=ON_ERROR_STOP=1`.
+
+Run one block at a time in the same interactive `psql` session. First, lock
+and inspect the tenant record.
+
+```sql
+BEGIN;
+SELECT id, name, reduced_application_fee_eligible
+FROM tenants WHERE id = :'prague_tenant_id' FOR UPDATE;
+```
+
+Verify that exactly one row matches the approved ID and name. Otherwise,
+run `ROLLBACK;` and stop. Only then enable the exception.
+
+```sql
+UPDATE tenants SET reduced_application_fee_eligible = TRUE
+WHERE id = :'prague_tenant_id'
+RETURNING id, name, reduced_application_fee_eligible;
+```
+
+Confirm that the update returned exactly that tenant with the flag set to
+true. Otherwise, run `ROLLBACK;` and stop. If confirmed, commit and verify
+the saved flag.
+
+```sql
+COMMIT;
+
+SELECT id, name, reduced_application_fee_eligible
+FROM tenants WHERE id = :'prague_tenant_id';
+```
+
+The application applies 2.5% only above 100,000 minor currency units for the
+eligible tenant and 3.5% otherwise. Existing checkout and settlement amounts
+are stored snapshots. For an existing local database, apply the additive
+schema with `bun run db:push` against the isolated worktree database.

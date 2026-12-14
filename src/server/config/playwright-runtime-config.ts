@@ -6,7 +6,7 @@ import { applicationEnvironmentConfig } from './deployment-config';
 const localPlaywrightRuntimeConfig = Config.all({
   E2E_NOW_ISO: optionalTrimmedString('E2E_NOW_ISO'),
   E2E_RUNTIME_MODE: Config.option(
-    Config.Literal('playwright', 'E2E_RUNTIME_MODE'),
+    Config.Literals(['', 'playwright'], 'E2E_RUNTIME_MODE'),
   ),
   LOCAL_DATABASE: Config.Boolean('LOCAL_DATABASE').pipe(
     Config.withDefault(false),
@@ -15,7 +15,9 @@ const localPlaywrightRuntimeConfig = Config.all({
 }).pipe(
   Config.mapEffect(
     ({ E2E_NOW_ISO, E2E_RUNTIME_MODE, LOCAL_DATABASE, NODE_ENV }) => {
-      if (Option.isNone(E2E_RUNTIME_MODE)) return Effect.succeed(false);
+      if (Option.getOrUndefined(E2E_RUNTIME_MODE) !== 'playwright') {
+        return Effect.succeed(false);
+      }
 
       const validatedLocalPlaywrightRuntime =
         Option.getOrUndefined(NODE_ENV) === 'development' &&

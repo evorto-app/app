@@ -23,6 +23,7 @@ import {
   EventsCancelEventRegistration,
   EventsCancellableRegistrationStatus,
   EventsCancelRegistration,
+  EventsCheckInRegistration,
   EventsCreateRegistrationOptionInput,
   EventsEventListInput,
   EventsEventListRecord,
@@ -36,6 +37,7 @@ import {
   EventsPurchaseRegistrationAddonResult,
   EventsRegisterForEventPayload,
   EventsRegistrationAddonRecord,
+  EventsRegistrationScanned,
   EventsRegistrationStatus,
   EventsRegistrationStatusRecord,
 } from '../../../../../shared/rpc-contracts/app-rpcs/events.rpcs';
@@ -88,6 +90,8 @@ describe('events RPC list record schema', () => {
     hasRegistrationOptions: true,
     icon: { iconColor: 0, iconName: 'circle' },
     id: 'event-1',
+    organizerSlots: null,
+    participantSignUp: null,
     start: '2026-07-15T14:30:00.000Z',
     status: 'APPROVED',
     title: 'Example event',
@@ -108,6 +112,81 @@ describe('events RPC list record schema', () => {
           userSignUpState,
         }),
       ).not.toThrow();
+    }
+  });
+
+  it('accepts populated sign-up summaries and rejects malformed ones', () => {
+    const window = {
+      closesAt: '2026-07-14T10:00:00.000Z',
+      exactSpots: { capacity: 20, spotsLeft: 3 },
+      fillLevel: 'few',
+      opensAt: '2026-07-01T10:00:00.000Z',
+    };
+    const participantSignUp = {
+      highestPrice: 1500,
+      lowestPrice: 0,
+      snapshotAt: '2026-07-02T10:00:00.000Z',
+      windows: [window],
+    };
+    expect(() =>
+      Schema.decodeUnknownSync(EventsEventListRecord)({
+        ...record,
+        organizerSlots: { capacity: 4, filled: 1 },
+        participantSignUp,
+        userSignUpState: null,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(EventsEventListRecord)({
+        ...record,
+        participantSignUp: {
+          ...participantSignUp,
+          windows: [{ ...window, exactSpots: null, fillLevel: 'full' }],
+        },
+        userSignUpState: null,
+      }),
+    ).not.toThrow();
+    for (const bad of [
+      ...[
+        { exactSpots: { capacity: 20, spotsLeft: -1 } },
+        { exactSpots: { capacity: 20 } },
+        { fillLevel: 'none' },
+        { fillLevel: undefined },
+        { exactSpots: undefined },
+        { opensAt: '' },
+        { closesAt: 'invalid' },
+      ].map((fields) => ({
+        participantSignUp: {
+          ...participantSignUp,
+          windows: [{ ...window, ...fields }],
+        },
+      })),
+      { participantSignUp: { ...participantSignUp, snapshotAt: '' } },
+      { participantSignUp: { ...participantSignUp, windows: undefined } },
+      { participantSignUp: { capacity: 1 } },
+      { organizerSlots: { capacity: 4 } },
+      { organizerSlots: { capacity: 4, filled: -1 } },
+    ]) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsEventListRecord)({
+          ...record,
+          ...bad,
+          userSignUpState: null,
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('requires both sign-up summary fields', () => {
+    const { organizerSlots: _organizer, ...withoutOrganizer } = record;
+    const { participantSignUp: _participant, ...withoutParticipant } = record;
+    for (const incomplete of [withoutOrganizer, withoutParticipant]) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsEventListRecord)({
+          ...incomplete,
+          userSignUpState: null,
+        }),
+      ).toThrow();
     }
   });
 
@@ -392,6 +471,7 @@ describe('events RPC registration status schema', () => {
         paymentPending: false,
         paymentSetupRequired: false,
         registrationId: 'registration-1',
+        remainingGuestCount: 0,
         status: 'CONFIRMED',
         userId: 'user-1',
       }),
@@ -445,6 +525,64 @@ describe('events RPC cancellation precondition schema', () => {
         registrationId: 'registration-1',
       }),
     ).toThrow();
+  });
+});
+
+describe('events RPC check-in payload schema', () => {
+  it('treats a payload without a check-in method as a scan', () => {
+    const scanPayload = {
+      expectedAttendeeCheckedIn: false,
+      expectedCheckedInGuestCount: 0,
+      guestCheckInCount: 0,
+      operationKey: 'operation-1',
+      registrationId: 'registration-1',
+    };
+    expect(
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)(
+        scanPayload,
+      ),
+    ).toEqual({ ...scanPayload, checkInMethod: 'scan' });
+    expect(
+      Schema.decodeUnknownSync(EventsRegistrationScanned.payloadSchema)({
+        registrationId: 'registration-1',
+      }),
+    ).toEqual({ checkInMethod: 'scan', registrationId: 'registration-1' });
+  });
+
+  it('carries the attendee a manual check-in expects', () => {
+    const manualPayload = {
+      checkInMethod: 'manual',
+      expectedAttendeeCheckedIn: true,
+      expectedCheckedInGuestCount: 0,
+      expectedUserId: 'attendee-1',
+      guestCheckInCount: 1,
+      operationKey: 'operation-1',
+      registrationId: 'registration-1',
+    };
+    expect(
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)(
+        manualPayload,
+      ),
+    ).toEqual(manualPayload);
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)({
+        ...manualPayload,
+        expectedUserId: '',
+      }),
+    ).toThrow();
+  });
+
+  it('rejects a manual check-in without an expected attendee', () => {
+    expect(() =>
+      Schema.decodeUnknownSync(EventsCheckInRegistration.payloadSchema)({
+        checkInMethod: 'manual',
+        expectedAttendeeCheckedIn: false,
+        expectedCheckedInGuestCount: 0,
+        guestCheckInCount: 0,
+        operationKey: 'operation-1',
+        registrationId: 'registration-1',
+      }),
+    ).toThrow(/expectedUserId/);
   });
 });
 

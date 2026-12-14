@@ -32,14 +32,13 @@ const runCommand = async (
 };
 
 const arguments_ = process.argv.slice(2);
-if (
-  arguments_.length > 1 ||
-  arguments_.some((argument) => argument !== '--local')
-) {
-  throw new Error('Usage: run-postgres-integration.ts [--local]');
+const local = arguments_.includes('--local');
+const burst = arguments_.includes('--burst');
+if (arguments_.length !== Number(local) + Number(burst)) {
+  throw new Error('Usage: run-postgres-integration.ts [--local] [--burst]');
 }
 const integrationEnvironment = await resolvePostgresIntegrationEnvironment({
-  local: arguments_[0] === '--local',
+  local,
 });
 const pool = new Pool({
   ...createNodePgPoolConfig({
@@ -90,6 +89,7 @@ await runCommand(
     'run',
     '--config',
     'vitest.postgres.config.ts',
+    ...(burst ? ['--mode', 'registration-burst'] : []),
   ],
   childEnvironment,
 );

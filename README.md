@@ -43,10 +43,11 @@ into `.env` or exported before Docker can start. `bun run docker:check` reports
 which required values are still missing before any Docker containers are
 stopped, reset, or started.
 
-`bun run docker:start` intentionally resets the Docker-backed local runtime.
-When a Docker stack has already been initialized and you only need to bring
-stopped containers back, use `bun run docker:resume` to avoid container
-recreation.
+`bun run docker:start` resets the local database and seeds upcoming events
+relative to today. Open **Welcome evening** for a free registration walkthrough.
+[Pause the demo](helpers/README.md#pause-the-demo-for-playwright) before
+running Playwright on the same ports. Playwright creates its own stack with
+fixed dates. Use `bun run docker:resume` to restart the paused demo.
 
 Use `bun run docker:ps` to inspect the generated worktree Compose project.
 Bare `docker compose ps` does not resolve the worktree runtime environment, so
@@ -86,6 +87,9 @@ To start a local development server, run:
 ```bash
 bun run dev:start
 ```
+
+The dev server uses the live clock by default. If you seeded with an explicit
+`E2E_NOW_ISO`, pass the same value when starting it.
 
 Once the server is running, open the local URL printed by the Angular dev
 server. To inspect the resolved origin separately with the same environment

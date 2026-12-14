@@ -11,6 +11,21 @@ import {
   TenantRolePermissionSchema,
 } from './permissions';
 
+it('keeps own receipt approval explicit outside finance and available to all-permissions admins', () => {
+  const permission = Schema.decodeUnknownSync(TenantRolePermissionSchema)(
+    'receipts:approveOwn',
+  );
+  expect(includesPermission(permission, ['finance:*'])).toBe(false);
+  const previousGrants = ALL_PERMISSIONS.filter(
+    (grant) => grant !== permission,
+  );
+  expect(includesPermission(permission, previousGrants)).toBe(false);
+  expect(includesPermission(permission, ALL_PERMISSIONS)).toBe(true);
+  expect(includesPermission('finance:approveReceipts', [permission])).toBe(
+    false,
+  );
+});
+
 describe('event discovery permissions', () => {
   it('rejects retired listing permissions at both permission boundaries', () => {
     for (const permission of [

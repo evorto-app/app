@@ -68,6 +68,7 @@ const createTenant = (domain: string) =>
       },
     ],
     receiptSettings: { allowOther: false, receiptCountries: ['DE'] },
+    reducedApplicationFeeEligible: false,
     refundFeesOnCancellation: true,
     seoDescription: null,
     seoTitle: null,

@@ -174,6 +174,22 @@ export const EventsApproveRegistration = asRpcMutation(
   }),
 );
 
+/**
+ * How a helper reached the ticket: by scanning its QR code, or from the
+ * event's attendee list. A manual check-in also requires
+ * `events:checkInManually`.
+ */
+export const EventCheckInMethod = Schema.Literals(['manual', 'scan']);
+
+export type EventCheckInMethod = Schema.Schema.Type<typeof EventCheckInMethod>;
+
+/**
+ * Scanner tabs opened before the method existed omit it; they scan.
+ */
+const EventCheckInMethodInput = EventCheckInMethod.pipe(
+  Schema.withDecodingDefaultTypeKey(Effect.succeed('scan' as const)),
+);
+
 /** The ticket state a scanner sees: eligibility, counts and attendee details. */
 export const EventsRegistrationScanResult = Schema.Struct({
   allowCheckin: Schema.Boolean,
@@ -181,6 +197,17 @@ export const EventsRegistrationScanResult = Schema.Struct({
   appliedDiscountType: Schema.NullOr(Schema.Literal('esnCard')),
   attendeeCheckedIn: Schema.Boolean,
   checkedInGuestCount: Schema.Number,
+  checkInHistory: Schema.optionalKey(
+    Schema.Struct({
+      attendeeCheckedInAt: Schema.NullOr(Schema.NonEmptyString),
+      guestArrivals: Schema.Array(
+        Schema.Struct({
+          checkedInAt: Schema.NonEmptyString,
+          guestCount: NonNegativeInteger,
+        }),
+      ),
+    }),
+  ),
   checkInTimingIssue: Schema.NullOr(EventCheckInTimingIssue),
   event: Schema.Struct({
     start: Schema.NonEmptyString,
@@ -196,6 +223,7 @@ export const EventsRegistrationScanResult = Schema.Struct({
   sameUserIssue: Schema.Boolean,
   user: Schema.Struct({
     firstName: Schema.NonEmptyString,
+    id: Schema.NonEmptyString,
     lastName: Schema.NonEmptyString,
   }),
 });
@@ -204,30 +232,46 @@ export type EventsRegistrationScanResult = Schema.Schema.Type<
   typeof EventsRegistrationScanResult
 >;
 
+const CheckInRegistrationFields = {
+  /**
+   * Whether the helper saw the attendee as already checked in. A new
+   * check-in that admits guests is applied only while the ticket still
+   * shows this state.
+   */
+  expectedAttendeeCheckedIn: Schema.Boolean,
+  /**
+   * The checked-in guest count the helper saw. A new check-in is applied
+   * only while the ticket still shows this count; otherwise another device
+   * changed the ticket and the helper reviews it again.
+   */
+  expectedCheckedInGuestCount: nonNegativeNumber,
+  guestCheckInCount: nonNegativeNumber,
+  /**
+   * Unique per confirmed check-in intent. A retry sends the same key and
+   * gets the stored outcome instead of counting anyone twice.
+   */
+  operationKey: CheckInOperationKey,
+  registrationId: Schema.NonEmptyString,
+};
+
 export const EventsCheckInRegistration = asRpcMutation(
   Rpc.make('events.checkInRegistration', {
     error: EventsCheckInRegistrationMutationError,
-    payload: Schema.Struct({
-      /**
-       * Whether the helper saw the attendee as already checked in. A new
-       * check-in that admits guests is applied only while the ticket still
-       * shows this state.
-       */
-      expectedAttendeeCheckedIn: Schema.Boolean,
-      /**
-       * The checked-in guest count the helper saw. A new check-in is applied
-       * only while the ticket still shows this count; otherwise another device
-       * changed the ticket and the helper reviews it again.
-       */
-      expectedCheckedInGuestCount: nonNegativeNumber,
-      guestCheckInCount: nonNegativeNumber,
-      /**
-       * Unique per confirmed check-in intent. A retry sends the same key and
-       * gets the stored outcome instead of counting anyone twice.
-       */
-      operationKey: CheckInOperationKey,
-      registrationId: Schema.NonEmptyString,
-    }),
+    payload: Schema.Union([
+      Schema.Struct({
+        ...CheckInRegistrationFields,
+        checkInMethod: Schema.Literal('manual'),
+        /** The attendee the organizer selected from the list. */
+        expectedUserId: Schema.NonEmptyString,
+      }),
+      Schema.Struct({
+        ...CheckInRegistrationFields,
+        checkInMethod: Schema.Literal('scan').pipe(
+          Schema.withDecodingDefaultTypeKey(Effect.succeed('scan' as const)),
+        ),
+        expectedUserId: Schema.optionalKey(Schema.NonEmptyString),
+      }),
+    ]),
     success: Schema.Struct({
       alreadyCheckedIn: Schema.Boolean,
       checkInTime: Schema.NonEmptyString,
@@ -362,11 +406,62 @@ export type EventsEventListUserSignUpState = Schema.Schema.Type<
   typeof EventsEventListUserSignUpState
 >;
 
+export const EventsEventListFillLevel = literalUnion(
+  'few',
+  'full',
+  'many',
+  'some',
+);
+
+export type EventsEventListFillLevel = Schema.Schema.Type<
+  typeof EventsEventListFillLevel
+>;
+
+/** Exact participant spots; only sent to viewers who may organize the event. */
+export const EventsEventListExactSpots = Schema.Struct({
+  capacity: nonNegativeNumber,
+  spotsLeft: nonNegativeNumber,
+});
+
+export type EventsEventListExactSpots = Schema.Schema.Type<
+  typeof EventsEventListExactSpots
+>;
+
+export const EventsEventListParticipantSignUp = Schema.Struct({
+  highestPrice: nonNegativeNumber,
+  lowestPrice: nonNegativeNumber,
+  snapshotAt: CanonicalUtcTimestamp,
+  windows: Schema.Array(
+    Schema.Struct({
+      closesAt: CanonicalUtcTimestamp,
+      exactSpots: Schema.NullOr(EventsEventListExactSpots),
+      fillLevel: EventsEventListFillLevel,
+      opensAt: CanonicalUtcTimestamp,
+    }),
+  ),
+});
+
+export type EventsEventListParticipantSignUp = Schema.Schema.Type<
+  typeof EventsEventListParticipantSignUp
+>;
+
+/** Organizer slots over the organizer options the viewer may sign up for. */
+export const EventsEventListOrganizerSlots = Schema.Struct({
+  capacity: nonNegativeNumber,
+  filled: nonNegativeNumber,
+});
+
+export type EventsEventListOrganizerSlots = Schema.Schema.Type<
+  typeof EventsEventListOrganizerSlots
+>;
+
 export const EventsEventListRecord = Schema.Struct({
   announcementRoleCount: nonNegativeNumber,
   hasRegistrationOptions: Schema.Boolean,
   icon: iconSchema,
   id: Schema.NonEmptyString,
+  organizerSlots: Schema.NullOr(EventsEventListOrganizerSlots),
+  participantSignUp: Schema.NullOr(EventsEventListParticipantSignUp),
   start: Schema.NonEmptyString,
   status: EventReviewStatus,
   title: Schema.NonEmptyString,
@@ -524,6 +619,8 @@ export const EventsGetOrganizeOverviewUser = Schema.Struct({
   paymentPending: Schema.Boolean,
   paymentSetupRequired: Schema.Boolean,
   registrationId: Schema.NonEmptyString,
+  /** Guest places on this ticket that are not checked in yet. */
+  remainingGuestCount: NonNegativeInteger,
   status: EventsRegistrationStatus,
   userId: Schema.NonEmptyString,
 });
@@ -531,6 +628,8 @@ export const EventsGetOrganizeOverviewUser = Schema.Struct({
 export const EventsGetOrganizeOverviewOption = Schema.Struct({
   canApproveRegistrations: Schema.Boolean,
   canCancelRegistrations: Schema.Boolean,
+  /** The viewer may check in this event's attendees from the list. */
+  canCheckInManually: Schema.Boolean,
   organizingRegistration: Schema.Boolean,
   registrationOptionId: Schema.NonEmptyString,
   registrationOptionTitle: Schema.NonEmptyString,
@@ -829,6 +928,7 @@ export const EventsRegistrationScanned = asRpcQuery(
   Rpc.make('events.registrationScanned', {
     error: EventsRegistrationScannedError,
     payload: Schema.Struct({
+      checkInMethod: EventCheckInMethodInput,
       registrationId: Schema.NonEmptyString,
     }),
     success: EventsRegistrationScanResult,
