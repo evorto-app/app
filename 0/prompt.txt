@@ -1,0 +1,42 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/denver directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents. Put anything that doesn't need a backup and is cheap to rebuild in .context/tmp, which may be lost when the workspace is archived. Don't put large derived files (build output, dependencies, extra clones or worktrees) elsewhere in .context.
+Don't create files or folders in /Users/hedde/conductor/workspaces outside existing workspaces; it holds only Conductor's workspaces, so put extra clones or worktrees in .context/tmp.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). Link every pull request you create to this workspace by calling Conductor's `LinkPullRequest` tool with its URL, including pull requests you open from a branch that isn't checked out here.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Whenever you mention a pull request, include its link, as a plain URL or a Markdown link, not only its number.
+
+Save screenshots for your final response under `.context/` and embed them inline using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/denver/.context/screenshot.png>)`. Save other screenshots under `.context/tmp/`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Own the main E2E baseline fix for Lukas. Begin read-only investigation immediately, wait for Lead's Linear ID before edits or publication. Follow current main AGENTS.md, Entire guide, QUALITY, tests and shared Mac slot instructions. Main 7e18b6c4f0e and prior 3fada7e2 failed tests/specs/templates/template-search.spec.ts:164 Escape closes search from both focused search buttons. GitHub runs 49321214184 and 49313698970. Tab after fill('trip') fails to focus Clear before Escape. Determine actual active element, conditional button rendering, keyboard typing vs fill, traces/timing. Reproduce, narrow fix and regression preserving all keyboard assertions, no sleeps/forced focus/retries. Use exclusive shared verification slot for disposable runs, verify cleanup. Prove repeated focused baseline behavior and relevant suite. Any visual impact requires paired mobile and desktop screenshots. After issue is confirmed, own changeset, scoped branch from verified main, tests, draft PR, Copilot exact-head triage, Linear/Entire records and hosted gate. Send evidence and each local committed SHA to Lead session 6879904e-7253-4067-8b3d-0ca3c12892d5 immediately for independent review. Await Lead clearance to mark ready. Hold merge, auto-merge and deployment. Report blockers promptly.
+
+---
+
+EVO-155 is live, In Progress, linked to EVO-78. Proceed with implementation once diagnosed. Coordinate the canonical Trail and verification notes. You have priority on the focused Mac slot when free. Send the exact local SHA for review as soon as committed.
+
+---
+
+Link the historical Trail 17 as context in EVO-155. Keep the completed work closed. Record new findings on the current bug/PR and use its specific mirror change if available. Please send the review SHA early so review can overlap verification.
