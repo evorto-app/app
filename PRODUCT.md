@@ -230,6 +230,11 @@ Important rules:
 - Special cases such as banned users, ESN-card-only access, and participation in another program should be modeled through roles and registration-option eligibility.
 - Organizer/helper signup uses distinct copy and grouping from participant
   tickets, even though both use the same registration-option model.
+- People who can organize all events may add a member to a free organizer option,
+  confirmed right away, or remove them. The sign-up window, approval and
+  questions do not apply to this; capacity, role eligibility, the limit on current
+  sign-ups and one active registration per person and event do. The person is
+  told by email.
 - A role-ineligible user who follows a direct event link sees an explicit
   ineligible state and no registration action rather than a misleading empty
   registration area.

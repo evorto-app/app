@@ -6,6 +6,7 @@ import type { RegistrationCancellationKind } from '../../shared/registration-can
 import {
   type RegistrationCancellationActor,
   RegistrationCancelledEmail,
+  RegistrationConfirmedEmail,
   RegistrationTransferredEmail,
 } from './email-templates';
 
@@ -115,6 +116,94 @@ describe('RegistrationCancelledEmail', () => {
       expect(email.text).not.toContain('your ticket');
     },
   );
+});
+
+describe('organizer assignment emails', () => {
+  const renderBoth = async (
+    email: ReturnType<typeof RegistrationConfirmedEmail>,
+  ) => {
+    const [html, text] = await Promise.all([
+      render(email),
+      render(email, { plainText: true }),
+    ]);
+    return { html, text };
+  };
+
+  it('tells an added person they joined the organizer team and what to do if they cannot make it', async () => {
+    const { html, text } = await renderBoth(
+      RegistrationConfirmedEmail({
+        eventTitle: 'City tour',
+        organizerAssignment: true,
+        tenantName: 'Example Section',
+        ticketUrl: 'https://example.org/events/event-1',
+      }),
+    );
+
+    for (const output of [html, text]) {
+      expect(output).toContain('You were added as an organizer for City tour.');
+      expect(output).toContain('contact Example Section');
+      expect(output).not.toContain('ticket');
+    }
+    expect(html).toContain('You&#x27;re on the organizer team');
+    expect(text.toLowerCase()).toContain("you're on the organizer team");
+    expect(html).toContain('Open the event in Evorto');
+    expect(html).toContain('https://example.org/events/event-1');
+  });
+
+  it('keeps the ticket confirmation unchanged without the organizer flag', async () => {
+    const { text } = await renderBoth(
+      RegistrationConfirmedEmail({
+        eventTitle: 'City tour',
+        tenantName: 'Example Section',
+        ticketUrl: 'https://example.org/events/event-1',
+      }),
+    );
+
+    expect(text.toLowerCase()).toContain('ticket confirmed');
+    expect(text).toContain('Your ticket for City tour is confirmed.');
+    expect(text).not.toContain('organizer');
+  });
+
+  it('says the person was removed from the team and mentions a refund only when one is pending', async () => {
+    const render_ = (refundOutcome: 'notStarted' | 'pending') => {
+      const email = RegistrationCancelledEmail({
+        cancellationKind: 'ticket',
+        cancelledBy: 'organizer',
+        eventTitle: 'City tour',
+        eventUrl: 'https://example.org/events/event-1',
+        organizerRemoval: true,
+        refundOutcome,
+        tenantName: 'Example Section',
+      });
+      return Promise.all([render(email), render(email, { plainText: true })]);
+    };
+
+    const [html, text] = await render_('notStarted');
+    for (const output of [html, text]) {
+      expect(output.toLowerCase()).toContain('removed from the organizer team');
+      expect(output).toContain(
+        'You were removed from the organizer team for City tour.',
+      );
+      expect(output).not.toContain('refund');
+      expect(output).not.toContain('ticket');
+    }
+    const [, pendingText] = await render_('pending');
+    expect(pendingText).toContain('A refund to your original payment method');
+  });
+
+  it('leaves every other cancellation byte-identical when the flag is off', async () => {
+    const withFlagOff = RegistrationCancelledEmail({
+      cancellationKind: 'ticket',
+      cancelledBy: 'organizer',
+      eventTitle: 'City tour',
+      eventUrl: 'https://example.org/events/event-1',
+      organizerRemoval: false,
+      refundOutcome: 'notStarted',
+      tenantName: 'Example Section',
+    });
+    const { html: unflagged } = await renderCancellation('organizer');
+    expect(await render(withFlagOff)).toBe(unflagged);
+  });
 });
 
 describe('RegistrationTransferredEmail refund outcome', () => {

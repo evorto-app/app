@@ -1,0 +1,207 @@
+import type { Page } from '@playwright/test';
+
+import { adminStateFile, organizerStateFile } from '../../../helpers/user-data';
+import { expect, test } from '../../support/fixtures/axe-test';
+import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
+import { waitForRegistrationPage } from '../../support/utils/event-registration-page';
+import { seedOrganizerSignupScenario } from '../../support/utils/organizer-signup-scenario';
+
+test.use({ storageState: adminStateFile, trace: 'on-first-retry' });
+test.setTimeout(120_000);
+
+const organizerTeam = (page: Page) =>
+  page.getByRole('region', { name: 'Organizer/helper team' });
+
+test('an administrator adds a member to the organizer team and removes them again', async ({
+  browser,
+  database,
+  makeAxeBuilder,
+  page,
+  registerDatabaseCleanup,
+  seeded,
+  testClock,
+}) => {
+  const scenario = await seedOrganizerSignupScenario({
+    database,
+    mode: 'simple',
+    seeded,
+  });
+  registerDatabaseCleanup(() => scenario.cleanup());
+  const { applicant, event, organizerOption, tenant } = scenario;
+  const applicantName = `${applicant.firstName} ${applicant.lastName}`;
+  const applicantEmail = applicant.communicationEmail ?? applicant.email;
+  let organizer:
+    Awaited<ReturnType<typeof openAuthenticatedTestPage>> | undefined;
+
+  const organizerState = async () => {
+    const registrations = await database.query.eventRegistrations.findMany({
+      where: {
+        eventId: event.id,
+        tenantId: tenant.id,
+        userId: applicant.id,
+      },
+    });
+    const option = await database.query.eventRegistrationOptions.findFirst({
+      columns: { confirmedSpots: true, reservedSpots: true },
+      where: { id: organizerOption.id },
+    });
+    return {
+      option,
+      registrations: registrations.map(({ registrationOptionId, status }) => ({
+        registrationOptionId,
+        status,
+      })),
+    };
+  };
+
+  try {
+    await page.goto(`/events/${event.id}`);
+    await waitForRegistrationPage(page);
+    await page
+      .getByRole('link', { exact: true, name: 'Organize this event' })
+      .click();
+    await expect(
+      organizerTeam(page).getByText('No organizer/helper sign-ups yet.', {
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 20_000 });
+
+    await organizerTeam(page)
+      .getByRole('button', { exact: true, name: 'Add organizer' })
+      .click();
+    const addDialog = page.getByRole('dialog', { name: 'Add organizer' });
+    await expect(addDialog).toContainText(organizerOption.title);
+    const addAction = addDialog.getByRole('button', {
+      exact: true,
+      name: 'Add organizer',
+    });
+    await expect(addAction).toBeDisabled();
+    await addDialog.getByLabel('Member').fill(applicant.email);
+    const candidate = page.getByRole('option', { name: applicantName });
+    await expect(candidate).toHaveCount(1);
+    await candidate.click();
+    await expect(addAction).toBeEnabled();
+    expect(
+      (await makeAxeBuilder().include('mat-dialog-container').analyze())
+        .violations,
+    ).toEqual([]);
+    await addAction.click();
+    await expect(addDialog).toHaveCount(0);
+    await expect(
+      page.getByText(`${applicantName} was added as an organizer`),
+    ).toBeVisible();
+    const removeAction = organizerTeam(page).getByRole('button', {
+      exact: true,
+      name: `Remove organizer ${applicantName}`,
+    });
+    await expect(removeAction).toBeVisible();
+    await expect(
+      organizerTeam(page).getByRole('button', { name: 'Cancel ticket' }),
+    ).toHaveCount(0);
+
+    await expect.poll(organizerState).toEqual({
+      option: { confirmedSpots: 1, reservedSpots: 0 },
+      registrations: [
+        { registrationOptionId: organizerOption.id, status: 'CONFIRMED' },
+      ],
+    });
+    const registration = await database.query.eventRegistrations.findFirst({
+      columns: { id: true },
+      where: {
+        eventId: event.id,
+        tenantId: tenant.id,
+        userId: applicant.id,
+      },
+    });
+    if (!registration) throw new Error('Expected the added organizer');
+    expect(
+      await database.query.emailOutbox.findFirst({
+        where: {
+          idempotencyKey: `registration-confirmed/${tenant.id}/${registration.id}`,
+          tenantId: tenant.id,
+        },
+      }),
+    ).toMatchObject({
+      kind: 'registrationConfirmed',
+      subject: `You were added as an organizer: ${event.title}`,
+      toEmail: applicantEmail,
+    });
+
+    await organizerTeam(page)
+      .getByRole('button', { exact: true, name: 'Add organizer' })
+      .click();
+    await expect(addDialog).toContainText('Full');
+    await expect(addAction).toBeDisabled();
+    await addDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(addDialog).toHaveCount(0);
+
+    organizer = await openAuthenticatedTestPage({
+      baseUrl: new URL(page.url()).origin,
+      browser,
+      storageState: organizerStateFile,
+      tenantDomain: tenant.domain,
+      testClock,
+    });
+    await organizer.page.goto(`/events/${event.id}`);
+    await waitForRegistrationPage(organizer.page);
+    await organizer.page
+      .getByRole('link', { exact: true, name: 'Organize this event' })
+      .click();
+    await expect(
+      organizerTeam(organizer.page).getByText(applicantName, { exact: true }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      organizer.page.getByRole('button', { name: 'Add organizer' }),
+    ).toHaveCount(0);
+    await expect(
+      organizer.page.getByRole('button', { name: /^Remove organizer/ }),
+    ).toHaveCount(0);
+
+    await page.setViewportSize({ height: 844, width: 390 });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+    await removeAction.click();
+    const removeDialog = page.getByRole('dialog', {
+      name: `Remove ${applicantName} from the organizer team?`,
+    });
+    await expect(
+      removeDialog.getByRole('button', { exact: true, name: 'Go back' }),
+    ).toBeFocused();
+    await removeDialog
+      .getByRole('button', { exact: true, name: 'Remove organizer' })
+      .click();
+    await expect(
+      page.getByText(`${applicantName} was removed from the organizer team`),
+    ).toBeVisible();
+    await expect(removeAction).toHaveCount(0);
+
+    await expect.poll(organizerState).toEqual({
+      option: { confirmedSpots: 0, reservedSpots: 0 },
+      registrations: [
+        { registrationOptionId: organizerOption.id, status: 'CANCELLED' },
+      ],
+    });
+    expect(
+      await database.query.emailOutbox.findFirst({
+        where: {
+          idempotencyKey: `registration-cancelled/${tenant.id}/${registration.id}`,
+          tenantId: tenant.id,
+        },
+      }),
+    ).toMatchObject({
+      kind: 'registrationCancelled',
+      subject: `Removed from the organizer team: ${event.title}`,
+      toEmail: applicantEmail,
+    });
+
+    await organizer.page.goto(`/events/${event.id}/organize`);
+    await expect(organizer.page).toHaveURL(/\/403$/);
+  } finally {
+    await organizer?.close();
+  }
+});

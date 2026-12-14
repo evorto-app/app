@@ -97,4 +97,37 @@ describe('registrationCancellationConfirmationCopy', () => {
       }).title,
     ).toBe("Withdraw this participant's application?");
   });
+
+  it('describes removing a confirmed organizer as ending the organizer sign-up', () => {
+    expect(
+      registrationCancellationConfirmationCopy({
+        actor: 'organizer',
+        participantName: 'Alex Able',
+        paymentPending: false,
+        removeOrganizer: true,
+        status: 'CONFIRMED',
+      }),
+    ).toEqual({
+      cancelLabel: 'Go back',
+      confirmLabel: 'Remove organizer',
+      impact:
+        'This ends their organizer sign-up and frees their place. They get an email. You can add them again later.',
+      title: 'Remove Alex Able from the organizer team?',
+    });
+  });
+
+  it('mentions a possible refund when removing an organizer with paid add-ons', () => {
+    const copy = registrationCancellationConfirmationCopy({
+      actor: 'organizer',
+      participantName: 'Alex Able',
+      paymentPending: false,
+      removalRefundMayApply: true,
+      removeOrganizer: true,
+      status: 'CONFIRMED',
+    });
+
+    expect(copy.impact).toBe(
+      'This ends their organizer sign-up and frees their place. They get an email. You can add them again later. If a refund applies, it will be requested and may take time to appear.',
+    );
+  });
 });

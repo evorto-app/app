@@ -34,6 +34,7 @@ import {
   EventsEventListRpcError,
   EventsFindOneForEditRpcError,
   EventsFindOneRpcError,
+  EventsManageOrganizersError,
   EventsOrganizeRpcError,
   EventsRegisterForEventError,
   EventsRegistrationAddonFulfillmentError,
@@ -630,11 +631,36 @@ export const EventsGetOrganizeOverviewOption = Schema.Struct({
   canCancelRegistrations: Schema.Boolean,
   /** The viewer may check in this event's attendees from the list. */
   canCheckInManually: Schema.Boolean,
+  /** The viewer may take confirmed people off this free organizer choice. */
+  canRemoveOrganizers: Schema.Boolean,
   organizingRegistration: Schema.Boolean,
   registrationOptionId: Schema.NonEmptyString,
   registrationOptionTitle: Schema.NonEmptyString,
   users: Schema.Array(EventsGetOrganizeOverviewUser),
 });
+
+/** A free organizer choice an administrator can add members to. */
+export const EventsOrganizerAssignmentOption = Schema.Struct({
+  availableSpots: NonNegativeInteger,
+  hasQuestions: Schema.Boolean,
+  registrationOptionId: Schema.NonEmptyString,
+  title: Schema.NonEmptyString,
+});
+
+export type EventsOrganizerAssignmentOption = Schema.Schema.Type<
+  typeof EventsOrganizerAssignmentOption
+>;
+
+/** Why organizers cannot be added to this event right now. */
+export const EventsOrganizerAssignmentIssue = Schema.Literals([
+  'eventEnded',
+  'eventNotPublished',
+  'noFreeOrganizerOption',
+]);
+
+export type EventsOrganizerAssignmentIssue = Schema.Schema.Type<
+  typeof EventsOrganizerAssignmentIssue
+>;
 
 export const EventsGetOrganizeOverviewStats = Schema.Struct({
   capacity: NonNegativeInteger,
@@ -649,9 +675,73 @@ export const EventsGetOrganizeOverview = asRpcQuery(
       eventId: Schema.NonEmptyString,
     }),
     success: Schema.Struct({
+      /** Null unless the viewer may add organizers to any event. */
+      organizerAssignment: Schema.NullOr(
+        Schema.Struct({
+          issue: Schema.NullOr(EventsOrganizerAssignmentIssue),
+          options: Schema.Array(EventsOrganizerAssignmentOption),
+        }),
+      ),
       registrationOptions: Schema.Array(EventsGetOrganizeOverviewOption),
       stats: EventsGetOrganizeOverviewStats,
     }),
+  }),
+);
+
+export const ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH = 2;
+export const ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH = 100;
+
+export const EventsOrganizerCandidate = Schema.Struct({
+  /** One active sign-up per person and event, in any choice. */
+  alreadySignedUp: Schema.Boolean,
+  email: Schema.NonEmptyString,
+  firstName: Schema.NonEmptyString,
+  id: Schema.NonEmptyString,
+  lastName: Schema.NonEmptyString,
+});
+
+export type EventsOrganizerCandidate = Schema.Schema.Type<
+  typeof EventsOrganizerCandidate
+>;
+
+/** Members of this organization whose roles allow the organizer choice. */
+export const EventsFindOrganizerCandidates = asRpcQuery(
+  Rpc.make('events.findOrganizerCandidates', {
+    error: EventsManageOrganizersError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+      registrationOptionId: Schema.NonEmptyString,
+      search: Schema.String.check(
+        Schema.isTrimmed(),
+        Schema.isMinLength(ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH),
+        Schema.isMaxLength(ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH),
+      ),
+    }),
+    success: Schema.Array(EventsOrganizerCandidate),
+  }),
+);
+
+export const EventsAddOrganizer = asRpcMutation(
+  Rpc.make('events.addOrganizer', {
+    error: EventsManageOrganizersError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+      registrationOptionId: Schema.NonEmptyString,
+      userId: Schema.NonEmptyString,
+    }),
+    success: Schema.Void,
+  }),
+);
+
+export const EventsRemoveOrganizer = asRpcMutation(
+  Rpc.make('events.removeOrganizer', {
+    error: EventsManageOrganizersError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+      expectedUserId: Schema.NonEmptyString,
+      registrationId: Schema.NonEmptyString,
+    }),
+    success: Schema.Void,
   }),
 );
 
@@ -1195,6 +1285,7 @@ export const EventsUpdateGraph = asRpcMutation(
 );
 
 export class EventsRpcs extends RpcGroup.make(
+  EventsAddOrganizer,
   EventsApproveRegistration,
   EventsCancelRegistration,
   EventsCancelEventRegistration,
@@ -1204,6 +1295,7 @@ export class EventsRpcs extends RpcGroup.make(
   EventsEventList,
   EventsFindOne,
   EventsFindGraphForEdit,
+  EventsFindOrganizerCandidates,
   EventsGetOrganizeOverview,
   EventsGetPendingReviews,
   EventsGetRegistrationStatus,
@@ -1212,6 +1304,7 @@ export class EventsRpcs extends RpcGroup.make(
   EventsRegisterForEvent,
   EventsRedeemRegistrationAddon,
   EventsRegistrationScanned,
+  EventsRemoveOrganizer,
   EventsReviewEvent,
   EventsScanTicket,
   EventsSubmitForReview,

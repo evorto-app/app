@@ -142,6 +142,17 @@ export type EventsCheckInRegistrationError = Schema.Schema.Type<
   typeof EventsCheckInRegistrationError
 >;
 
+export const EventsManageOrganizersError = Schema.Union([
+  EventRegistrationConflictError,
+  EventRegistrationInternalError,
+  EventRegistrationNotFoundError,
+  RpcForbiddenError,
+  RpcUnauthorizedError,
+]);
+export type EventsManageOrganizersError = Schema.Schema.Type<
+  typeof EventsManageOrganizersError
+>;
+
 export const EventsCheckInRegistrationMutationError = Schema.Union([
   EventCheckInUnavailableError,
   EventRegistrationConflictError,

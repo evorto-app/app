@@ -1,0 +1,131 @@
+<h2 mat-dialog-title>Add organizer</h2>
+<mat-dialog-content>
+  <div class="grid gap-4 pt-1">
+    @if (data.options.length === 1) {
+      <div>
+        <p class="body-small text-on-surface-variant">Organizer choice</p>
+        <p data-testid="add-organizer-choice">
+          {{ optionLabel(data.options[0]) }}
+        </p>
+      </div>
+    } @else {
+      <mat-form-field class="w-full">
+        <mat-label>Organizer choice</mat-label>
+        <mat-select
+          [disabled]="addMutation.isPending()"
+          [value]="selectedOptionId()"
+          (selectionChange)="chooseOption($event.value)"
+        >
+          @for (option of data.options; track option.registrationOptionId) {
+            <mat-option
+              [disabled]="option.availableSpots === 0"
+              [value]="option.registrationOptionId"
+            >
+              {{ optionLabel(option) }}
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+
+    <div>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>Member</mat-label>
+        <input
+          autocomplete="off"
+          matInput
+          placeholder="Search by name or email"
+          [attr.maxlength]="searchMaxLength"
+          [formField]="searchForm.query"
+          [matAutocomplete]="memberResults"
+        />
+        <mat-hint
+          >Only members whose roles allow this choice are listed.</mat-hint
+        >
+      </mat-form-field>
+      <mat-autocomplete
+        #memberResults="matAutocomplete"
+        (optionSelected)="pickCandidate($event.option.value)"
+      >
+        @for (candidate of candidates(); track candidate.id) {
+          <mat-option
+            [disabled]="candidate.alreadySignedUp"
+            [value]="candidate.id"
+          >
+            <span class="block">{{ candidateName(candidate) }}</span>
+            <span class="body-small text-on-surface-variant block">
+              {{ candidate.email }}
+              @if (candidate.alreadySignedUp) {
+                · Already signed up for this event
+              }
+            </span>
+          </mat-option>
+        }
+      </mat-autocomplete>
+      <div class="body-small text-on-surface-variant mt-2" aria-live="polite">
+        @if (!optionHasPlaces()) {
+          <p>This choice is full, so nobody can be added to it.</p>
+        } @else if (searchLoading()) {
+          <p>Searching members…</p>
+        } @else if (noMatch()) {
+          <p>No member matches “{{ typedText() }}”.</p>
+        }
+      </div>
+      @if (searchFailed()) {
+        <div
+          class="text-error mt-2 grid justify-items-start gap-2"
+          role="alert"
+        >
+          <p class="body-small">Members could not be loaded.</p>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="candidatesQuery.isFetching()"
+            (click)="candidatesQuery.refetch()"
+          >
+            {{ candidatesQuery.isFetching() ? "Trying again…" : "Try again" }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (selectedOption()?.hasQuestions) {
+      <p class="body-small text-on-surface-variant">
+        This choice has sign-up questions. They stay unanswered when you add
+        someone.
+      </p>
+    }
+    @if (optionHasPlaces()) {
+      <p class="body-small text-on-surface-variant">
+        The person is confirmed right away and gets an email.
+      </p>
+    }
+
+    @if (addMutation.isError()) {
+      <div
+        class="bg-error-container text-on-error-container rounded p-3"
+        role="alert"
+      >
+        <p>{{ errorMessage() }}</p>
+      </div>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    mat-button
+    type="button"
+    [disabled]="addMutation.isPending()"
+    [mat-dialog-close]="undefined"
+  >
+    Cancel
+  </button>
+  <button
+    mat-flat-button
+    type="button"
+    [disabled]="!canSubmit()"
+    (click)="submit()"
+  >
+    {{ addMutation.isPending() ? "Adding…" : "Add organizer" }}
+  </button>
+</mat-dialog-actions>

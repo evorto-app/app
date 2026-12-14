@@ -1,0 +1,289 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  debounce,
+  disabled,
+  form,
+  FormField,
+  maxLength,
+} from '@angular/forms/signals';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatButtonModule } from '@angular/material/button';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogActions,
+  MatDialogClose,
+  MatDialogContent,
+  MatDialogRef,
+  MatDialogTitle,
+} from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { RpcForbiddenError } from '@shared/errors/rpc-errors';
+import {
+  type EventsOrganizerAssignmentOption,
+  type EventsOrganizerCandidate,
+  ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH,
+  ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH,
+} from '@shared/rpc-contracts/app-rpcs/events.rpcs';
+import {
+  injectMutation,
+  injectQuery,
+  QueryClient,
+} from '@tanstack/angular-query-experimental';
+
+import { AppRpc } from '../../core/effect-rpc-angular-client';
+import { getErrorMessage } from '../../core/error-message';
+
+export interface AddOrganizerDialogData {
+  readonly eventId: string;
+  readonly options: readonly EventsOrganizerAssignmentOption[];
+}
+
+export interface AddOrganizerDialogResult {
+  /** Full name of the person who was added. */
+  readonly name: string;
+}
+
+export const organizerCandidateName = (
+  candidate: Pick<EventsOrganizerCandidate, 'firstName' | 'lastName'>,
+): string => `${candidate.firstName} ${candidate.lastName}`;
+
+export const organizerOptionLabel = (
+  option: Pick<EventsOrganizerAssignmentOption, 'availableSpots' | 'title'>,
+): string => {
+  if (option.availableSpots === 0) {
+    return `${option.title} · Full`;
+  }
+  return `${option.title} · ${option.availableSpots} ${
+    option.availableSpots === 1 ? 'place' : 'places'
+  } left`;
+};
+
+const unconfirmedMessage =
+  'The result could not be confirmed. Check the organizer list before trying again.';
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormField,
+    MatAutocompleteModule,
+    MatButtonModule,
+    MatDialogActions,
+    MatDialogClose,
+    MatDialogContent,
+    MatDialogTitle,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+  ],
+  selector: 'app-add-organizer-dialog',
+  templateUrl: './add-organizer-dialog.component.html',
+})
+export class AddOrganizerDialogComponent {
+  protected readonly data = inject<AddOrganizerDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef =
+    inject<MatDialogRef<AddOrganizerDialogComponent, AddOrganizerDialogResult>>(
+      MatDialogRef,
+    );
+  private readonly queryClient = inject(QueryClient);
+  private readonly rpc = AppRpc.injectClient();
+
+  protected readonly optionLabel = organizerOptionLabel;
+  protected readonly candidateName = organizerCandidateName;
+  protected readonly searchMaxLength = ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH;
+  protected readonly searchMinLength = ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH;
+
+  protected readonly selectedOptionId = signal<null | string>(
+    (this.data.options.length === 1
+      ? this.data.options[0]
+      : this.data.options.find((option) => option.availableSpots > 0)
+    )?.registrationOptionId ?? null,
+  );
+  protected readonly selectedOption = computed(
+    () =>
+      this.data.options.find(
+        (option) => option.registrationOptionId === this.selectedOptionId(),
+      ) ?? null,
+  );
+  protected readonly optionHasPlaces = computed(
+    () => (this.selectedOption()?.availableSpots ?? 0) > 0,
+  );
+
+  protected readonly searchModel = signal({ query: '' });
+  protected readonly searchForm = form(this.searchModel, (schema) => {
+    debounce(schema.query, 300);
+    maxLength(schema.query, ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH);
+    disabled(schema.query, () => !this.optionHasPlaces());
+  });
+
+  /** Set when a result is picked; the input then holds that person's name. */
+  private readonly pickedCandidate = signal<EventsOrganizerCandidate | null>(
+    null,
+  );
+  /** Typing after picking someone changes the text, which drops the pick. */
+  protected readonly selectedCandidate = computed(() => {
+    const picked = this.pickedCandidate();
+    return picked !== null &&
+      this.searchForm.query().controlValue() === organizerCandidateName(picked)
+      ? picked
+      : null;
+  });
+  protected readonly typedText = computed(() =>
+    this.selectedCandidate() === null
+      ? this.searchForm.query().controlValue().trim()
+      : '',
+  );
+  private readonly committedSearch = computed(() =>
+    this.selectedCandidate() === null
+      ? this.searchForm.query().value().trim()
+      : '',
+  );
+  protected readonly searchSettled = computed(
+    () => this.typedText() === this.committedSearch(),
+  );
+  protected readonly searchTooShort = computed(
+    () => this.typedText().length < ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH,
+  );
+
+  protected readonly candidatesQuery = injectQuery(() => {
+    const search = this.committedSearch();
+    const registrationOptionId = this.selectedOptionId();
+    return {
+      ...this.rpc.events.findOrganizerCandidates.queryOptions({
+        eventId: this.data.eventId,
+        registrationOptionId: registrationOptionId ?? '',
+        search,
+      }),
+      enabled:
+        registrationOptionId !== null &&
+        this.optionHasPlaces() &&
+        search.length >= ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH &&
+        search.length <= ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH,
+    };
+  });
+  protected readonly candidates = computed<readonly EventsOrganizerCandidate[]>(
+    () =>
+      this.searchSettled() &&
+      !this.searchTooShort() &&
+      this.candidatesQuery.isSuccess()
+        ? this.candidatesQuery.data()
+        : [],
+  );
+  protected readonly searchLoading = computed(
+    () =>
+      this.optionHasPlaces() &&
+      !this.searchTooShort() &&
+      (!this.searchSettled() || this.candidatesQuery.isPending()) &&
+      !this.candidatesQuery.isError(),
+  );
+  protected readonly searchFailed = computed(
+    () =>
+      this.optionHasPlaces() &&
+      !this.searchTooShort() &&
+      this.searchSettled() &&
+      this.candidatesQuery.isError(),
+  );
+  protected readonly noMatch = computed(
+    () =>
+      this.selectedCandidate() === null &&
+      !this.searchTooShort() &&
+      this.searchSettled() &&
+      this.candidatesQuery.isSuccess() &&
+      this.candidatesQuery.data().length === 0,
+  );
+
+  protected readonly addMutation = injectMutation(() => ({
+    ...this.rpc.events.addOrganizer.mutationOptions(),
+    // Offline, Query would pause the write and keep the dialog stuck open.
+    networkMode: 'always' as const,
+  }));
+  protected readonly errorMessage = computed(() => {
+    const error = this.addMutation.error();
+    if (error === null) {
+      return '';
+    }
+    if (error instanceof RpcForbiddenError) {
+      return 'You cannot add organizers to this event.';
+    }
+    return getErrorMessage(error, unconfirmedMessage, [
+      'EventRegistrationConflictError',
+      'EventRegistrationNotFoundError',
+    ]);
+  });
+  protected readonly canSubmit = computed(
+    () =>
+      this.selectedOption() !== null &&
+      this.optionHasPlaces() &&
+      this.selectedCandidate() !== null &&
+      !this.selectedCandidate()?.alreadySignedUp &&
+      !this.addMutation.isPending(),
+  );
+
+  protected chooseOption(registrationOptionId: string): void {
+    if (this.addMutation.isPending()) {
+      return;
+    }
+    this.selectedOptionId.set(registrationOptionId);
+    this.pickedCandidate.set(null);
+    this.searchForm.query().value.set('');
+    this.addMutation.reset();
+  }
+
+  protected pickCandidate(candidateId: string): void {
+    // Material writes the picked id into the input before this runs, so the
+    // settled-text guard in candidates() can't be used here.
+    const candidate = this.candidatesQuery.isSuccess()
+      ? this.candidatesQuery.data().find((entry) => entry.id === candidateId)
+      : undefined;
+    if (candidate && !candidate.alreadySignedUp) {
+      this.pickedCandidate.set(candidate);
+      // Material wrote the id into the input; show the name instead.
+      this.searchForm.query().value.set(organizerCandidateName(candidate));
+      this.addMutation.reset();
+    }
+  }
+
+  protected submit(): void {
+    const candidate = this.selectedCandidate();
+    const registrationOptionId = this.selectedOptionId();
+    if (
+      !this.canSubmit() ||
+      candidate === null ||
+      registrationOptionId === null
+    ) {
+      return;
+    }
+    this.dialogRef.disableClose = true;
+    this.addMutation.mutate(
+      {
+        eventId: this.data.eventId,
+        registrationOptionId,
+        userId: candidate.id,
+      },
+      {
+        onError: () => {
+          this.dialogRef.disableClose = false;
+          // The places or the team changed meanwhile, or the outcome is
+          // unknown: the list behind the dialog must show the current state.
+          void this.queryClient.invalidateQueries({
+            exact: true,
+            queryKey: this.rpc.events.getOrganizeOverview.queryKey({
+              eventId: this.data.eventId,
+            }),
+          });
+        },
+        onSuccess: () => {
+          this.dialogRef.disableClose = false;
+          this.dialogRef.close({ name: organizerCandidateName(candidate) });
+        },
+      },
+    );
+  }
+}

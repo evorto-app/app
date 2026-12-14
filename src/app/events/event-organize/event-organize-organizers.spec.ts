@@ -1,0 +1,500 @@
+import '@angular/compiler';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
+import {
+  EventRegistrationConflictError,
+  EventRegistrationInternalError,
+} from '@shared/rpc-contracts/app-rpcs/events.errors';
+import {
+  provideTanStackQuery,
+  QueryClient,
+} from '@tanstack/angular-query-experimental';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ConfigService } from '../../core/config.service';
+import {
+  APP_RPC_CLIENT,
+  type AppRpc,
+} from '../../core/effect-rpc-angular-client';
+import { NotificationService } from '../../core/notification.service';
+import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
+import { AddOrganizerDialogComponent } from './add-organizer-dialog.component';
+import { EventOrganize } from './event-organize';
+
+type Client = ReturnType<typeof AppRpc.injectClient>;
+type Overview = Awaited<
+  ReturnType<Client['events']['getOrganizeOverview']['call']>
+>;
+type OverviewOption = Overview['registrationOptions'][number];
+type OverviewUser = OverviewOption['users'][number];
+
+const person = (
+  id: string,
+  overrides: Partial<OverviewUser> = {},
+): OverviewUser => ({
+  addonPurchases: [],
+  appliedDiscountedPrice: null,
+  appliedDiscountType: null,
+  basePriceAtRegistration: null,
+  checkedIn: false,
+  checkInTime: null,
+  discountAmount: null,
+  email: `${id}@example.test`,
+  firstName: id,
+  lastName: 'Helper',
+  manualApprovalAvailable: false,
+  paymentPending: false,
+  paymentSetupRequired: false,
+  registrationId: `registration-${id}`,
+  remainingGuestCount: 0,
+  status: 'CONFIRMED',
+  userId: `user-${id}`,
+  ...overrides,
+});
+
+const option = (
+  id: string,
+  overrides: Partial<OverviewOption> = {},
+): OverviewOption => ({
+  canApproveRegistrations: false,
+  canCancelRegistrations: false,
+  canCheckInManually: false,
+  canRemoveOrganizers: false,
+  organizingRegistration: true,
+  registrationOptionId: id,
+  registrationOptionTitle: id,
+  users: [],
+  ...overrides,
+});
+
+const overviewWith = (
+  organizerAssignment: Overview['organizerAssignment'],
+  registrationOptions: Overview['registrationOptions'] = [],
+): Overview => ({
+  organizerAssignment,
+  registrationOptions,
+  stats: { capacity: 10, checkedIn: 0, registered: 0 },
+});
+
+const assignmentOption = {
+  availableSpots: 3,
+  hasQuestions: false,
+  registrationOptionId: 'helper',
+  title: 'Helper',
+};
+
+describe('EventOrganize organizer management', () => {
+  const cancelRegistration = vi.fn();
+  const loadOverview = vi.fn();
+  const openDialog = vi.fn();
+  const removeOrganizer = vi.fn();
+  const showError = vi.fn<(message: string) => void>();
+  const showSuccess = vi.fn<(message: string) => void>();
+  let fixture: ComponentFixture<EventOrganize> | undefined;
+  let queryClient: QueryClient;
+
+  beforeEach(async () => {
+    cancelRegistration.mockReset();
+    loadOverview.mockReset();
+    openDialog.mockReset();
+    removeOrganizer.mockReset().mockResolvedValue(undefined);
+    showError.mockReset();
+    showSuccess.mockReset();
+    queryClient = new QueryClient({
+      defaultOptions: {
+        mutations: { retry: false },
+        queries: { gcTime: 0, retry: false },
+      },
+    });
+    vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
+    await TestBed.configureTestingModule({
+      imports: [EventOrganize],
+      providers: [
+        provideRouter([]),
+        provideTanStackQuery(queryClient),
+        { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        { provide: MatDialog, useValue: { open: openDialog } },
+        { provide: NotificationService, useValue: { showError, showSuccess } },
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            events: {
+              approveRegistration: {
+                mutationOptions: () => ({ mutationKey: ['approve'] }),
+              },
+              cancelEventRegistration: {
+                mutationOptions: () => ({ mutationFn: cancelRegistration }),
+              },
+              canOrganize: { queryKey: () => ['organizer-access'] },
+              findOne: {
+                queryKey: () => ['event'],
+                queryOptions: () => ({
+                  queryFn: () =>
+                    Promise.resolve({
+                      start: '2030-01-02T10:00:00.000Z',
+                      title: 'Team event',
+                    }),
+                  queryKey: ['event'],
+                }),
+              },
+              getOrganizeOverview: {
+                queryKey: () => ['organizer-overview'],
+                queryOptions: () => ({
+                  queryFn: loadOverview,
+                  queryKey: ['organizer-overview'],
+                }),
+              },
+              getRegistrationStatus: {
+                queryKey: () => ['registration-status'],
+              },
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationFn: removeOrganizer }),
+              },
+            },
+            finance: {
+              receiptMedia: {
+                createUpload: {
+                  mutationOptions: () => ({ mutationKey: ['upload'] }),
+                },
+                finalizeUpload: {
+                  mutationOptions: () => ({ mutationKey: ['finalize'] }),
+                },
+              },
+              receipts: {
+                byEvent: {
+                  queryKey: () => ['receipts'],
+                  queryOptions: () => ({
+                    queryFn: () => Promise.resolve([]),
+                    queryKey: ['receipts'],
+                  }),
+                },
+                submit: {
+                  mutationOptions: () => ({ mutationKey: ['submit'] }),
+                },
+              },
+            },
+            queryFilter: (queryKey: readonly string[]) => ({ queryKey }),
+            users: {
+              canUseScanner: { queryKey: () => ['scanner-access'] },
+              events: { queryKey: () => ['user-events'] },
+              maybeSelf: {
+                queryKey: () => ['self'],
+                queryOptions: () => ({ enabled: false, queryKey: ['self'] }),
+              },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    fixture = undefined;
+    queryClient.clear();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  const render = async (overview: Overview) => {
+    loadOverview.mockResolvedValue(overview);
+    const created = TestBed.createComponent(EventOrganize);
+    fixture = created;
+    created.componentRef.setInput('eventId', 'event-1');
+    await vi.waitFor(() => {
+      created.detectChanges();
+      expect(created.nativeElement.textContent).toContain('Overview');
+    });
+    const root: HTMLElement = created.nativeElement;
+    return {
+      button: (label: string): HTMLButtonElement | undefined =>
+        [...root.querySelectorAll('button')].find(
+          (candidate) =>
+            candidate.textContent?.trim() === label ||
+            candidate.getAttribute('aria-label') === label,
+        ),
+      root,
+      text: () => root.textContent ?? '',
+    };
+  };
+
+  describe('adding organizers', () => {
+    it('offers no add button or message when the viewer may not add organizers', async () => {
+      const { button, text } = await render(overviewWith(null));
+
+      expect(button('Add organizer')).toBeUndefined();
+      expect(text()).not.toContain('Publish the event');
+    });
+
+    it.each([
+      {
+        issue: 'eventNotPublished',
+        message: 'Publish the event before adding organizers.',
+      },
+      {
+        issue: 'eventEnded',
+        message: 'This event has ended, so organizers can no longer be added.',
+      },
+      {
+        issue: 'noFreeOrganizerOption',
+        message:
+          'This event has no free organizer sign-up choice, so nobody can be added here.',
+      },
+    ] as const)(
+      'explains $issue instead of offering the button',
+      async ({ issue, message }) => {
+        const { button, text } = await render(
+          overviewWith({ issue, options: [] }),
+        );
+
+        expect(button('Add organizer')).toBeUndefined();
+        expect(text()).toContain(message);
+      },
+    );
+
+    it('shows the button once, in the organizer group only', async () => {
+      const { root } = await render(
+        overviewWith({ issue: null, options: [assignmentOption] }, [
+          option('helper'),
+          option('attendee', { organizingRegistration: false }),
+        ]),
+      );
+
+      const buttons = [...root.querySelectorAll('button')].filter(
+        (candidate) => candidate.textContent?.trim() === 'Add organizer',
+      );
+      expect(buttons).toHaveLength(1);
+      const group = root.querySelector('#organizer-helper-team')?.parentElement
+        ?.parentElement;
+      expect(group?.contains(buttons[0] ?? null)).toBe(true);
+    });
+
+    it('opens the dialog with the free choices and confirms an added organizer after refreshing', async () => {
+      openDialog.mockReturnValue({
+        afterClosed: () => of({ name: 'Alex Able' }),
+      });
+      const { button } = await render(
+        overviewWith({ issue: null, options: [assignmentOption] }),
+      );
+
+      button('Add organizer')?.click();
+
+      await vi.waitFor(() => {
+        expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+          'Alex Able was added as an organizer',
+        );
+      });
+      const [component, config] = openDialog.mock.calls[0] as [
+        unknown,
+        MatDialogConfig,
+      ];
+      expect(component).toBe(AddOrganizerDialogComponent);
+      expect(config.data).toEqual({
+        eventId: 'event-1',
+        options: [assignmentOption],
+      });
+      expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
+        { exact: true, queryKey: ['organizer-overview'] },
+        { throwOnError: true },
+      );
+      expect(showError).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the dialog is dismissed', async () => {
+      openDialog.mockReturnValue({ afterClosed: () => of(undefined) });
+      const { button } = await render(
+        overviewWith({ issue: null, options: [assignmentOption] }),
+      );
+
+      button('Add organizer')?.click();
+
+      await vi.waitFor(() => {
+        expect(openDialog).toHaveBeenCalledOnce();
+      });
+      expect(showSuccess).not.toHaveBeenCalled();
+      expect(showError).not.toHaveBeenCalled();
+      expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+    });
+
+    it('reports a refresh failure after an organizer was added', async () => {
+      openDialog.mockReturnValue({
+        afterClosed: () => of({ name: 'Alex Able' }),
+      });
+      vi.mocked(queryClient.invalidateQueries).mockRejectedValue(
+        new Error('Private refresh detail'),
+      );
+      const { button } = await render(
+        overviewWith({ issue: null, options: [assignmentOption] }),
+      );
+
+      button('Add organizer')?.click();
+
+      await vi.waitFor(() => {
+        expect(showError).toHaveBeenCalledExactlyOnceWith(
+          'Alex Able was added as an organizer. The page could not be updated. Load the page again to check the current sign-up details.',
+        );
+      });
+      expect(showSuccess).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removing organizers', () => {
+    const helperOption = (canRemoveOrganizers: boolean) =>
+      option('helper', {
+        canCancelRegistrations: true,
+        canRemoveOrganizers,
+        users: [
+          person('Alex'),
+          person('Bea', { paymentPending: true, status: 'PENDING' }),
+        ],
+      });
+
+    it('offers Remove organizer instead of Cancel ticket for confirmed organizers', async () => {
+      const { button } = await render(overviewWith(null, [helperOption(true)]));
+
+      expect(button('Remove organizer Alex Helper')?.textContent).toContain(
+        'Remove organizer',
+      );
+      expect(button('Cancel ticket')).toBeUndefined();
+      // The pending application keeps today's action.
+      expect(button('Cancel sign-up')).toBeDefined();
+      expect(button('Remove organizer Bea Helper')).toBeUndefined();
+    });
+
+    it('keeps Cancel ticket when the viewer cannot remove organizers', async () => {
+      const { button } = await render(
+        overviewWith(null, [helperOption(false)]),
+      );
+
+      expect(button('Cancel ticket')).toBeDefined();
+      expect(button('Remove organizer Alex Helper')).toBeUndefined();
+    });
+
+    it('disables the removal for a checked-in organizer', async () => {
+      const { button } = await render(
+        overviewWith(null, [
+          option('helper', {
+            canRemoveOrganizers: true,
+            users: [person('Alex', { checkedIn: true })],
+          }),
+        ]),
+      );
+
+      expect(button('Remove organizer Alex Helper')?.disabled).toBe(true);
+    });
+
+    it('confirms, removes with the expected person and reports it after refreshing', async () => {
+      openDialog.mockReturnValue({ afterClosed: () => of(true) });
+      const { button } = await render(overviewWith(null, [helperOption(true)]));
+
+      button('Remove organizer Alex Helper')?.click();
+
+      await vi.waitFor(() => {
+        expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+          'Alex Helper was removed from the organizer team',
+        );
+      });
+      expect(openDialog.mock.calls[0]?.[1]).toMatchObject({
+        data: {
+          actor: 'organizer',
+          participantName: 'Alex Helper',
+          removeOrganizer: true,
+          status: 'CONFIRMED',
+        },
+      });
+      expect(removeOrganizer).toHaveBeenCalledExactlyOnceWith(
+        {
+          eventId: 'event-1',
+          expectedUserId: 'user-Alex',
+          registrationId: 'registration-Alex',
+        },
+        expect.anything(),
+      );
+      expect(cancelRegistration).not.toHaveBeenCalled();
+      expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
+        { exact: true, queryKey: ['organizer-overview'] },
+        { throwOnError: true },
+      );
+    });
+
+    it.each([
+      { refund: true, unitPrice: 4 },
+      { refund: false, unitPrice: 0 },
+    ])(
+      'passes refund flag $refund when the add-on costs $unitPrice',
+      async ({ refund, unitPrice }) => {
+        openDialog.mockReturnValue({ afterClosed: () => of(true) });
+        const { button } = await render(
+          overviewWith(null, [
+            option('helper', {
+              canRemoveOrganizers: true,
+              users: [
+                person('Alex', {
+                  addonPurchases: [{ quantity: 1, title: 'Shirt', unitPrice }],
+                }),
+              ],
+            }),
+          ]),
+        );
+
+        button('Remove organizer Alex Helper')?.click();
+
+        await vi.waitFor(() => {
+          expect(openDialog).toHaveBeenCalledOnce();
+        });
+        expect(openDialog.mock.calls[0]?.[1]).toMatchObject({
+          data: { removalRefundMayApply: refund },
+        });
+      },
+    );
+
+    it('does not remove anyone when the confirmation is declined', async () => {
+      openDialog.mockReturnValue({ afterClosed: () => of(false) });
+      const { button } = await render(overviewWith(null, [helperOption(true)]));
+
+      button('Remove organizer Alex Helper')?.click();
+
+      await vi.waitFor(() => {
+        expect(openDialog).toHaveBeenCalledOnce();
+      });
+      expect(removeOrganizer).not.toHaveBeenCalled();
+      expect(showSuccess).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
+        error: new EventRegistrationConflictError({
+          message: 'This sign-up changed. Reload the page.',
+        }),
+        expected: 'This sign-up changed. Reload the page.',
+      },
+      {
+        error: new EventRegistrationInternalError({
+          message: 'Private database detail',
+        }),
+        expected:
+          'The removal outcome could not be confirmed. Load the page again to check the current sign-up status before trying again.',
+      },
+    ])(
+      'shows safe feedback and refreshes after a failed removal',
+      async ({ error, expected }) => {
+        openDialog.mockReturnValue({ afterClosed: () => of(true) });
+        removeOrganizer.mockRejectedValue(error);
+        const { button } = await render(
+          overviewWith(null, [helperOption(true)]),
+        );
+
+        button('Remove organizer Alex Helper')?.click();
+
+        await vi.waitFor(() => {
+          expect(showError).toHaveBeenCalledExactlyOnceWith(expected);
+        });
+        expect(showSuccess).not.toHaveBeenCalled();
+        expect(queryClient.invalidateQueries).toHaveBeenCalled();
+      },
+    );
+  });
+});
