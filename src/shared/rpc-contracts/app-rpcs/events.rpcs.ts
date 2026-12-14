@@ -406,11 +406,62 @@ export type EventsEventListUserSignUpState = Schema.Schema.Type<
   typeof EventsEventListUserSignUpState
 >;
 
+export const EventsEventListFillLevel = literalUnion(
+  'few',
+  'full',
+  'many',
+  'some',
+);
+
+export type EventsEventListFillLevel = Schema.Schema.Type<
+  typeof EventsEventListFillLevel
+>;
+
+/** Exact participant spots; only sent to viewers who may organize the event. */
+export const EventsEventListExactSpots = Schema.Struct({
+  capacity: nonNegativeNumber,
+  spotsLeft: nonNegativeNumber,
+});
+
+export type EventsEventListExactSpots = Schema.Schema.Type<
+  typeof EventsEventListExactSpots
+>;
+
+export const EventsEventListParticipantSignUp = Schema.Struct({
+  highestPrice: nonNegativeNumber,
+  lowestPrice: nonNegativeNumber,
+  snapshotAt: CanonicalUtcTimestamp,
+  windows: Schema.Array(
+    Schema.Struct({
+      closesAt: CanonicalUtcTimestamp,
+      exactSpots: Schema.NullOr(EventsEventListExactSpots),
+      fillLevel: EventsEventListFillLevel,
+      opensAt: CanonicalUtcTimestamp,
+    }),
+  ),
+});
+
+export type EventsEventListParticipantSignUp = Schema.Schema.Type<
+  typeof EventsEventListParticipantSignUp
+>;
+
+/** Organizer slots over the organizer options the viewer may sign up for. */
+export const EventsEventListOrganizerSlots = Schema.Struct({
+  capacity: nonNegativeNumber,
+  filled: nonNegativeNumber,
+});
+
+export type EventsEventListOrganizerSlots = Schema.Schema.Type<
+  typeof EventsEventListOrganizerSlots
+>;
+
 export const EventsEventListRecord = Schema.Struct({
   announcementRoleCount: nonNegativeNumber,
   hasRegistrationOptions: Schema.Boolean,
   icon: iconSchema,
   id: Schema.NonEmptyString,
+  organizerSlots: Schema.NullOr(EventsEventListOrganizerSlots),
+  participantSignUp: Schema.NullOr(EventsEventListParticipantSignUp),
   start: Schema.NonEmptyString,
   status: EventReviewStatus,
   title: Schema.NonEmptyString,

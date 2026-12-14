@@ -1,6 +1,6 @@
 import type { EventsEventListDayRecord } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { MAX_PAGE_LIMIT } from '@shared/schema-utilities';
 import { injectInfiniteQuery } from '@tanstack/angular-query-experimental';
 
@@ -48,6 +48,7 @@ export const mergeEventListPages = (
   providedIn: 'root',
 })
 export class EventListService {
+  readonly lastCapacityRefreshAt = signal(Date.now());
   private readonly permissions = inject(PermissionsService);
   private readonly rpc = AppRpc.injectClient();
   private readonly findEvents = this.rpc.events.eventList;
