@@ -13,7 +13,7 @@ import { faMinus, faPlus } from '@fortawesome/duotone-regular-svg-icons';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  host: { class: 'inline-flex' },
+  host: { '(click)': '$event.stopPropagation()', class: 'inline-flex' },
   imports: [FaDuotoneIconComponent, MatIconButton],
   selector: 'app-number-stepper',
   styles: `

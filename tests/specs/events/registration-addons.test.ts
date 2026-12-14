@@ -122,11 +122,20 @@ test('registers with a free add-on and required registration question', async ({
   await expect(guestInput).toHaveAttribute('max', '10');
   await expect(decreaseGuests).toBeDisabled();
   await increaseGuests.tap();
+  await expect(guestInput).not.toBeFocused();
   await expect(guestInput).toHaveValue('1');
   await expect(
     participantRegistrationCard.getByText('+ you = 2 places', { exact: true }),
   ).toBeVisible();
+  await increaseGuests.press('Enter');
+  await expect(increaseGuests).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(guestInput).toHaveValue('3');
   await decreaseGuests.press('Space');
+  await expect(decreaseGuests).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(guestInput).toHaveValue('1');
+  await page.keyboard.press('Space');
   await expect(guestInput).toHaveValue('0');
   await guestInput.fill('15');
   await expect(guestInput).toHaveValue('10');
