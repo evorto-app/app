@@ -308,9 +308,10 @@ legal-consent record.
 
 Stock remains editable for future registrations without rewriting settled
 entitlements. Until [EVO-148](https://linear.app/evorto/issue/EVO-148) removes
-standalone cancellation, a user with the separate capability can cancel
-unredeemed add-on units with or without a refund; redeemed units stay part of
-the fulfillment record. Refunds apply only to the optional purchased portion,
+standalone cancellation, `events:cancelRegistrations` lets organizers cancel
+both whole registrations and individual unredeemed add-on units, with or
+without a refund. Redeemed units stay part of the fulfillment record.
+Add-on refunds apply only to the optional purchased portion,
 not to included units.
 
 For transfer or resale, the registration and all of its add-on entitlements are
