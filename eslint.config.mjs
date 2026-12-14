@@ -75,7 +75,6 @@ export default defineConfig(
       "unicorn/consistent-class-member-order": "off",
       "unicorn/max-nested-calls": "off",
       "unicorn/no-asterisk-prefix-in-documentation-comments": "off",
-      "unicorn/no-async-promise-finally": "error",
       "unicorn/no-break-in-nested-loop": "off",
       "unicorn/no-computed-property-existence-check": "off",
       "unicorn/no-declarations-before-early-exit": "off",
