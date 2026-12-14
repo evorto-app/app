@@ -112,8 +112,10 @@
     </div>
   </div>
 
-  <div class="grid gap-4 @sm:grid-cols-2">
-    <mat-form-field>
+  <div
+    class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4"
+  >
+    <mat-form-field floatLabel="always">
       <mat-label>Cancellation deadline (hours before)</mat-label>
       <input
         #cancellationDeadlineHoursBeforeStartControl
@@ -135,7 +137,7 @@
         <mat-error>{{ error.message }}</mat-error>
       }
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field floatLabel="always">
       <mat-label>Transfer deadline (hours before)</mat-label>
       <input
         #transferDeadlineHoursBeforeStartControl

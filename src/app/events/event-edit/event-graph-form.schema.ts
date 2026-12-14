@@ -11,6 +11,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { numberFieldBounds } from '@app/shared/components/controls/number-stepper/number-field-bounds';
+import { addonMappingBounds } from '@app/shared/components/forms/addon-mapping-bounds';
 import {
   MAX_EVENT_ADDON_TYPES,
   MAX_REGISTRATION_ADDON_QUANTITY,
@@ -235,6 +236,7 @@ export const eventGraphFormSchema = schema<EventGraphFormModel>((form) => {
           };
     });
     applyEach(addOn.registrationOptions, (mapping) => {
+      addonMappingBounds(addOn, mapping);
       required(mapping.registrationOptionKey, {
         message: 'Choose a sign-up choice.',
       });

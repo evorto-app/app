@@ -339,7 +339,7 @@
           (input)="updateGuestCheckInCount($event)"
         />
         <app-number-stepper matIconSuffix [control]="numberControl" />
-        <span matTextSuffix>
+        <span matTextSuffix class="whitespace-nowrap">
           {{ scanSpotCountLabel(selectedSpotCheckInCount()) }}
         </span>
       </mat-form-field>
