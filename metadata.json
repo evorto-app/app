@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9TESNXWEFAB4F4A0F4HJGRG",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/evo-137-inputs",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/events/event-edit/event-graph-form.schema.ts",
+    "src/app/events/event-edit/event-registration-option-editor.html",
+    "src/app/scanning/handle-registration/handle-registration.component.html",
+    "src/app/shared/components/forms/addon-mapping-bounds.ts",
+    "src/app/shared/components/forms/template-graph-editor/ordinary-template-graph-form.schema.ts",
+    "src/app/shared/components/forms/template-graph-editor/template-registration-option-editor.component.html",
+    "tests/specs/templates/registration-configuration.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 38428,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4530912,
+    "output_tokens": 9960,
+    "api_call_count": 53
+  },
+  "redaction": {
+    "replacements": 2508,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 2500,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

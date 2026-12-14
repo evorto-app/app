@@ -1,0 +1,5 @@
+Independent review on d0ac6f6 raised sibling limits in both draft event and ordinary template add-on editors. With stock 12, per-person max 3, included 2, optional 3, Increase Items people can buy permits 4. With 7 included + 3 optional, Increase Included items permits 8. Check actual domain rules and reproduce, then fix valid cases with derived bounds consistently and add regression for changing siblings, recovery, and typing validation. Reviewer points to event-graph-form.schema.ts:258/283 and ordinary-template-graph-form.schema.ts:102/121, number-stepper.component.ts:110. Preserve direct entry and editing flexibility. Please include a bound in the screenshot report, verify no invalid increments via controls and send new review SHA when ready.
+
+---
+
+I see #275 draft but no Copilot run or request yet. On the fixed head use GraphQL requestReviews with the Copilot bot ID and union:true (worked on #274 and #237), verify actual new run and review. Please cross-link Trail 77 to the automatically mirrored implementation Trail if GitHub created a separate one. Send me the screenshot paths as soon as they’re ready.
