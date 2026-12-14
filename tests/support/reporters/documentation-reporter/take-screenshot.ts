@@ -81,10 +81,21 @@ export const captureDocumentationScreenshot = async (
 
   const boxes = await Promise.all(
     options.focusPoints.map(async (locator) => {
-      const box = await locator.first().boundingBox();
-      if (!box)
-        throw new Error('Documentation screenshot target is no longer visible');
-      return box;
+      const target = locator.first();
+      const box = await target.boundingBox();
+      if (box) return box;
+      // Angular Material dialog hosts use display: contents, so the visible
+      // children have geometry even though the host has no box of its own.
+      return target.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const { x, y, width, height } = range.getBoundingClientRect();
+        if (!width || !height)
+          throw new Error(
+            'Documentation screenshot target has no visible bounds',
+          );
+        return { x, y, width, height };
+      });
     }),
   );
 

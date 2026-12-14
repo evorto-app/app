@@ -315,6 +315,23 @@ test('guide spotlights keep overlapping targets bright and leave no dimmer behin
   );
 });
 
+test('guide spotlights cover visible children of a boxless dialog host', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <div role="dialog" style="display:contents">
+      <section style="position:fixed;inset:40px auto auto 40px;width:100px;height:60px;background:white"></section>
+    </div>
+  `);
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      focusPoints: [page.getByRole('dialog')],
+    }),
+  );
+  expect(image.data[4 * (70 * image.width + 90)]).toBe(255);
+  expect(image.data[0]).toBeCloseTo(164, -1);
+});
+
 test('documentation screenshot rejection restores every highlighted element', async ({
   page,
 }, testInfo) => {
