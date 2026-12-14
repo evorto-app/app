@@ -1,0 +1,1 @@
+In the initial scanner-390 capture “3 places now” wraps, leaving “now” against the bottom outline with lots of free space. Please keep this short total readable on a single line like manual check-in (hint below is fine), verify at phone width and include in refreshed pairs if not already addressed. Send me the fixed local SHA for independent review as soon as committed.
