@@ -90,6 +90,8 @@ describe('events RPC list record schema', () => {
     hasRegistrationOptions: true,
     icon: { iconColor: 0, iconName: 'circle' },
     id: 'event-1',
+    organizerSlots: null,
+    participantSignUp: null,
     start: '2026-07-15T14:30:00.000Z',
     status: 'APPROVED',
     title: 'Example event',
@@ -110,6 +112,81 @@ describe('events RPC list record schema', () => {
           userSignUpState,
         }),
       ).not.toThrow();
+    }
+  });
+
+  it('accepts populated sign-up summaries and rejects malformed ones', () => {
+    const window = {
+      closesAt: '2026-07-14T10:00:00.000Z',
+      exactSpots: { capacity: 20, spotsLeft: 3 },
+      fillLevel: 'few',
+      opensAt: '2026-07-01T10:00:00.000Z',
+    };
+    const participantSignUp = {
+      highestPrice: 1500,
+      lowestPrice: 0,
+      snapshotAt: '2026-07-02T10:00:00.000Z',
+      windows: [window],
+    };
+    expect(() =>
+      Schema.decodeUnknownSync(EventsEventListRecord)({
+        ...record,
+        organizerSlots: { capacity: 4, filled: 1 },
+        participantSignUp,
+        userSignUpState: null,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(EventsEventListRecord)({
+        ...record,
+        participantSignUp: {
+          ...participantSignUp,
+          windows: [{ ...window, exactSpots: null, fillLevel: 'full' }],
+        },
+        userSignUpState: null,
+      }),
+    ).not.toThrow();
+    for (const bad of [
+      ...[
+        { exactSpots: { capacity: 20, spotsLeft: -1 } },
+        { exactSpots: { capacity: 20 } },
+        { fillLevel: 'none' },
+        { fillLevel: undefined },
+        { exactSpots: undefined },
+        { opensAt: '' },
+        { closesAt: 'invalid' },
+      ].map((fields) => ({
+        participantSignUp: {
+          ...participantSignUp,
+          windows: [{ ...window, ...fields }],
+        },
+      })),
+      { participantSignUp: { ...participantSignUp, snapshotAt: '' } },
+      { participantSignUp: { ...participantSignUp, windows: undefined } },
+      { participantSignUp: { capacity: 1 } },
+      { organizerSlots: { capacity: 4 } },
+      { organizerSlots: { capacity: 4, filled: -1 } },
+    ]) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsEventListRecord)({
+          ...record,
+          ...bad,
+          userSignUpState: null,
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('requires both sign-up summary fields', () => {
+    const { organizerSlots: _organizer, ...withoutOrganizer } = record;
+    const { participantSignUp: _participant, ...withoutParticipant } = record;
+    for (const incomplete of [withoutOrganizer, withoutParticipant]) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsEventListRecord)({
+          ...incomplete,
+          userSignUpState: null,
+        }),
+      ).toThrow();
     }
   });
 

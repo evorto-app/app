@@ -1,18 +1,23 @@
 import type { EventsEventListRecord } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
+import { CurrencyPipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  DOCUMENT,
   effect,
+  ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faClock } from '@fortawesome/duotone-regular-svg-icons';
+import { faClock, faUsersGear } from '@fortawesome/duotone-regular-svg-icons';
 
 import {
   TENANT_DATE_PIPE_TIMEZONE,
@@ -24,10 +29,17 @@ import { Shape } from '../../shared/components/shape/shape';
 import { TwoColumnLayoutComponent } from '../../shared/components/two-column-layout/two-column-layout.component';
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { EventListService } from '../event-list.service';
+import { nextOpeningChange } from '../opening-countdown';
+import {
+  currentOrNextWindow,
+  eventListCardDetails,
+} from './event-list-card-details';
 import {
   eventPreviewRelativeDate,
   EventPreviewService,
 } from './event-preview.service';
+
+const capacityRefreshMs = 5 * 60 * 1000;
 
 export const eventListSignUpStateLabel = (
   state: EventsEventListRecord['userSignUpState'],
@@ -70,6 +82,7 @@ export const eventListSignUpStateLabel = (
     RouterOutlet,
     RouterLinkActive,
     TenantDatePipe,
+    CurrencyPipe,
     IfAnyPermissionDirective,
   ],
   selector: 'app-event-list',
@@ -77,13 +90,38 @@ export const eventListSignUpStateLabel = (
   templateUrl: './event-list.component.html',
 })
 export class EventListComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private readonly eventListService = inject(EventListService);
+  private readonly list =
+    viewChild.required<ElementRef<HTMLElement>>('eventList');
+  private readonly listVisible = signal(false);
+  protected readonly cardTime = signal<null | number>(null);
 
   protected readonly eventStatusLabel = eventStatusLabel;
   protected readonly eventDays = this.eventListService.eventDays;
   protected readonly eventListSignUpStateLabel = eventListSignUpStateLabel;
   protected readonly eventQuery = this.eventListService.eventQuery;
+  protected readonly eventListCardDetails = eventListCardDetails;
+  private readonly cardBoundaries = computed(() => {
+    const now = this.cardTime();
+    if (now === null) return [];
+    return this.eventDays().flatMap(({ events }) =>
+      events.flatMap(({ participantSignUp }) => {
+        if (!participantSignUp) return [];
+        const window = currentOrNextWindow(participantSignUp, now);
+        if (!window) return [];
+        const opening = Date.parse(window.opensAt);
+        return [
+          opening > now
+            ? nextOpeningChange(opening, now)
+            : Date.parse(window.closesAt) + 1,
+        ];
+      }),
+    );
+  });
   protected readonly faClock = faClock;
+  protected readonly faUsersGear = faUsersGear;
   protected readonly outletActive = signal(false);
   private readonly previewReady = signal(false);
   protected readonly previewIndex = signal(0);
@@ -117,7 +155,37 @@ export class EventListComponent {
   });
 
   constructor() {
-    afterNextRender(() => this.previewReady.set(true));
+    afterNextRender(() => {
+      this.previewReady.set(true);
+      this.watchListVisibility();
+    });
+    effect((onCleanup) => {
+      if (!this.listVisible() || this.eventQuery.isFetching()) return;
+      const nextRefreshAt =
+        this.eventListService.lastCapacityRefreshAt() + capacityRefreshMs;
+      const delay = Math.max(0, nextRefreshAt - Date.now());
+      const timer = setTimeout(
+        () => {
+          this.eventListService.lastCapacityRefreshAt.set(Date.now());
+          void this.eventQuery.refetch({ cancelRefetch: false });
+        },
+        Math.min(delay, capacityRefreshMs),
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+    effect((onCleanup) => {
+      const now = this.cardTime();
+      if (!this.listVisible() || now === null) return;
+
+      let next = Infinity;
+      for (const boundary of this.cardBoundaries()) {
+        if (boundary > now) next = Math.min(next, boundary);
+      }
+      if (!Number.isFinite(next)) return;
+      const delay = Math.min(capacityRefreshMs, Math.max(0, next - Date.now()));
+      const timer = setTimeout(() => this.cardTime.set(Date.now()), delay);
+      onCleanup(() => clearTimeout(timer));
+    });
     effect((onCleanup) => {
       const count = this.previews.events().length;
       if (!this.previewReady() || this.outletActive() || count < 2) return;
@@ -145,5 +213,24 @@ export class EventListComponent {
 
   protected previewIconLoaded(name: string) {
     this.loadedPreviewIcons.update((icons) => new Set([...icons, name]));
+  }
+
+  private watchListVisibility() {
+    let intersects = false;
+    const updateVisibility = () => {
+      const visible = intersects && !this.document.hidden;
+      if (visible) this.cardTime.set(Date.now());
+      this.listVisible.set(visible);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      intersects = entries.at(-1)?.isIntersecting ?? false;
+      updateVisibility();
+    });
+    observer.observe(this.list().nativeElement);
+    this.document.addEventListener('visibilitychange', updateVisibility);
+    this.destroyRef.onDestroy(() => {
+      observer.disconnect();
+      this.document.removeEventListener('visibilitychange', updateVisibility);
+    });
   }
 }

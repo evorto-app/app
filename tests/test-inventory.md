@@ -84,6 +84,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/auth/storage-state-refresh.test.ts
   - specs/discounts/esn-discounts.test.ts [finance]
   - specs/events/event-discovery-eligibility.test.ts
+  - specs/events/event-list-card-details.spec.ts
   - specs/events/events.test.ts
   - specs/events/free-registration.test.ts
   - specs/events/manual-approval.spec.ts [stripe]
@@ -299,6 +300,13 @@ component regressions retain retry recovery for temporary failures.
   setup retry, and pending-payment cancellation with capacity release. The
   shared scenario helper restores registrations, event timing, option mode and
   counters, transactions, and approval outbox rows.
+- `specs/events/event-list-card-details.spec.ts` proves the event list card
+  shows a full event, a not-yet-open event with its opening time, the price of
+  a paid event, how full an open event is to members (many, some, few; no exact
+  counts), and the exact count to the organizer account. It also covers
+  periodic capacity refresh, transitions through overlapping and separated
+  windows without reload, and full application choices that still accept
+  submissions, using disposable cloned events removed by cleanup.
 - `specs/events/organizer-signup.spec.ts` creates disposable simple and
   advanced events with separate participant and organizer/helper categories.
   It proves role-filtered choices, no organizer guests or waitlist, capacity,
@@ -432,12 +440,11 @@ component regressions retain retry recovery for temporary failures.
   product coverage.
 - `specs/permissions/override.test.ts` is active desktop coverage for the
   permission override fixture; no mobile project currently runs this spec.
-- `specs/permissions/global-admin-route-guard.spec.ts` covers direct
-  `/global-admin/audit`, `/global-admin/tenants`, `/global-admin/tenants/create`,
-  `/global-admin/tenants/:tenantId`, and
-  `/global-admin/tenants/:tenantId/edit`, plus target-scoped event, template,
-  scanner, user, role, tax-rate, and finance route allow/deny behavior once
-  page-backed runtime is available.
+- `specs/permissions/global-admin-route-guard.spec.ts` covers platform admin
+  access to the audit log, Email Outbox, and tenant list, create, detail and
+  edit pages. It checks denial at `/global-admin` and on direct audit, outbox,
+  create, detail and edit URLs. Tenant operations use the organization's own
+  pages, not additional global-admin routes.
 - Page-backed local execution requires the Playwright Chromium cache installed
   by `bun run test:e2e:install`.
 - The complete-run reporters reject skipped, interrupted, expected-failure,

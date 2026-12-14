@@ -31,6 +31,7 @@ import {
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
+import { openingCountdown } from '../opening-countdown';
 
 export interface EventRegistrationAddonView {
   allowPurchaseDuringRegistration: boolean;
@@ -423,20 +424,12 @@ export class EventRegistrationOptionComponent {
   });
 
   protected readonly timezone = inject(TENANT_DATE_PIPE_TIMEZONE);
-  protected readonly openingCountdown = computed(() => {
-    const seconds = Math.max(
-      0,
-      (new Date(this.registrationOption().openRegistrationTime).getTime() -
-        this.currentTime().getTime()) /
-        1000,
-    );
-    const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
-    if (seconds >= 86_400)
-      return formatter.format(Math.round(seconds / 86_400), 'day');
-    if (seconds >= 3600)
-      return formatter.format(Math.round(seconds / 3600), 'hour');
-    return formatter.format(Math.max(1, Math.ceil(seconds / 60)), 'minute');
-  });
+  protected readonly openingCountdown = computed(() =>
+    openingCountdown(
+      new Date(this.registrationOption().openRegistrationTime).getTime() -
+        this.currentTime().getTime(),
+    ),
+  );
   private readonly writeFeedback =
     viewChild<ElementRef<HTMLElement>>('writeFeedback');
   private queryClient = inject(QueryClient);

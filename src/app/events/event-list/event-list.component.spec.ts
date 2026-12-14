@@ -4,6 +4,7 @@ import type { EventsEventListDayRecord } from '@shared/rpc-contracts/app-rpcs/ev
 import {
   ApplicationRef,
   createEnvironmentInjector,
+  DEFAULT_CURRENCY_CODE,
   EnvironmentInjector,
   PLATFORM_ID,
   signal,
@@ -13,6 +14,7 @@ import { provideRouter } from '@angular/router';
 import { createRpcQueryKey } from '@heddendorp/effect-angular-query';
 import { provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/query-core';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../core/config.service';
@@ -32,6 +34,7 @@ import {
 import { EventPreviewService } from './event-preview.service';
 
 const eventQueryState = signal<'error' | 'success'>('error');
+const fetching = signal(false);
 const hasNextPage = signal(false);
 const nextPageError = signal(false);
 const fetchNextPage = vi.fn(() => Promise.resolve());
@@ -44,6 +47,8 @@ const listedEvents: readonly EventsEventListDayRecord[] = [
         hasRegistrationOptions: true,
         icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
         id: 'event-1',
+        organizerSlots: null,
+        participantSignUp: null,
         start: '2030-01-02T10:00:00.000Z',
         status: 'APPROVED' as const,
         title: 'Recovery workshop',
@@ -54,6 +59,8 @@ const listedEvents: readonly EventsEventListDayRecord[] = [
         hasRegistrationOptions: true,
         icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
         id: 'event-confirmed',
+        organizerSlots: null,
+        participantSignUp: null,
         start: '2030-01-02T10:30:00.000Z',
         status: 'APPROVED' as const,
         title: 'Confirmed event',
@@ -64,6 +71,8 @@ const listedEvents: readonly EventsEventListDayRecord[] = [
         hasRegistrationOptions: true,
         icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
         id: 'event-approval',
+        organizerSlots: null,
+        participantSignUp: null,
         start: '2030-01-02T11:00:00.000Z',
         status: 'APPROVED' as const,
         title: 'Application event',
@@ -74,6 +83,8 @@ const listedEvents: readonly EventsEventListDayRecord[] = [
         hasRegistrationOptions: true,
         icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
         id: 'event-payment',
+        organizerSlots: null,
+        participantSignUp: null,
         start: '2030-01-02T11:30:00.000Z',
         status: 'APPROVED' as const,
         title: 'Paid event',
@@ -84,6 +95,8 @@ const listedEvents: readonly EventsEventListDayRecord[] = [
         hasRegistrationOptions: true,
         icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
         id: 'event-waitlist',
+        organizerSlots: null,
+        participantSignUp: null,
         start: '2030-01-02T12:00:00.000Z',
         status: 'APPROVED' as const,
         title: 'Waitlist event',
@@ -102,6 +115,7 @@ const normalizeText = (fixture: ComponentFixture<EventListComponent>) =>
 describe('EventListComponent load recovery', () => {
   beforeEach(async () => {
     eventQueryState.set('error');
+    fetching.set(false);
     hasNextPage.set(false);
     nextPageError.set(false);
     fetchNextPage.mockClear();
@@ -136,13 +150,14 @@ describe('EventListComponent load recovery', () => {
               fetchNextPage,
               hasNextPage,
               isError: () => eventQueryState() === 'error',
-              isFetching: () => false,
+              isFetching: fetching,
               isFetchingNextPage: () => false,
               isFetchNextPageError: nextPageError,
               isPending: () => false,
               isSuccess: () => eventQueryState() === 'success',
               refetch: refetchEvents,
             },
+            lastCapacityRefreshAt: signal(Date.now()),
           },
         },
         {
@@ -182,6 +197,137 @@ describe('EventListComponent load recovery', () => {
     fixture.detectChanges();
     expect(preview?.querySelector('h3')?.textContent).toContain('Last hike');
     expect(preview?.querySelector('a')).toBeNull();
+  });
+
+  it('shows full, not-yet-open and paid labels on the cards', () => {
+    const base = listedEvents[0]?.events[0];
+    if (!base) throw new Error('Expected a listed event');
+    const card = (
+      id: string,
+      participantSignUp: NonNullable<typeof base.participantSignUp>,
+      organizerSlots: typeof base.organizerSlots = null,
+    ) => ({
+      ...base,
+      id,
+      organizerSlots,
+      participantSignUp,
+      title: id,
+      userSignUpState: null,
+    });
+    const window = {
+      closesAt: '2099-02-01T00:00:00.000Z',
+      exactSpots: null,
+      fillLevel: 'many' as const,
+      opensAt: '2020-01-01T00:00:00.000Z',
+    };
+    const signUp = {
+      highestPrice: 0,
+      lowestPrice: 0,
+      snapshotAt: '2026-01-01T00:00:00.000Z',
+      windows: [window],
+    };
+    const days: readonly EventsEventListDayRecord[] = [
+      {
+        day: '2099-01-02T00:00:00.000Z',
+        events: [
+          card('full-event', {
+            ...signUp,
+            windows: [{ ...window, fillLevel: 'full' }],
+          }),
+          card('later-event', {
+            ...signUp,
+            windows: [{ ...window, opensAt: '2098-12-01T09:00:00.000Z' }],
+          }),
+          card('many-event', signUp),
+          card('some-event', {
+            ...signUp,
+            windows: [{ ...window, fillLevel: 'some' }],
+          }),
+          card('few-event', {
+            ...signUp,
+            windows: [{ ...window, fillLevel: 'few' }],
+          }),
+          card(
+            'paid-event',
+            {
+              ...signUp,
+              highestPrice: 1250,
+              lowestPrice: 1250,
+              windows: [
+                { ...window, exactSpots: { capacity: 20, spotsLeft: 20 } },
+              ],
+            },
+            { capacity: 4, filled: 1 },
+          ),
+        ],
+      },
+    ];
+    TestBed.overrideProvider(DEFAULT_CURRENCY_CODE, { useValue: 'EUR' });
+    TestBed.overrideProvider(EventListService, {
+      useValue: {
+        eventDays: () => days,
+        eventQuery: {
+          data: () => ({ pageParams: [0], pages: [days] }),
+          hasNextPage: () => false,
+          isError: () => false,
+          isFetchingNextPage: () => false,
+          isFetchNextPageError: () => false,
+          isPending: () => false,
+        },
+      },
+    });
+    const fixture = TestBed.createComponent(EventListComponent);
+    fixture.detectChanges();
+    const cardText = (id: string) =>
+      fixture.nativeElement
+        .querySelector(`a[href="/${CSS.escape(id)}"]`)
+        ?.textContent?.replaceAll(/\s+/g, ' ');
+
+    expect(cardText('full-event')).toContain('Full');
+    expect(cardText('later-event')).toContain('Dec 1, 2098, 10:00 GMT+01:00');
+    expect(
+      fixture.nativeElement
+        .querySelector(':scope a[href="/later-event"] time')
+        ?.getAttribute('datetime'),
+    ).toBe('2098-12-01T09:00:00.000Z');
+    expect(cardText('paid-event')).toContain('€12.50');
+    expect(cardText('paid-event')).toContain('1 of 4 organizers');
+    expect(cardText('paid-event')).toContain('20 of 20 spots left');
+    expect(cardText('some-event')).toContain('Some spots left');
+    expect(cardText('few-event')).toContain('Few spots left');
+    expect(cardText('few-event')).not.toMatch(/\d+ of \d+/u);
+    expect(cardText('many-event')).toContain('Many free spots');
+    expect(cardText('many-event')).not.toMatch(/\d+ of \d+/u);
+    const availability = (id: string, text: string) =>
+      [
+        ...fixture.nativeElement.querySelectorAll(
+          `a[href="/${CSS.escape(id)}"] p`,
+        ),
+      ].find((paragraph) => paragraph.textContent?.trim() === text);
+    expect(availability('many-event', 'Many free spots')?.className).toContain(
+      'text-success',
+    );
+    expect(availability('some-event', 'Some spots left')?.className).toContain(
+      'text-warning',
+    );
+    expect(availability('few-event', 'Few spots left')?.className).toContain(
+      'text-warning',
+    );
+    expect(availability('full-event', 'Full')?.className).toContain(
+      'text-error',
+    );
+    const paidCard: HTMLElement | null = fixture.nativeElement.querySelector(
+      'a[href="/paid-event"]',
+    );
+    const priceRow = [...(paidCard?.querySelectorAll('p') ?? [])].find(
+      (paragraph) => paragraph.textContent?.trim() === '€12.50',
+    )?.parentElement;
+    expect(priceRow?.textContent).toContain('20 of 20 spots left');
+    expect(priceRow?.textContent).not.toContain('organizers');
+    const titleRow = paidCard?.querySelector('h2')?.parentElement;
+    expect(titleRow?.lastElementChild?.textContent?.trim()).toMatch(
+      /^\d{1,2}:\d{2}/u,
+    );
   });
 
   it('explains the discovery failure and recovers after retry', async () => {
@@ -294,9 +440,140 @@ describe('EventListComponent load recovery', () => {
       button.textContent?.includes('Load more'),
     );
     expect(loadMoreButton).toBeDefined();
+    fetching.set(true);
+    fixture.detectChanges();
+    expect(loadMoreButton.disabled).toBe(true);
+    fetching.set(false);
+    fixture.detectChanges();
     loadMoreButton?.click();
 
     expect(fetchNextPage).toHaveBeenCalledOnce();
+    expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+  });
+
+  it('resumes the countdown and capacity deadline when a batch ends visible', () => {
+    const day = listedEvents[0];
+    const event = day?.events[0];
+    if (!day || !event) throw new Error('Expected a listed event');
+    const visibility = new Subject<boolean[]>();
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+          visibility.subscribe((states) =>
+            notify(states.map((isIntersecting) => ({ isIntersecting }))),
+          );
+        }
+        readonly observe = vi.fn();
+        readonly disconnect = vi.fn();
+      },
+    );
+    try {
+      eventQueryState.set('success');
+      const service = TestBed.inject(EventListService);
+      service.lastCapacityRefreshAt.set(Date.now());
+      const at = (seconds: number) =>
+        new Date(Date.now() + seconds * 1000).toISOString();
+      vi.spyOn(service, 'eventDays').mockReturnValue([
+        {
+          ...day,
+          events: [
+            {
+              ...event,
+              participantSignUp: {
+                highestPrice: 0,
+                lowestPrice: 0,
+                snapshotAt: at(0),
+                windows: [
+                  {
+                    closesAt: at(600),
+                    exactSpots: null,
+                    fillLevel: 'many',
+                    opensAt: at(180),
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ]);
+      const fixture = TestBed.createComponent(EventListComponent);
+      fixture.detectChanges();
+      visibility.next([true]);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 3 minutes');
+      visibility.next([true, false]);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 3 minutes');
+      visibility.next([false, true]);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 2 minutes');
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Opens in 1 minute');
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Many free spots');
+      vi.advanceTimersByTime(119_999);
+      expect(refetchEvents).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(refetchEvents).toHaveBeenCalledOnce();
+      fixture.destroy();
+    } finally {
+      visibility.complete();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the full refresh deadline across pagination and list recreation', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          private readonly notify: (
+            entries: { isIntersecting: boolean }[],
+          ) => void,
+        ) {}
+        observe() {
+          this.notify([{ isIntersecting: true }]);
+        }
+        readonly disconnect = vi.fn();
+      },
+    );
+    try {
+      eventQueryState.set('success');
+      TestBed.inject(EventListService).lastCapacityRefreshAt.set(Date.now());
+      const fixture = TestBed.createComponent(EventListComponent);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      vi.advanceTimersByTime(240_000);
+      fetching.set(true);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(10_000);
+      fetching.set(false);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(49_999);
+      expect(refetchEvents).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(refetchEvents).toHaveBeenCalledOnce();
+      fixture.destroy();
+      vi.advanceTimersByTime(301_000);
+      expect(refetchEvents).toHaveBeenCalledOnce();
+      const returned = TestBed.createComponent(EventListComponent);
+      returned.detectChanges();
+      returned.detectChanges();
+      vi.advanceTimersByTime(1);
+      expect(refetchEvents).toHaveBeenCalledTimes(2);
+      returned.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it('keeps loaded events visible and explains a later page failure', () => {
@@ -806,6 +1083,8 @@ describe('event list paging', () => {
     hasRegistrationOptions: true,
     icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
     id,
+    organizerSlots: null,
+    participantSignUp: null,
     start,
     status: 'APPROVED' as const,
     title: id,
