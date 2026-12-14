@@ -16,7 +16,15 @@
 
     <mat-form-field class="w-full">
       <mat-label>Number of places</mat-label>
-      <input matInput type="number" [formField]="form.spots" />
+      <input
+        #numberControl
+        matInput
+        class="app-number-stepper-input"
+        type="number"
+        inputmode="numeric"
+        [formField]="form.spots"
+      />
+      <app-number-stepper matIconSuffix [control]="numberControl" />
     </mat-form-field>
   </div>
 </section>

@@ -555,6 +555,11 @@ const boundedRegistrationOption = (
 });
 
 describe('EventRegistrationOptionComponent input limits', () => {
+  const findButton = (element: HTMLElement, label: string) =>
+    [...element.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === label,
+    );
+
   let queryClient: QueryClient;
 
   beforeEach(async () => {
@@ -677,7 +682,9 @@ describe('EventRegistrationOptionComponent input limits', () => {
     answer.value = 'Keep my answer';
     answer.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    element.querySelector('button')?.click();
+    const signUp = findButton(element, 'Sign up');
+    expect(signUp).toBeDefined();
+    signUp?.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(element.querySelector('[role="alert"]')?.textContent).toContain(
@@ -718,7 +725,7 @@ describe('EventRegistrationOptionComponent input limits', () => {
         'Your sign-up was not sent.',
       );
     });
-    const checkAgain = element.querySelector('button');
+    const checkAgain = findButton(element, 'Check again');
     if (!(checkAgain instanceof HTMLButtonElement))
       throw new Error('Expected a sign-in check button');
     expect(checkAgain.textContent?.trim()).toBe('Check again');
@@ -730,9 +737,7 @@ describe('EventRegistrationOptionComponent input limits', () => {
     await fixture.whenStable();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(element.querySelector('button')?.textContent?.trim()).toBe(
-        'Sign up',
-      );
+      expect(findButton(element, 'Sign up')).toBeDefined();
     });
     const restoredAnswer = element.querySelector('textarea');
     const restoredGuests = element.querySelector('input[type="number"]');
@@ -768,7 +773,7 @@ describe('EventRegistrationOptionComponent input limits', () => {
     });
     fixture.detectChanges();
     expect(guests.max).toBe('3');
-    const registerButton = element.querySelector('button');
+    const registerButton = findButton(element, 'Sign up');
     if (!(registerButton instanceof HTMLButtonElement))
       throw new Error('Expected a registration button');
     registerButton.click();
@@ -839,7 +844,10 @@ describe('EventRegistrationOptionComponent input limits', () => {
         option.id + '-answer-length-error',
       );
       expectLimitHint();
-      const button = element.querySelector('button');
+      const button = findButton(
+        element,
+        waitlist ? 'Join waitlist' : 'Sign up',
+      );
       if (!(button instanceof HTMLButtonElement))
         throw new Error('Expected a sign-up button');
       expect(button.disabled).toBe(true);

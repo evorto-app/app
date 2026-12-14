@@ -186,7 +186,7 @@ export const deriveRegistrationAddonRefundState = (input: {
   const purchasedCancellationEvents = input.events.flatMap((event) => {
     const quantity = purchasedQuantityByEventId.get(event.id) ?? 0;
     return event.type === 'cancelled' && quantity > 0
-      ? [{ ...event, quantity }]
+      ? { ...event, quantity }
       : [];
   });
   const purchasedCancellationEventIds = new Set(
@@ -895,7 +895,7 @@ export const cancelRemainingRegistrationAddons = Effect.fn(
         0,
         lot.quantity - lot.redeemedQuantity - lot.cancelledQuantity,
       );
-      return quantity > 0 ? [{ lot, quantity }] : [];
+      return quantity > 0 ? { lot, quantity } : [];
     });
     const quantity =
       includedQuantity +
@@ -1570,13 +1570,11 @@ export const cancelRegistrationAddon = Effect.fn('cancelRegistrationAddon')(
                     component.purchaseId === purchase.id,
                 );
                 return components.length === 1
-                  ? [
-                      {
-                        component: components[0],
-                        lot,
-                        quantity: selection.quantity,
-                      },
-                    ]
+                  ? {
+                      component: components[0],
+                      lot,
+                      quantity: selection.quantity,
+                    }
                   : [];
               },
             );

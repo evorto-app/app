@@ -19,6 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import { Router, RouterLink } from '@angular/router';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faArrowLeft } from '@fortawesome/duotone-regular-svg-icons';
 import { MAX_EVENT_ADDON_TYPES } from '@shared/registration-quantity-limits';
@@ -129,6 +130,7 @@ export const eventEditSaveErrorMessage = (error: unknown): string =>
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NumberStepperComponent,
     EventAddonEditor,
     EventRegistrationOptionEditor,
     EditorComponent,

@@ -10,6 +10,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faTrashCan } from '@fortawesome/duotone-regular-svg-icons';
 import {
@@ -24,6 +25,7 @@ import { TemplateGraphQuestionFormModel } from './template-graph-form.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: '@container block' },
   imports: [
+    NumberStepperComponent,
     FontAwesomeModule,
     FormField,
     MatButtonModule,

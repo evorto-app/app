@@ -13,6 +13,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faPlus, faTrashCan } from '@fortawesome/duotone-regular-svg-icons';
 import { MAX_REGISTRATION_ADDON_QUANTITY } from '@shared/registration-quantity-limits';
@@ -30,6 +31,7 @@ export interface TemplateGraphOptionChoice {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: '@container block' },
   imports: [
+    NumberStepperComponent,
     CurrencyAmountInputComponent,
     FontAwesomeModule,
     FormField,

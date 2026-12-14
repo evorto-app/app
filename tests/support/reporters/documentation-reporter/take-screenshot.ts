@@ -1,10 +1,4 @@
-import {
-  ElementHandle,
-  expect,
-  Locator,
-  Page,
-  TestInfo,
-} from '@playwright/test';
+import { expect, Locator, Page, TestInfo } from '@playwright/test';
 
 const settleScreenshotPage = async (page: Page): Promise<void> => {
   await page.locator('body').waitFor({ state: 'visible' });
@@ -59,7 +53,6 @@ const assertNoVisibleLoadingState = async (page: Page): Promise<void> => {
 export const captureDocumentationScreenshot = async (
   page: Page,
   options: Readonly<{
-    beforeCapture?: () => Promise<void>;
     cropTo?: Locator;
     focusPoints?: readonly Locator[];
   }> = {},
@@ -76,15 +69,156 @@ export const captureDocumentationScreenshot = async (
   if (options.cropTo) {
     await expect(options.cropTo).toBeVisible();
   }
-  await options.beforeCapture?.();
-  if (options.cropTo) {
-    return options.cropTo.screenshot({ animations: 'disabled' });
-  }
+  const animations = options.focusPoints?.length ? 'allow' : 'disabled';
+  const capture = () =>
+    options.cropTo
+      ? options.cropTo.screenshot({ animations })
+      : page.screenshot({
+          animations,
+          style: '.tsqd-parent-container { display: none; }',
+        });
 
-  return page.screenshot({
-    animations: 'disabled',
-    style: '.tsqd-parent-container { display: none; }',
+  if (!options.focusPoints?.length) return capture();
+
+  // Playwright normally finishes animations during screenshot(), which is
+  // too late for the spotlight. Settle motion before measuring instead.
+  const paused = await page.evaluateHandle(() => {
+    const running = document
+      .getAnimations()
+      .filter((animation) => animation.playState === 'running');
+    const loops = [];
+    for (const animation of running) {
+      if (
+        animation.playbackRate &&
+        Number.isFinite(animation.effect?.getComputedTiming().endTime)
+      ) {
+        animation.finish();
+      } else {
+        loops.push(animation);
+      }
+    }
+    for (const animation of loops) animation.pause();
+    return loops;
   });
+  try {
+    await settleScreenshotPage(page);
+    return await captureSpotlight(
+      page,
+      options.focusPoints,
+      capture,
+      options.cropTo,
+    );
+  } finally {
+    try {
+      await paused.evaluate((loops) => {
+        for (const animation of loops) {
+          if (animation.playState === 'paused') animation.play();
+        }
+      });
+    } finally {
+      await paused.dispose();
+    }
+  }
+};
+
+const captureSpotlight = async (
+  page: Page,
+  focusPoints: readonly Locator[],
+  capture: () => Promise<Buffer>,
+  cropTo?: Locator,
+) => {
+  const boxes = await Promise.all(
+    focusPoints.map(async (locator) => {
+      const target = locator.first();
+      const box = await target.boundingBox();
+      if (box) return box;
+      // Angular Material dialog hosts use display: contents, so the visible
+      // children have geometry even though the host has no box of its own.
+      return target.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const { x, y, width, height } = range.getBoundingClientRect();
+        if (!width || !height)
+          throw new Error(
+            'Documentation screenshot target has no visible bounds',
+          );
+        return { x, y, width, height };
+      });
+    }),
+  );
+
+  // Use a single top-layer canvas so dialogs and overlapping targets share
+  // one dimmer without changing the app's layout, focus styles or z-order.
+  const crop = await cropTo?.boundingBox();
+  if (cropTo && !crop)
+    throw new Error('Documentation crop has no visible bounds');
+  const overlay = await page.evaluateHandle(
+    ({ targets, bounds }) => {
+      // A locator screenshot can extend beyond the viewport. Anchor its mask
+      // to the document so scrolling during capture preserves alignment.
+      const area = bounds ?? {
+        x: 0,
+        y: 0,
+        width: innerWidth,
+        height: innerHeight,
+      };
+      const canvas = document.createElement('canvas');
+      canvas.popover = 'manual';
+      canvas.style.cssText =
+        'position:fixed;inset:0;margin:0;padding:0;border:0;background:transparent;pointer-events:none;width:100vw;height:100vh;max-width:none;max-height:none';
+      if (bounds) {
+        Object.assign(canvas.style, {
+          position: 'absolute',
+          inset: 'auto',
+          left: `${area.x + scrollX}px`,
+          top: `${area.y + scrollY}px`,
+          width: `${area.width}px`,
+          height: `${area.height}px`,
+        });
+      }
+      canvas.width = Math.ceil(area.width * devicePixelRatio);
+      canvas.height = Math.ceil(area.height * devicePixelRatio);
+      const context = canvas.getContext('2d');
+      if (!context)
+        throw new Error('Documentation spotlight needs a 2D canvas');
+      context.scale(devicePixelRatio, devicePixelRatio);
+      context.fillStyle = 'rgb(15 19 35 / 38%)';
+      context.fillRect(0, 0, area.width, area.height);
+      context.translate(-area.x, -area.y);
+      context.globalCompositeOperation = 'destination-out';
+      context.fillStyle = 'black';
+      const padding = 6;
+      for (const { x, y, width, height } of targets) {
+        context.beginPath();
+        context.roundRect(
+          x - padding,
+          y - padding,
+          width + 2 * padding,
+          height + 2 * padding,
+          14,
+        );
+        context.fill();
+      }
+      document.body.append(canvas);
+      try {
+        canvas.showPopover();
+        return canvas;
+      } catch (error) {
+        canvas.remove();
+        throw error;
+      }
+    },
+    { targets: boxes, bounds: crop },
+  );
+  try {
+    return await capture();
+  } finally {
+    try {
+      await overlay.evaluate((canvas) => canvas.remove());
+    } finally {
+      await overlay.dispose();
+    }
+  }
 };
 
 export async function takeScreenshot(
@@ -102,102 +236,18 @@ export async function takeScreenshot(
   await settleScreenshotPage(page);
   const focusPoints = Array.isArray(locators) ? locators : [locators];
 
-  const isDetachedError = (error: unknown) =>
-    error instanceof Error &&
-    error.message.includes('Element is not attached to the DOM');
-
-  const runWithRetry = async (
-    run: () => Promise<void>,
-    attempts: number = 5,
-  ): Promise<void> => {
-    let lastError: unknown;
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      try {
-        await run();
-        return;
-      } catch (error) {
-        lastError = error;
-        if (!isDetachedError(error) || attempt === attempts - 1) {
-          throw error;
-        }
-        await settleScreenshotPage(page);
-      }
-    }
-    if (lastError) throw lastError;
-  };
-
-  const failures: unknown[] = [];
-  const highlightedElements: ElementHandle<HTMLElement | SVGElement>[] = [];
-  const highlightFocusPoints = async (scroll: boolean) => {
-    for (const locator of focusPoints) {
-      await runWithRetry(async () => {
-        const target = await locator.first().elementHandle();
-        if (!target) throw new Error('Element is not attached to the DOM');
-        highlightedElements.push(target);
-        await target.evaluate((htmlElement, scroll) => {
-          if (scroll) {
-            htmlElement.scrollIntoView({
-              behavior: 'instant',
-              block: 'center',
-            });
-          }
-          if (!('docsPrevOutline' in htmlElement.dataset)) {
-            htmlElement.dataset['docsPrevOutline'] = htmlElement.style.outline;
-            htmlElement.dataset['docsPrevZIndex'] = htmlElement.style.zIndex;
-          }
-          htmlElement.style.outline = 'thick solid rgb(236, 72, 153)';
-          htmlElement.style.zIndex = '10000';
-          return htmlElement;
-        }, scroll);
-      });
-    }
-  };
-  try {
-    await highlightFocusPoints(true);
-
-    await testInfo.attach('image', {
-      body: await captureDocumentationScreenshot(page, {
-        ...options,
-        beforeCapture: () => highlightFocusPoints(false),
-        focusPoints,
-      }),
-      contentType: 'image/png',
+  for (const locator of focusPoints) {
+    await locator.first().evaluate((target) => {
+      target.scrollIntoView({ behavior: 'instant', block: 'center' });
     });
-    await testInfo.attach('image-caption', {
-      body: normalizedCaption,
-    });
-  } catch (error) {
-    failures.push(error);
   }
 
-  for (const target of highlightedElements) {
-    try {
-      await target.evaluate((htmlElement) => {
-        if (!('docsPrevOutline' in htmlElement.dataset)) return;
-        htmlElement.style.outline =
-          htmlElement.dataset['docsPrevOutline'] ?? '';
-        htmlElement.style.zIndex = htmlElement.dataset['docsPrevZIndex'] ?? '';
-        delete htmlElement.dataset['docsPrevOutline'];
-        delete htmlElement.dataset['docsPrevZIndex'];
-      });
-    } catch (error) {
-      if (!isDetachedError(error)) {
-        failures.push(error);
-      }
-    } finally {
-      try {
-        await target.dispose();
-      } catch (error) {
-        failures.push(error);
-      }
-    }
-  }
-
-  if (failures.length === 1) throw failures[0];
-  if (failures.length > 1) {
-    throw new AggregateError(
-      failures,
-      'Documentation screenshot and highlight cleanup failed',
-    );
-  }
+  await testInfo.attach('image', {
+    body: await captureDocumentationScreenshot(page, {
+      ...options,
+      focusPoints,
+    }),
+    contentType: 'image/png',
+  });
+  await testInfo.attach('image-caption', { body: normalizedCaption });
 }

@@ -14,6 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTimepickerModule } from '@angular/material/timepicker';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import {
   type RegistrationMode,
   registrationModeLabel,
@@ -30,6 +31,7 @@ import { RegistrationOptionFormModel } from './registration-option-form.schema';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: '@container min-w-0' },
   imports: [
+    NumberStepperComponent,
     CurrencyAmountInputComponent,
     EditorComponent,
     FormField,

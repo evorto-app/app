@@ -1586,14 +1586,10 @@ export const handleStripeWebhookWebRequest = (request: Request) =>
             notificationContext?.registrationOption?.eventRegistrations.flatMap(
               (waitlistRegistration) =>
                 waitlistRegistration.user
-                  ? [
-                      {
-                        registrationId: waitlistRegistration.id,
-                        to: checkoutNotificationEmail(
-                          waitlistRegistration.user,
-                        ),
-                      },
-                    ]
+                  ? {
+                      registrationId: waitlistRegistration.id,
+                      to: checkoutNotificationEmail(waitlistRegistration.user),
+                    }
                   : [],
             ) ?? [];
           const notificationEventUrl =

@@ -27,6 +27,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { RpcForbiddenError } from '@shared/errors/rpc-errors';
 import {
   injectMutation,
@@ -122,6 +123,7 @@ export const manualCheckInErrorMessage = (
     MatDialogTitle,
     MatFormFieldModule,
     MatInputModule,
+    NumberStepperComponent,
     TenantDatePipe,
   ],
   selector: 'app-manual-check-in-dialog',

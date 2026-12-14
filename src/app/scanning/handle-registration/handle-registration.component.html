@@ -327,15 +327,19 @@
       <mat-form-field appearance="outline" class="mt-4 w-full">
         <mat-label>Guests to check in now</mat-label>
         <input
+          #numberControl
           matInput
+          class="app-number-stepper-input"
           type="number"
+          inputmode="numeric"
           min="0"
           [disabled]="guestInputLocked()"
           [max]="ticket.registration.remainingGuestCount"
           [value]="selectedGuestCheckInCount()"
           (input)="updateGuestCheckInCount($event)"
         />
-        <span matTextSuffix>
+        <app-number-stepper matIconSuffix [control]="numberControl" />
+        <span matTextSuffix class="whitespace-nowrap">
           {{ scanSpotCountLabel(selectedSpotCheckInCount()) }}
         </span>
       </mat-form-field>

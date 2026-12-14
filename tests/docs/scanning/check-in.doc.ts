@@ -665,9 +665,7 @@ While a ticket still has guest places left, its row shows **Check in guests**. S
       name: `Check in guests of ${attendeeName}`,
     });
     await expect(guestsDialog).toBeVisible();
-    await expect(guestsDialog.getByLabel('Guests to check in now')).toHaveValue(
-      '1',
-    );
+    await expect(guestsDialog.getByRole('spinbutton')).toHaveValue('1');
     const confirmLastGuest = await fillScannerGuestCheckInCount(guestsDialog, {
       guestCount: 1,
       includeAttendee: false,

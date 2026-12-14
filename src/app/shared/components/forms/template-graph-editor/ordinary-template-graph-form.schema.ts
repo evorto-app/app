@@ -12,6 +12,7 @@ import {
   schema,
   validate,
 } from '@angular/forms/signals';
+import { addonMappingBounds } from '@app/shared/components/forms/addon-mapping-bounds';
 import {
   MAX_EVENT_ADDON_TYPES,
   MAX_REGISTRATION_ADDON_QUANTITY,
@@ -80,6 +81,7 @@ export const templateGraphAddonFormSchema = schema<TemplateGraphAddonFormModel>(
           };
     });
     applyEach(addOn.registrationOptions, (mapping) => {
+      addonMappingBounds(addOn, mapping);
       required(mapping.registrationOptionKey, {
         message: 'Select a sign-up choice.',
       });
@@ -127,13 +129,10 @@ export const templateGraphAddonFormSchema = schema<TemplateGraphAddonFormModel>(
           : undefined,
       );
     });
-    validate(addOn.maxQuantityPerUser, ({ value, valueOf }) =>
-      value() > valueOf(addOn.totalAvailableQuantity)
-        ? {
-            kind: 'max',
-            message: 'Max per user cannot exceed available quantity.',
-          }
-        : undefined,
+    max(
+      addOn.maxQuantityPerUser,
+      ({ valueOf }) => valueOf(addOn.totalAvailableQuantity),
+      { message: 'Max per user cannot exceed available quantity.' },
     );
   },
 );

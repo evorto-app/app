@@ -13,6 +13,69 @@ test.setTimeout(120_000);
 
 test.use({ storageState: adminStateFile });
 
+async function checkMappingLimits(editor: Locator, stockLabel: string) {
+  const stock = editor.getByRole('spinbutton', { name: stockLabel });
+  const perPerson = editor.getByRole('spinbutton', {
+    name: /Maximum each person/,
+  });
+  const included = editor.getByRole('spinbutton', { name: 'Included items' });
+  const optional = editor.getByRole('spinbutton', {
+    name: 'Items people can buy',
+  });
+  const moreIncluded = editor.getByRole('button', {
+    name: 'Increase Included items',
+  });
+  const moreOptional = editor.getByRole('button', {
+    name: 'Increase Items people can buy',
+  });
+  await optional.fill('3');
+  await expect(moreOptional).toBeDisabled();
+  await moreOptional.press('Enter');
+  await expect(optional).toHaveValue('3');
+  await perPerson.fill('4');
+  await moreOptional.click();
+  await expect(optional).toHaveValue('4');
+  await perPerson.fill('3');
+  await expect(optional).toHaveValue('4');
+  await expect(
+    editor.getByText(/Optional quantity cannot exceed/),
+  ).toBeVisible();
+  await editor
+    .getByRole('button', { name: 'Decrease Items people can buy' })
+    .click();
+  await expect(optional).toHaveValue('3');
+  await included.fill('7');
+  await expect(moreIncluded).toBeDisabled();
+  await moreIncluded.press('Space');
+  await expect(included).toHaveValue('7');
+  await included.fill('8');
+  await included.blur();
+  await expect(
+    editor.getByText(
+      /Included and optional items cannot exceed 10 per sign-up/,
+    ),
+  ).toBeVisible();
+  await editor.getByRole('button', { name: 'Decrease Included items' }).click();
+  await expect(included).toHaveValue('7');
+  await included.fill('2');
+  await stock.fill('5');
+  await expect(moreIncluded).toBeDisabled();
+  await perPerson.fill('5');
+  if (stockLabel === 'Items available') {
+    await expect(
+      editor.getByRole('button', {
+        name: 'Increase Maximum each person can get',
+      }),
+    ).toBeDisabled();
+  }
+  await expect(moreOptional).toBeDisabled();
+  await stock.fill('6');
+  await expect(moreIncluded).toBeEnabled();
+  await expect(moreOptional).toBeEnabled();
+  await stock.fill('12');
+  await perPerson.fill('3');
+}
+
 const addEditor = async (
   page: Page,
   buttonName: string,
@@ -227,15 +290,33 @@ test('tenant template graph confirms mode changes, warns without blocking, and p
     'app-template-addon-editor',
   );
   await addOnEditor.getByLabel('Add-on name').fill(addOnTitle);
-  await addOnEditor.getByLabel('Items available').fill('12');
-  await addOnEditor.getByLabel('Maximum each person can get').fill('3');
-  await addOnEditor.getByLabel('Included items').fill('2');
-  await addOnEditor.getByLabel('Items people can buy').fill('1');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items available', exact: true })
+    .fill('12');
+  await addOnEditor
+    .getByRole('spinbutton', {
+      name: 'Maximum each person can get',
+      exact: true,
+    })
+    .fill('3');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
+    .fill('2');
+  await checkMappingLimits(addOnEditor, 'Items available');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items people can buy', exact: true })
+    .fill('1');
   await addOnEditor
     .getByRole('button', { name: 'Add sign-up choice', exact: true })
     .click();
-  await addOnEditor.getByLabel('Included items').nth(1).fill('0');
-  await addOnEditor.getByLabel('Items people can buy').nth(1).fill('3');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
+    .nth(1)
+    .fill('0');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items people can buy', exact: true })
+    .nth(1)
+    .fill('3');
 
   const questionTitle = `Accessibility ${getId().slice(0, 6)}`;
   const questionEditor = await addEditor(
@@ -457,15 +538,33 @@ test('draft event graph supports arbitrary options and preserves hidden add-ons 
     'app-event-addon-editor',
   );
   await addOnEditor.getByLabel('Add-on name').fill(addOnTitle);
-  await addOnEditor.getByLabel('Total available').fill('12');
-  await addOnEditor.getByLabel('Maximum each person can buy').fill('3');
-  await addOnEditor.getByLabel('Included items').fill('2');
-  await addOnEditor.getByLabel('Items people can buy').fill('1');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Total available', exact: true })
+    .fill('12');
+  await addOnEditor
+    .getByRole('spinbutton', {
+      name: 'Maximum each person can buy',
+      exact: true,
+    })
+    .fill('3');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
+    .fill('2');
+  await checkMappingLimits(addOnEditor, 'Total available');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items people can buy', exact: true })
+    .fill('1');
   await addOnEditor
     .getByRole('button', { name: 'Add sign-up choice', exact: true })
     .click();
-  await addOnEditor.getByLabel('Included items').nth(1).fill('0');
-  await addOnEditor.getByLabel('Items people can buy').nth(1).fill('3');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Included items', exact: true })
+    .nth(1)
+    .fill('0');
+  await addOnEditor
+    .getByRole('spinbutton', { name: 'Items people can buy', exact: true })
+    .nth(1)
+    .fill('3');
 
   const saveEvent = page.getByTestId('save-event-graph');
   await expect(saveEvent).toBeEnabled();

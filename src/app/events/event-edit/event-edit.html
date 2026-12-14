@@ -322,9 +322,16 @@
                   <mat-form-field>
                     <mat-label>Question order</mat-label>
                     <input
+                      #numberControl
                       matInput
+                      class="app-number-stepper-input"
                       type="number"
+                      inputmode="numeric"
                       [formField]="question.sortOrder"
+                    />
+                    <app-number-stepper
+                      matIconSuffix
+                      [control]="numberControl"
                     />
                   </mat-form-field>
                 </div>

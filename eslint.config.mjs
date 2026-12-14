@@ -15,7 +15,7 @@ const baseConfig = [
   eslint.configs.recommended,
   ...tseslint.configs.strict,
   ...tseslint.configs.stylistic,
-  eslintPluginUnicorn.configs["flat/recommended"],
+  eslintPluginUnicorn.configs.recommended,
   perfectionist.configs["recommended-natural"],
   eslintConfigPrettier,
 ];
@@ -74,15 +74,24 @@ export default defineConfig(
       "unicorn/consistent-function-scoping": "off",
       "unicorn/consistent-class-member-order": "off",
       "unicorn/max-nested-calls": "off",
+      "unicorn/no-asterisk-prefix-in-documentation-comments": "off",
+      "unicorn/no-async-promise-finally": "error",
       "unicorn/no-break-in-nested-loop": "off",
       "unicorn/no-computed-property-existence-check": "off",
       "unicorn/no-declarations-before-early-exit": "off",
       "unicorn/no-null": "off",
       "unicorn/no-top-level-assignment-in-function": "off",
+      "unicorn/no-unnecessary-parameters": "off",
       "unicorn/no-unreadable-for-of-expression": "off",
       "unicorn/name-replacements": "off",
       "unicorn/prefer-array-flat-map": "off",
       "unicorn/prefer-await": "off",
+      "unicorn/prefer-default-parameters": [
+        "error",
+        { checkFallbackExpressions: false },
+      ],
+      "unicorn/prefer-options-parameter": "off",
+      "unicorn/prefer-smaller-scope": ["error", { checkTypeAliases: false }],
       // Keep explicit guard clauses and loops instead of rewriting control flow.
       "unicorn/prefer-combined-guards": "off",
       "unicorn/no-useless-length-check": "off",
@@ -105,6 +114,12 @@ export default defineConfig(
       "unicorn/prefer-uint8array-base64": "off",
       "unicorn/require-array-sort-compare": "off",
       "unicorn/throw-new-error": "off",
+    },
+  },
+  {
+    files: ["src/**/*.spec.ts"],
+    rules: {
+      "unicorn/prefer-type-error": "off",
     },
   },
   // Node-side repository tooling and Playwright tests share TypeScript
