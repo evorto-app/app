@@ -357,6 +357,28 @@ test('guide spotlights follow the settled control and resume looping animations'
   ).toBe('running');
 });
 
+test('guide spotlights cover a crop taller than the viewport', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 300 });
+  await page.setContent(`
+    <main style="margin-top:500px;position:relative;height:900px;background:white">
+      <section style="position:absolute;top:740px;left:40px;width:60px;height:60px"></section>
+    </main>
+  `);
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      cropTo: page.locator('main'),
+      focusPoints: [page.locator('section')],
+    }),
+  );
+  expect(image.height).toBe(900);
+  for (const y of [10, 450, 890]) {
+    expect(image.data[4 * (y * image.width + 70)]).toBeCloseTo(164, -1);
+  }
+  expect(image.data[4 * (770 * image.width + 70)]).toBe(255);
+});
+
 test('documentation screenshot rejection restores every highlighted element', async ({
   page,
 }, testInfo) => {

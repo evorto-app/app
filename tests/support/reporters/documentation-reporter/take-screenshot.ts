@@ -102,7 +102,12 @@ export const captureDocumentationScreenshot = async (
   });
   try {
     await settleScreenshotPage(page);
-    return await captureSpotlight(page, options.focusPoints, capture);
+    return await captureSpotlight(
+      page,
+      options.focusPoints,
+      capture,
+      options.cropTo,
+    );
   } finally {
     try {
       await paused.evaluate((loops) => {
@@ -120,6 +125,7 @@ const captureSpotlight = async (
   page: Page,
   focusPoints: readonly Locator[],
   capture: () => Promise<Buffer>,
+  cropTo?: Locator,
 ) => {
   const boxes = await Promise.all(
     focusPoints.map(async (locator) => {
@@ -143,41 +149,67 @@ const captureSpotlight = async (
 
   // Use a single top-layer canvas so dialogs and overlapping targets share
   // one dimmer without changing the app's layout, focus styles or z-order.
-  const overlay = await page.evaluateHandle((targets) => {
-    const canvas = document.createElement('canvas');
-    canvas.popover = 'manual';
-    canvas.style.cssText =
-      'position:fixed;inset:0;margin:0;padding:0;border:0;background:transparent;pointer-events:none;width:100vw;height:100vh;max-width:none;max-height:none';
-    canvas.width = innerWidth * devicePixelRatio;
-    canvas.height = innerHeight * devicePixelRatio;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Documentation spotlight needs a 2D canvas');
-    context.scale(devicePixelRatio, devicePixelRatio);
-    context.fillStyle = 'rgb(15 19 35 / 38%)';
-    context.fillRect(0, 0, innerWidth, innerHeight);
-    context.globalCompositeOperation = 'destination-out';
-    context.fillStyle = 'black';
-    const padding = 6;
-    for (const { x, y, width, height } of targets) {
-      context.beginPath();
-      context.roundRect(
-        x - padding,
-        y - padding,
-        width + 2 * padding,
-        height + 2 * padding,
-        14,
-      );
-      context.fill();
-    }
-    document.body.append(canvas);
-    try {
-      canvas.showPopover();
-      return canvas;
-    } catch (error) {
-      canvas.remove();
-      throw error;
-    }
-  }, boxes);
+  const crop = await cropTo?.boundingBox();
+  if (cropTo && !crop)
+    throw new Error('Documentation crop has no visible bounds');
+  const overlay = await page.evaluateHandle(
+    ({ targets, bounds }) => {
+      // A locator screenshot can extend beyond the viewport. Anchor its mask
+      // to the document so scrolling during capture preserves alignment.
+      const area = bounds ?? {
+        x: 0,
+        y: 0,
+        width: innerWidth,
+        height: innerHeight,
+      };
+      const canvas = document.createElement('canvas');
+      canvas.popover = 'manual';
+      canvas.style.cssText =
+        'position:fixed;inset:0;margin:0;padding:0;border:0;background:transparent;pointer-events:none;width:100vw;height:100vh;max-width:none;max-height:none';
+      if (bounds) {
+        Object.assign(canvas.style, {
+          position: 'absolute',
+          inset: 'auto',
+          left: `${area.x + scrollX}px`,
+          top: `${area.y + scrollY}px`,
+          width: `${area.width}px`,
+          height: `${area.height}px`,
+        });
+      }
+      canvas.width = Math.ceil(area.width * devicePixelRatio);
+      canvas.height = Math.ceil(area.height * devicePixelRatio);
+      const context = canvas.getContext('2d');
+      if (!context)
+        throw new Error('Documentation spotlight needs a 2D canvas');
+      context.scale(devicePixelRatio, devicePixelRatio);
+      context.fillStyle = 'rgb(15 19 35 / 38%)';
+      context.fillRect(0, 0, area.width, area.height);
+      context.translate(-area.x, -area.y);
+      context.globalCompositeOperation = 'destination-out';
+      context.fillStyle = 'black';
+      const padding = 6;
+      for (const { x, y, width, height } of targets) {
+        context.beginPath();
+        context.roundRect(
+          x - padding,
+          y - padding,
+          width + 2 * padding,
+          height + 2 * padding,
+          14,
+        );
+        context.fill();
+      }
+      document.body.append(canvas);
+      try {
+        canvas.showPopover();
+        return canvas;
+      } catch (error) {
+        canvas.remove();
+        throw error;
+      }
+    },
+    { targets: boxes, bounds: crop },
+  );
   try {
     return await capture();
   } finally {
