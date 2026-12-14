@@ -26,7 +26,6 @@ import {
   eq,
   exists,
   gt,
-  ilike,
   inArray,
   lte,
   ne,
@@ -60,7 +59,7 @@ import { resolveRegistrationDiscount } from '../../../../discounts/registration-
 import { verifiedDiscountCardCoversEvent } from '../../../../discounts/verified-discount-card';
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
 import { RpcAccess } from '../shared/rpc-access.service';
-import { normalizeUsersFindManySearch } from '../users.handlers';
+import { userSearchFilter } from '../users.handlers';
 import { loadEventGraphDetail } from './event-graph.loader';
 import {
   canEditEvent,
@@ -1511,8 +1510,8 @@ export const eventQueryHandlers = {
         );
       }
 
-      const pattern = normalizeUsersFindManySearch(search);
-      if (!pattern) return [];
+      const searchFilter = userSearchFilter(search);
+      if (!searchFilter) return [];
 
       const candidates = yield* databaseEffect((database) =>
         database
@@ -1541,7 +1540,7 @@ export const eventQueryHandlers = {
           .where(
             and(
               eq(usersToTenants.tenantId, tenant.id),
-              ilike(users.searchableInfo, pattern),
+              searchFilter,
               // An option without roles is open to every member.
               option.roleIds.length === 0
                 ? undefined

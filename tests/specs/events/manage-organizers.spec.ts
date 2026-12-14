@@ -76,11 +76,36 @@ test('an administrator adds a member to the organizer team and removes them agai
       name: 'Add organizer',
     });
     await expect(addAction).toBeDisabled();
-    await addDialog.getByLabel('Member').fill(applicant.email);
+    const member = addDialog.getByRole('combobox', {
+      name: 'Member name or email',
+    });
+    await member.fill(applicantName);
     const candidate = page.getByRole('option', { name: applicantName });
     await expect(candidate).toHaveCount(1);
-    await candidate.click();
+    const panel = page.getByRole('listbox');
+    await expect(panel).toBeVisible();
+    const field = addDialog
+      .locator('mat-form-field')
+      .filter({ hasText: 'Member name or email' });
+    await expect
+      .poll(async () => {
+        const inputBounds = await field.boundingBox();
+        const panelBounds = await panel.boundingBox();
+        if (!inputBounds || !panelBounds) return Number.POSITIVE_INFINITY;
+        return Math.max(
+          Math.abs(inputBounds.x - panelBounds.x),
+          Math.abs(inputBounds.width - panelBounds.width),
+        );
+      })
+      .toBeLessThan(1);
+    await member.clear();
+    await expect(candidate).toHaveCount(0);
+    await member.fill(applicant.email);
+    await expect(candidate).toBeVisible();
+    await member.press('ArrowDown');
+    await member.press('Enter');
     await expect(addAction).toBeEnabled();
+    await expect(addDialog.getByText(applicantEmail)).toBeVisible();
     expect(
       (await makeAxeBuilder().include('mat-dialog-container').analyze())
         .violations,

@@ -1068,6 +1068,32 @@ describe('organizer assignment against PostgreSQL', () => {
   });
 
   describe('finding candidates', () => {
+    it('matches names with or without accents and both emails after profile edits', async () => {
+      const world = await seedWorld();
+      const member = await seedMember(world, { firstName: 'Sofía' });
+      await database
+        .update(users)
+        .set({ lastName: 'Müller' })
+        .where(eq(users.id, member.id));
+
+      for (const search of [
+        'Sofía',
+        'Muller',
+        'MÜLLER',
+        'sofia muller',
+        member.communicationEmail,
+        `${member.id}.login@example.com`,
+      ]) {
+        const result = await findCandidates(world, search);
+        expect(
+          result.status === 'success' && result.value.map(({ id }) => id),
+          search,
+        ).toEqual([member.id]);
+      }
+      const oldName = await findCandidates(world, member.lastName);
+      expect(oldName.status === 'success' && oldName.value).toEqual([]);
+    });
+
     it('searches only this organization, filters by role, escapes wildcards and marks sign-ups', async () => {
       const world = await seedWorld();
       const other = await seedWorld();
@@ -1098,10 +1124,11 @@ describe('organizer assignment against PostgreSQL', () => {
       });
 
       const percent = await seedMember(world, {
-        firstName: `Pc%_${world.suffix}`,
+        firstName: `Pc!%_${world.suffix}`,
       });
-      await seedMember(world, { firstName: `PcXY${world.suffix}` });
-      const escaped = await findCandidates(world, `Pc%_${world.suffix}`);
+      await seedMember(world, { firstName: `Pc!XY${world.suffix}` });
+      // A full-width percent folds to a literal percent before LIKE escaping.
+      const escaped = await findCandidates(world, `Pc!％_${world.suffix}`);
       expect(
         escaped.status === 'success' && escaped.value.map(({ id }) => id),
       ).toEqual([percent.id]);

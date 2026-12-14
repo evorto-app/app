@@ -4,6 +4,7 @@ import * as PgClient from '@effect/sql-pg/PgClient';
 import { describe, expect, it, vi } from '@effect/vitest';
 import { makePgTestClient } from '@server/testing/pg-test-client';
 import * as PgDrizzle from 'drizzle-orm/effect-postgres';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { Effect, Layer, Schema, Stream } from 'effect';
 import * as Headers from 'effect/http/Headers';
 import * as Rpc from 'effect/rpc/Rpc';
@@ -39,11 +40,11 @@ import { registrationEligibilityCompensationRefundOperationKey } from '../../../
 import { createRegistrationDatabaseTestLayer } from '../../../testing/registration-database';
 import { RpcAccess } from './shared/rpc-access.service';
 import {
-  normalizeUsersFindManySearch,
   resolveProfileCancellationReason,
   resolveProfileRefundState,
   tenantDayBounds,
   userHandlers,
+  userSearchFilter,
 } from './users.handlers';
 
 const createTenant = () =>
@@ -394,11 +395,12 @@ describe('userHandlers', () => {
   });
 
   it('normalizes user-list search input for the server query', () => {
-    expect(normalizeUsersFindManySearch(undefined)).toBeUndefined();
-    expect(normalizeUsersFindManySearch(' '.repeat(3))).toBeUndefined();
-    expect(normalizeUsersFindManySearch(' alice@example.com ')).toBe(
-      '%alice@example.com%',
-    );
+    expect(userSearchFilter(undefined)).toBeUndefined();
+    expect(userSearchFilter(' '.repeat(3))).toBeUndefined();
+    const filter = userSearchFilter(' alice@example.com ');
+    expect(filter && new PgDialect().sqlToQuery(filter).params).toEqual([
+      'alice@example.com',
+    ]);
   });
 
   it('derives participant-safe refund progress without exposing provider errors', () => {

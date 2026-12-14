@@ -95,6 +95,14 @@ export class AddOrganizerDialogComponent {
   private readonly queryClient = inject(QueryClient);
   private readonly rpc = AppRpc.injectClient();
 
+  // While the dialog scales in, Material measures a transformed field. Use its
+  // layout width until opening finishes, then let Material handle resizing.
+  protected readonly dialogOpened = signal(false);
+
+  constructor() {
+    this.dialogRef.afterOpened().subscribe(() => this.dialogOpened.set(true));
+  }
+
   protected readonly optionLabel = organizerOptionLabel;
   protected readonly candidateName = organizerCandidateName;
   protected readonly searchMaxLength = ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH;

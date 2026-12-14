@@ -28,23 +28,41 @@
       </mat-form-field>
     }
 
-    <div>
+    @if (selectedOption()?.hasQuestions) {
+      <p class="body-small text-on-surface-variant">
+        This choice has sign-up questions. They stay unanswered when you add
+        someone.
+      </p>
+    }
+    @if (optionHasPlaces()) {
+      <p class="body-small text-on-surface-variant">
+        The person is confirmed right away and gets an email.
+      </p>
+    }
+
+    <div #memberField class="min-w-0">
       <mat-form-field class="w-full" subscriptSizing="dynamic">
-        <mat-label>Member</mat-label>
+        <mat-label>Member name or email</mat-label>
         <input
           autocomplete="off"
           matInput
-          placeholder="Search by name or email"
           [attr.maxlength]="searchMaxLength"
           [formField]="searchForm.query"
           [matAutocomplete]="memberResults"
         />
-        <mat-hint
-          >Only members whose roles allow this choice are listed.</mat-hint
-        >
+        @if (selectedCandidate(); as member) {
+          <mat-hint class="wrap-anywhere">{{ member.email }}</mat-hint>
+        } @else if (optionHasPlaces()) {
+          <mat-hint
+            >Enter at least {{ searchMinLength }} characters. Only members whose
+            roles allow this choice are listed.</mat-hint
+          >
+        }
       </mat-form-field>
       <mat-autocomplete
         #memberResults="matAutocomplete"
+        class="organizer-member-results"
+        [panelWidth]="dialogOpened() ? '' : memberField.offsetWidth"
         (optionSelected)="pickCandidate($event.option.value)"
       >
         @for (candidate of candidates(); track candidate.id) {
@@ -52,11 +70,13 @@
             [disabled]="candidate.alreadySignedUp"
             [value]="candidate.id"
           >
-            <span class="block">{{ candidateName(candidate) }}</span>
-            <span class="body-small text-on-surface-variant block">
-              {{ candidate.email }}
+            <span class="grid gap-0.5 py-2 wrap-anywhere">
+              <span class="title-small">{{ candidateName(candidate) }}</span>
+              <span class="body-small text-on-surface-variant">{{
+                candidate.email
+              }}</span>
               @if (candidate.alreadySignedUp) {
-                · Already signed up for this event
+                <span class="body-small">Already signed up for this event</span>
               }
             </span>
           </mat-option>
@@ -88,18 +108,6 @@
         </div>
       }
     </div>
-
-    @if (selectedOption()?.hasQuestions) {
-      <p class="body-small text-on-surface-variant">
-        This choice has sign-up questions. They stay unanswered when you add
-        someone.
-      </p>
-    }
-    @if (optionHasPlaces()) {
-      <p class="body-small text-on-surface-variant">
-        The person is confirmed right away and gets an email.
-      </p>
-    }
 
     @if (addMutation.isError()) {
       <div
