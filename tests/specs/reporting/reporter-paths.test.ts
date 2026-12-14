@@ -332,6 +332,31 @@ test('guide spotlights cover visible children of a boxless dialog host', async (
   expect(image.data[0]).toBeCloseTo(164, -1);
 });
 
+test('guide spotlights follow the settled control and resume looping animations', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <style>
+      @keyframes slide { from { transform: translateX(0) } to { transform: translateX(200px) } }
+      section { position:fixed;top:40px;left:40px;width:60px;height:60px;background:white;animation:slide 30s forwards }
+      aside { animation:slide 5s infinite }
+    </style>
+    <section></section><aside></aside>
+  `);
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      focusPoints: [page.locator('section')],
+    }),
+  );
+  expect(image.data[4 * (70 * image.width + 270)]).toBe(255);
+  expect(image.data[4 * (70 * image.width + 70)]).toBeCloseTo(164, -1);
+  expect(
+    await page
+      .locator('aside')
+      .evaluate((element) => element.getAnimations()[0]?.playState),
+  ).toBe('running');
+});
+
 test('documentation screenshot rejection restores every highlighted element', async ({
   page,
 }, testInfo) => {

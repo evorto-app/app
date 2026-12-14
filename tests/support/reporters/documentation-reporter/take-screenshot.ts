@@ -69,18 +69,60 @@ export const captureDocumentationScreenshot = async (
   if (options.cropTo) {
     await expect(options.cropTo).toBeVisible();
   }
+  const animations = options.focusPoints?.length ? 'allow' : 'disabled';
   const capture = () =>
     options.cropTo
-      ? options.cropTo.screenshot({ animations: 'disabled' })
+      ? options.cropTo.screenshot({ animations })
       : page.screenshot({
-          animations: 'disabled',
+          animations,
           style: '.tsqd-parent-container { display: none; }',
         });
 
   if (!options.focusPoints?.length) return capture();
 
+  // Playwright normally finishes animations during screenshot(), which is
+  // too late for the spotlight. Settle motion before measuring instead.
+  const paused = await page.evaluateHandle(() => {
+    const running = document
+      .getAnimations()
+      .filter((animation) => animation.playState === 'running');
+    const loops = [];
+    for (const animation of running) {
+      if (
+        animation.playbackRate &&
+        Number.isFinite(animation.effect?.getComputedTiming().endTime)
+      ) {
+        animation.finish();
+      } else {
+        loops.push(animation);
+      }
+    }
+    for (const animation of loops) animation.pause();
+    return loops;
+  });
+  try {
+    await settleScreenshotPage(page);
+    return await captureSpotlight(page, options.focusPoints, capture);
+  } finally {
+    try {
+      await paused.evaluate((loops) => {
+        for (const animation of loops) {
+          if (animation.playState === 'paused') animation.play();
+        }
+      });
+    } finally {
+      await paused.dispose();
+    }
+  }
+};
+
+const captureSpotlight = async (
+  page: Page,
+  focusPoints: readonly Locator[],
+  capture: () => Promise<Buffer>,
+) => {
   const boxes = await Promise.all(
-    options.focusPoints.map(async (locator) => {
+    focusPoints.map(async (locator) => {
       const target = locator.first();
       const box = await target.boundingBox();
       if (box) return box;
