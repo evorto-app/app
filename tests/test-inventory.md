@@ -440,12 +440,11 @@ component regressions retain retry recovery for temporary failures.
   product coverage.
 - `specs/permissions/override.test.ts` is active desktop coverage for the
   permission override fixture; no mobile project currently runs this spec.
-- `specs/permissions/global-admin-route-guard.spec.ts` covers direct
-  `/global-admin/audit`, `/global-admin/tenants`, `/global-admin/tenants/create`,
-  `/global-admin/tenants/:tenantId`, and
-  `/global-admin/tenants/:tenantId/edit`, plus target-scoped event, template,
-  scanner, user, role, tax-rate, and finance route allow/deny behavior once
-  page-backed runtime is available.
+- `specs/permissions/global-admin-route-guard.spec.ts` covers platform admin
+  access to the audit log, Email Outbox, and tenant list, create, detail and
+  edit pages. It checks denial at `/global-admin` and on direct audit, outbox,
+  create, detail and edit URLs. Tenant operations use the organization's own
+  pages, not additional global-admin routes.
 - Page-backed local execution requires the Playwright Chromium cache installed
   by `bun run test:e2e:install`.
 - The complete-run reporters reject skipped, interrupted, expected-failure,
