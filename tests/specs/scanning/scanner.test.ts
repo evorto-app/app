@@ -1212,9 +1212,20 @@ test('organizer checks in an attendee, then the guests who arrive later, from th
       name: `Check in guests of ${attendeeName}`,
     });
     await expect(guestsDialog).toBeVisible();
-    await expect(guestsDialog.getByLabel('Guests to check in now')).toHaveValue(
-      '1',
-    );
+    const guestCount = guestsDialog.getByRole('spinbutton');
+    await expect(guestCount).toHaveValue('1');
+    const increase = guestsDialog.getByRole('button', {
+      name: 'Increase Guests to check in now',
+    });
+    await increase.press('Enter');
+    await expect(guestCount).toHaveValue('2');
+    await expect(increase).toBeDisabled();
+    await guestsDialog
+      .getByRole('button', {
+        name: 'Decrease Guests to check in now',
+      })
+      .click();
+    await expect(guestCount).toHaveValue('1');
     const confirmFirstGuest = await fillScannerGuestCheckInCount(guestsDialog, {
       guestCount: 1,
       includeAttendee: false,
@@ -1312,9 +1323,8 @@ test('organizer checks in an attendee, then the guests who arrive later, from th
       'datetime',
       testClock.toJSDate().toISOString(),
     );
-    await expect(guestsDialog.getByLabel('Guests to check in now')).toHaveValue(
-      '1',
-    );
+    await expect(guestCount).toHaveValue('1');
+    await expect(increase).toBeDisabled();
     const confirmLastGuest = await fillScannerGuestCheckInCount(guestsDialog, {
       guestCount: 1,
       includeAttendee: false,
@@ -1926,6 +1936,11 @@ test('scan check-in waits while offline and sends once the connection returns', 
       exact: true,
     }),
   ).toBeDisabled();
+  for (const action of ['Increase', 'Decrease']) {
+    await expect(
+      page.getByRole('button', { name: `${action} Guests to check in now` }),
+    ).toBeDisabled();
+  }
   const backToScanner = page.getByLabel('Back to scanner');
   await expect(backToScanner).toBeDisabled();
   expect(await readCheckInState()).toEqual({

@@ -105,9 +105,19 @@ test('tenant admin saves each settings section independently @admin', async ({
         'Joining a waitlist does not count toward this limit.',
       ),
     ).toBeVisible();
-    await settings
-      .getByRole('spinbutton', { name: 'Active sign-up limit' })
-      .fill(String(maxActiveRegistrationsPerUser));
+    const limit = settings.getByRole('spinbutton', {
+      name: 'Active sign-up limit',
+    });
+    const increase = settings.getByRole('button', {
+      name: 'Increase Active sign-up limit',
+    });
+    await limit.clear();
+    await expect(limit).toHaveValue('');
+    await increase.press('Enter');
+    await expect(limit).toHaveValue('1');
+    await limit.fill('2147483647');
+    await expect(increase).toBeDisabled();
+    await limit.fill(String(maxActiveRegistrationsPerUser));
     await settings
       .getByRole('spinbutton', {
         name: 'Transfer deadline before event (hours)',
