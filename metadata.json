@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9TE97FMTCZ30QFTVS983KPC",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/evo-137-inputs",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/events/event-organize/manual-check-in-dialog.component.html",
+    "src/app/events/event-organize/manual-check-in-dialog.component.ts",
+    "tests/docs/scanning/check-in.doc.ts",
+    "tests/specs/admin/general-settings.spec.ts",
+    "tests/specs/scanning/scanner.test.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 159028,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1806704,
+    "output_tokens": 4698,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

@@ -1,0 +1,34 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/st-georges directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents. Put anything that doesn't need a backup and is cheap to rebuild in .context/tmp, which may be lost when the workspace is archived. Don't put large derived files (build output, dependencies, extra clones or worktrees) elsewhere in .context.
+Don't create files or folders in /Users/hedde/conductor/workspaces outside existing workspaces; it holds only Conductor's workspaces, so put extra clones or worktrees in .context/tmp.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). Link every pull request you create to this workspace by calling Conductor's `LinkPullRequest` tool with its URL, including pull requests you open from a branch that isn't checked out here.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Whenever you mention a pull request, include its link, as a plain URL or a Markdown link, not only its number.
+
+Save screenshots for your final response under `.context/` and embed them inline using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/st-georges/.context/screenshot.png>)`. Save other screenshots under `.context/tmp/`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+Lukas authorized finishing EVO-137 through ready PR, paired mobile/desktop screenshots and full reviews/CI. Hold merge and auto-merge for Lukas. You own implementation, focused browser slot and PR follow-through. I am Lead 6879904e-7253-4067-8b3d-0ca3c12892d5. Send direct progress at milestones, any blocker, screenshots as soon as available, and a final receipt. I will arrange a separate Astra 6.3 medium independent reviewer in this workspace. Tell me the local SHA for that review and any followup revisions. Don't start other workers. Read current main AGENTS, relevant skills (including project UI and modern web), module and Entire guidance, QUALITY. Lead searched GitHub, Trail 77 and updated EVO-137 before implementation. Reuse the November 30 local commit c0904269fdf04290562ba492beab86f451a7ddce at codex/evo-137-number-input, retain as ancestor by merging into your dedicated workspace branch against fetched main. Preserve the original Codex checkout and branch. No existing PR or remote branch at handoff. Use existing Trail 77, avoid duplicate work and link original issue, Trail and PR. Keep Linear updated via comments. Inspect all 27 fields against current main for fit, Angular form behavior, touch, keyboard, empty/disabled/boundaries, limits, step direction, typing, accidental submit, and meaningful regression coverage. Keep precision amounts intact. Fix any real issues within scope. Run repository-required targeted checks and real seeded full-app Playwright for the affected journeys under the shared verification slot, with disposable stack and safe cleanup. Past Docker OOM so serialize heavy work. Capture and inspect representative real paired 390px mobile and 1440px desktop screenshots covering changed surfaces (guests/add-ons, organizer event capacity and editing, templates, scanning, settings and durations as applicable). Build self-contained visual review report in .context/artifacts/number-inputs with annotated view names, source SHA and paired images, publish in Conductor and send paths/artifact id to Lead. Keep it current if visuals change. Follow #263/#270 current workflow for draft publication, change file, exact-head Copilot review, address actionable findings, wait for my independent review before marking ready, then monitor full hosted CI/gate, check GitHub and Entire, report final receipt. No direct main changes, merge, bypass or deployment.
