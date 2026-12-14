@@ -102,7 +102,7 @@ test.describe('Tax Rates Tenant Isolation', () => {
     await permissionOverride({
       add: ['admin:tax'],
       remove: [],
-      roleName: 'Admin',
+      roleName: 'Section Admin',
     });
 
     const secondaryTenant = await seedTenant(database, {

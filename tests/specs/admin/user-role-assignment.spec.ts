@@ -36,7 +36,7 @@ const openUserAssignment = async (
   };
 };
 
-test.describe('with users:assignRoles', () => {
+test.describe('as a Section Admin', () => {
   test.use({ storageState: adminStateFile });
 
   test('assigns and removes an existing member role with persisted UI readback @admin @permissions', async ({
@@ -124,7 +124,6 @@ test.describe('with users:viewAll but without users:assignRoles', () => {
     {
       await permissionOverride({
         add: ['users:viewAll'],
-        remove: ['users:assignRoles'],
         roleName: 'Section member',
       });
 

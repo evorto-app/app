@@ -39,7 +39,7 @@ test('Review email delivery across organizations @admin @globalAdmin', async ({
   await testInfo.attach('markdown', {
     body: `
 {% callout type="note" title="Who can use this page" %}
-Only people who manage Evorto as a whole can use this page. The Admin role for one organization does not open it.
+Only people who manage Evorto as a whole can use this page. The Section Admin role of one organization does not open it.
 {% /callout %}
 
 

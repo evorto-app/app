@@ -18,13 +18,24 @@ import { databaseLayer } from '../../../../db';
 import { createId } from '../../../../db/create-id';
 import { createNodePgPoolConfig } from '../../../../db/pg-connection-config';
 import { relations } from '../../../../db/relations';
-import { tenants, users, usersToTenants } from '../../../../db/schema';
+import {
+  roles,
+  rolesToTenantUsers,
+  tenants,
+  users,
+  usersToTenants,
+} from '../../../../db/schema';
 import { RpcUnauthorizedError } from '../../../../shared/errors/rpc-errors';
 import {
   RpcRequestContext,
   RpcRequestContextMiddleware,
 } from '../../../../shared/rpc-contracts/app-rpcs';
-import { UsersSetHomeTenant } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
+import { SECTION_ADMIN_ROLE } from '../../../../shared/rpc-contracts/app-rpcs/role-write.shared';
+import {
+  UsersAssignRoles,
+  UsersSetHomeTenant,
+} from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
+import { PlatformAdministratorAuthority } from '../../../../types/custom/platform-authority';
 import { Tenant } from '../../../../types/custom/tenant';
 import { User } from '../../../../types/custom/user';
 import { RpcAccess } from './shared/rpc-access.service';
@@ -101,6 +112,10 @@ const changeHomeTenant = () =>
     }).pipe(Effect.result, Effect.provide(handlerLayer)),
   );
 
+afterAll(async () => {
+  await pool.end();
+});
+
 describe('home organization changes during registration', () => {
   beforeAll(async () => {
     await database.insert(tenants).values([
@@ -123,17 +138,13 @@ describe('home organization changes during registration', () => {
   });
 
   afterAll(async () => {
-    try {
-      await database
-        .delete(usersToTenants)
-        .where(eq(usersToTenants.id, membershipId));
-      await database.delete(users).where(eq(users.id, userId));
-      await database
-        .delete(tenants)
-        .where(inArray(tenants.id, [originalTenantId, targetTenantId]));
-    } finally {
-      await pool.end();
-    }
+    await database
+      .delete(usersToTenants)
+      .where(eq(usersToTenants.id, membershipId));
+    await database.delete(users).where(eq(users.id, userId));
+    await database
+      .delete(tenants)
+      .where(inArray(tenants.id, [originalTenantId, targetTenantId]));
   });
 
   for (const revokeMembership of [false, true]) {
@@ -234,4 +245,299 @@ describe('home organization changes during registration', () => {
       15_000,
     );
   }
+});
+
+describe('Section Admin role assignment', () => {
+  const suffix = createId();
+  const tenantId = createId();
+  const otherTenantId = createId();
+  const sectionAdminRoleId = createId();
+  const otherSectionAdminRoleId = createId();
+  const memberRoleId = createId();
+  const people = {
+    admin1: createId(),
+    admin2: createId(),
+    member: createId(),
+    otherAdmin: createId(),
+  };
+  const memberships = {
+    admin1: createId(),
+    admin2: createId(),
+    member: createId(),
+    otherAdmin: createId(),
+  };
+  type Person = keyof typeof people;
+  const platformAuthority = PlatformAdministratorAuthority.make({
+    actorEmail: 'platform@example.com',
+    actorId: 'auth0|platform',
+    kind: 'platformAdministrator',
+  });
+
+  const makeTenant = (id: string) =>
+    Schema.decodeUnknownSync(Tenant)({
+      cancellationDeadlineHoursBeforeStart: 120,
+      currency: 'EUR',
+      defaultLocation: null,
+      discountProviders: { esnCard: { config: {}, status: 'disabled' } },
+      domain: `${id}.section-admin.example`,
+      id,
+      maxActiveRegistrationsPerUser: 0,
+      name: 'Section Admin organization',
+      receiptSettings: { allowOther: false, receiptCountries: ['NL'] },
+      refundFeesOnCancellation: true,
+      stripeAccountId: null,
+      theme: 'evorto',
+      timezone: 'Europe/Berlin',
+      transferDeadlineHoursBeforeStart: 0,
+    });
+  const sectionAdminTenant = makeTenant(tenantId);
+  const sectionAdminDatabaseLayer = databaseLayer.pipe(
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromEnv({
+          env: {
+            DATABASE_TLS_REQUIRED: 'false',
+            DATABASE_URL: databaseUrl,
+          },
+        }),
+      ),
+    ),
+  );
+
+  const assign = (
+    actor: 'platform' | Person,
+    target: Person,
+    roleIds: string[],
+  ) => {
+    const actorId = people[actor === 'platform' ? 'member' : actor];
+    const actingUser = Schema.decodeUnknownSync(User)({
+      auth0Id: `section-admin|${actorId}`,
+      communicationEmail: `${actorId}@example.com`,
+      email: `${actorId}@example.com`,
+      firstName: 'Acting',
+      id: actorId,
+      lastName: 'User',
+      permissions: ['users:assignRoles'],
+      roleIds: [],
+    });
+    return Effect.runPromise(
+      userHandlers['users.assignRoles'](
+        { roleIds, userId: people[target] },
+        {
+          client: new Rpc.ServerClient(1),
+          headers: Headers.empty,
+          requestId: RpcMessage.RequestId(1),
+          rpc: UsersAssignRoles.middleware(RpcRequestContextMiddleware),
+        },
+      ).pipe(
+        Effect.result,
+        Effect.provide(
+          Layer.mergeAll(
+            sectionAdminDatabaseLayer,
+            RpcAccess.Default,
+            Layer.succeed(RpcRequestContext, {
+              authData: {},
+              authenticated: true,
+              permissions: ['users:assignRoles'],
+              platformAuthority:
+                actor === 'platform' ? platformAuthority : null,
+              tenant: sectionAdminTenant,
+              user: actingUser,
+              userAssigned: true,
+            }),
+          ),
+        ),
+      ),
+    );
+  };
+
+  const holders = async () => {
+    const rows = await database
+      .select({ userTenantId: rolesToTenantUsers.userTenantId })
+      .from(rolesToTenantUsers)
+      .where(eq(rolesToTenantUsers.roleId, sectionAdminRoleId));
+    return rows.map((row) => row.userTenantId).toSorted();
+  };
+  const setHolders = async (...holding: Person[]) => {
+    await database
+      .delete(rolesToTenantUsers)
+      .where(eq(rolesToTenantUsers.tenantId, tenantId));
+    await database
+      .delete(rolesToTenantUsers)
+      .where(eq(rolesToTenantUsers.tenantId, otherTenantId));
+    await database.insert(rolesToTenantUsers).values([
+      ...holding.map((person) => ({
+        roleId: sectionAdminRoleId,
+        tenantId,
+        userTenantId: memberships[person],
+      })),
+      {
+        roleId: otherSectionAdminRoleId,
+        tenantId: otherTenantId,
+        userTenantId: memberships.otherAdmin,
+      },
+    ]);
+  };
+  const expectLastSectionAdmin = (
+    result: Awaited<ReturnType<typeof assign>>,
+  ) => {
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) {
+      expect(result.failure).toMatchObject({
+        _tag: 'UserLastSectionAdminError',
+      });
+    }
+  };
+
+  beforeAll(async () => {
+    await database.insert(tenants).values([
+      { domain: sectionAdminTenant.domain, id: tenantId, name: `SA ${suffix}` },
+      {
+        domain: `${otherTenantId}.section-admin.example`,
+        id: otherTenantId,
+        name: `SA other ${suffix}`,
+      },
+    ]);
+    await database.insert(users).values(
+      (Object.keys(people) as Person[]).map((person) => ({
+        auth0Id: `section-admin|${people[person]}`,
+        communicationEmail: `${people[person]}@example.com`,
+        email: `${people[person]}@example.com`,
+        firstName: person,
+        id: people[person],
+        lastName: 'Section Admin test',
+      })),
+    );
+    await database.insert(usersToTenants).values(
+      (Object.keys(people) as Person[]).map((person) => ({
+        id: memberships[person],
+        tenantId: person === 'otherAdmin' ? otherTenantId : tenantId,
+        userId: people[person],
+      })),
+    );
+    await database.insert(roles).values([
+      { ...SECTION_ADMIN_ROLE, id: sectionAdminRoleId, tenantId },
+      {
+        ...SECTION_ADMIN_ROLE,
+        id: otherSectionAdminRoleId,
+        tenantId: otherTenantId,
+      },
+      {
+        id: memberRoleId,
+        name: 'Member',
+        permissions: ['users:viewAll'],
+        tenantId,
+      },
+    ]);
+  });
+
+  afterAll(async () => {
+    const tenantIds = [tenantId, otherTenantId];
+    await database
+      .delete(rolesToTenantUsers)
+      .where(inArray(rolesToTenantUsers.tenantId, tenantIds));
+    await database
+      .delete(usersToTenants)
+      .where(inArray(usersToTenants.tenantId, tenantIds));
+    await database
+      .delete(users)
+      .where(inArray(users.id, Object.values(people)));
+    await database.delete(roles).where(inArray(roles.tenantId, tenantIds));
+    await database.delete(tenants).where(inArray(tenants.id, tenantIds));
+  });
+
+  it('lets exactly one of two Section Admins remove the other', async () => {
+    await setHolders('admin1', 'admin2');
+
+    const results = await Promise.all([
+      assign('admin1', 'admin2', [memberRoleId]),
+      assign('admin2', 'admin1', [memberRoleId]),
+    ]);
+
+    expect(results.filter((result) => Result.isSuccess(result))).toHaveLength(
+      1,
+    );
+    const failed = results.find((result) => Result.isFailure(result));
+    if (!failed || !Result.isFailure(failed)) {
+      throw new Error('Expected one removal to fail');
+    }
+    // The slower one had already lost the role when its turn came.
+    expect(failed.failure).toMatchObject({ _tag: 'RpcForbiddenError' });
+    expect(await holders()).toHaveLength(1);
+  }, 15_000);
+
+  it('refuses a former Section Admin whose request was still waiting', async () => {
+    await setHolders('admin2');
+
+    const result = await assign('admin1', 'admin1', [sectionAdminRoleId]);
+
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) {
+      expect(result.failure).toMatchObject({ _tag: 'RpcForbiddenError' });
+    }
+    expect(await holders()).toEqual([memberships.admin2]);
+  });
+
+  it('lets exactly one of two Section Admins step down at once', async () => {
+    await setHolders('admin1', 'admin2');
+
+    const results = await Promise.all([
+      assign('admin1', 'admin1', [memberRoleId]),
+      assign('admin2', 'admin2', [memberRoleId]),
+    ]);
+
+    expect(results.filter((result) => Result.isSuccess(result))).toHaveLength(
+      1,
+    );
+    const failed = results.find((result) => Result.isFailure(result));
+    if (!failed) throw new Error('Expected one step-down to fail');
+    expectLastSectionAdmin(failed);
+    expect(await holders()).toHaveLength(1);
+  }, 15_000);
+
+  it('removes one of two Section Admins', async () => {
+    await setHolders('admin1', 'admin2');
+
+    const result = await assign('admin1', 'admin2', [memberRoleId]);
+
+    expect(Result.isSuccess(result)).toBe(true);
+    expect(await holders()).toEqual([memberships.admin1]);
+  });
+
+  it('keeps the last Section Admin and leaves assignments unchanged', async () => {
+    await setHolders('admin1');
+
+    expectLastSectionAdmin(await assign('platform', 'admin1', [memberRoleId]));
+    expectLastSectionAdmin(await assign('admin1', 'admin1', [memberRoleId]));
+
+    expect(await holders()).toEqual([memberships.admin1]);
+  });
+
+  it('does not count a Section Admin of another organization', async () => {
+    await setHolders('admin1');
+
+    expectLastSectionAdmin(await assign('platform', 'admin1', []));
+    expect(await holders()).toEqual([memberships.admin1]);
+  });
+
+  it('assigns the first Section Admin of an organization without one', async () => {
+    await setHolders();
+
+    const result = await assign('platform', 'member', [sectionAdminRoleId]);
+
+    expect(Result.isSuccess(result)).toBe(true);
+    expect(await holders()).toEqual([memberships.member]);
+  });
+
+  it('allows keeping the Section Admin role while changing other roles', async () => {
+    await setHolders('admin1');
+
+    const result = await assign('admin1', 'admin1', [
+      sectionAdminRoleId,
+      memberRoleId,
+    ]);
+
+    expect(Result.isSuccess(result)).toBe(true);
+    expect(await holders()).toEqual([memberships.admin1]);
+  });
 });

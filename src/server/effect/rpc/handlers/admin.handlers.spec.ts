@@ -18,7 +18,10 @@ import Stripe from 'stripe';
 import { Database, type DatabaseClient } from '../../../../db';
 import { relations } from '../../../../db/relations';
 import { roleTenantNameUniqueConstraintName } from '../../../../db/schema';
-import { type Permission } from '../../../../shared/permissions/permissions';
+import {
+  ALL_PERMISSIONS,
+  type Permission,
+} from '../../../../shared/permissions/permissions';
 import {
   RpcRequestContext,
   RpcRequestContextMiddleware,
@@ -402,7 +405,7 @@ const roleWriteInput = {
   description: '  Member description  ',
   displayInHub: true,
   name: '  Member  ',
-  permissions: ['users:viewAll', 'admin:manageRoles', 'users:viewAll'],
+  permissions: ['users:viewAll', 'admin:tax', 'users:viewAll'],
 } satisfies RoleWriteInput;
 const canonicalRole = AdminRpcs.AdminRoleRecord.make({
   defaultOrganizerRole: false,
@@ -411,7 +414,8 @@ const canonicalRole = AdminRpcs.AdminRoleRecord.make({
   displayInHub: true,
   id: 'role-1',
   name: 'Member',
-  permissions: ['admin:manageRoles', 'users:viewAll'],
+  permissions: ['admin:tax', 'users:viewAll'],
+  sectionAdminRole: false,
   sortOrder: 1,
 });
 const canonicalRoleRow = [
@@ -421,7 +425,8 @@ const canonicalRoleRow = [
   true,
   'role-1',
   'Member',
-  ['admin:manageRoles', 'users:viewAll'],
+  ['admin:tax', 'users:viewAll'],
+  false,
   1,
 ];
 const roleRequestLayer = requestContextLayer(
@@ -448,7 +453,10 @@ const readRole = () =>
     ),
   ).pipe(Effect.provide(roleRequestLayer));
 
-const roleWriteFixture = (writeFailure?: SqlError) => {
+const roleWriteFixture = (
+  writeFailure?: SqlError,
+  lockedSectionAdminRole = false,
+) => {
   const transactions: string[] = [];
   const writes: (readonly unknown[])[] = [];
   const databaseLayer = createRegistrationDatabaseTestLayer({
@@ -463,7 +471,7 @@ const roleWriteFixture = (writeFailure?: SqlError) => {
       ) {
         expect(statement).toContain('for update');
         expect(parameters).toEqual(['role-1', 'tenant-1']);
-        return Effect.succeed([[false, 'role-1']]);
+        return Effect.succeed([[false, 'role-1', lockedSectionAdminRole]]);
       }
       if (
         statement.startsWith('insert into "roles"') ||
@@ -646,6 +654,7 @@ describe('adminHandlers role permissions', () => {
           'role-1',
           'Member',
           ['globalAdmin:*'],
+          false,
           1,
         ];
         const exit = yield* readRole().pipe(
@@ -663,9 +672,7 @@ describe('adminHandlers role permissions', () => {
             const issues = SchemaIssue.makeFormatterStandardSchemaV1()(
               defect.issue,
             ).issues;
-            expect(issues.map((issue) => issue.path)).toEqual([
-              ['permissions', 0],
-            ]);
+            expect(issues.map((issue) => issue.path)).toEqual([[0]]);
           }
         }
       }),
@@ -748,6 +755,14 @@ for (const mutation of roleMutations) {
                 permissions: ['globalAdmin:manageTenants'],
               },
             },
+            {
+              field: 'permissions',
+              input: { ...roleWriteInput, permissions: ['admin:manageRoles'] },
+            },
+            {
+              field: 'permissions',
+              input: { ...roleWriteInput, permissions: ['users:assignRoles'] },
+            },
           ];
           for (const invalid of invalidInputs) {
             const error = yield* mutation
@@ -761,6 +776,29 @@ for (const mutation of roleMutations) {
           expect(fixture.transactions).toEqual([]);
           expect(fixture.writes).toEqual([]);
         }),
+    );
+    it.effect('requires role management permission for every caller', () =>
+      Effect.gen(function* () {
+        for (const [context, errorTag] of [
+          [createRequestContext([]), 'RpcForbiddenError'],
+          [
+            {
+              ...createRequestContext(['admin:manageRoles']),
+              authenticated: false,
+            },
+            'RpcUnauthorizedError',
+          ],
+        ] as const) {
+          const error = yield* mutation
+            .run(roleWriteInput)
+            .pipe(
+              Effect.provide(requestContextLayer(context)),
+              Effect.provide(unavailableDatabaseLayer),
+              Effect.flip,
+            );
+          expect(error).toMatchObject({ _tag: errorTag });
+        }
+      }),
     );
     it.effect(
       'maps the named tenant role-name conflict and rolls the transaction back',
@@ -787,6 +825,93 @@ for (const mutation of roleMutations) {
     );
   });
 }
+
+describe('admin built-in Section Admin role', () => {
+  const sectionAdminRoleRow = [
+    false,
+    false,
+    'Built-in',
+    false,
+    'role-1',
+    'Section Admin',
+    [],
+    true,
+    2_147_483_647,
+  ];
+
+  it.effect('lists the effective permissions of the built-in role', () =>
+    Effect.gen(function* () {
+      const role = yield* readRole().pipe(
+        Effect.provide(roleReadLayer([sectionAdminRoleRow])),
+      );
+      expect(role.sectionAdminRole).toBe(true);
+      expect(role.permissions).toEqual(ALL_PERMISSIONS);
+    }),
+  );
+
+  it.effect('fails visibly when a regular role stores a reserved grant', () =>
+    Effect.gen(function* () {
+      const exit = yield* readRole().pipe(
+        Effect.provide(
+          roleReadLayer([
+            [
+              false,
+              false,
+              'Corrupt role',
+              true,
+              'role-1',
+              'Member',
+              ['users:assignRoles'],
+              false,
+              1,
+            ],
+          ]),
+        ),
+        Effect.exit,
+      );
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.hasDies(exit.cause)).toBe(true);
+      }
+    }),
+  );
+
+  it.effect('refuses update before any write', () =>
+    Effect.gen(function* () {
+      const fixture = roleWriteFixture(undefined, true);
+      const error = yield* adminHandlers['admin.roles.update'](
+        { ...roleWriteInput, id: canonicalRole.id },
+        createRpcOptions(
+          AdminRpcs.AdminRolesUpdate.middleware(RpcRequestContextMiddleware),
+        ),
+      ).pipe(Effect.provide(fixture.layer), Effect.flip);
+      expect(error).toMatchObject({
+        _tag: 'RpcBadRequestError',
+        message:
+          'The Section Admin role is built in and cannot be changed or deleted.',
+        reason: 'sectionAdminRoleProtected',
+      });
+      expect(fixture.writes).toEqual([]);
+    }),
+  );
+
+  it.effect('refuses delete before any write', () =>
+    Effect.gen(function* () {
+      const fixture = roleWriteFixture(undefined, true);
+      const error = yield* adminHandlers['admin.roles.delete'](
+        { id: 'role-1' },
+        createRpcOptions(
+          AdminRpcs.AdminRolesDelete.middleware(RpcRequestContextMiddleware),
+        ),
+      ).pipe(Effect.provide(fixture.layer), Effect.flip);
+      expect(error).toMatchObject({
+        _tag: 'RpcBadRequestError',
+        reason: 'sectionAdminRoleProtected',
+      });
+      expect(fixture.writes).toEqual([]);
+    }),
+  );
+});
 
 describe('adminHandlers Stripe tax-rate import', () => {
   it.effect(

@@ -5,6 +5,7 @@ export interface SeedRole {
   readonly defaultUserRole: boolean;
   readonly id: string;
   readonly name: string;
+  readonly sectionAdminRole: boolean;
 }
 
 export interface SeedStripeTaxRate {
@@ -72,9 +73,9 @@ export const requireSeedRoles = <TRole extends SeedRole>(
   readonly defaultOrganizerRoles: TRole[];
   readonly defaultUserRoles: TRole[];
 } => {
-  const adminRole = roles.find((role) => role.name === 'Admin');
+  const adminRole = roles.find((role) => role.sectionAdminRole);
   if (!adminRole) {
-    throw new Error('Missing required Admin seed role');
+    throw new Error('Missing required Section Admin seed role');
   }
 
   const defaultOrganizerRoles = roles.filter(

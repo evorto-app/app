@@ -11,7 +11,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -120,22 +120,29 @@ export class UserListComponent {
   }
 
   protected async updateUserRoles(
-    userId: string,
+    user: { id: string; roleIds: readonly string[] },
     roleIds: readonly string[],
+    select: MatSelect,
   ): Promise<void> {
     try {
       await this.assignRolesMutation.mutateAsync({
         roleIds: [...roleIds],
-        userId,
+        userId: user.id,
       });
       await this.queryClient.invalidateQueries(this.operations.usersFilter());
       this.notifications.showSuccess('Member roles updated');
     } catch (error) {
+      // The row still holds the saved roles; show them again.
+      select.value = [...user.roleIds];
       this.notifications.showError(
         getErrorMessage(
           error,
           'The member roles could not be updated. Try again.',
-          ['UserRoleAssignmentNotFoundError', 'UserSelfRoleRemovalError'],
+          [
+            'UserLastSectionAdminError',
+            'UserRoleAssignmentNotFoundError',
+            'UserSelfRoleRemovalError',
+          ],
         ),
       );
     }

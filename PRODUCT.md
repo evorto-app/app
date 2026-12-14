@@ -470,9 +470,13 @@ announcement belong to that event and are not part of its template.
 
 ## Roles, Capabilities, and Eligibility
 
-Tenants can define their own roles. There is no single system-defined default role.
+Tenants can define their own roles. The one exception is the built-in
+**Section Admin** role that every tenant has. It holds every tenant capability,
+including ones added later, and cannot be edited or deleted. A platform
+administrator gives it to the first person in a new tenant; from then on the
+tenant always keeps at least one holder.
 
-Instead, roles can be marked as default by the tenant. Default roles are assigned to users by default in that tenant.
+Other roles can be marked as default by the tenant. Default roles are assigned to users by default in that tenant.
 
 A role is a configurable bundle of capabilities, not a special identity. In
 product requirements, names such as organizer, reviewer and admin normally
@@ -520,12 +524,13 @@ The current organizer action for individual add-on units remains until
 [EVO-148](https://linear.app/evorto/issue/EVO-148) removes it. Do not add narrower
 cancellation without a separate product decision and explicit permission.
 
-Role and user management are essential tenant-admin workflows. Authorized
-administrators can assign and remove existing users' roles in the current
-tenant without changing the role definitions themselves. The
-`users:assignRoles` capability deliberately grants unrestricted assignment of
-any existing tenant role, including self-assignment, and must therefore be
-treated as full tenant-administrator authority rather than limited delegation.
+Role and user management are essential tenant-admin workflows. Only Section
+Admins (and platform administrators) can define roles (`admin:manageRoles`) or
+assign and remove existing users' roles (`users:assignRoles`). Both
+capabilities can reach every other capability, so custom roles cannot include
+them. Assigning roles never changes the role definitions themselves. The last
+Section Admin of a tenant cannot lose the role; hand it over by giving it to
+someone else first.
 Tenant roles never grant platform-global permissions; those belong only to an
 explicit platform principal.
 

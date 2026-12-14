@@ -16,6 +16,7 @@ import {
   QueryClient,
 } from '@tanstack/angular-query-experimental';
 
+import { partitionTenantRolePermissions } from '../../../shared/permissions/permissions';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
@@ -49,8 +50,18 @@ export class RoleEditComponent {
   >({
     computation: (data, previous) =>
       mergeRoleFormOverrides(data ?? {}, previous?.value),
-    source: () =>
-      this.roleQuery.isSuccess() ? this.roleQuery.data() : undefined,
+    source: () => {
+      if (!this.roleQuery.isSuccess()) return;
+      const { sectionAdminRole, ...role } = this.roleQuery.data();
+      // The built-in role is never edited, so it fills no form.
+      return sectionAdminRole
+        ? undefined
+        : {
+            ...role,
+            permissions: partitionTenantRolePermissions(role.permissions)
+              .accepted,
+          };
+    },
   });
   protected readonly roleForm = form(this.roleModel, roleFormSchema);
   protected readonly updateRoleMutation = injectMutation(() =>

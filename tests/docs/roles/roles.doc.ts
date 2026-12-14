@@ -128,10 +128,9 @@ test('Manage members and roles @admin @permissions', async ({
     await testInfo.attach('markdown', {
       body: `
 {% callout type="note" title="Who can do this" %}
-You need the relevant access in the current organization:
-- **Manage roles** access to create and manage roles.
-- **View all members** access to review the organization member list.
-- **Assign all member roles (organization admin)** access to assign any existing organization role to any member, including yourself. This gives full control over the organization.
+You need the **Section Admin** role in the current organization. Section Admins have every permission, including ones added later. Only Section Admins can create, change and delete roles, and only they can give roles to members or take them away. Evorto administrators can do the same, for example to choose the first Section Admin of a new organization.
+
+Other roles can include **View all members** to show the member list, but they can't change roles.
 {% /callout %}
 Roles group permissions for organization members. A member receives the combined permissions from all their roles. Roles can also control who can use an event's sign-up choices.
 
@@ -164,7 +163,7 @@ Start by opening **Admin Tools**. Assign roles under **Members**, and create or 
     await expect(
       page.getByRole('cell', { exact: true, name: 'admin@evorto.app' }),
     ).toBeVisible();
-    await expect(page.getByText('Admin').first()).toBeVisible();
+    await expect(page.getByText('Section Admin').first()).toBeVisible();
     await expect(page.getByText('Edit template')).toHaveCount(0);
     await takeScreenshot(
       testInfo,
@@ -176,7 +175,7 @@ Start by opening **Admin Tools**. Assign roles under **Members**, and create or 
       body: `
 ## Review members
 
-The **All members** page supports searching by name or email. Administrators with **Assign all member roles (organization admin)** access can change roles for existing members; people without that access see the assigned roles without editing controls. Because this permission allows assigning any existing role, including to yourself, it gives full control over the organization.
+The **All members** page supports searching by name or email. Section Admins can change roles for existing members. Other people with **View all members** access see the assigned roles without editing controls.
 
 ## Assign a role to an existing member
 
@@ -225,7 +224,7 @@ The **Member roles updated** message confirms that the assignment was saved.
 
 ## Remove a role from an existing member
 
-Open **Assigned roles** again and deselect the role. Removal is also saved immediately. A member keeps the combined permissions from any roles that remain assigned. Administrators cannot remove every role from their own account, which prevents accidentally locking themselves out.
+Open **Assigned roles** again and deselect the role. Removal is also saved immediately. A member keeps the combined permissions from any roles that remain assigned. You can't remove every role from your own account, which prevents accidentally locking yourself out.
 `,
     });
 
@@ -261,7 +260,7 @@ Open **Assigned roles** again and deselect the role. Removal is also saved immed
 
     await testInfo.attach('markdown', {
       body: `
-After removal, the person's row no longer lists the role. Members with **View all members** access but without **Assign all member roles (organization admin)** access can see assigned roles but cannot change them.
+After removal, the person's row no longer lists the role.
 
 Navigate to the **Member roles** page to create or edit organization roles.
 `,
@@ -283,6 +282,41 @@ Navigate to the **Member roles** page to create or edit organization roles.
       page,
       'Member roles page with the Create role action',
     );
+    await testInfo.attach('markdown', {
+      body: `
+## The Section Admin role
+
+Every organization has a built-in **Section Admin** role. It has every permission, including ones added later, so it never needs updating. It can't be changed or deleted.
+
+Only Section Admins can create roles, change roles and give roles to members. Other roles can't include **Manage roles** or **Assign member roles**.
+`,
+    });
+    await page.getByRole('link', { name: 'Section Admin' }).click();
+    const sectionAdminDetails = page.locator('app-role-details');
+    await expect(
+      sectionAdminDetails.getByText(
+        "Section Admins have every permission in this organization, including ones added later. This role can't be changed.",
+      ),
+    ).toBeVisible();
+    await expect(
+      sectionAdminDetails.getByRole('link', { name: 'Edit role' }),
+    ).toHaveCount(0);
+    await takeScreenshot(
+      testInfo,
+      sectionAdminDetails,
+      page,
+      'The built-in Section Admin role',
+    );
+    await testInfo.attach('markdown', {
+      body: `
+### Hand over the Section Admin role
+
+Every organization always keeps at least one Section Admin. To hand the role over, first give **Section Admin** to the next person under **Members**. Then open your own row and remove the role from yourself. If you are the only Section Admin, Evorto asks you to give the role to someone else first.
+
+`,
+    });
+    await page.goto('/admin/roles');
+    await expect(page.locator('[ngh]')).toHaveCount(0, { timeout: 20_000 });
     await createRoleAction.click();
     await expect(
       page.getByRole('heading', { name: 'Create role' }),
@@ -301,7 +335,7 @@ You can also add permissions to the role. The permissions are grouped by categor
 
 When one permission needs another, Evorto includes it automatically and explains why it cannot be removed separately.
 
-Selecting **Assign all member roles (organization admin)** displays a clear warning: this permission can assign any existing organization role to any member, including the current administrator, and can therefore receive every permission present in those roles.
+**Manage roles** and **Assign member roles** are not in the list. Only Section Admins have them.
 `,
     });
     const roleForm = page.locator('app-role-form');
@@ -327,15 +361,8 @@ Selecting **Assign all member roles (organization admin)** displays a clear warn
         .getByText('Includes: View templates', { exact: true }),
     ).toBeVisible();
     await expect(roleFormCheckbox(/^View templates$/)).toBeChecked();
-    const fullOrganizationAdminPermission = roleFormCheckbox(
-      /^Assign all member roles \(organization admin\)$/,
-    );
-    await fullOrganizationAdminPermission.setChecked(true);
-    await expect(
-      roleForm.getByText('Full control over this organization.'),
-    ).toBeVisible();
-    await expect(roleForm.getByText(/including to themselves/)).toBeVisible();
-    await fullOrganizationAdminPermission.setChecked(false);
+    await expect(roleFormCheckbox(/^Manage roles$/)).toHaveCount(0);
+    await expect(roleFormCheckbox(/^Assign member roles$/)).toHaveCount(0);
     await takeScreenshot(
       testInfo,
       roleForm,
@@ -549,7 +576,7 @@ As the assigned member, select **Members Hub**. The page lists hub-visible roles
 
 Roles and member lists stay within their organization. A same-named role in another organization does not combine or expose its members here. Members without **View Members Hub** do not receive the **Members Hub** navigation or page access.
 
-**Assign all member roles (organization admin)** gives full control over the organization because it can assign any existing organization role, including to the current member. Roles, assignments, permissions, and Members Hub results stay inside the selected organization.
+Roles, assignments, permissions, and Members Hub results stay inside the selected organization.
 `,
     });
   }

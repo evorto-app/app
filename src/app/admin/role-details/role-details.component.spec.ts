@@ -12,7 +12,7 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type TenantRolePermission } from '../../../shared/permissions/permissions';
+import { type TenantPermission } from '../../../shared/permissions/permissions';
 import { type AdminRoleRecord } from '../../../shared/rpc-contracts/app-rpcs/admin.rpcs';
 import { APP_RPC_CLIENT, AppRpc } from '../../core/effect-rpc-angular-client';
 import { RoleDetailsComponent } from './role-details.component';
@@ -57,7 +57,7 @@ describe('RoleDetailsComponent effective permissions', () => {
     TestBed.resetTestingModule();
   });
 
-  it.each<{ permissions: TenantRolePermission[]; visible: string[] }>([
+  it.each<{ permissions: TenantPermission[]; visible: string[] }>([
     { permissions: [], visible: [] },
     {
       permissions: ['receipts:approveOwn'],
@@ -66,18 +66,14 @@ describe('RoleDetailsComponent effective permissions', () => {
     {
       permissions: ['admin:*', 'users:*'],
       visible: [
-        'Manage roles',
+        'Change organization settings',
         'Manage tax rates',
-        'Assign all member roles (organization admin)',
         'View all members',
       ],
     },
     {
       permissions: ['users:assignRoles'],
-      visible: [
-        'Assign all member roles (organization admin)',
-        'View all members',
-      ],
+      visible: ['Assign member roles', 'View all members'],
     },
   ])(
     'renders capabilities granted by $permissions',
@@ -90,6 +86,7 @@ describe('RoleDetailsComponent effective permissions', () => {
         id: 'role-1',
         name: 'Organization support',
         permissions,
+        sectionAdminRole: false,
         sortOrder: 0,
       });
       const fixture = TestBed.createComponent(RoleDetailsComponent);
@@ -114,6 +111,59 @@ describe('RoleDetailsComponent effective permissions', () => {
       expect(findRole).toHaveBeenCalledTimes(1);
     },
   );
+  const renderRole = async (role: Partial<AdminRoleRecord>) => {
+    findRole.mockResolvedValue({
+      defaultOrganizerRole: false,
+      defaultUserRole: false,
+      description: null,
+      displayInHub: false,
+      id: 'role-1',
+      name: 'Some role',
+      permissions: [],
+      sectionAdminRole: false,
+      sortOrder: 0,
+      ...role,
+    });
+    const fixture = TestBed.createComponent(RoleDetailsComponent);
+    fixture.componentRef.setInput('roleId', 'role-1');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain(role.name ?? 'Some role');
+    });
+    return root;
+  };
+
+  it('offers no edit link and explains the built-in role', async () => {
+    const root = await renderRole({
+      name: 'Section Admin',
+      permissions: ['admin:manageRoles', 'users:assignRoles'],
+      sectionAdminRole: true,
+    });
+    expect(root.querySelector('a[aria-label="Edit role"]')).toBeNull();
+    expect(root.textContent).toContain(
+      "Section Admins have every permission in this organization, including ones added later. This role can't be changed.",
+    );
+    expect(root.textContent).toContain('Manage roles');
+  });
+
+  it('links a custom role to its edit page', async () => {
+    const root = await renderRole({ name: 'Support team' });
+    const edit = root.querySelector('a[aria-label="Edit role"]');
+    expect(edit?.getAttribute('href')).toBe('/admin/roles/role-1/edit');
+    expect(root.textContent).not.toContain("This role can't be changed.");
+  });
+
+  it('shows no edit link before the role has loaded', () => {
+    findRole.mockReturnValue(new Promise<AdminRoleRecord>(vi.fn()));
+    const fixture = TestBed.createComponent(RoleDetailsComponent);
+    fixture.componentRef.setInput('roleId', 'role-1');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('a[aria-label="Edit role"]')).toBeNull();
+  });
+
   it.each([
     {
       error: new AdminRoleNotFoundError({ message: 'Role not found' }),
@@ -146,6 +196,7 @@ describe('RoleDetailsComponent effective permissions', () => {
         id: 'role-1',
         name: 'Restored role',
         permissions: [],
+        sectionAdminRole: false,
         sortOrder: 0,
       });
       const fixture = TestBed.createComponent(RoleDetailsComponent);
