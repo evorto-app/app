@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9TFFBHTQSCH7SWQVXSX982W",
+  "session_id": "01a274dc-b1a8-7182-8b61-d22559c6438b",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-14T14:31:59.481241Z",
+  "branch": "codex/evo-152-guide-spotlights",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "tests/specs/reporting/reporter-paths.test.ts",
+    "tests/support/reporters/documentation-reporter/take-screenshot.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "1c6860c575c2",
+  "checkpoint_transcript_start": 446,
+  "transcript_lines_at_start": 446,
+  "compact_transcript_start": 84,
+  "token_usage": {
+    "input_tokens": 11499,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1732992,
+    "output_tokens": 3088,
+    "api_call_count": 21
+  },
+  "redaction": {
+    "replacements": 4924,
+    "layers": {
+      "betterleaks": 5,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 4,
+      "entropy": 4919,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
