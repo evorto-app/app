@@ -307,7 +307,8 @@ fulfillment record, not a substitute for any separately required versioned
 legal-consent record.
 
 Stock remains editable for future registrations without rewriting settled
-entitlements. A user with the separate cancellation capability may cancel
+entitlements. Until [EVO-148](https://linear.app/evorto/issue/EVO-148) removes
+standalone cancellation, a user with the separate capability can cancel
 unredeemed add-on units with or without a refund; redeemed units stay part of
 the fulfillment record. Refunds apply only to the optional purchased portion,
 not to included units.
@@ -513,7 +514,7 @@ The exact capability list may evolve with the product, but these areas are expec
 - manage financial/reimbursement workflows
 - view unpublished or pending events where required by review/publishing duties
 
-Cancellation is scoped to the whole registration for attendees and organizers.
+The approved target for attendees and organizers is whole-registration cancellation only.
 The current organizer action for individual add-on units remains until
 [EVO-148](https://linear.app/evorto/issue/EVO-148) removes it. Do not add narrower
 cancellation without a separate product decision and explicit permission.
