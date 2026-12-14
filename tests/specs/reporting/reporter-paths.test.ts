@@ -1,3 +1,4 @@
+import { PNG } from 'pngjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -280,6 +281,38 @@ test('documentation screenshots ignore hidden loading states and ordinary settle
 
   const screenshot = await captureDocumentationScreenshot(page);
   expect(screenshot.length).toBeGreaterThan(0);
+});
+
+test('guide spotlights keep overlapping targets bright and leave no dimmer behind', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <style>
+      body { margin: 0; background: white }
+      main { position: relative; width: 240px; height: 120px; margin: 30px }
+      div { position: absolute; top: 30px; width: 80px; height: 60px }
+    </style>
+    <main><div style="left:30px"></div><div style="left:90px"></div></main>
+  `);
+  const cropTo = page.locator('main');
+  const original = await captureDocumentationScreenshot(page, { cropTo });
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      cropTo,
+      focusPoints: [page.locator('div').first(), page.locator('div').last()],
+    }),
+  );
+  const red = (x: number, y: number) => image.data[4 * (y * image.width + x)];
+  expect(red(10, 10)).toBeCloseTo(164, -1);
+  expect(red(25, 25)).toEqual(red(10, 10));
+  expect(red(26, 60)).toBe(255);
+  expect(red(50, 60)).toBe(255);
+  expect(red(100, 60)).toBe(255);
+  expect(red(150, 60)).toBe(255);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  expect(await captureDocumentationScreenshot(page, { cropTo })).toEqual(
+    original,
+  );
 });
 
 test('documentation screenshot rejection restores every highlighted element', async ({
