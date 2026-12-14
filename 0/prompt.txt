@@ -1,0 +1,5 @@
+Independent Astra static review PASS on exact d1cdd24ea8e886d97df8149e619f12c9d0b6c591. Both editors’ bounds and click handling cleared. Proceed to ready and monitor full hosted gate once local tests including the actual focus regression and exact Copilot review/triage are green. Send any new SHA for review before ready. Keep merge/auto-merge held.
+
+---
+
+I see Copilot’s paid-registration documentation locator follow-up on d1cdd24. Please check related broad button locators against new controls and run the actual affected docs journey, including paid registration, with the fix. Send next SHA for re-review. Please share the visual report once ready while checks run.
