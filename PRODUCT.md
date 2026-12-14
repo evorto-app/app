@@ -307,9 +307,11 @@ fulfillment record, not a substitute for any separately required versioned
 legal-consent record.
 
 Stock remains editable for future registrations without rewriting settled
-entitlements. A user with the separate cancellation capability may cancel
-unredeemed add-on units with or without a refund; redeemed units stay part of
-the fulfillment record. Refunds apply only to the optional purchased portion,
+entitlements. Until [EVO-148](https://linear.app/evorto/issue/EVO-148) removes
+standalone cancellation, `events:cancelRegistrations` lets organizers cancel
+both whole registrations and individual unredeemed add-on units, with or
+without a refund. Redeemed units stay part of the fulfillment record.
+Add-on refunds apply only to the optional purchased portion,
 not to included units.
 
 For transfer or resale, the registration and all of its add-on entitlements are
@@ -472,6 +474,24 @@ Tenants can define their own roles. There is no single system-defined default ro
 
 Instead, roles can be marked as default by the tenant. Default roles are assigned to users by default in that tenant.
 
+A role is a configurable bundle of capabilities, not a special identity. In
+product requirements, names such as organizer, reviewer and admin normally
+describe users with the effective capability in the relevant scope. Do not
+authorize an action based on a persona label or role name. Enforce the
+capability and its scope on the server; role-based eligibility and explicitly
+defined platform authority remain separate.
+
+Context-based grants are narrow exceptions. For example, a confirmed organizing
+registration can grant specific organizer capabilities for that event in that
+section. It does not confer a tenant role or imply every organizer capability.
+Document what triggers each grant, what it allows, when it ends, and where it
+is enforced in the [permission map (EVO-114)](https://linear.app/evorto/issue/EVO-114).
+Keep the map current when grants change.
+
+Whether sections should be able to choose the implicit organizer capabilities
+is an open design question. Map today's grants first; do not add a setting or
+change any defaults without an explicit product decision.
+
 Permissions should be modeled as capabilities. Each capability should have:
 
 - a stable internal key
@@ -489,11 +509,16 @@ The exact capability list may evolve with the product, but these areas are expec
 - manage tenant settings
 - manage registrations
 - cancel registrations
-- cancel registrations and add-on units unilaterally, with or without a refund
+- cancel whole registrations unilaterally, with or without a refund
 - check in attendees
 - review receipts
 - manage financial/reimbursement workflows
 - view unpublished or pending events where required by review/publishing duties
+
+The approved target for attendees and organizers is whole-registration cancellation only.
+The current organizer action for individual add-on units remains until
+[EVO-148](https://linear.app/evorto/issue/EVO-148) removes it. Do not add narrower
+cancellation without a separate product decision and explicit permission.
 
 Role and user management are essential tenant-admin workflows. Authorized
 administrators can assign and remove existing users' roles in the current
@@ -600,9 +625,7 @@ Google Maps location search and place details are required production
 functionality. Production readiness therefore requires approved configuration,
 live provider verification, and fail-visible empty/error behavior.
 
-Cloudflare Images is being removed. It is not supported production scope and is
-not a release gate; removal work must not be replaced with new Cloudflare Images
-test obligations.
+Cloudflare Images is not a supported production dependency or release gate.
 
 ## Tenant Customization
 

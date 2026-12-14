@@ -487,13 +487,9 @@ credentials must not be printed or committed.
   `E2E_LIVE_ESN_CARD_EXPIRED_IDENTIFIER` is an error, not a skipped test. This
   focused command does not run the provider-error unit check;
   use `bun run test:e2e:live-esncard:release` for the ESNcard provider portion.
-  Complete local provider certification requires both
-  `bun run test:e2e:integration` and
-  `bun run test:e2e:live-esncard:release`, in that order, before any push, PR
-  update, merge, or release that triggers the provider gate. Every collected
-  test in both commands must pass with zero failures, skips, todos, fixmes,
-  expected failures, retries/flakes, interruptions, or focused tests before CI
-  is attempted.
+  The [protected GitHub job](../QUALITY.md#production-provider-certification)
+  is the mandatory release gate. Use the local commands for provider changes
+  or diagnosis; they are not required before starting GitHub certification.
 - Local Docker scripts resolve an invocation-private environment with `env:run` before invoking Compose.
 - Use `bun run ...` package scripts or `bun run env:run -- <command>` for direct external tools. Chaining `env:runtime` and `dotenv` would reintroduce shared-file races.
 - Playwright list/discovery commands do not clean or write generated docs
