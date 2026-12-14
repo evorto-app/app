@@ -1,3 +1,4 @@
+import { PNG } from 'pngjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -280,6 +281,102 @@ test('documentation screenshots ignore hidden loading states and ordinary settle
 
   const screenshot = await captureDocumentationScreenshot(page);
   expect(screenshot.length).toBeGreaterThan(0);
+});
+
+test('guide spotlights keep overlapping targets bright and leave no dimmer behind', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <style>
+      body { margin: 0; background: white }
+      main { position: relative; width: 240px; height: 120px; margin: 30px }
+      div { position: absolute; top: 30px; width: 80px; height: 60px }
+    </style>
+    <main><div style="left:30px"></div><div style="left:90px"></div></main>
+  `);
+  const cropTo = page.locator('main');
+  const original = await captureDocumentationScreenshot(page, { cropTo });
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      cropTo,
+      focusPoints: [page.locator('div').first(), page.locator('div').last()],
+    }),
+  );
+  const red = (x: number, y: number) => image.data[4 * (y * image.width + x)];
+  expect(red(10, 10)).toBeCloseTo(164, -1);
+  expect(red(25, 25)).toEqual(red(10, 10));
+  expect(red(26, 60)).toBe(255);
+  expect(red(50, 60)).toBe(255);
+  expect(red(100, 60)).toBe(255);
+  expect(red(150, 60)).toBe(255);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  expect(await captureDocumentationScreenshot(page, { cropTo })).toEqual(
+    original,
+  );
+});
+
+test('guide spotlights cover visible children of a boxless dialog host', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <div role="dialog" style="display:contents">
+      <section style="position:fixed;inset:40px auto auto 40px;width:100px;height:60px;background:white"></section>
+    </div>
+  `);
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      focusPoints: [page.getByRole('dialog')],
+    }),
+  );
+  expect(image.data[4 * (70 * image.width + 90)]).toBe(255);
+  expect(image.data[0]).toBeCloseTo(164, -1);
+});
+
+test('guide spotlights follow the settled control and resume looping animations', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <style>
+      @keyframes slide { from { transform: translateX(0) } to { transform: translateX(200px) } }
+      section { position:fixed;top:40px;left:40px;width:60px;height:60px;background:white;animation:slide 30s forwards }
+      aside { animation:slide 5s infinite }
+    </style>
+    <section></section><aside></aside>
+  `);
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      focusPoints: [page.locator('section')],
+    }),
+  );
+  expect(image.data[4 * (70 * image.width + 270)]).toBe(255);
+  expect(image.data[4 * (70 * image.width + 70)]).toBeCloseTo(164, -1);
+  expect(
+    await page
+      .locator('aside')
+      .evaluate((element) => element.getAnimations()[0]?.playState),
+  ).toBe('running');
+});
+
+test('guide spotlights cover a crop taller than the viewport', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 300 });
+  await page.setContent(`
+    <main style="margin-top:500px;position:relative;height:900px;background:white">
+      <section style="position:absolute;top:740px;left:40px;width:60px;height:60px"></section>
+    </main>
+  `);
+  const image = PNG.sync.read(
+    await captureDocumentationScreenshot(page, {
+      cropTo: page.locator('main'),
+      focusPoints: [page.locator('section')],
+    }),
+  );
+  expect(image.height).toBe(900);
+  for (const y of [10, 450, 890]) {
+    expect(image.data[4 * (y * image.width + 70)]).toBeCloseTo(164, -1);
+  }
+  expect(image.data[4 * (770 * image.width + 70)]).toBe(255);
 });
 
 test('documentation screenshot rejection restores every highlighted element', async ({
