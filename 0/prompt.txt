@@ -1,0 +1,1 @@
+Please update our generated guides with the new screenshot helper in the pages folder
