@@ -1,0 +1,1464 @@
+Read only. No tools, file access, external actions or edits. Review only the supplied Evorto diff at f1ad279c558abf1992be7bd5302e0a28ac98a33b vs origin/main for product correctness. Ordinary permission plus separate own grant outside finance wildcard, magic all included; preserve ordinary approvals, self reimbursement, legacy and changed amount history with approver, no new notification, no platform finance. Return actionable file/line findings or none and SHA.
+diff --git a/src/app/admin/components/role-form/role-form.component.html b/src/app/admin/components/role-form/role-form.component.html
+index 9635d291404..b8e4e93bf9f 100644
+--- a/src/app/admin/components/role-form/role-form.component.html
++++ b/src/app/admin/components/role-form/role-form.component.html
+@@ -32,14 +32,18 @@
+     <div class="grid grid-cols-1 gap-4 lg:col-span-2 lg:grid-cols-4">
+       @for (group of groupStates(); track group.key) {
+         <div class="bg-surface text-on-surface rounded-2xl p-2">
+-          <mat-checkbox
+-            [checked]="group.checked"
+-            [indeterminate]="group.indeterminate"
+-            (change)="toggleGroup(group, $event.checked)"
+-            class="font-medium"
+-          >
+-            {{ group.label }}
+-          </mat-checkbox>
++          @if (group.permissions.length === 1) {
++            <h3 class="px-3 py-2 font-medium">{{ group.label }}</h3>
++          } @else {
++            <mat-checkbox
++              [checked]="group.checked"
++              [indeterminate]="group.indeterminate"
++              (change)="toggleGroup(group, $event.checked)"
++              class="font-medium"
++            >
++              {{ group.label }}
++            </mat-checkbox>
++          }
+ 
+           <div class="ml-8 grid grid-cols-1 gap-2">
+             @for (permission of group.permissions; track permission.key) {
+diff --git a/src/app/admin/role-details/role-details.component.html b/src/app/admin/role-details/role-details.component.html
+index fcdee6f322a..474e8b22972 100644
+--- a/src/app/admin/role-details/role-details.component.html
++++ b/src/app/admin/role-details/role-details.component.html
+@@ -44,7 +44,7 @@
+     <div>
+       <h2 class="title-small mb-2">Permissions</h2>
+       <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+-        @for (group of permissionGroups; track group.key) {
++        @for (group of permissionGroups(); track group.key) {
+           <div class="bg-surface text-on-surface space-y-2 rounded-2xl p-4">
+             <div class="flex items-center gap-2 font-medium">
+               <fa-icon [icon]="group.icon" />
+diff --git a/src/app/admin/role-details/role-details.component.ts b/src/app/admin/role-details/role-details.component.ts
+index ec647751f24..896fcbbc68e 100644
+--- a/src/app/admin/role-details/role-details.component.ts
++++ b/src/app/admin/role-details/role-details.component.ts
+@@ -1,4 +1,9 @@
+-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
++import {
++  ChangeDetectionStrategy,
++  Component,
++  computed,
++  input,
++} from '@angular/core';
+ import { MatButtonModule } from '@angular/material/button';
+ import { MatCardModule } from '@angular/material/card';
+ import { RouterLink } from '@angular/router';
+@@ -25,7 +30,13 @@ export class RoleDetailsComponent {
+   protected readonly faArrowLeft = faArrowLeft;
+   protected readonly faEdit = faEdit;
+ 
+-  protected readonly permissionGroups = PERMISSION_GROUPS;
++  protected readonly permissionGroups = computed(() =>
++    PERMISSION_GROUPS.filter((group) =>
++      group.permissions.some((permission) =>
++        this.hasPermission(permission.key),
++      ),
++    ),
++  );
+ 
+   private readonly rpc = AppRpc.injectClient();
+   protected readonly roleQuery = injectQuery(() =>
+diff --git a/src/app/admin/settings/appearance-settings.component.html b/src/app/admin/settings/appearance-settings.component.html
+index 43de69c40a0..582c1c783c6 100644
+--- a/src/app/admin/settings/appearance-settings.component.html
++++ b/src/app/admin/settings/appearance-settings.component.html
+@@ -78,7 +78,7 @@
+         </mat-select>
+       </mat-form-field>
+       @if (settingsForm.homePageMode().value() === "link") {
+-        <mat-form-field>
++        <mat-form-field subscriptSizing="dynamic">
+           <mat-label>Home page web address</mat-label>
+           <input
+             matInput
+diff --git a/src/app/admin/settings/payment-provider-settings.component.html b/src/app/admin/settings/payment-provider-settings.component.html
+index d2e45332d58..1f8b3d632bf 100644
+--- a/src/app/admin/settings/payment-provider-settings.component.html
++++ b/src/app/admin/settings/payment-provider-settings.component.html
+@@ -68,7 +68,7 @@
+           prices.
+         </p>
+       }
+-      <mat-form-field>
++      <mat-form-field subscriptSizing="dynamic">
+         <mat-label>Currency</mat-label>
+         <mat-select [formField]="settingsForm.currency">
+           @for (currency of currencyOptions; track currency) {
+@@ -118,7 +118,7 @@
+         ESNcard discounts
+       </mat-slide-toggle>
+       @if (settingsForm.esnCardEnabled().value()) {
+-        <mat-form-field class="mt-4">
++        <mat-form-field class="mt-4" subscriptSizing="dynamic">
+           <mat-label>ESNcard purchase web address</mat-label>
+           <input
+             matInput
+diff --git a/src/app/admin/settings/registration-settings.component.html b/src/app/admin/settings/registration-settings.component.html
+index 46f001ddf1e..a3f37f9f203 100644
+--- a/src/app/admin/settings/registration-settings.component.html
++++ b/src/app/admin/settings/registration-settings.component.html
+@@ -61,7 +61,7 @@
+       explicitly says there is no organization-wide limit or deadline.
+     </p>
+ 
+-    <mat-form-field>
++    <mat-form-field subscriptSizing="dynamic">
+       <mat-label>Active sign-up limit</mat-label>
+       <input
+         matInput
+@@ -81,7 +81,7 @@
+       }
+     </mat-form-field>
+ 
+-    <mat-form-field>
++    <mat-form-field subscriptSizing="dynamic">
+       <mat-label>Transfer deadline before event (hours)</mat-label>
+       <input
+         matInput
+diff --git a/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.html b/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.html
+index 01f8bb252c9..1030f6eeb4d 100644
+--- a/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.html
++++ b/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.html
+@@ -104,6 +104,14 @@
+             {{ receiptEvidenceUnavailableNotice }}
+           </p>
+         }
++        @if (receipt.selfApprovalBlocked) {
++          <p
++            class="bg-secondary-container text-on-secondary-container mb-4 rounded-xl p-3 text-sm"
++            data-testid="self-approval-note"
++          >
++            {{ receiptSelfApprovalNotice }}
++          </p>
++        }
+         <app-receipt-form-fields
+           [currencyCode]="receipt.currency"
+           [form]="form"
+@@ -150,6 +158,7 @@
+                 formInvalid: form.invalid,
+                 mutationPending: reviewLocked() || reviewMutation.isPending(),
+                 receiptPending: receiptQuery.isPending(),
++                selfApprovalBlocked: receipt.selfApprovalBlocked,
+               })
+             "
+             type="button"
+diff --git a/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.spec.ts b/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.spec.ts
+index 0f3fee57bf4..9685fc3ebee 100644
+--- a/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.spec.ts
++++ b/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.spec.ts
+@@ -53,6 +53,7 @@ import {
+   receiptReviewCountries,
+   receiptReviewNotificationNotice,
+   receiptReviewSuccessMessage,
++  receiptSelfApprovalNotice,
+ } from './receipt-approval-detail.component';
+ 
+ describe('receiptReviewCountries', () => {
+@@ -212,11 +213,13 @@ const approvalReceipt: FinanceReceiptForApprovalRecord = {
+   refundTransactionId: null,
+   rejectionReason: null,
+   reviewedAt: null,
++  selfApprovalBlocked: false,
+   status: 'submitted',
+   submittedByEmail: 'ada@example.test',
+   submittedByFirstName: 'Ada',
+   submittedByLastName: 'Lovelace',
+   submittedByUserId: 'user-1',
++  submittedTotalAmount: null,
+   taxAmount: 100,
+   totalAmount: 1299,
+   updatedAt: '2026-09-01T09:00:00Z',
+@@ -577,6 +580,46 @@ describe('receipt review component mutation outcomes', () => {
+     },
+   );
+ 
++  it('enables Approve and hides the self-approval note when not blocked', () => {
++    expect(approvalButton(fixture, 'Approve').disabled).toBe(false);
++    expect(
++      approvalRoot(fixture).querySelector('[data-testid="self-approval-note"]'),
++    ).toBeNull();
++  });
++
++  it('disables Approve, keeps Reject and shows the note when self-approval is blocked', async () => {
++    findReceipt.mockResolvedValue({
++      ...approvalReceipt,
++      selfApprovalBlocked: true,
++    });
++    await queryClient.invalidateQueries({ queryKey: approvalReceiptKey });
++    await vi.waitFor(() => {
++      fixture.detectChanges();
++      expect(
++        approvalRoot(fixture).querySelector(
++          '[data-testid="self-approval-note"]',
++        )?.textContent,
++      ).toContain(receiptSelfApprovalNotice);
++    });
++    expect(approvalButton(fixture, 'Approve').disabled).toBe(true);
++    expect(approvalButton(fixture, 'Reject').disabled).toBe(false);
++    expect(receiptSelfApprovalNotice).toBe(
++      'You submitted this receipt. Another approver must approve it.',
++    );
++  });
++
++  it('blocks approval in the disabled-state helper when self-approval is blocked', () => {
++    expect(
++      receiptApprovalDisabled({
++        evidenceAvailable: true,
++        formInvalid: false,
++        mutationPending: false,
++        receiptPending: false,
++        selfApprovalBlocked: true,
++      }),
++    ).toBe(true);
++  });
++
+   it.each([
+     new RpcBadRequestError({ message: 'Correct the tax amount.' }),
+     new FinanceReceiptNotFoundError({
+diff --git a/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.ts b/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.ts
+index f3de61efa10..7829514278d 100644
+--- a/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.ts
++++ b/src/app/finance/receipt-approval-detail/receipt-approval-detail.component.ts
+@@ -73,15 +73,23 @@ export const receiptReviewActionDisabled = ({
+   receiptPending: boolean;
+ }): boolean => formInvalid || receiptPending || mutationPending;
+ 
++export const receiptSelfApprovalNotice =
++  'You submitted this receipt. Another approver must approve it.';
++
+ export const receiptApprovalDisabled = ({
+   evidenceAvailable,
++  selfApprovalBlocked = false,
+   ...reviewState
+ }: {
+   evidenceAvailable: boolean;
+   formInvalid: boolean;
+   mutationPending: boolean;
+   receiptPending: boolean;
+-}): boolean => !evidenceAvailable || receiptReviewActionDisabled(reviewState);
++  selfApprovalBlocked?: boolean;
++}): boolean =>
++  !evidenceAvailable ||
++  selfApprovalBlocked ||
++  receiptReviewActionDisabled(reviewState);
+ 
+ export const receiptRejectionDisabled = ({
+   rejectionReason,
+@@ -152,6 +160,7 @@ export class ReceiptApprovalDetailComponent {
+   protected readonly receiptApprovalDisabled = receiptApprovalDisabled;
+   protected readonly receiptEvidenceUnavailableNotice =
+     receiptEvidenceUnavailableNotice;
++  protected readonly receiptSelfApprovalNotice = receiptSelfApprovalNotice;
+   protected readonly receiptRejectionDisabled = receiptRejectionDisabled;
+   protected readonly receiptReviewNotificationNotice =
+     receiptReviewNotificationNotice;
+@@ -331,10 +340,16 @@ export class ReceiptApprovalDetailComponent {
+     };
+     const evidenceAvailable =
+       this.receiptQuery.data()?.receiptEvidenceAvailable ?? false;
++    const selfApprovalBlocked =
++      this.receiptQuery.data()?.selfApprovalBlocked ?? false;
+     const rejectionReason = this.rejectionReason().trim();
+     const actionDisabled =
+       status === 'approved'
+-        ? receiptApprovalDisabled({ evidenceAvailable, ...reviewState })
++        ? receiptApprovalDisabled({
++            evidenceAvailable,
++            selfApprovalBlocked,
++            ...reviewState,
++          })
+         : receiptRejectionDisabled({ rejectionReason, ...reviewState });
+     if (actionDisabled) {
+       if (formInvalid || this.receiptQuery.isPending()) {
+diff --git a/src/app/finance/receipt-refund-list/receipt-refund-list.component.spec.ts b/src/app/finance/receipt-refund-list/receipt-refund-list.component.spec.ts
+index 1ddb0c6d77f..acb17759967 100644
+--- a/src/app/finance/receipt-refund-list/receipt-refund-list.component.spec.ts
++++ b/src/app/finance/receipt-refund-list/receipt-refund-list.component.spec.ts
+@@ -308,6 +308,7 @@ const refundGroup: FinanceReceiptRefundGroupRecord = {
+       submittedByFirstName: 'Ada',
+       submittedByLastName: 'Lovelace',
+       submittedByUserId: 'user-1',
++      submittedTotalAmount: null,
+       taxAmount: 100,
+       totalAmount: 1299,
+       updatedAt: '2026-09-01T11:00:00Z',
+diff --git a/src/app/profile/profile-receipts/profile-receipts.component.html b/src/app/profile/profile-receipts/profile-receipts.component.html
+index bc97312bfe1..0d8fa4252bf 100644
+--- a/src/app/profile/profile-receipts/profile-receipts.component.html
++++ b/src/app/profile/profile-receipts/profile-receipts.component.html
+@@ -34,10 +34,21 @@
+           @for (receipt of myReceiptsQuery.data(); track receipt.id) {
+             <article class="bg-surface-container rounded-xl p-4">
+               <div class="flex flex-wrap items-center justify-between gap-2">
+-                <h2 class="font-medium">{{ receipt.attachmentFileName }}</h2>
+-                <span class="rounded bg-surface px-2 py-1 text-xs uppercase">
+-                  {{ receiptStatusLabel(receipt.status) }}
+-                </span>
++                <h2 class="font-medium wrap-anywhere">
++                  {{ receipt.attachmentFileName }}
++                </h2>
++                <div class="flex flex-wrap items-center gap-2">
++                  @if (receiptAmountChanged(receipt)) {
++                    <span
++                      class="bg-tertiary-container text-on-tertiary-container rounded px-2 py-1 text-xs"
++                    >
++                      Amount changed
++                    </span>
++                  }
++                  <span class="rounded bg-surface px-2 py-1 text-xs uppercase">
++                    {{ receiptStatusLabel(receipt.status) }}
++                  </span>
++                </div>
+               </div>
+               <p class="text-on-surface-variant text-sm">
+                 {{ receipt.eventTitle }} ·
+@@ -46,6 +57,57 @@
+               <p class="text-sm">
+                 {{ receipt.totalAmount | receiptAmount: receipt.currency }}
+               </p>
++              @if (
++                receipt.reviewedAt !== null ||
++                receipt.submittedTotalAmount !== null
++              ) {
++                <details class="mt-2 text-sm" data-testid="receipt-details">
++                  <summary class="cursor-pointer py-1 underline">
++                    Details<span class="sr-only">
++                      for {{ receipt.attachmentFileName }}</span
++                    >
++                  </summary>
++                  <dl
++                    class="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 wrap-anywhere"
++                  >
++                    @if (receipt.submittedTotalAmount !== null) {
++                      <dt class="text-on-surface-variant">Submitted amount</dt>
++                      <dd>
++                        {{
++                          receipt.submittedTotalAmount
++                            | receiptAmount: receipt.currency
++                        }}
++                      </dd>
++                    }
++                    @if (
++                      receipt.status === "approved" ||
++                      receipt.status === "refunded"
++                    ) {
++                      <dt class="text-on-surface-variant">Approved amount</dt>
++                      <dd>
++                        {{
++                          receipt.totalAmount | receiptAmount: receipt.currency
++                        }}
++                      </dd>
++                    }
++                    @if (receiptReviewerName(receipt); as reviewer) {
++                      <dt class="text-on-surface-variant">
++                        {{
++                          receipt.status === "rejected"
++                            ? "Reviewed by"
++                            : "Approved by"
++                        }}
++                      </dt>
++                      <dd>
++                        {{ reviewer }}
++                        @if (receipt.reviewedAt) {
++                          · {{ receipt.reviewedAt | date: "mediumDate" }}
++                        }
++                      </dd>
++                    }
++                  </dl>
++                </details>
++              }
+               @if (receipt.status === "rejected" && receipt.rejectionReason) {
+                 <p class="mt-2 whitespace-pre-line text-sm">
+                   Reason for rejection: {{ receipt.rejectionReason }}
+diff --git a/src/app/profile/profile-receipts/profile-receipts.component.spec.ts b/src/app/profile/profile-receipts/profile-receipts.component.spec.ts
+index 7780f70fcd3..6284bc8f79c 100644
+--- a/src/app/profile/profile-receipts/profile-receipts.component.spec.ts
++++ b/src/app/profile/profile-receipts/profile-receipts.component.spec.ts
+@@ -40,8 +40,11 @@ describe('ProfileReceiptsComponent load recovery', () => {
+     refundTransactionId: null,
+     rejectionReason: null,
+     reviewedAt: null,
++    reviewedByFirstName: null,
++    reviewedByLastName: null,
+     status: 'submitted',
+     submittedByUserId: 'user-1',
++    submittedTotalAmount: null,
+     taxAmount: 200,
+     totalAmount: 1250,
+     updatedAt: '2030-01-02T12:00:00.000Z',
+@@ -225,4 +228,90 @@ describe('ProfileReceiptsComponent load recovery', () => {
+     );
+     expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+   });
++
++  const renderReceipts = async (result: Receipts) => {
++    readReceipts.mockReset().mockResolvedValue(result);
++    fixture = TestBed.createComponent(ProfileReceiptsComponent);
++    await vi.waitFor(() => {
++      detectChanges();
++      expect(rootElement().querySelector('article')).not.toBeNull();
++    });
++  };
++
++  it('flags a changed amount and shows both amounts with the approver name', async () => {
++    await renderReceipts([
++      {
++        ...receipt,
++        reviewedAt: '2030-01-03T12:00:00.000Z',
++        reviewedByFirstName: 'Grace',
++        reviewedByLastName: 'Hopper',
++        status: 'approved',
++        submittedTotalAmount: 2000,
++        totalAmount: 1250,
++      },
++    ]);
++    const text = rootElement().textContent ?? '';
++    expect(text).toContain('Amount changed');
++    const details = rootElement().querySelector('details');
++    expect(details?.textContent).toContain('Submitted amount');
++    expect(details?.textContent).toContain('20.00');
++    expect(details?.textContent).toContain('Approved amount');
++    expect(details?.textContent).toContain('12.50');
++    expect(details?.textContent).toContain('Approved by');
++    expect(details?.textContent).toContain('Grace Hopper');
++  });
++
++  it.each([
++    { label: 'equal', submittedTotalAmount: 1250 },
++    { label: 'null', submittedTotalAmount: null },
++  ])(
++    'does not flag the amount when the submitted amount is $label',
++    async ({ submittedTotalAmount }) => {
++      await renderReceipts([{ ...receipt, submittedTotalAmount }]);
++      expect(rootElement().textContent).not.toContain('Amount changed');
++    },
++  );
++
++  it('does not flag a changed amount on a rejected receipt', async () => {
++    await renderReceipts([
++      {
++        ...receipt,
++        rejectionReason: 'Wrong event',
++        reviewedAt: '2030-01-03T12:00:00.000Z',
++        reviewedByFirstName: 'Grace',
++        reviewedByLastName: 'Hopper',
++        status: 'rejected',
++        submittedTotalAmount: 2000,
++        totalAmount: 1250,
++      },
++    ]);
++    expect(rootElement().textContent).not.toContain('Amount changed');
++    const details = rootElement().querySelector('details');
++    expect(details?.textContent).toContain('Reviewed by');
++    expect(details?.textContent).not.toContain('Approved amount');
++  });
++
++  it('shows the approver for a receipt reviewed before submitted amounts were kept', async () => {
++    await renderReceipts([
++      {
++        ...receipt,
++        reviewedAt: '2030-01-03T12:00:00.000Z',
++        reviewedByFirstName: 'Grace',
++        reviewedByLastName: 'Hopper',
++        status: 'approved',
++        submittedTotalAmount: null,
++      },
++    ]);
++    expect(rootElement().textContent).not.toContain('Amount changed');
++    const details = rootElement().querySelector('details');
++    expect(details?.textContent).not.toContain('Submitted amount');
++    expect(details?.textContent).toContain('Approved amount');
++    expect(details?.textContent).toContain('Grace Hopper');
++  });
++
++  it('shows only the single amount without details when there is no submitted amount', async () => {
++    await renderReceipts([receipt]);
++    expect(rootElement().querySelector('details')).toBeNull();
++    expect(rootElement().textContent).toContain('12.50');
++  });
+ });
+diff --git a/src/app/profile/profile-receipts/profile-receipts.component.ts b/src/app/profile/profile-receipts/profile-receipts.component.ts
+index 0b75bb2ed81..497b3c9b695 100644
+--- a/src/app/profile/profile-receipts/profile-receipts.component.ts
++++ b/src/app/profile/profile-receipts/profile-receipts.component.ts
+@@ -7,6 +7,26 @@ import { TenantDatePipe } from '../../core/tenant-date.pipe';
+ import { ReceiptAmountPipe } from '../../finance/shared/receipt-amount.pipe';
+ import { receiptStatusLabel } from '../../finance/shared/receipt-status-label';
+ 
++export const receiptAmountChanged = (receipt: {
++  status: 'approved' | 'refunded' | 'rejected' | 'submitted';
++  submittedTotalAmount: null | number;
++  totalAmount: number;
++}): boolean =>
++  (receipt.status === 'approved' || receipt.status === 'refunded') &&
++  receipt.submittedTotalAmount !== null &&
++  receipt.submittedTotalAmount !== receipt.totalAmount;
++
++export const receiptReviewerName = (receipt: {
++  reviewedByFirstName: null | string;
++  reviewedByLastName: null | string;
++}): null | string => {
++  const name = [receipt.reviewedByFirstName, receipt.reviewedByLastName]
++    .map((part) => part?.trim() ?? '')
++    .filter((part) => part.length > 0)
++    .join(' ');
++  return name.length > 0 ? name : null;
++};
++
+ @Component({
+   changeDetection: ChangeDetectionStrategy.OnPush,
+   imports: [MatButtonModule, ReceiptAmountPipe, TenantDatePipe],
+@@ -18,6 +38,8 @@ export class ProfileReceiptsComponent {
+   protected readonly myReceiptsQuery = injectQuery(() =>
+     this.rpc.finance.receipts.my.queryOptions(),
+   );
++  protected readonly receiptAmountChanged = receiptAmountChanged;
++  protected readonly receiptReviewerName = receiptReviewerName;
+   protected readonly receiptRetryPending = signal(false);
+   protected readonly receiptStatusLabel = receiptStatusLabel;
+ 
+diff --git a/src/app/profile/profile-shell/profile-shell.component.spec.ts b/src/app/profile/profile-shell/profile-shell.component.spec.ts
+index e0ad3ac1047..a949fd5495f 100644
+--- a/src/app/profile/profile-shell/profile-shell.component.spec.ts
++++ b/src/app/profile/profile-shell/profile-shell.component.spec.ts
+@@ -75,8 +75,11 @@ describe('Profile receipt navigation', () => {
+     refundTransactionId: null,
+     rejectionReason: null,
+     reviewedAt: null,
++    reviewedByFirstName: null,
++    reviewedByLastName: null,
+     status: 'submitted',
+     submittedByUserId: 'user-1',
++    submittedTotalAmount: null,
+     taxAmount: 200,
+     totalAmount: 1250,
+     updatedAt: '2030-01-02T12:00:00.000Z',
+diff --git a/src/db/schema/finance-receipts.ts b/src/db/schema/finance-receipts.ts
+index 2862d7ea882..2fa2cc1bc4a 100644
+--- a/src/db/schema/finance-receipts.ts
++++ b/src/db/schema/finance-receipts.ts
+@@ -101,6 +101,7 @@ export const financeReceipts = pgTable(
+     submittedByUserId: varchar({ length: 20 })
+       .notNull()
+       .references(() => users.id),
++    submittedTotalAmount: integer(),
+     taxAmount: integer().notNull(),
+     totalAmount: integer().notNull(),
+   },
+diff --git a/src/server/effect/rpc/handlers/finance/finance-receipt-concurrency.postgres.spec.ts b/src/server/effect/rpc/handlers/finance/finance-receipt-concurrency.postgres.spec.ts
+index 44d83276147..6331b40d9fe 100644
+--- a/src/server/effect/rpc/handlers/finance/finance-receipt-concurrency.postgres.spec.ts
++++ b/src/server/effect/rpc/handlers/finance/finance-receipt-concurrency.postgres.spec.ts
+@@ -780,6 +780,128 @@ describe('receipt review and reimbursement serialization', () => {
+     postgresConcurrencyTestTimeoutMs,
+   );
+ 
++  it('keeps the submitted total when the reviewer changes the total', async () => {
++    const fixture = await seedReceipt('submitted');
++
++    const result = await trackHandlerOperation(
++      Effect.runPromise(
++        financeHandlers['finance.receipts.review'](
++          {
++            alcoholAmount: 0,
++            depositAmount: 0,
++            hasAlcohol: false,
++            hasDeposit: false,
++            id: fixture.receiptId,
++            purchaseCountry: 'NL',
++            receiptDate: '2026-07-31',
++            rejectionReason: 'The total was wrong',
++            status: 'rejected',
++            taxAmount: 20,
++            totalAmount: 80,
++          },
++          { headers: {} } as never,
++        ).pipe(Effect.provide(fixture.handlerLayer)),
++      ),
++    );
++
++    expect(result).toEqual({ id: fixture.receiptId, status: 'rejected' });
++    expect(
++      await database.query.financeReceipts.findFirst({
++        columns: {
++          status: true,
++          submittedTotalAmount: true,
++          totalAmount: true,
++        },
++        where: { id: fixture.receiptId },
++      }),
++    ).toEqual({
++      status: 'rejected',
++      submittedTotalAmount: 100,
++      totalAmount: 80,
++    });
++  });
++
++  it('blocks self-approval until explicitly granted and keeps the submitted total', async () => {
++    const fixture = await seedReceipt('submitted');
++    const fields = {
++      alcoholAmount: 0,
++      depositAmount: 0,
++      hasAlcohol: false,
++      hasDeposit: false,
++      id: fixture.receiptId,
++      purchaseCountry: 'NL',
++      receiptDate: '2026-07-31',
++      status: 'approved' as const,
++      taxAmount: 20,
++      totalAmount: 80,
++    };
++    const approveOwnReceipt = (grant: boolean) =>
++      Effect.gen(function* () {
++        const permissions = grant
++          ? (['finance:*', 'receipts:approveOwn'] as const)
++          : (['finance:*'] as const);
++        const media = yield* ReceiptMediaService;
++        return yield* financeHandlers['finance.receipts.review'](fields, {
++          headers: {},
++        } as never).pipe(
++          Effect.provideService(ReceiptMediaService, {
++            ...media,
++            objectExists: () => Effect.succeed(true),
++          }),
++          Effect.provideService(RpcRequestContext, {
++            ...fixture.requestContext,
++            permissions,
++            user: { ...fixture.requestContext.user, permissions },
++          }),
++        );
++      }).pipe(Effect.provide(fixture.handlerLayer));
++
++    const error = await trackHandlerOperation(
++      Effect.runPromise(approveOwnReceipt(false).pipe(Effect.flip)),
++    );
++    expect(error).toMatchObject({
++      _tag: 'RpcBadRequestError',
++      reason: 'selfApprovalNotAllowed',
++    });
++    expect(
++      await database.query.financeReceipts.findFirst({
++        columns: {
++          reviewedByUserId: true,
++          status: true,
++          submittedTotalAmount: true,
++          totalAmount: true,
++        },
++        where: { id: fixture.receiptId },
++      }),
++    ).toEqual({
++      reviewedByUserId: null,
++      status: 'submitted',
++      submittedTotalAmount: null,
++      totalAmount: 100,
++    });
++
++    const result = await trackHandlerOperation(
++      Effect.runPromise(approveOwnReceipt(true)),
++    );
++    expect(result).toEqual({ id: fixture.receiptId, status: 'approved' });
++    expect(
++      await database.query.financeReceipts.findFirst({
++        columns: {
++          reviewedByUserId: true,
++          status: true,
++          submittedTotalAmount: true,
++          totalAmount: true,
++        },
++        where: { id: fixture.receiptId },
++      }),
++    ).toEqual({
++      reviewedByUserId: fixture.userId,
++      status: 'approved',
++      submittedTotalAmount: 100,
++      totalAmount: 80,
++    });
++  });
++
+   it(
+     'rejects a stale rejection that waits behind a concurrent reimbursement transition',
+     async () => {
+diff --git a/src/server/effect/rpc/handlers/finance/finance-receipts.handlers.ts b/src/server/effect/rpc/handlers/finance/finance-receipts.handlers.ts
+index 333c2bcc550..9374218fdd8 100644
+--- a/src/server/effect/rpc/handlers/finance/finance-receipts.handlers.ts
++++ b/src/server/effect/rpc/handlers/finance/finance-receipts.handlers.ts
+@@ -16,8 +16,10 @@ import {
+   inArray,
+   isNotNull,
+   isNull,
++  sql,
+   TransactionRollbackError,
+ } from 'drizzle-orm';
++import { alias } from 'drizzle-orm/pg-core';
+ import { Effect } from 'effect';
+ 
+ import type { AppRpcHandlers } from '../shared/handler-types';
+@@ -41,6 +43,7 @@ import {
+   ensureValidFinanceReceiptCalendarDate,
+   financeReceiptView,
+   isAllowedReceiptMimeType,
++  isReceiptSelfApprovalAllowed,
+   normalizeFinanceReceiptBaseRecord,
+   validateReceiptCountryForTenant,
+ } from './finance.shared';
+@@ -382,6 +385,7 @@ export const financeReceiptsHandlers = {
+     Effect.gen(function* () {
+       yield* RpcAccess.ensurePermission('finance:approveReceipts');
+       const { tenant } = yield* RpcAccess.current();
++      const user = yield* RpcAccess.requireUser();
+       const receipts = yield* databaseEffect((database) =>
+         database
+           .select({
+@@ -426,6 +430,9 @@ export const financeReceiptsHandlers = {
+         eventStart: signedReceipt.eventStart.toISOString(),
+         eventTitle: signedReceipt.eventTitle,
+         receiptEvidenceAvailable: signedReceipt.receiptEvidenceAvailable,
++        selfApprovalBlocked:
++          signedReceipt.submittedByUserId === user.id &&
++          !isReceiptSelfApprovalAllowed(user.permissions),
+         submittedByEmail: financeReceiptSubmitterEmail(signedReceipt),
+         submittedByFirstName: signedReceipt.submittedByFirstName,
+         submittedByLastName: signedReceipt.submittedByLastName,
+@@ -436,12 +443,15 @@ export const financeReceiptsHandlers = {
+       yield* RpcAccess.ensureAuthenticated();
+       const { tenant } = yield* RpcAccess.current();
+       const user = yield* RpcAccess.requireUser();
++      const reviewer = alias(users, 'reviewer');
+       const receipts = yield* databaseEffect((database) =>
+         database
+           .select({
+             ...financeReceiptView,
+             eventStart: eventInstances.start,
+             eventTitle: eventInstances.title,
++            reviewedByFirstName: reviewer.firstName,
++            reviewedByLastName: reviewer.lastName,
+           })
+           .from(financeReceipts)
+           .innerJoin(financeReceiptUploads, financeReceiptUploadJoin)
+@@ -449,6 +459,7 @@ export const financeReceiptsHandlers = {
+             eventInstances,
+             eq(financeReceipts.eventId, eventInstances.id),
+           )
++          .leftJoin(reviewer, eq(financeReceipts.reviewedByUserId, reviewer.id))
+           .where(
+             and(
+               eq(financeReceipts.tenantId, tenant.id),
+@@ -464,6 +475,8 @@ export const financeReceiptsHandlers = {
+           ...normalizeFinanceReceiptBaseRecord(receiptWithoutPreview),
+           eventStart: receiptWithoutPreview.eventStart.toISOString(),
+           eventTitle: receiptWithoutPreview.eventTitle,
++          reviewedByFirstName: receiptWithoutPreview.reviewedByFirstName,
++          reviewedByLastName: receiptWithoutPreview.reviewedByLastName,
+         };
+       });
+     }),
+@@ -612,6 +625,7 @@ export const financeReceiptsHandlers = {
+             submittedByFirstName: string;
+             submittedByLastName: string;
+             submittedByUserId: string;
++            submittedTotalAmount: null | number;
+             taxAmount: number;
+             totalAmount: number;
+             updatedAt: string;
+@@ -694,6 +708,7 @@ export const financeReceiptsHandlers = {
+                 status: financeReceipts.status,
+                 submittedByCommunicationEmail: users.communicationEmail,
+                 submittedByEmail: users.email,
++                submittedByUserId: financeReceipts.submittedByUserId,
+               })
+               .from(financeReceipts)
+               .innerJoin(users, eq(financeReceipts.submittedByUserId, users.id))
+@@ -730,6 +745,16 @@ export const financeReceiptsHandlers = {
+                     : 'receiptAlreadyReviewed',
+               });
+             }
++            if (
++              input.status === 'approved' &&
++              receiptRecord.submittedByUserId === user.id &&
++              !isReceiptSelfApprovalAllowed(user.permissions)
++            ) {
++              return yield* new RpcBadRequestError({
++                message: 'Another approver must review your own receipt.',
++                reason: 'selfApprovalNotAllowed',
++              });
++            }
+             const purchaseCountry =
+               input.purchaseCountry === receiptRecord.purchaseCountry
+                 ? receiptRecord.purchaseCountry
+@@ -802,6 +827,7 @@ export const financeReceiptsHandlers = {
+                 reviewedAt: new Date(),
+                 reviewedByUserId: user.id,
+                 status: input.status,
++                submittedTotalAmount: sql`coalesce(${financeReceipts.submittedTotalAmount}, ${financeReceipts.totalAmount})`,
+                 taxAmount: input.taxAmount,
+                 totalAmount: input.totalAmount,
+               })
+diff --git a/src/server/effect/rpc/handlers/finance/finance.handlers.spec.ts b/src/server/effect/rpc/handlers/finance/finance.handlers.spec.ts
+index 486f6677fba..174eb15fe6a 100644
+--- a/src/server/effect/rpc/handlers/finance/finance.handlers.spec.ts
++++ b/src/server/effect/rpc/handlers/finance/finance.handlers.spec.ts
+@@ -1,5 +1,6 @@
+ import { describe, expect, it, vi } from '@effect/vitest';
+-import { TransactionRollbackError } from 'drizzle-orm';
++import { SQL, TransactionRollbackError } from 'drizzle-orm';
++import { PgDialect } from 'drizzle-orm/pg-core';
+ import { Context, Effect, Exit, Layer } from 'effect';
+ import { Headers } from 'effect/http';
+ import { Rpc, RpcMessage } from 'effect/rpc';
+@@ -73,6 +74,18 @@ const receiptRefundOptions = {
+   rpc: receiptRefundRpc.middleware(RpcRequestContextMiddleware),
+ };
+ 
++const receiptFindOneForApprovalRpc = [...AppRpcs.requests.values()].find(
++  (rpc) => rpc._tag === 'finance.receipts.findOneForApproval',
++);
++if (!receiptFindOneForApprovalRpc)
++  throw new Error('finance.receipts.findOneForApproval RPC is missing');
++const receiptFindOneForApprovalOptions = {
++  client: new Rpc.ServerClient(1),
++  headers: Headers.empty,
++  requestId: RpcMessage.RequestId(1),
++  rpc: receiptFindOneForApprovalRpc.middleware(RpcRequestContextMiddleware),
++};
++
+ const receiptMyRpc = [...AppRpcs.requests.values()].find(
+   (rpc) => rpc._tag === 'finance.receipts.my',
+ );
+@@ -160,6 +173,11 @@ const createUser = (permissions: readonly Permission[]) => ({
+   roleIds: [],
+ });
+ 
++interface TestReceiptSettings {
++  allowOther: boolean;
++  receiptCountries: string[];
++}
++
+ const createContextLayer = (
+   permissions: readonly Permission[],
+   options: {
+@@ -167,13 +185,16 @@ const createContextLayer = (
+     receiptMediaService?: Partial<
+       Context.Service.Shape<typeof ReceiptMediaService>
+     >;
++    receiptSettings?: TestReceiptSettings;
+   } = {},
+ ) => {
+   const requestContext = {
+     authData: {},
+     authenticated: true,
+     permissions,
+-    tenant,
++    tenant: options.receiptSettings
++      ? { ...tenant, receiptSettings: options.receiptSettings }
++      : tenant,
+     user: createUser(permissions),
+     userAssigned: true,
+   } satisfies RpcRequestContextShape;
+@@ -742,8 +763,11 @@ const submittedReceiptRow = {
+   refundTransactionId: null,
+   rejectionReason: null,
+   reviewedAt: null,
++  reviewedByFirstName: null,
++  reviewedByLastName: null,
+   status: 'submitted' as const,
+   submittedByUserId: 'user-1',
++  submittedTotalAmount: null,
+   taxAmount: 20,
+   tenantId: 'tenant-1',
+   totalAmount: 100,
+@@ -756,6 +780,7 @@ const databaseWithMyReceipts = (
+   const query = {
+     from: () => query,
+     innerJoin: () => query,
++    leftJoin: () => query,
+     orderBy: () => Effect.succeed(rows),
+     select: () => query,
+     where: () => query,
+@@ -801,10 +826,12 @@ const databaseWithReceiptReviewLifecycle = ({
+       'receipts/tenant-1/event-1/user-1/upload-1-receipt.png',
+   },
+   recordedCountry = 'NL',
++  submittedByUserId = 'user-2',
+ }: {
+   lockedEvidence?: typeof submittedReceiptRow;
+   preflightEvidence?: typeof submittedReceiptRow;
+   recordedCountry?: string;
++  submittedByUserId?: string;
+ } = {}) => {
+   const operations: string[] = [];
+   const preflightQuery = {
+@@ -828,6 +855,7 @@ const databaseWithReceiptReviewLifecycle = ({
+           status: 'submitted' as const,
+           submittedByCommunicationEmail: null,
+           submittedByEmail: 'alice@example.com',
++          submittedByUserId,
+         },
+       ]);
+     },
+@@ -848,6 +876,8 @@ const databaseWithReceiptReviewLifecycle = ({
+   };
+   let updatedStatus: 'approved' | 'rejected' = 'approved';
+   let updatedCountry: string | undefined;
++  let updatedValues:
++    undefined | { submittedTotalAmount: unknown; totalAmount: number };
+   const updateQuery = {
+     returning: () => {
+       operations.push('receipt:update');
+@@ -856,9 +886,12 @@ const databaseWithReceiptReviewLifecycle = ({
+     set: (values: {
+       purchaseCountry: string;
+       status: 'approved' | 'rejected';
++      submittedTotalAmount: unknown;
++      totalAmount: number;
+     }) => {
+       updatedStatus = values.status;
+       updatedCountry = values.purchaseCountry;
++      updatedValues = values;
+       return updateQuery;
+     },
+     where: () => updateQuery,
+@@ -895,9 +928,31 @@ const databaseWithReceiptReviewLifecycle = ({
+     operations,
+     queuedEmail: () => queuedEmail,
+     updatedCountry: () => updatedCountry,
++    updatedValues: () => updatedValues,
+   };
+ };
+ 
++const databaseWithApprovalReceipt = (submittedByUserId: string) => {
++  const query = {
++    from: () => query,
++    innerJoin: () => query,
++    limit: () => Effect.succeed([row]),
++    where: () => query,
++  };
++  const row = {
++    ...submittedReceiptRow,
++    attachmentStorageKey:
++      'receipts/tenant-1/event-1/user-1/upload-1-receipt.png',
++    submittedByCommunicationEmail: null,
++    submittedByEmail: 'bob@example.com',
++    submittedByFirstName: 'Bob',
++    submittedByLastName: 'Builder',
++    submittedByUserId,
++  };
++
++  return { select: () => query };
++};
++
+ describe('financeHandlers composition', () => {
+   it('contains the full finance rpc handler set', () => {
+     expect(Object.keys(financeHandlers).toSorted()).toEqual([
+@@ -1020,8 +1075,11 @@ describe('finance profile receipt reads', () => {
+             refundTransactionId: null,
+             rejectionReason: null,
+             reviewedAt: null,
++            reviewedByFirstName: null,
++            reviewedByLastName: null,
+             status: 'submitted',
+             submittedByUserId: 'user-1',
++            submittedTotalAmount: null,
+             taxAmount: 20,
+             totalAmount: 100,
+             updatedAt: '2026-05-19T10:00:00.000Z',
+@@ -2665,3 +2723,210 @@ describe('finance receipt amount validation', () => {
+       }),
+   );
+ });
++
++const reviewFixtureInput = {
++  ...receiptFieldsInput,
++  id: 'receipt-1',
++} as const;
++
++const selfApprovalMessage = 'Another approver must review your own receipt.';
++
++const reviewReceiptAs = (
++  status: 'approved' | 'rejected',
++  fixture: ReturnType<typeof databaseWithReceiptReviewLifecycle>,
++  permissions: readonly Permission[] = ['finance:approveReceipts'],
++  input: Partial<typeof receiptFieldsInput> = {},
++) =>
++  financeHandlers['finance.receipts.review'](
++    {
++      ...reviewFixtureInput,
++      ...input,
++      ...(status === 'rejected' && { rejectionReason: 'Unreadable' }),
++      status,
++    },
++    receiptReviewOptions,
++  ).pipe(
++    Effect.provide(
++      createContextLayer(permissions, {
++        database: fixture.database,
++        receiptMediaService: { objectExists: () => Effect.succeed(true) },
++      }),
++    ),
++  );
++
++describe('finance receipt self-approval', () => {
++  it.effect(
++    'blocks approving your own receipt when self-approval is not configured',
++    () =>
++      Effect.gen(function* () {
++        const fixture = databaseWithReceiptReviewLifecycle({
++          submittedByUserId: 'user-1',
++        });
++        const error = yield* reviewReceiptAs('approved', fixture).pipe(
++          Effect.flip,
++        );
++
++        expect(error['_tag']).toBe('RpcBadRequestError');
++        expect(error).toMatchObject({
++          message: selfApprovalMessage,
++          reason: 'selfApprovalNotAllowed',
++        });
++        expect(fixture.operations).not.toContain('receipt:update');
++        expect(fixture.operations).not.toContain('email:enqueue');
++        expect(fixture.updatedValues()).toBeUndefined();
++      }),
++  );
++
++  it.effect(
++    'blocks approving your own receipt with finance wildcard alone',
++    () =>
++      Effect.gen(function* () {
++        const fixture = databaseWithReceiptReviewLifecycle({
++          submittedByUserId: 'user-1',
++        });
++        const error = yield* reviewReceiptAs('approved', fixture, [
++          'finance:*',
++        ]).pipe(Effect.flip);
++
++        expect(error).toMatchObject({ reason: 'selfApprovalNotAllowed' });
++        expect(fixture.operations).not.toContain('receipt:update');
++      }),
++  );
++
++  it.effect('requires ordinary approval even with the own receipt grant', () =>
++    Effect.gen(function* () {
++      const fixture = databaseWithReceiptReviewLifecycle({
++        submittedByUserId: 'user-1',
++      });
++      const error = yield* reviewReceiptAs('approved', fixture, [
++        'receipts:approveOwn',
++      ]).pipe(Effect.flip);
++      expect(error._tag).toBe('RpcForbiddenError');
++      expect(fixture.operations).not.toContain('receipt:update');
++    }),
++  );
++
++  it.effect('approves your own receipt when self-approval is allowed', () =>
++    Effect.gen(function* () {
++      const fixture = databaseWithReceiptReviewLifecycle({
++        submittedByUserId: 'user-1',
++      });
++      const result = yield* reviewReceiptAs('approved', fixture, [
++        'finance:approveReceipts',
++        'receipts:approveOwn',
++      ]);
++
++      expect(result).toEqual({ id: 'receipt-1', status: 'approved' });
++      expect(fixture.operations).toContain('receipt:update');
++    }),
++  );
++
++  it.effect('approves another submitter receipt without self-approval', () =>
++    Effect.gen(function* () {
++      const fixture = databaseWithReceiptReviewLifecycle({
++        submittedByUserId: 'user-2',
++      });
++      const result = yield* reviewReceiptAs('approved', fixture);
++
++      expect(result).toEqual({ id: 'receipt-1', status: 'approved' });
++      expect(fixture.operations).toContain('receipt:update');
++    }),
++  );
++
++  it.effect(
++    'still lets you reject your own receipt without self-approval',
++    () =>
++      Effect.gen(function* () {
++        const fixture = databaseWithReceiptReviewLifecycle({
++          submittedByUserId: 'user-1',
++        });
++        const result = yield* reviewReceiptAs('rejected', fixture);
++
++        expect(result).toEqual({ id: 'receipt-1', status: 'rejected' });
++        expect(fixture.operations).toContain('receipt:update');
++      }),
++  );
++
++  it.effect(
++    'records the submitted total from the current database value, not the reviewed total',
++    () =>
++      Effect.gen(function* () {
++        const fixture = databaseWithReceiptReviewLifecycle();
++        yield* reviewReceiptAs('approved', fixture, undefined, {
++          totalAmount: 90,
++        });
++
++        const values = fixture.updatedValues();
++        expect(values?.totalAmount).toBe(90);
++        const submittedTotal = values?.submittedTotalAmount;
++        if (!(submittedTotal instanceof SQL)) {
++          throw new TypeError('submittedTotalAmount must be an SQL expression');
++        }
++        const query = new PgDialect().sqlToQuery(submittedTotal);
++        expect(query.sql).toBe(
++          'coalesce("finance_receipts"."submittedTotalAmount", "finance_receipts"."totalAmount")',
++        );
++      }),
++  );
++
++  it.effect('allows recording a reimbursement for your own receipt', () =>
++    Effect.gen(function* () {
++      const fixture = databaseWithSuccessfulRefund();
++      const result = yield* financeHandlers['finance.receipts.createRefund'](
++        {
++          payoutReference: 'NL91ABNA0417164300',
++          payoutType: 'iban',
++          receiptIds: ['receipt-1'],
++        },
++        receiptRefundOptions,
++      ).pipe(
++        Effect.provide(
++          createContextLayer(['finance:refundReceipts'], {
++            database: fixture.database,
++          }),
++        ),
++      );
++
++      expect(result.receiptCount).toBe(1);
++      // the fixture receipt was submitted by the same user who records it
++      expect(fixture.insertedTransaction()).toMatchObject({
++        targetUserId: 'user-1',
++      });
++    }),
++  );
++
++  it.effect.each([
++    { allowed: false, blocked: true, submitter: 'user-1' },
++    { allowed: true, blocked: false, submitter: 'user-1' },
++    { allowed: false, blocked: false, submitter: 'user-2' },
++  ])(
++    'reports selfApprovalBlocked=$blocked for submitter $submitter and grant $allowed',
++    ({ allowed, blocked, submitter }) =>
++      Effect.gen(function* () {
++        const result = yield* financeHandlers[
++          'finance.receipts.findOneForApproval'
++        ]({ id: 'receipt-1' }, receiptFindOneForApprovalOptions).pipe(
++          Effect.provide(
++            createContextLayer(
++              allowed
++                ? ['finance:approveReceipts', 'receipts:approveOwn']
++                : ['finance:approveReceipts'],
++              {
++                database: databaseWithApprovalReceipt(submitter),
++                receiptMediaService: {
++                  objectExists: () => Effect.succeed(true),
++                },
++                receiptSettings: {
++                  allowOther: false,
++                  receiptCountries: ['NL'],
++                },
++              },
++            ),
++          ),
++        );
++
++        expect(result.selfApprovalBlocked).toBe(blocked);
++        expect(result.submittedTotalAmount).toBeNull();
++      }),
++  );
++});
+diff --git a/src/server/effect/rpc/handlers/finance/finance.shared.ts b/src/server/effect/rpc/handlers/finance/finance.shared.ts
+index 4b05ac8f8bf..c92b59cb6ea 100644
+--- a/src/server/effect/rpc/handlers/finance/finance.shared.ts
++++ b/src/server/effect/rpc/handlers/finance/finance.shared.ts
+@@ -48,6 +48,10 @@ const requireReceiptCountrySettings = (tenant: ReceiptCountryConfigTenant) => {
+   };
+ };
+ 
++export const isReceiptSelfApprovalAllowed = (
++  permissions: readonly Permission[],
++): boolean => includesPermission('receipts:approveOwn', permissions);
++
+ export const databaseEffect = <A>(
+   operation: (database: DatabaseClient) => Effect.Effect<A, unknown, never>,
+ ): Effect.Effect<A, never, Database> =>
+@@ -171,6 +175,7 @@ export const financeReceiptView = {
+   reviewedAt: financeReceipts.reviewedAt,
+   status: financeReceipts.status,
+   submittedByUserId: financeReceipts.submittedByUserId,
++  submittedTotalAmount: financeReceipts.submittedTotalAmount,
+   taxAmount: financeReceipts.taxAmount,
+   tenantId: financeReceipts.tenantId,
+   totalAmount: financeReceipts.totalAmount,
+@@ -198,6 +203,7 @@ export const normalizeFinanceReceiptBaseRecord = (receipt: {
+   reviewedAt: Date | null;
+   status: 'approved' | 'refunded' | 'rejected' | 'submitted';
+   submittedByUserId: string;
++  submittedTotalAmount: null | number;
+   taxAmount: number;
+   totalAmount: number;
+   updatedAt: Date;
+@@ -222,6 +228,7 @@ export const normalizeFinanceReceiptBaseRecord = (receipt: {
+   reviewedAt: receipt.reviewedAt?.toISOString() ?? null,
+   status: receipt.status,
+   submittedByUserId: receipt.submittedByUserId,
++  submittedTotalAmount: receipt.submittedTotalAmount ?? null,
+   taxAmount: receipt.taxAmount,
+   totalAmount: receipt.totalAmount,
+   updatedAt: receipt.updatedAt.toISOString(),
+diff --git a/src/shared/permissions/permissions.spec.ts b/src/shared/permissions/permissions.spec.ts
+index 68019adccf0..60484248d83 100644
+--- a/src/shared/permissions/permissions.spec.ts
++++ b/src/shared/permissions/permissions.spec.ts
+@@ -11,6 +11,17 @@ import {
+   TenantRolePermissionSchema,
+ } from './permissions';
+ 
++it('keeps own receipt approval explicit outside finance and available to all-permissions admins', () => {
++  const permission = Schema.decodeUnknownSync(TenantRolePermissionSchema)(
++    'receipts:approveOwn',
++  );
++  expect(includesPermission(permission, ['finance:*'])).toBe(false);
++  expect(includesPermission(permission, ALL_PERMISSIONS)).toBe(true);
++  expect(includesPermission('finance:approveReceipts', [permission])).toBe(
++    false,
++  );
++});
++
+ describe('event discovery permissions', () => {
+   it('rejects retired listing permissions at both permission boundaries', () => {
+     for (const permission of [
+diff --git a/src/shared/permissions/permissions.ts b/src/shared/permissions/permissions.ts
+index 108c5ca7d2e..683d2666239 100644
+--- a/src/shared/permissions/permissions.ts
++++ b/src/shared/permissions/permissions.ts
+@@ -68,6 +68,7 @@ const FINANCE_GROUP = {
+ 
+ // Union type of all effective permissions and permission checks.
+ export type Permission =
++  | 'receipts:approveOwn'
+   | AdminPermissions
+   | EventsPermissions
+   | FinancePermissions
+@@ -213,6 +214,11 @@ const PERMISSION_METADATA = {
+       'Open Members Hub to see organization roles and members that are marked for display there.',
+     label: 'View Members Hub',
+   },
++  'receipts:approveOwn': {
++    description:
++      'Approve receipts you submitted in this section. Also requires Approve receipts under Finance.',
++    label: 'Approve own receipts',
++  },
+   'templates:create': {
+     description:
+       'Create reusable event templates with default sign-up choices.',
+@@ -311,6 +317,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
+       permissionMeta(`${FINANCE_GROUP.key}:${perm}` as TenantRolePermission),
+     ),
+   },
++  {
++    icon: faLock,
++    key: 'receipts',
++    label: 'Receipt exceptions',
++    permissions: [permissionMeta('receipts:approveOwn')],
++  },
+ ] as const;
+ 
+ // Get all permission keys as a flat array with proper typing
+diff --git a/src/shared/rpc-contracts/app-rpcs/finance.rpcs.ts b/src/shared/rpc-contracts/app-rpcs/finance.rpcs.ts
+index 7d60216ab96..3d78ffc2a4e 100644
+--- a/src/shared/rpc-contracts/app-rpcs/finance.rpcs.ts
++++ b/src/shared/rpc-contracts/app-rpcs/finance.rpcs.ts
+@@ -100,6 +100,7 @@ export const FinanceReceiptBaseRecord = Schema.Struct({
+   reviewedAt: Schema.NullOr(Schema.NonEmptyString),
+   status: FinanceReceiptStatus,
+   submittedByUserId: Schema.NonEmptyString,
++  submittedTotalAmount: Schema.NullOr(FinanceReceiptPositiveMinorUnitAmount),
+   taxAmount: FinanceReceiptMinorUnitAmount,
+   totalAmount: FinanceReceiptPositiveMinorUnitAmount,
+   updatedAt: Schema.NonEmptyString,
+@@ -130,6 +131,8 @@ export const FinanceReceiptWithEventRecord = extendStruct(
+   Schema.Struct({
+     eventStart: Schema.NonEmptyString,
+     eventTitle: Schema.NonEmptyString,
++    reviewedByFirstName: Schema.NullOr(Schema.String),
++    reviewedByLastName: Schema.NullOr(Schema.String),
+   }),
+ );
+ export type FinanceReceiptWithEventRecord = Schema.Schema.Type<
+@@ -142,6 +145,7 @@ export const FinanceReceiptForApprovalRecord = extendStruct(
+     eventStart: Schema.NonEmptyString,
+     eventTitle: Schema.NonEmptyString,
+     receiptEvidenceAvailable: Schema.Boolean,
++    selfApprovalBlocked: Schema.Boolean,
+   }),
+ );
+ export type FinanceReceiptForApprovalRecord = Schema.Schema.Type<
+diff --git a/tests/specs/finance/receipts-flows.spec.ts b/tests/specs/finance/receipts-flows.spec.ts
+index 30597374971..99c3221d009 100644
+--- a/tests/specs/finance/receipts-flows.spec.ts
++++ b/tests/specs/finance/receipts-flows.spec.ts
+@@ -445,3 +445,143 @@ test('receipt dialog shows Other option when tenant allows it', async ({
+   });
+   await expect(otherCountryOption).toBeVisible();
+ });
++
++test('blocks self-approval until explicitly granted and shows the changed amount to the submitter', async ({
++  database,
++  page,
++  registerDatabaseCleanup,
++  seedDate,
++  seeded,
++  tenant,
++}) => {
++  const submitter = usersToAuthenticate.find((user) => user.roles === 'admin');
++  if (!submitter) {
++    throw new Error('Expected seeded administrator for self-approval');
++  }
++  const submitterRecord = await database.query.users.findFirst({
++    where: { id: submitter.id },
++  });
++  const existingTenant = await database.query.tenants.findFirst({
++    where: { id: tenant.id },
++  });
++  const role = await database.query.roles.findFirst({
++    where: { tenantId: tenant.id, name: 'Admin' },
++  });
++  if (!submitterRecord || !existingTenant || !role) {
++    throw new Error('Expected administrator and tenant before self-approval');
++  }
++  const currency = existingTenant.currency;
++  const roleScope = and(
++    eq(schema.roles.id, role.id),
++    eq(schema.roles.tenantId, tenant.id),
++  );
++  registerDatabaseCleanup(async (cleanupDatabase) => {
++    await cleanupDatabase
++      .update(schema.roles)
++      .set({ permissions: role.permissions })
++      .where(roleScope);
++  });
++  const receiptId = getId();
++  const receiptUploadId = getId();
++  const receiptFileName = `self-approval-${seedDate.getTime()}.pdf`;
++  registerDatabaseCleanup(async (cleanupDatabase) => {
++    await cleanupDatabase
++      .delete(schema.financeReceiptUploads)
++      .where(eq(schema.financeReceiptUploads.id, receiptUploadId));
++  });
++  registerDatabaseCleanup(async (cleanupDatabase) => {
++    await cleanupDatabase
++      .delete(schema.financeReceipts)
++      .where(
++        and(
++          eq(schema.financeReceipts.id, receiptId),
++          eq(schema.financeReceipts.tenantId, tenant.id),
++        ),
++      );
++  });
++
++  await database
++    .update(schema.roles)
++    .set({
++      permissions: role.permissions.filter(
++        (permission) => permission !== 'receipts:approveOwn',
++      ),
++    })
++    .where(roleScope);
++  await seedPendingReceiptForApproval({
++    currency,
++    database,
++    eventId: seeded.scenario.events.past.eventId,
++    receiptFileName,
++    receiptId,
++    seedDate,
++    submittedByUserId: submitter.id,
++    tenantId: tenant.id,
++    uploadId: receiptUploadId,
++  });
++
++  await page.goto(`/finance/receipts-approval/${receiptId}`);
++  await expectReceiptPdfPreviewAvailable({ page });
++  await expect(
++    page.getByText(
++      'You submitted this receipt. Another approver must approve it.',
++      { exact: false },
++    ),
++  ).toBeVisible();
++  await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled();
++
++  await page.goto(`/admin/roles/${role.id}/edit`);
++  const ownApproval = page.getByRole('checkbox', {
++    name: 'Approve own receipts',
++    exact: true,
++  });
++  await expect(ownApproval).not.toBeChecked();
++  await ownApproval.check();
++  await page.getByRole('button', { name: 'Save role' }).click();
++  await expect(page).toHaveURL(
++    new URL(`/admin/roles/${role.id}`, page.url()).href,
++  );
++  await expect(
++    page.getByText('Approve own receipts', { exact: true }),
++  ).toBeVisible();
++  await page.goto(`/finance/receipts-approval/${receiptId}`);
++  await expectReceiptPdfPreviewAvailable({ page });
++  await expect(page.getByTestId('self-approval-note')).toHaveCount(0);
++  await page.getByLabel(`Total amount (${currency})`).fill('12');
++  const approveButton = page.getByRole('button', { name: 'Approve' });
++  await expect(approveButton).toBeEnabled();
++  await approveButton.click();
++  await expect(page).toHaveURL(/\/finance\/receipts-approval$/);
++
++  await expect
++    .poll(() =>
++      database.query.financeReceipts.findFirst({
++        where: { id: receiptId, tenantId: tenant.id },
++      }),
++    )
++    .toMatchObject({
++      reviewedByUserId: submitter.id,
++      status: 'approved',
++      submittedTotalAmount: 1450,
++      totalAmount: 1200,
++    });
++
++  await page.goto('/profile/receipts');
++  const receiptCard = page.locator('article', { hasText: receiptFileName });
++  await expect(receiptCard.getByText('Amount changed')).toBeVisible();
++  await receiptCard.getByText('Details').click();
++  const details = receiptCard.getByTestId('receipt-details');
++  await expect(
++    details.getByText(formatTenantCurrency(1450, currency)),
++  ).toBeVisible();
++  await expect(
++    details.getByText(formatTenantCurrency(1200, currency)),
++  ).toBeVisible();
++  await expect(details.getByText('Approved by')).toBeVisible();
++  await expect(
++    details.getByText(
++      `${submitterRecord.firstName} ${submitterRecord.lastName}`,
++      { exact: false },
++    ),
++  ).toBeVisible();
++});

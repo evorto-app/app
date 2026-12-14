@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9TGGTQE9438HW566ZNX1R1E",
+  "session_id": "4d7e6046-4d34-4804-884b-2cabdf57c33e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-14T14:50:15.838585Z",
+  "branch": "heddendorp/pr-247-self-approval",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "tests/specs/finance/receipt-proof.spec.ts"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "fb6f3643d29d",
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
