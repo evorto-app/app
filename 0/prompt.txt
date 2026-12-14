@@ -1,0 +1,5 @@
+Independent Astra 6.3 medium PASS on 1d3d4636a752b9ae49d763921f9e684a018d5aa1 vs 634483234fc. Confirmed 277 to 300 enabled production Unicorn rules with none lost, specs 299, Node-side unchanged, wrapper/guard equivalence and bot lock intact. Proceed to ready and monitor full hosted gate once exact Copilot triage clears on this head. If edits needed send next SHA for review. Keep merge held. Shared Mac slot released by Lead.
+
+---
+
+Lukas says “If unicorn has retired rules in the default set, we want to follow that too”. Recorded on EVO-139. Please update original #265 via draft workflow, verify full recommended preset delta 76 to 80 and remove the explicit carryover of unicorn/no-async-promise-finally and any other rules re-enabled solely to preserve the previous defaults. Inherit preset settings, keep other scoped policy and fixes. Check effective config for production, specs and tooling, run required checks, send local SHA promptly for independent review. Request exact Copilot, triage, wait for clearance before ready then monitor hosted gate. Record superseding decision and evidence in Trail 84/Linear and PR. Hold merge and auto-merge.
