@@ -15,6 +15,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { MAX_REGISTRATION_GUESTS } from '@shared/registration-quantity-limits';
 import { MAX_REGISTRATION_ANSWER_LENGTH } from '@shared/registration-question-limits';
 import {
@@ -302,6 +303,7 @@ export const registrationOptionAvailability = (
     '[attr.aria-busy]': '!controlsInteractive() || mutationPending()',
   },
   imports: [
+    NumberStepperComponent,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,

@@ -533,7 +533,9 @@ Selecting a setup first opens a confirmation. Choose **Keep current setup** if y
     await participantEditor
       .getByLabel('Sign-up choice name')
       .fill(savedParticipantOptionTitle);
-    await participantEditor.getByLabel('Number of places').fill('37');
+    await participantEditor
+      .getByRole('spinbutton', { name: 'Number of places', exact: true })
+      .fill('37');
     await participantEditor.getByLabel('How sign-ups are confirmed').click();
     await page
       .getByRole('option', { exact: true, name: 'Manual approval' })
@@ -622,7 +624,10 @@ Your entries remain in the editor. For a specific validation problem, correct th
       savedParticipantOptionTitle,
     );
     await expect(
-      reloadedParticipantEditor.getByLabel('Number of places'),
+      reloadedParticipantEditor.getByRole('spinbutton', {
+        name: 'Number of places',
+        exact: true,
+      }),
     ).toHaveValue('37');
     await expect(
       reloadedParticipantEditor.getByLabel('How sign-ups are confirmed'),

@@ -522,8 +522,17 @@ test('scanner hands out, immediately undoes, and cancels add-on quantities with 
     await expect(allocationPreviewDialog).toContainText(
       'Items bought separately are cancelled first and can be refunded. Items included with the ticket cannot be refunded.',
     );
-    const previewQuantity =
-      allocationPreviewDialog.getByLabel('Quantity to cancel');
+    const previewQuantity = allocationPreviewDialog.getByRole('spinbutton', {
+      name: 'Quantity to cancel',
+      exact: true,
+    });
+    await allocationPreviewDialog
+      .getByRole('button', { name: 'Increase Quantity to cancel' })
+      .click();
+    await expect(previewQuantity).toHaveValue('2');
+    await expect(allocationPreviewDialog).toContainText(
+      'You are cancelling: 2 bought separately, 0 included with the ticket.',
+    );
     await previewQuantity.fill('1.5');
     await previewQuantity.blur();
     await expect(allocationPreviewDialog).toContainText(
@@ -1911,7 +1920,12 @@ test('scan check-in waits while offline and sends once the connection returns', 
   await expect(
     page.getByRole('status').filter({ hasText: 'No connection.' }),
   ).toBeVisible();
-  await expect(page.getByLabel('Guests to check in now')).toBeDisabled();
+  await expect(
+    page.getByRole('spinbutton', {
+      name: 'Guests to check in now',
+      exact: true,
+    }),
+  ).toBeDisabled();
   const backToScanner = page.getByLabel('Back to scanner');
   await expect(backToScanner).toBeDisabled();
   expect(await readCheckInState()).toEqual({

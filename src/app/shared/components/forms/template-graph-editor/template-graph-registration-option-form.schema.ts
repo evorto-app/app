@@ -7,6 +7,7 @@ import {
   schema,
   validate,
 } from '@angular/forms/signals';
+import { numberFieldBounds } from '@app/shared/components/controls/number-stepper/number-field-bounds';
 
 import { roleSelectionSchema } from '../../controls/role-select/role-selection.schema';
 import { TemplateGraphRegistrationOptionFormModel } from './template-graph-form.model';
@@ -66,12 +67,14 @@ export const templateGraphRegistrationOptionFormSchema =
       registration.stripeTaxRateId,
       ({ valueOf }) => !valueOf(registration.isPaid),
     );
+    numberFieldBounds(registration.cancellationDeadlineHoursBeforeStart, 0);
     validate(registration.cancellationDeadlineHoursBeforeStart, ({ value }) => {
       const deadline = value();
       return deadline !== '' && deadline < 0
         ? { kind: 'min', message: 'Deadline cannot be negative.' }
         : undefined;
     });
+    numberFieldBounds(registration.transferDeadlineHoursBeforeStart, 0);
     validate(registration.transferDeadlineHoursBeforeStart, ({ value }) => {
       const deadline = value();
       return deadline !== '' && deadline < 0

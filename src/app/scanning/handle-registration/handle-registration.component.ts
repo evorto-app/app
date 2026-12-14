@@ -21,6 +21,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import { FaDuotoneIconComponent } from '@fortawesome/angular-fontawesome';
 import { faArrowLeft } from '@fortawesome/duotone-regular-svg-icons';
 import {
@@ -520,6 +521,7 @@ export const scannerRegistrationErrorMessage = (
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NumberStepperComponent,
     FaDuotoneIconComponent,
     MatButtonModule,
     MatFormFieldModule,
