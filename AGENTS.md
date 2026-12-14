@@ -47,14 +47,13 @@ avoid duplicate work, and add missing context before implementation.
   or a local plan. Put newly discovered follow-up work in issues before starting
   it, and distinguish required scope from optional follow-ups.
 - Include the `EVO-<number>` identifier in commits and PRs, and link the resulting
-  PR or direct commit back to the issue. Close it only after recording what
+  PR back to the issue. Close it only after recording what
   shipped, the verification performed, and any remaining follow-ups.
 - If Linear is unavailable, report the blocker and prepare a draft plan without
   starting implementation. Do not silently bypass issue-first coordination.
 
 This workflow does not replace the verification, branching, release-note, or
-publication requirements below. Direct-to-main permission for one change is not
-standing permission for later changes.
+publication requirements below.
 
 ## Evorto work mode
 
@@ -255,8 +254,9 @@ formatting guidance, Copilot review, the hosted gate and release certification.
 ## Commit, PR, and Release Notes
 
 - Publish every change through a GitHub PR, including documentation and
-  administrator-authored changes. Do not push directly to `main`. Include the
-  Linear identifier in the PR title and link the canonical issue in the body.
+  administrator-authored changes. Do not push directly to `main`. Use the
+  Linear-linked title format `EVO-123: concise description` and link the
+  canonical issue in the PR body.
 - Fetch and inspect the current base before starting work and before proposing
   review. Preserve uncommitted work and coordinate overlapping branches.
 - Use ordinary Git and the GitHub CLI or website for branch and PR management.
