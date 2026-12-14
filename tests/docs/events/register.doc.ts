@@ -1039,7 +1039,9 @@ To give up the position before the event starts, select **Leave waitlist**. When
     await expect(
       paidRegistrationCard.getByText('+ you = 2 places'),
     ).toBeVisible();
-    const payButton = paidRegistrationCard.getByRole('button');
+    const payButton = paidRegistrationCard.getByRole('button', {
+      name: /^Pay .+ and sign up$/u,
+    });
     await expect(payButton).toHaveCount(1);
     await expect(payButton).toContainText('and sign up');
     await takeScreenshot(
