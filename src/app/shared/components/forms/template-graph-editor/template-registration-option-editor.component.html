@@ -76,7 +76,15 @@
     </mat-form-field>
     <mat-form-field>
       <mat-label>Places</mat-label>
-      <input matInput type="number" [formField]="option.spots" />
+      <input
+        #spotsControl
+        matInput
+        class="app-number-stepper-input"
+        type="number"
+        inputmode="numeric"
+        [formField]="option.spots"
+      />
+      <app-number-stepper matIconSuffix [control]="spotsControl" />
       @for (error of option.spots().errors(); track error) {
         <mat-error>{{ error.message }}</mat-error>
       }
@@ -104,14 +112,23 @@
     </div>
   </div>
 
-  <div class="grid gap-4 @sm:grid-cols-2">
-    <mat-form-field>
+  <div
+    class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4"
+  >
+    <mat-form-field floatLabel="always">
       <mat-label>Cancellation deadline (hours before)</mat-label>
       <input
+        #cancellationDeadlineHoursBeforeStartControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         placeholder="Use organization default"
         [formField]="option.cancellationDeadlineHoursBeforeStart"
+      />
+      <app-number-stepper
+        matIconSuffix
+        [control]="cancellationDeadlineHoursBeforeStartControl"
       />
       @for (
         error of option.cancellationDeadlineHoursBeforeStart().errors();
@@ -120,13 +137,20 @@
         <mat-error>{{ error.message }}</mat-error>
       }
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field floatLabel="always">
       <mat-label>Transfer deadline (hours before)</mat-label>
       <input
+        #transferDeadlineHoursBeforeStartControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         placeholder="Use organization default"
         [formField]="option.transferDeadlineHoursBeforeStart"
+      />
+      <app-number-stepper
+        matIconSuffix
+        [control]="transferDeadlineHoursBeforeStartControl"
       />
       @for (
         error of option.transferDeadlineHoursBeforeStart().errors();

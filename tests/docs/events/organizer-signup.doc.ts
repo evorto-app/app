@@ -142,7 +142,9 @@ Attendee sign-up cards are for attending the event. Choose an organizer/helper c
       scenario.organizerOption.title,
     );
     await expect(organizerCard).toBeVisible();
-    await expect(organizerCard.getByLabel('Guests')).toHaveCount(0);
+    await expect(
+      organizerCard.getByRole('spinbutton', { name: 'Guests', exact: true }),
+    ).toHaveCount(0);
     await expect(
       organizerCard.getByRole('button', { name: 'Join waitlist' }),
     ).toHaveCount(0);
@@ -373,7 +375,12 @@ Only organizer/helper choices available to your roles appear. Attendee choices r
           name: scenario.hiddenOrganizerOption.title,
         }),
       ).toHaveCount(0);
-      await expect(applicationCard.getByLabel('Guests')).toHaveCount(0);
+      await expect(
+        applicationCard.getByRole('spinbutton', {
+          name: 'Guests',
+          exact: true,
+        }),
+      ).toHaveCount(0);
       await expect(
         applicationCard.getByRole('button', { name: 'Join waitlist' }),
       ).toHaveCount(0);

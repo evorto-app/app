@@ -226,7 +226,9 @@ test('simple organizer signup grants and revokes event-scoped access while prese
       narrowOrganizerBounds.y + narrowOrganizerBounds.height,
     );
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(organizerCard.getByLabel('Guests')).toHaveCount(0);
+    await expect(
+      organizerCard.getByRole('spinbutton', { name: 'Guests', exact: true }),
+    ).toHaveCount(0);
     await expect(
       organizerCard.getByRole('button', { name: 'Join waitlist' }),
     ).toHaveCount(0);
@@ -358,7 +360,12 @@ test('simple organizer signup grants and revokes event-scoped access while prese
     await expect(
       fullOrganizerCard.getByRole('button', { name: 'Join waitlist' }),
     ).toHaveCount(0);
-    await expect(fullOrganizerCard.getByLabel('Guests')).toHaveCount(0);
+    await expect(
+      fullOrganizerCard.getByRole('spinbutton', {
+        name: 'Guests',
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await capacityViewer.close();
     capacityViewer = undefined;
 
@@ -632,7 +639,9 @@ test('advanced organizer application stays pending until an administrator approv
         { exact: true },
       ),
     ).toBeVisible();
-    await expect(applicationCard.getByLabel('Guests')).toHaveCount(0);
+    await expect(
+      applicationCard.getByRole('spinbutton', { name: 'Guests', exact: true }),
+    ).toHaveCount(0);
     await expect(
       applicationCard.getByRole('button', { name: 'Join waitlist' }),
     ).toHaveCount(0);

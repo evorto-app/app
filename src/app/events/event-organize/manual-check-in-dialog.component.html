@@ -127,12 +127,15 @@
       <mat-form-field appearance="outline" class="mt-4 w-full">
         <mat-label>Guests to check in now</mat-label>
         <input
+          #guestCountControl
           matInput
+          class="app-number-stepper-input"
           type="number"
           inputmode="numeric"
           step="1"
           [formField]="guestForm.guestCount"
         />
+        <app-number-stepper matIconSuffix [control]="guestCountControl" />
         <mat-hint>
           {{ scanSpotCountLabel(selectedSpotCheckInCount()) }}
         </mat-hint>

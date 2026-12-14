@@ -20,6 +20,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 import {
   registrationCancellationFailureMessage,
   registrationCancellationKind,
@@ -483,6 +484,7 @@ export const registrationTransferActionDisabled = (input: {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NumberStepperComponent,
     CurrencyPipe,
     TenantDatePipe,
     MatButtonModule,

@@ -174,7 +174,7 @@ test.describe('Sign up for events', () => {
     );
     await testInfo.attach('markdown', {
       body: `
-  A free sign-up choice can also offer guests, add-ons, and required questions. In **Guests**, enter only the people attending with you; guests do not need separate accounts, but each guest uses one available event place and stays attached to your ticket. The total beside the field includes you. Then choose any add-on quantity, answer every required question, and sign up. Afterwards, the ticket shows the guest count and selected add-ons, while organizers can review the answers.`,
+  A free sign-up choice can also offer guests, add-ons, and required questions. In **Guests**, use the minus and plus buttons or type the number of people attending with you; guests do not need separate accounts, but each guest uses one available event place and stays attached to your ticket. The total beside the field includes you. Then choose any add-on quantity, answer every required question, and sign up. Afterwards, the ticket shows the guest count and selected add-ons, while organizers can review the answers.`,
     });
     const participantRegistrationCard = page
       .locator('app-event-registration-option')
@@ -187,7 +187,10 @@ test.describe('Sign up for events', () => {
     await expect(
       participantRegistrationCard.getByLabel(registrationQuestion.title),
     ).toBeVisible();
-    const guestCountInput = participantRegistrationCard.getByLabel('Guests');
+    const guestCountInput = participantRegistrationCard.getByRole(
+      'spinbutton',
+      { name: 'Guests', exact: true },
+    );
     await expect(guestCountInput).toBeEnabled({ timeout: 15_000 });
     await expect(
       participantRegistrationCard.getByText(
@@ -202,7 +205,12 @@ test.describe('Sign up for events', () => {
     await expect(
       participantRegistrationCard.getByRole('button', { name: 'Sign up' }),
     ).toBeDisabled();
-    await participantRegistrationCard.getByLabel('Quantity').fill('2');
+    await participantRegistrationCard
+      .getByRole('spinbutton', {
+        name: 'Quantity for Snack voucher',
+        exact: true,
+      })
+      .fill('2');
     await participantRegistrationCard
       .getByLabel(registrationQuestion.title)
       .fill('Vegetarian snack, please.');
@@ -368,7 +376,8 @@ test.describe('Sign up for events', () => {
       name: 'Add to ticket',
     });
     await fillHydratedInputForAction(
-      freeAddOnRow.getByLabel(`Quantity for ${scenario.addOns.free.title}`, {
+      freeAddOnRow.getByRole('spinbutton', {
+        name: `Quantity for ${scenario.addOns.free.title}`,
         exact: true,
       }),
       '2',
@@ -433,7 +442,8 @@ test.describe('Sign up for events', () => {
       name: 'Continue to payment',
     });
     await fillHydratedInputForAction(
-      paidAddOnRow.getByLabel(`Quantity for ${scenario.addOns.paid.title}`, {
+      paidAddOnRow.getByRole('spinbutton', {
+        name: `Quantity for ${scenario.addOns.paid.title}`,
         exact: true,
       }),
       '2',
@@ -1007,7 +1017,10 @@ To give up the position before the event starts, select **Leave waitlist**. When
       .filter({ hasText: paidOption.title });
     await expect(paidRegistrationCard).toHaveCount(1);
     await expect(paidRegistrationCard).toBeVisible({ timeout: 20_000 });
-    const paidGuestCountInput = paidRegistrationCard.getByLabel('Guests');
+    const paidGuestCountInput = paidRegistrationCard.getByRole('spinbutton', {
+      name: 'Guests',
+      exact: true,
+    });
     await expect(paidGuestCountInput).toBeEnabled({ timeout: 15_000 });
     await testInfo.attach('markdown', {
       body: `
@@ -1026,7 +1039,9 @@ To give up the position before the event starts, select **Leave waitlist**. When
     await expect(
       paidRegistrationCard.getByText('+ you = 2 places'),
     ).toBeVisible();
-    const payButton = paidRegistrationCard.getByRole('button');
+    const payButton = paidRegistrationCard.getByRole('button', {
+      name: /^Pay .+ and sign up$/u,
+    });
     await expect(payButton).toHaveCount(1);
     await expect(payButton).toContainText('and sign up');
     await takeScreenshot(

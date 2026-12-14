@@ -10,6 +10,8 @@ import {
   schema,
   validate,
 } from '@angular/forms/signals';
+import { numberFieldBounds } from '@app/shared/components/controls/number-stepper/number-field-bounds';
+import { addonMappingBounds } from '@app/shared/components/forms/addon-mapping-bounds';
 import {
   MAX_EVENT_ADDON_TYPES,
   MAX_REGISTRATION_ADDON_QUANTITY,
@@ -118,9 +120,11 @@ export const eventGraphFormSchema = schema<EventGraphFormModel>((form) => {
     required(option.spots, { message: 'Enter a capacity.' });
     min(option.spots, 0, { message: 'Capacity cannot be negative.' });
     validate(option.spots, ({ value }) => nonNegativeIntegerError(value()));
+    numberFieldBounds(option.cancellationDeadlineHoursBeforeStart, 0);
     validate(option.cancellationDeadlineHoursBeforeStart, ({ value }) =>
       nonNegativeIntegerError(value()),
     );
+    numberFieldBounds(option.transferDeadlineHoursBeforeStart, 0);
     validate(option.transferDeadlineHoursBeforeStart, ({ value }) =>
       nonNegativeIntegerError(value()),
     );
@@ -198,12 +202,14 @@ export const eventGraphFormSchema = schema<EventGraphFormModel>((form) => {
     max(addOn.maxQuantityPerUser, MAX_REGISTRATION_ADDON_QUANTITY, {
       message: `Each person can buy at most ${MAX_REGISTRATION_ADDON_QUANTITY} items.`,
     });
+    numberFieldBounds(addOn.maxQuantityPerUser, 1);
     validate(addOn.maxQuantityPerUser, ({ value }) =>
       positiveIntegerError(value()),
     );
     required(addOn.totalAvailableQuantity, {
       message: 'Enter total stock.',
     });
+    numberFieldBounds(addOn.totalAvailableQuantity, 0);
     validate(addOn.totalAvailableQuantity, ({ value }) =>
       nonNegativeIntegerError(value()),
     );
@@ -230,6 +236,7 @@ export const eventGraphFormSchema = schema<EventGraphFormModel>((form) => {
           };
     });
     applyEach(addOn.registrationOptions, (mapping) => {
+      addonMappingBounds(addOn, mapping);
       required(mapping.registrationOptionKey, {
         message: 'Choose a sign-up choice.',
       });
@@ -250,6 +257,7 @@ export const eventGraphFormSchema = schema<EventGraphFormModel>((form) => {
               message: 'Choose an option that still belongs to this event.',
             };
       });
+      numberFieldBounds(mapping.includedQuantity, 0);
       validate(mapping.includedQuantity, ({ value, valueOf }) => {
         const included = value();
         const optional = valueOf(mapping.optionalPurchaseQuantity);
@@ -274,6 +282,7 @@ export const eventGraphFormSchema = schema<EventGraphFormModel>((form) => {
             }
           : undefined;
       });
+      numberFieldBounds(mapping.optionalPurchaseQuantity, 0);
       validate(mapping.optionalPurchaseQuantity, ({ value, valueOf }) => {
         const optional = value();
         const integerError = nonNegativeIntegerError(optional);

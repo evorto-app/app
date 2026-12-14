@@ -15,7 +15,7 @@ import { waitForRegistrationPage } from '../../support/utils/event-registration-
 
 const regularUser = usersToAuthenticate.find((user) => user.roles === 'user');
 
-test.use({ storageState: userStateFile });
+test.use({ hasTouch: true, storageState: userStateFile });
 test.setTimeout(120_000);
 
 const waitForRegistrationStatus = async (page: Page) => {
@@ -77,6 +77,7 @@ test('registers with a free add-on and required registration question', async ({
     title: questionTitle,
   });
 
+  await page.setViewportSize({ height: 844, width: 390 });
   await page.goto(`/events/${targetEventId}`);
   await waitForRegistrationPage(page);
 
@@ -94,7 +95,10 @@ test('registers with a free add-on and required registration question', async ({
   await expect(
     participantRegistrationCard.getByRole('button', { name: 'Sign up' }),
   ).toBeDisabled();
-  const quantityInput = participantRegistrationCard.getByLabel('Quantity');
+  const quantityInput = participantRegistrationCard.getByRole('spinbutton', {
+    name: 'Quantity for Snack voucher',
+    exact: true,
+  });
   const questionInput = participantRegistrationCard.getByLabel(questionTitle);
   const registerButton = participantRegistrationCard.getByRole('button', {
     name: 'Sign up',
@@ -105,10 +109,37 @@ test('registers with a free add-on and required registration question', async ({
     { timeout: 20_000 },
   );
   await expect(questionInput).toBeEditable();
-  const guestInput = participantRegistrationCard.getByLabel('Guests');
+  const guestInput = participantRegistrationCard.getByRole('spinbutton', {
+    name: 'Guests',
+    exact: true,
+  });
+  const decreaseGuests = participantRegistrationCard.getByRole('button', {
+    name: 'Decrease Guests',
+  });
+  const increaseGuests = participantRegistrationCard.getByRole('button', {
+    name: 'Increase Guests',
+  });
   await expect(guestInput).toHaveAttribute('max', '10');
+  await expect(decreaseGuests).toBeDisabled();
+  await increaseGuests.tap();
+  await expect(guestInput).not.toBeFocused();
+  await expect(guestInput).toHaveValue('1');
+  await expect(
+    participantRegistrationCard.getByText('+ you = 2 places', { exact: true }),
+  ).toBeVisible();
+  await increaseGuests.press('Enter');
+  await expect(increaseGuests).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(guestInput).toHaveValue('3');
+  await decreaseGuests.press('Space');
+  await expect(decreaseGuests).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(guestInput).toHaveValue('1');
+  await page.keyboard.press('Space');
+  await expect(guestInput).toHaveValue('0');
   await guestInput.fill('15');
   await expect(guestInput).toHaveValue('10');
+  await expect(increaseGuests).toBeDisabled();
   await guestInput.fill('11');
   await expect(guestInput).toHaveValue('10');
   await expect(
@@ -265,17 +296,17 @@ test('buys a free add-on after registration on mobile and explains the before-ev
     }),
   ).toBeVisible();
   await expect(
-    duringOnlyAddOnRow.getByLabel(
-      `Quantity for ${scenario.addOns.duringOnly.title}`,
-      { exact: true },
-    ),
+    duringOnlyAddOnRow.getByRole('spinbutton', {
+      name: `Quantity for ${scenario.addOns.duringOnly.title}`,
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(duringOnlyAddOnRow.getByRole('button')).toHaveCount(0);
 
-  const freeAddOnQuantity = freeAddOnRow.getByLabel(
-    `Quantity for ${scenario.addOns.free.title}`,
-    { exact: true },
-  );
+  const freeAddOnQuantity = freeAddOnRow.getByRole('spinbutton', {
+    name: `Quantity for ${scenario.addOns.free.title}`,
+    exact: true,
+  });
   const addToTicketButton = freeAddOnRow.getByRole('button', {
     exact: true,
     name: 'Add to ticket',
@@ -414,10 +445,10 @@ test('keeps a paid add-on pending across reload and settles through the producti
     }),
   ).toBeVisible();
   await expect(
-    beforeOnlyAddOnRow.getByLabel(
-      `Quantity for ${scenario.addOns.beforeOnly.title}`,
-      { exact: true },
-    ),
+    beforeOnlyAddOnRow.getByRole('spinbutton', {
+      name: `Quantity for ${scenario.addOns.beforeOnly.title}`,
+      exact: true,
+    }),
   ).toHaveCount(0);
 
   const pendingCheckout = await scenario.beginPaidCheckout(2);

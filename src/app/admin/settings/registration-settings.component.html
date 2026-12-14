@@ -64,10 +64,17 @@
     <mat-form-field subscriptSizing="dynamic">
       <mat-label>Active sign-up limit</mat-label>
       <input
+        #maxActiveRegistrationsPerUserControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         step="1"
         [formField]="settingsForm.maxActiveRegistrationsPerUser"
+      />
+      <app-number-stepper
+        matIconSuffix
+        [control]="maxActiveRegistrationsPerUserControl"
       />
       <mat-hint>
         Use 0 for no organization-wide limit. Joining a waitlist does not count
@@ -84,10 +91,17 @@
     <mat-form-field subscriptSizing="dynamic">
       <mat-label>Transfer deadline before event (hours)</mat-label>
       <input
+        #transferDeadlineHoursBeforeStartControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         step="1"
         [formField]="settingsForm.transferDeadlineHoursBeforeStart"
+      />
+      <app-number-stepper
+        matIconSuffix
+        [control]="transferDeadlineHoursBeforeStartControl"
       />
       <mat-hint>
         Use 0 to allow attendee transfers until the event starts.
@@ -103,10 +117,17 @@
     <mat-form-field>
       <mat-label>Cancellation deadline before event (hours)</mat-label>
       <input
+        #cancellationDeadlineHoursBeforeStartControl
         matInput
+        class="app-number-stepper-input"
         type="number"
+        inputmode="numeric"
         step="1"
         [formField]="settingsForm.cancellationDeadlineHoursBeforeStart"
+      />
+      <app-number-stepper
+        matIconSuffix
+        [control]="cancellationDeadlineHoursBeforeStartControl"
       />
       <mat-hint>The default 120 hours is five days.</mat-hint>
       @for (

@@ -29,6 +29,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
+import { NumberStepperComponent } from '@app/shared/components/controls/number-stepper/number-stepper.component';
 
 export interface RegistrationAddonCancellationDialogData {
   addOnTitle: string;
@@ -129,6 +130,7 @@ export const registrationAddonCancellationResult = ({
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NumberStepperComponent,
     FormField,
     MatButtonModule,
     MatDialogActions,
@@ -152,12 +154,15 @@ export const registrationAddonCancellationResult = ({
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Quantity to cancel</mat-label>
           <input
+            #numberControl
             matInput
+            class="app-number-stepper-input"
             type="number"
             inputmode="numeric"
             step="1"
             [formField]="cancellationForm.quantity"
           />
+          <app-number-stepper matIconSuffix [control]="numberControl" />
           <mat-hint>
             {{ data.cancellableQuantity }} unused
             {{ data.cancellableQuantity === 1 ? 'item' : 'items' }} available
