@@ -42,6 +42,8 @@ test('Manage your profile', async ({
   }
   const documentedNotificationEmail = `profile-docs-${seedDate.getTime()}@evorto.app`;
   const documentedIban = 'DE89370400440532013000';
+  // Ofcom reserves +44 7700 900000 to 900999 for fiction.
+  const documentedPhoneNumber = '+447700900123';
   const documentedPaypalEmail = `profile-docs-paypal-${seedDate.getTime()}@evorto.app`;
   const profileReceiptId = getId();
   const profileReceiptFileName = `profile-docs-receipt-${seedDate.getTime()}.pdf`;
@@ -72,6 +74,8 @@ test('Manage your profile', async ({
         iban: originalUser.iban,
         lastName: originalUser.lastName,
         paypalEmail: originalUser.paypalEmail,
+        phoneNumber: originalUser.phoneNumber,
+        phoneNumberSharedAt: originalUser.phoneNumberSharedAt,
       })
       .where(eq(schema.users.id, profileUser.id));
   });
@@ -158,6 +162,7 @@ The profile page displays your personal information, including:
 
 - Name
 - Sign-in email address and email for updates
+- Phone number, if you added one, and whether you share it for events
 - IBAN or PayPal details used when finance teams reimburse receipts
 
 IBAN and PayPal details are optional reimbursement details shared across your organizations.
@@ -213,6 +218,14 @@ Messages beside each field explain what needs to be corrected, and **Save** beco
     const ibanInput = editDialog.getByRole('textbox', {
       exact: true,
       name: 'IBAN (for reimbursements)',
+    });
+    const phoneNumberInput = editDialog.getByRole('textbox', {
+      exact: true,
+      name: 'Phone number (optional)',
+    });
+    const sharePhoneNumber = editDialog.getByRole('checkbox', {
+      exact: true,
+      name: 'Share my number for events',
     });
     const paypalEmailInput = editDialog.getByRole('textbox', {
       exact: true,
@@ -276,6 +289,12 @@ You can use a different address for updates than for signing in. Optional IBAN a
     );
     await expect(ibanInput).toHaveValue(` ${documentedIban} `);
     await expect(paypalEmailInput).toHaveValue(documentedPaypalEmail);
+    await expect(sharePhoneNumber).toBeDisabled();
+    await fillControlledTextField(phoneNumberInput, '07700 900123');
+    await expect(saveButton).toBeDisabled();
+    await fillControlledTextField(phoneNumberInput, '+44 (0) 7700 900123');
+    await expect(sharePhoneNumber).not.toBeChecked();
+    await sharePhoneNumber.check();
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await expect(editDialog).toHaveCount(0);
@@ -296,6 +315,11 @@ You can use a different address for updates than for signing in. Optional IBAN a
     );
     expect(updatedProfileUser.iban).toBe(documentedIban);
     expect(updatedProfileUser.paypalEmail).toBe(documentedPaypalEmail);
+    expect(updatedProfileUser.phoneNumber).toBe(documentedPhoneNumber);
+    expect(updatedProfileUser.phoneNumberSharedAt).not.toBeNull();
+    await expect(page.locator('app-user-profile')).toContainText(
+      documentedPhoneNumber,
+    );
     await takeScreenshot(
       testInfo,
       page.locator('app-user-profile'),
@@ -305,6 +329,18 @@ You can use a different address for updates than for signing in. Optional IBAN a
 
     await testInfo.attach('markdown', {
       body: `
+## Share your phone number for events
+
+A phone number is optional, and nobody else sees it unless you choose to share it. To share it:
+
+1. Select **Edit profile**.
+2. Enter your **Phone number** with its country code, for example starting with +49.
+3. Select **Share my number for events**, then **Save**.
+
+When you have a confirmed place at an event, its organizers and people who can organize all events then see your number. When you organize an event, confirmed attendees see it too. They can call you or write to you on WhatsApp.
+
+Clear **Share my number for events** at any time to hide the number again. The choice applies to all your organizations.
+
 ## Profile pages
 
 - **Overview** shows contact details and whether reimbursement details are ready, without displaying full bank details.

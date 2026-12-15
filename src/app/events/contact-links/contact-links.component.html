@@ -1,0 +1,74 @@
+@let contactName = name();
+@let address = email();
+@let number = phoneNumber();
+@if (address || number) {
+  <div class="flex flex-wrap items-center gap-1">
+    @if (compact()) {
+      @if (address) {
+        <a
+          mat-icon-button
+          [attr.aria-label]="'Email ' + contactName"
+          [href]="'mailto:' + address"
+          [matTooltip]="'Email ' + contactName"
+        >
+          <fa-duotone-icon [icon]="faEnvelope" />
+        </a>
+      }
+      @if (number) {
+        <a
+          mat-icon-button
+          rel="noopener noreferrer"
+          target="_blank"
+          [attr.aria-label]="'Message ' + contactName + ' on WhatsApp'"
+          [href]="whatsAppUrl(number)"
+          [matTooltip]="'Message ' + contactName + ' on WhatsApp'"
+        >
+          <fa-duotone-icon [icon]="faMessageDots" />
+        </a>
+        <a
+          mat-icon-button
+          [attr.aria-label]="'Call ' + contactName + ' at ' + number"
+          [href]="phoneCallUrl(number)"
+          [matTooltip]="'Call ' + contactName + ' at ' + number"
+        >
+          <fa-duotone-icon [icon]="faPhone" />
+        </a>
+      }
+    } @else {
+      @if (address) {
+        <a
+          mat-button
+          [attr.aria-label]="'Email ' + contactName"
+          [href]="'mailto:' + address"
+        >
+          <fa-duotone-icon matButtonIcon class="mat-icon" [icon]="faEnvelope" />
+          Email
+        </a>
+      }
+      @if (number) {
+        <a
+          mat-button
+          rel="noopener noreferrer"
+          target="_blank"
+          [attr.aria-label]="'Message ' + contactName + ' on WhatsApp'"
+          [href]="whatsAppUrl(number)"
+        >
+          <fa-duotone-icon
+            matButtonIcon
+            class="mat-icon"
+            [icon]="faMessageDots"
+          />
+          WhatsApp
+        </a>
+        <a
+          mat-button
+          [attr.aria-label]="'Call ' + contactName + ' at ' + number"
+          [href]="phoneCallUrl(number)"
+        >
+          <fa-duotone-icon matButtonIcon class="mat-icon" [icon]="faPhone" />
+          {{ number }}
+        </a>
+      }
+    }
+  </div>
+}

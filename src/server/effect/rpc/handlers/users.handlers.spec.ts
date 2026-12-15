@@ -32,6 +32,7 @@ import {
   UsersEventsFindMany,
   UsersFindMany,
   UsersUpdateProfile,
+  type UsersUpdateProfileInput,
 } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
 import { Tenant } from '../../../../types/custom/tenant';
 import { User } from '../../../../types/custom/user';
@@ -128,6 +129,43 @@ const userHandlerOptions = <R extends Rpc.Any>(rpc: R) => ({
   requestId: RpcMessage.RequestId(1),
   rpc,
 });
+
+const runProfileUpdate = (input: Partial<UsersUpdateProfileInput>) =>
+  Effect.gen(function* () {
+    const writes: Record<string, unknown>[] = [];
+    const databaseLayer = createRegistrationDatabaseTestLayer({
+      executeValues: (statement, parameters) =>
+        Effect.sync(() => {
+          expect(statement).toMatch(/^update "users" set /);
+          writes.push(
+            Object.fromEntries(
+              [
+                ...statement.matchAll(
+                  /"(\w+)" = (?:coalesce\("users"\."\w+", )?\$(\d+)/g,
+                ),
+              ].map(([, column, position]) => [
+                column,
+                parameters[Number(position) - 1],
+              ]),
+            ),
+          );
+          return [];
+        }),
+    });
+    yield* userHandlers['users.updateProfile'](
+      {
+        communicationEmail: 'events@example.com',
+        firstName: 'Alice',
+        lastName: 'Updated',
+        ...input,
+      },
+      userHandlerOptions(
+        UsersUpdateProfile.middleware(RpcRequestContextMiddleware),
+      ),
+    ).pipe(provideUserHandlerContext(), Effect.provide(databaseLayer));
+    expect(writes).toHaveLength(1);
+    return writes[0] ?? {};
+  });
 
 const createUserDatabaseFixture = ({
   allowRoleChanges = false,
@@ -1370,6 +1408,80 @@ describe('userHandlers', () => {
 
       expect(executeValues).toHaveBeenCalledOnce();
     }),
+  );
+
+  it.effect(
+    'updateProfile leaves the phone number alone when it is omitted',
+    () =>
+      Effect.gen(function* () {
+        const written = yield* runProfileUpdate({ sharePhoneNumber: true });
+        expect(Object.keys(written)).not.toContain('phoneNumber');
+        expect(Object.keys(written)).not.toContain('phoneNumberSharedAt');
+      }),
+  );
+
+  it.effect(
+    'updateProfile shares a saved number only on an explicit choice',
+    () =>
+      Effect.gen(function* () {
+        for (const testCase of [
+          { share: true, shared: true },
+          { share: false, shared: false },
+          { share: undefined, shared: false },
+        ]) {
+          const written = yield* runProfileUpdate({
+            phoneNumber: '+447700900123',
+            sharePhoneNumber: testCase.share,
+          });
+          expect(written['phoneNumber']).toBe('+447700900123');
+          if (testCase.shared) {
+            expect(written['phoneNumberSharedAt']).toEqual(expect.any(String));
+          } else {
+            expect(written['phoneNumberSharedAt']).toBeNull();
+          }
+        }
+      }),
+  );
+
+  it.effect('updateProfile clears the sharing choice with the number', () =>
+    Effect.gen(function* () {
+      const written = yield* runProfileUpdate({
+        phoneNumber: null,
+        sharePhoneNumber: true,
+      });
+      expect(written['phoneNumber']).toBeNull();
+      expect(written['phoneNumberSharedAt']).toBeNull();
+    }),
+  );
+
+  it.effect(
+    'updateProfile rejects a non-canonical phone number without echoing it',
+    () =>
+      Effect.gen(function* () {
+        const fixture = createUserDatabaseFixture();
+        const error = yield* userHandlers['users.updateProfile'](
+          {
+            communicationEmail: 'events@example.com',
+            firstName: 'Alice',
+            lastName: 'Updated',
+            phoneNumber: '+44 7700 900123',
+          },
+          userHandlerOptions(
+            UsersUpdateProfile.middleware(RpcRequestContextMiddleware),
+          ),
+        ).pipe(
+          Effect.flip,
+          provideUserHandlerContext(),
+          Effect.provide(fixture.databaseLayer),
+        );
+
+        expect(error).toMatchObject({
+          _tag: 'RpcBadRequestError',
+          reason: 'invalidPhoneNumber',
+        });
+        expect(JSON.stringify(error)).not.toContain('7700');
+        expect(fixture.executeValues).not.toHaveBeenCalled();
+      }),
   );
 
   it.effect(

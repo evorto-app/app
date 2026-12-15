@@ -60,6 +60,22 @@ export const profileReimbursementReadiness = ({
   return 'No reimbursement details added.';
 };
 
+export const profilePhoneNumberSummary = ({
+  phoneNumber,
+  phoneNumberShared,
+}: {
+  phoneNumber?: null | string | undefined;
+  phoneNumberShared?: boolean | undefined;
+}): { number: null | string; status: string } => {
+  if (!phoneNumber) {
+    return { number: null, status: 'No phone number added.' };
+  }
+  return {
+    number: phoneNumber,
+    status: phoneNumberShared ? 'Shared for events' : 'Not shared',
+  };
+};
+
 export const profileUserAfterEdit = <
   T extends {
     communicationEmail: string;
@@ -67,6 +83,8 @@ export const profileUserAfterEdit = <
     iban?: null | string | undefined;
     lastName: string;
     paypalEmail?: null | string | undefined;
+    phoneNumber?: null | string | undefined;
+    phoneNumberShared?: boolean | undefined;
   },
 >(
   user: T,
@@ -78,6 +96,8 @@ export const profileUserAfterEdit = <
   iban: result.iban ?? null,
   lastName: result.lastName,
   paypalEmail: result.paypalEmail ?? null,
+  phoneNumber: result.phoneNumber,
+  phoneNumberShared: result.sharePhoneNumber,
 });
 
 export const profileUpdateErrorMessage = (error: unknown): string => {
@@ -117,6 +137,7 @@ export class UserProfileComponent {
   protected readonly faRightFromBracket = faRightFromBracket;
   protected readonly faTicket = faTicket;
   protected readonly profileDialogOpen = signal(false);
+  protected readonly profilePhoneNumberSummary = profilePhoneNumberSummary;
   protected readonly profileReimbursementReadiness =
     profileReimbursementReadiness;
   protected readonly profileTransferClaimPath = profileTransferClaimPath;
@@ -150,6 +171,8 @@ export class UserProfileComponent {
           iban: user.iban ?? null,
           lastName: user.lastName,
           paypalEmail: user.paypalEmail ?? null,
+          phoneNumber: user.phoneNumber ?? null,
+          phoneNumberShared: user.phoneNumberShared ?? false,
           save: async (result): Promise<EditProfileSaveOutcome> => {
             try {
               await this.updateProfileMutation.mutateAsync(result);

@@ -1,6 +1,7 @@
 import { asRpcMutation, asRpcQuery } from '@heddendorp/effect-angular-query';
 import { IbanInput } from '@shared/iban';
 import { EmailAddressInput } from '@shared/notification-email';
+import { PhoneNumberInput } from '@shared/phone-number';
 import {
   literalUnion,
   nonNegativeNumber,
@@ -126,6 +127,10 @@ export const UsersUpdateProfileInput = Schema.Struct({
   iban: Schema.optional(Schema.NullOr(IbanInput)),
   lastName: Schema.NonEmptyString,
   paypalEmail: Schema.optional(Schema.NullOr(EmailAddressInput)),
+  /** Leave out to keep the saved number and its sharing choice unchanged. */
+  phoneNumber: Schema.optional(Schema.NullOr(PhoneNumberInput)),
+  /** Only an explicit `true` shares the number sent with it. */
+  sharePhoneNumber: Schema.optional(Schema.Boolean),
 });
 
 export type UsersUpdateProfileInput = Schema.Schema.Type<

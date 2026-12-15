@@ -1,6 +1,7 @@
 import { AdminRpcs } from './admin.rpcs';
 import { ConfigRpcs } from './config.rpcs';
 import { DiscountsRpcs } from './discounts.rpcs';
+import { EventContactsRpcs } from './event-contacts.rpcs';
 import { EventsRpcs } from './events.rpcs';
 import { FinanceRpcs } from './finance.rpcs';
 import { GlobalAdminRpcs } from './global-admin.rpcs';
@@ -16,6 +17,7 @@ import { UsersRpcs } from './users.rpcs';
 const AppRpcsBase = ConfigRpcs.merge(
   AdminRpcs,
   DiscountsRpcs,
+  EventContactsRpcs,
   EventsRpcs,
   FinanceRpcs,
   GlobalAdminRpcs,
