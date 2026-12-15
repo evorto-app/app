@@ -179,6 +179,7 @@ describe('event organizer error notifications', () => {
                 }),
               },
               getOrganizeOverview: inactiveQuery('organizer-overview'),
+              getRegistrationAnswers: inactiveQuery('registration-answers'),
               getRegistrationStatus: inactiveQuery('registration-status'),
             },
             finance: {
@@ -623,6 +624,7 @@ describe('invalidateEventOrganizeStateQueries', () => {
       eventDetails: ['events', 'findOne', 'event-1'],
       organizerAccess: ['events', 'canOrganize', 'event-1'],
       organizerOverview: ['events', 'getOrganizeOverview', 'event-1'],
+      registrationAnswers: ['events', 'getRegistrationAnswers', 'event-1'],
       registrationStatus: ['events', 'getRegistrationStatus', 'event-1'],
       scannerAccess: ['users', 'canUseScanner'],
       userEvents: ['users', 'events'],
@@ -876,6 +878,14 @@ describe('organizer cancellation outcome feedback', () => {
                 queryOptions: () => ({
                   enabled: false,
                   queryKey: ['organizer-overview'],
+                }),
+              },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: { questions: [], registrations: [] },
+                  queryKey: ['registration-answers'],
                 }),
               },
               getRegistrationStatus: {
@@ -1419,6 +1429,14 @@ describe('EventOrganize receipt submission outcomes', () => {
                       stats: { capacity: 0, checkedIn: 0, registered: 0 },
                     }),
                   }),
+              },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: { questions: [], registrations: [] },
+                  queryKey: ['registration-answers'],
+                }),
               },
             },
             finance: {
@@ -2815,6 +2833,14 @@ describe('EventOrganize email list copying', () => {
                   queryKey: ['organizer-overview'],
                 }),
               },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: { questions: [], registrations: [] },
+                  queryKey: ['registration-answers'],
+                }),
+              },
             },
             finance: {
               receiptMedia: {
@@ -3125,6 +3151,14 @@ describe('EventOrganize registration workbook downloads', () => {
                       };
                     },
                   }),
+              },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: { questions: [], registrations: [] },
+                  queryKey: ['registration-answers'],
+                }),
               },
             },
             finance: {

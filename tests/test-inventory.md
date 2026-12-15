@@ -78,6 +78,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/admin/general-settings.spec.ts [admin]
   - specs/admin/google-maps-location.spec.ts [admin, @needs-google-maps]
   - specs/admin/global-admin-tenants.spec.ts [admin, globalAdmin]
+  - specs/admin/member-onboarding-answers.spec.ts [admin, permissions]
   - specs/admin/platform-tenant-operations.spec.ts [admin, globalAdmin]
   - specs/admin/roles-management.spec.ts [admin, permissions]
   - specs/admin/user-role-assignment.spec.ts [admin, permissions]
@@ -93,6 +94,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/events/organizer-registration-export.spec.ts
   - specs/events/organizer-signup.spec.ts
   - specs/events/registration-addons.test.ts
+  - specs/events/registration-answers.spec.ts
   - specs/events/registration-page-readiness.test.ts [offline helper]
   - specs/events/registration-transfer.spec.ts
   - specs/events/price-labels-inclusive.spec.ts [finance]

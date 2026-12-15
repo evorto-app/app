@@ -5,6 +5,7 @@ import {
 import { isCanonicalIban } from '@shared/iban';
 import { isCanonicalEmailAddress } from '@shared/notification-email';
 import {
+  UserOnboardingAnswersNotFoundError,
   UserRoleAssignmentNotFoundError,
   UserSelfRoleRemovalError,
 } from '@shared/rpc-contracts/app-rpcs/users.errors';
@@ -27,6 +28,7 @@ import {
 } from '../../../../db/schema';
 import { includesPermission } from '../../../../shared/permissions/permissions';
 import { type UsersEventSummaryRecord } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
+import { resolveMemberOnboardingAnswers } from '../../../onboarding/tenant-onboarding.service';
 import { isRegistrationEligibilityChangedAfterPaymentRefundOperationKey } from '../../../registrations/registration-eligibility';
 import { lockTenantRoleGraph } from '../../../roles/tenant-role-graph';
 import { RpcAccess } from './shared/rpc-access.service';
@@ -670,6 +672,25 @@ export const userHandlers = {
       }
 
       return { users: Object.values(userMap), usersCount };
+    }),
+  'users.getOnboardingAnswers': ({ userId }, _options) =>
+    Effect.gen(function* () {
+      yield* RpcAccess.ensurePermission('users:viewAll');
+      const { tenant } = yield* RpcAccess.current();
+      const answers = yield* databaseEffect((database) =>
+        resolveMemberOnboardingAnswers(database, {
+          tenantId: tenant.id,
+          userId,
+        }),
+      );
+      if (answers === null) {
+        return yield* Effect.fail(
+          new UserOnboardingAnswersNotFoundError({
+            message: 'This member could not be found in this organization.',
+          }),
+        );
+      }
+      return answers;
     }),
   'users.maybeSelf': (_payload, _options) =>
     RpcAccess.current().pipe(Effect.map((context) => context.user)),

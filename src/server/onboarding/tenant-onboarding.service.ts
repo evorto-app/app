@@ -281,6 +281,107 @@ export const resolveCurrentTenantOnboardingSettings = Effect.fn(
   };
 });
 
+/**
+ * Answers a member gave to the organization's onboarding questions, for
+ * administrators. Returns null when the user is not a member of the tenant.
+ * Current questions come first in their configured order. Retired questions
+ * follow, most recently retired first, and only when this member answered
+ * them. Only the latest answer to each question counts.
+ */
+export const resolveMemberOnboardingAnswers = Effect.fn(
+  'resolveMemberOnboardingAnswers',
+)(function* (
+  database: TenantOnboardingReadDatabase,
+  input: { tenantId: string; userId: string },
+) {
+  const memberships = yield* database
+    .select({ id: usersToTenants.id })
+    .from(usersToTenants)
+    .where(
+      and(
+        eq(usersToTenants.tenantId, input.tenantId),
+        eq(usersToTenants.userId, input.userId),
+      ),
+    )
+    .limit(1);
+  if (memberships.length === 0) {
+    return null;
+  }
+
+  const [questions, answers] = yield* Effect.all(
+    [
+      database
+        .select({
+          id: tenantOnboardingQuestions.id,
+          prompt: tenantOnboardingQuestions.prompt,
+          retiredAt: tenantOnboardingQuestions.retiredAt,
+        })
+        .from(tenantOnboardingQuestions)
+        .where(eq(tenantOnboardingQuestions.tenantId, input.tenantId))
+        .orderBy(
+          tenantOnboardingQuestions.sortOrder,
+          tenantOnboardingQuestions.createdAt,
+        ),
+      database
+        .select({
+          answer: tenantOnboardingQuestionAnswers.answer,
+          answeredAt: tenantOnboardingQuestionAnswers.answeredAt,
+          questionId: tenantOnboardingQuestionAnswers.questionId,
+        })
+        .from(tenantOnboardingQuestionAnswers)
+        .where(
+          and(
+            eq(tenantOnboardingQuestionAnswers.tenantId, input.tenantId),
+            eq(tenantOnboardingQuestionAnswers.userId, input.userId),
+          ),
+        )
+        .orderBy(
+          desc(tenantOnboardingQuestionAnswers.answeredAt),
+          desc(tenantOnboardingQuestionAnswers.id),
+        ),
+    ],
+    { concurrency: 'unbounded' },
+  );
+
+  const latest = new Map<string, { answer: string; answeredAt: Date }>();
+  for (const answer of answers) {
+    if (!latest.has(answer.questionId)) {
+      latest.set(answer.questionId, {
+        answer: answer.answer,
+        answeredAt: answer.answeredAt,
+      });
+    }
+  }
+
+  const toEntry = (
+    question: { id: string; prompt: string },
+    retired: boolean,
+  ) => {
+    const found = latest.get(question.id);
+    return {
+      answer: found?.answer ?? null,
+      answeredAt: found?.answeredAt.toISOString() ?? null,
+      id: question.id,
+      prompt: question.prompt,
+      retired,
+    };
+  };
+
+  const current = questions
+    .filter((question) => question.retiredAt === null)
+    .map((question) => toEntry(question, false));
+  const retired = questions
+    .flatMap((question) =>
+      question.retiredAt !== null && latest.has(question.id)
+        ? [{ question, retiredAt: question.retiredAt }]
+        : [],
+    )
+    .toSorted((a, b) => b.retiredAt.getTime() - a.retiredAt.getTime())
+    .map(({ question }) => toEntry(question, true));
+
+  return { questions: [...current, ...retired] };
+});
+
 const normalizeHttpUrl = (
   value: string,
 ): Effect.Effect<null | string, TenantOnboardingValidationError> => {

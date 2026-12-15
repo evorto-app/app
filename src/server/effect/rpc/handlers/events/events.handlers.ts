@@ -1,5 +1,6 @@
 import type { AppRpcHandlers } from '../shared/handler-types';
 
+import { eventRegistrationAnswerHandlers } from './event-registration-answers.handlers';
 import { eventLifecycleHandlers } from './events-lifecycle.handlers';
 import { eventQueryHandlers } from './events-query.handlers';
 import { eventRegistrationHandlers } from './events-registration.handlers';
@@ -10,4 +11,5 @@ export const eventHandlers = {
   ...eventRegistrationHandlers,
   ...eventLifecycleHandlers,
   ...eventReviewHandlers,
+  ...eventRegistrationAnswerHandlers,
 } satisfies Partial<AppRpcHandlers>;
