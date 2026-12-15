@@ -14,6 +14,7 @@ import {
   eventInstances,
   eventRegistrationOptionDiscounts,
   eventRegistrationOptions,
+  eventRegistrations,
   eventTemplateCategories,
   eventTemplates,
   roles,
@@ -33,12 +34,14 @@ import { AdminRolesDelete } from '../../../../../shared/rpc-contracts/app-rpcs/a
 import {
   EventsEventList,
   EventsFindOne,
+  EventsGetRegistrationStatus,
   EventsUpdateAnnouncementDiscovery,
 } from '../../../../../shared/rpc-contracts/app-rpcs/events.rpcs';
 import { adminHandlers } from '../admin.handlers';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { eventLifecycleHandlers } from './events-lifecycle.handlers';
 import { eventQueryHandlers } from './events-query.handlers';
+import { eventRegistrationHandlers } from './events-registration.handlers';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -212,6 +215,22 @@ const runFindOne = (context: RpcRequestContextShape, id: string) =>
     eventQueryHandlers['events.findOne'](
       { id },
       createRpcOptions(EventsFindOne.middleware(RpcRequestContextMiddleware)),
+    ).pipe(
+      Effect.provideService(RpcRequestContext, context),
+      Effect.provide(handlerLayer),
+    ),
+  );
+
+const runGetRegistrationStatus = (
+  context: RpcRequestContextShape,
+  eventId: string,
+) =>
+  Effect.runPromise(
+    eventRegistrationHandlers['events.getRegistrationStatus'](
+      { eventId },
+      createRpcOptions(
+        EventsGetRegistrationStatus.middleware(RpcRequestContextMiddleware),
+      ),
     ).pipe(
       Effect.provideService(RpcRequestContext, context),
       Effect.provide(handlerLayer),
@@ -733,6 +752,132 @@ describe('optionless announcement discovery', () => {
       const details = await runFindOne(context, optionfulDefaultRoleId);
       expect(details.location).toBeNull();
       expect(JSON.stringify(details)).not.toContain('Private Court 17');
+    }
+  });
+
+  it('returns sign-up choice details only to the people they are meant for', async () => {
+    const eventId = optionfulUnrestrictedId;
+    const participantOptionId = optionfulUnrestrictedOptionId;
+    const organizerOptionId = createId();
+    const registrationId = createId();
+    const details = {
+      organizerAfter: 'Organizer group chat invitation',
+      organizerBefore: 'Organizers prepare the venue',
+      participantAfter: 'Participant group chat invitation',
+      participantBefore: 'Participants bring a blanket',
+    };
+    const visitor = anonymousContext;
+    const member = authenticatedContext({
+      roleIds: [nonmatchingRoleId],
+      userId: nonmatchingUserId,
+    });
+    const potentialOrganizer = authenticatedContext({
+      roleIds: [matchingRoleId],
+      userId: matchingUserId,
+    });
+    // Everything the event page loads for this viewer, not only the fields
+    // that are expected to carry the texts.
+    const visibleDetails = async (context: RpcRequestContextShape) => {
+      const payload = JSON.stringify([
+        await runFindOne(context, eventId),
+        await runGetRegistrationStatus(context, eventId),
+      ]);
+      return Object.entries(details)
+        .filter(([, text]) => payload.includes(text))
+        .map(([name]) => name)
+        .toSorted();
+    };
+    const register = (
+      userId: string,
+      registrationOptionId: string,
+      status: 'CANCELLED' | 'CONFIRMED' | 'PENDING' | 'WAITLIST',
+    ) =>
+      database
+        .insert(eventRegistrations)
+        .values({
+          basePriceAtRegistration: 0,
+          discountAmount: 0,
+          eventId,
+          id: registrationId,
+          registrationOptionId,
+          status,
+          tenantId,
+          userId,
+        })
+        .onConflictDoUpdate({
+          set: { registrationOptionId, status, userId },
+          target: eventRegistrations.id,
+        });
+
+    try {
+      await database
+        .update(eventRegistrationOptions)
+        .set({
+          description: details.participantBefore,
+          registeredDescription: details.participantAfter,
+        })
+        .where(eq(eventRegistrationOptions.id, participantOptionId));
+      await database.insert(eventRegistrationOptions).values({
+        closeRegistrationTime: new Date('2100-01-01T23:00:00.000Z'),
+        description: details.organizerBefore,
+        eventId,
+        id: organizerOptionId,
+        isPaid: false,
+        openRegistrationTime: new Date('2099-12-01T00:00:00.000Z'),
+        organizingRegistration: true,
+        price: 0,
+        registeredDescription: details.organizerAfter,
+        registrationMode: 'application',
+        roleIds: [matchingRoleId],
+        spots: 2,
+        title: 'Organizer',
+      });
+
+      expect(await visibleDetails(visitor)).toEqual(['participantBefore']);
+      expect(await visibleDetails(member)).toEqual(['participantBefore']);
+      expect(await visibleDetails(potentialOrganizer)).toEqual([
+        'organizerBefore',
+        'participantBefore',
+      ]);
+
+      await register(nonmatchingUserId, participantOptionId, 'CONFIRMED');
+      expect(await visibleDetails(member)).toEqual([
+        'participantAfter',
+        'participantBefore',
+      ]);
+      expect(await visibleDetails(visitor)).toEqual(['participantBefore']);
+      expect(await visibleDetails(potentialOrganizer)).toEqual([
+        'organizerBefore',
+        'participantBefore',
+      ]);
+
+      for (const status of ['WAITLIST', 'CANCELLED'] as const) {
+        await register(nonmatchingUserId, participantOptionId, status);
+        expect(await visibleDetails(member)).toEqual(['participantBefore']);
+      }
+
+      await register(matchingUserId, organizerOptionId, 'PENDING');
+      expect(await visibleDetails(potentialOrganizer)).toEqual([
+        'organizerBefore',
+        'participantBefore',
+      ]);
+      await register(matchingUserId, organizerOptionId, 'CONFIRMED');
+      expect(await visibleDetails(potentialOrganizer)).toEqual([
+        'organizerAfter',
+        'organizerBefore',
+        'participantBefore',
+      ]);
+    } finally {
+      await database
+        .delete(eventRegistrations)
+        .where(eq(eventRegistrations.id, registrationId));
+      await database
+        .delete(eventRegistrationOptions)
+        .where(eq(eventRegistrationOptions.id, organizerOptionId));
+      await database
+        .update(eventRegistrationOptions)
+        .set({ description: null, registeredDescription: null })
+        .where(eq(eventRegistrationOptions.id, participantOptionId));
     }
   });
 
