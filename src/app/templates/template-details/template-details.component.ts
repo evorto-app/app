@@ -6,6 +6,7 @@ import {
   Component,
   computed,
   input,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -26,8 +27,10 @@ import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { holdServerRenderWhile } from '../../core/server-render-pending';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
+import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { IfPermissionDirective } from '../../shared/directives/if-permission.directive';
 import { RegistrationStartOffsetPipe } from '../../shared/pipes/registration-start-offset.pipe';
+import { DeleteTemplateComponent } from '../delete-template/delete-template.component';
 
 export const templateAddonPurchaseTiming = (
   addOn: TemplateFindOneRecord['addOns'][number],
@@ -69,6 +72,8 @@ export const templateDetailsErrorMessage = (error: unknown): string => {
     IconComponent,
     MatChipsModule,
     IfPermissionDirective,
+    IfAnyPermissionDirective,
+    DeleteTemplateComponent,
     RegistrationStartOffsetPipe,
     PriceWithTaxComponent,
   ],
@@ -77,6 +82,7 @@ export const templateDetailsErrorMessage = (error: unknown): string => {
   templateUrl: './template-details.component.html',
 })
 export class TemplateDetailsComponent {
+  protected readonly deleteTemplate = viewChild(DeleteTemplateComponent);
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly faClock = faClock;
   protected readonly faClockFour = faClockFour;

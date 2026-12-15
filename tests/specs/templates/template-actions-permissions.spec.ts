@@ -20,6 +20,7 @@ test('template pages present a deliberate read-only experience without write cap
     remove: [
       'events:create',
       'templates:create',
+      'templates:delete',
       'templates:editAll',
       'templates:manageCategories',
     ],
@@ -59,6 +60,7 @@ test('template pages present a deliberate read-only experience without write cap
     page.getByRole('button', { name: 'Create category' }),
   ).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(
     0,
   );
@@ -70,6 +72,9 @@ test('template pages present a deliberate read-only experience without write cap
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     details.getByRole('button', { name: 'Edit template' }),
+  ).toHaveCount(0);
+  await expect(
+    details.getByRole('button', { name: 'Delete template' }),
   ).toHaveCount(0);
   await expect(details.getByRole('button', { name: /menu/i })).toHaveCount(0);
   await expect(details.getByRole('link', { name: 'Create event' })).toHaveCount(
@@ -104,6 +109,9 @@ test.describe('section member defaults', () => {
     ).toHaveCount(0);
     await expect(
       details.getByRole('link', { name: 'Edit template', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      details.getByRole('button', { name: 'Delete template', exact: true }),
     ).toHaveCount(0);
     const createEvent = details.getByRole('link', {
       name: 'Create event',

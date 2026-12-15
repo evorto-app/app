@@ -31,6 +31,7 @@ import {
   EventsCheckInRegistrationError,
   EventsCheckInRegistrationMutationError,
   EventsCreateRpcError,
+  EventsDeleteRpcError,
   EventsEventListRpcError,
   EventsFindOneForEditRpcError,
   EventsFindOneRpcError,
@@ -1067,6 +1068,16 @@ export const EventsCancelRegistrationAddon = asRpcMutation(
   }),
 );
 
+export const EventsDelete = asRpcMutation(
+  Rpc.make('events.delete', {
+    error: EventsDeleteRpcError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+    }),
+    success: Schema.Void,
+  }),
+);
+
 export const EventsSubmitForReview = asRpcMutation(
   Rpc.make('events.submitForReview', {
     error: EventsSubmitForReviewRpcError,
@@ -1201,6 +1212,7 @@ export class EventsRpcs extends RpcGroup.make(
   EventsCanOrganize,
   EventsCheckInRegistration,
   EventsCreate,
+  EventsDelete,
   EventsEventList,
   EventsFindOne,
   EventsFindGraphForEdit,

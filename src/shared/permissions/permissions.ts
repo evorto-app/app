@@ -165,7 +165,7 @@ const PERMISSION_METADATA = {
   },
   'events:editAll': {
     description:
-      'Edit organization events even when you did not create or organize them.',
+      'Edit organization events even when you did not create or organize them, and delete events without sign-ups, payments, or receipts.',
     label: 'Edit all events',
   },
   'events:organizeAll': {
@@ -226,7 +226,7 @@ const PERMISSION_METADATA = {
   },
   'templates:delete': {
     description:
-      'Delete reusable event templates from the current organization.',
+      'Delete reusable event templates that no event was created from.',
     label: 'Delete templates',
   },
   'templates:editAll': {
@@ -236,7 +236,7 @@ const PERMISSION_METADATA = {
   },
   'templates:manageCategories': {
     description:
-      'Create and edit the categories used to organize reusable event templates.',
+      'Create, edit, and delete the categories used to organize reusable event templates.',
     label: 'Manage template categories',
   },
   'templates:view': {
@@ -389,6 +389,7 @@ export const PERMISSION_DEPENDENCIES: Partial<
       switch (perm.key) {
         case 'events:create':
         case 'templates:create':
+        case 'templates:delete':
         case 'templates:editAll':
         case 'templates:manageCategories': {
           return [perm.key, ['templates:view']];

@@ -13,6 +13,7 @@ import {
 } from '../../../../shared/rpc-contracts/app-rpcs';
 import {
   TemplatesCreate,
+  TemplatesDelete,
   TemplatesFindOne,
   TemplatesGroupedByCategory,
   TemplatesUpdate,
@@ -308,5 +309,89 @@ describe('templateHandlers permissions', () => {
         expect(error).toMatchObject({ reason: 'templateNotFound' });
         fixture.assertComplete();
       }),
+  );
+});
+
+describe('templateHandlers templates.delete', () => {
+  const deleteTemplate = (
+    contextLayer: ReturnType<typeof createContextLayer>,
+  ) =>
+    templateHandlers['templates.delete'](
+      { id: 'template-1' },
+      createRpcOptions(TemplatesDelete.middleware(RpcRequestContextMiddleware)),
+    ).pipe(Effect.provide(contextLayer));
+
+  const scriptedDatabase = () => {
+    const statements: string[] = [];
+    const layer = createRegistrationDatabaseTestLayer({
+      executeValues: (statement) =>
+        Effect.sync(() => {
+          const sql = statement.replaceAll(/\s+/g, ' ').trim();
+          statements.push(sql);
+          if (sql.startsWith('select') && sql.includes('"event_templates"')) {
+            return [['template-1']];
+          }
+          if (sql.startsWith('delete from "event_templates"')) {
+            return [['template-1']];
+          }
+          return [];
+        }),
+    });
+    return { layer, statements };
+  };
+
+  it.effect('rejects anonymous callers', () =>
+    Effect.gen(function* () {
+      const error = yield* templateHandlers['templates.delete'](
+        { id: 'template-1' },
+        createRpcOptions(
+          TemplatesDelete.middleware(RpcRequestContextMiddleware),
+        ),
+      ).pipe(
+        Effect.flip,
+        Effect.provide(
+          Layer.mergeAll(
+            RpcAccess.Default,
+            Layer.succeed(RpcRequestContext, {
+              authData: {},
+              authenticated: false,
+              permissions: [],
+              tenant,
+              user: null,
+              userAssigned: false,
+            } satisfies RpcRequestContextShape),
+          ),
+        ),
+      );
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+    }),
+  );
+
+  it.effect.each([[], ['templates:view'], ['templates:editAll']] as const)(
+    'rejects members without templates:delete (%j)',
+    (permissions) =>
+      Effect.gen(function* () {
+        const database = scriptedDatabase();
+        const error = yield* deleteTemplate(
+          createContextLayer(permissions, database.layer),
+        ).pipe(Effect.flip);
+        expect(error['_tag']).toBe('RpcForbiddenError');
+        expect(error).toMatchObject({ permission: 'templates:delete' });
+        expect(database.statements).toEqual([]);
+      }),
+  );
+
+  it.effect('deletes the template for templates:delete', () =>
+    Effect.gen(function* () {
+      const database = scriptedDatabase();
+      yield* deleteTemplate(
+        createContextLayer(['templates:delete'], database.layer),
+      );
+      expect(
+        database.statements.filter((statement) =>
+          statement.startsWith('delete'),
+        ),
+      ).toHaveLength(3);
+    }),
   );
 });

@@ -10,6 +10,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import {
@@ -27,7 +28,14 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppRpc } from '../../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../../core/error-message';
+import { NotificationService } from '../../../core/notification.service';
 import { PermissionsService } from '../../../core/permissions.service';
+import {
+  DeleteConfirmationDialogComponent,
+  type DeleteConfirmationDialogData,
+  deleteFailureOutcome,
+  type DeleteOutcome,
+} from '../../../shared/components/delete-confirmation-dialog/delete-confirmation-dialog.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import {
   type CategorySaveDraft,
@@ -89,6 +97,7 @@ export const templateCategoryMutationErrorMessage = (
     MatButtonModule,
     FontAwesomeModule,
     MatTableModule,
+    MatTooltipModule,
     RouterLink,
     IconComponent,
   ],
@@ -118,7 +127,11 @@ export class CategoryListComponent {
   private createCategoryMutation = injectMutation(() =>
     this.appRpc.templateCategories.create.mutationOptions(),
   );
+  private deleteCategoryMutation = injectMutation(() =>
+    this.appRpc.templateCategories.delete.mutationOptions(),
+  );
   private dialog = inject(MatDialog);
+  private notifications = inject(NotificationService);
   private queryClient = inject(QueryClient);
   private updateCategoryMutation = injectMutation(() =>
     this.appRpc.templateCategories.update.mutationOptions(),
@@ -177,14 +190,91 @@ export class CategoryListComponent {
     }
   }
 
+  async openCategoryDeleteDialog(category: {
+    id: string;
+    templates: readonly unknown[];
+    title: string;
+  }) {
+    if (this.categoryActionDisabled() || category.templates.length > 0) {
+      return;
+    }
+
+    this.categoryDialogOpen.set(true);
+    try {
+      const dialogReference = this.dialog.open<
+        DeleteConfirmationDialogComponent,
+        DeleteConfirmationDialogData,
+        boolean
+      >(DeleteConfirmationDialogComponent, {
+        data: {
+          consequence: 'Only the category is removed.',
+          kind: 'template category',
+          name: category.title,
+          remove: () => this.deleteCategory(category),
+        },
+      });
+      await firstValueFrom(dialogReference.afterClosed());
+    } finally {
+      this.categoryDialogOpen.set(false);
+    }
+  }
+
   protected categoryActionDisabled(): boolean {
     return (
       this.categoryDialogOpen() ||
       templateCategoryActionDisabled({
         canManageCategories: this.canManageCategories(),
         createPending: this.createCategoryMutation.isPending(),
-        updatePending: this.updateCategoryMutation.isPending(),
+        updatePending:
+          this.updateCategoryMutation.isPending() ||
+          this.deleteCategoryMutation.isPending(),
       })
+    );
+  }
+
+  private async deleteCategory(category: {
+    id: string;
+    title: string;
+  }): Promise<DeleteOutcome> {
+    try {
+      await this.deleteCategoryMutation.mutateAsync({ id: category.id });
+    } catch (error) {
+      logger.error(error);
+      return deleteFailureOutcome(error, 'template category');
+    }
+
+    this.notifications.showSuccess(`Category "${category.title}" was deleted`);
+    const failures = await this.refreshCategoryLists();
+    if (failures.length > 0) {
+      logger.error(
+        new AggregateError(failures, 'Category list updates failed'),
+      );
+      return {
+        deleted: true,
+        message:
+          'The category was deleted, but the category list could not be updated. Close this dialog and load the category list again.',
+      };
+    }
+    return { deleted: true };
+  }
+
+  private async refreshCategoryLists(): Promise<unknown[]> {
+    const reads = await Promise.allSettled(
+      [
+        () =>
+          this.queryClient.invalidateQueries(
+            this.appRpc.queryFilter(['templateCategories', 'findMany']),
+            { throwOnError: true },
+          ),
+        () =>
+          this.queryClient.invalidateQueries(
+            this.appRpc.queryFilter(['templates', 'groupedByCategory']),
+            { throwOnError: true },
+          ),
+      ].map(async (read) => read()),
+    );
+    return reads.flatMap((read) =>
+      read.status === 'rejected' ? [read.reason] : [],
     );
   }
 
@@ -213,23 +303,7 @@ export class CategoryListComponent {
       };
     }
 
-    const reads = await Promise.allSettled(
-      [
-        () =>
-          this.queryClient.invalidateQueries(
-            this.appRpc.queryFilter(['templateCategories', 'findMany']),
-            { throwOnError: true },
-          ),
-        () =>
-          this.queryClient.invalidateQueries(
-            this.appRpc.queryFilter(['templates', 'groupedByCategory']),
-            { throwOnError: true },
-          ),
-      ].map(async (read) => read()),
-    );
-    const failures = reads.flatMap((read) =>
-      read.status === 'rejected' ? [read.reason] : [],
-    );
+    const failures = await this.refreshCategoryLists();
     if (failures.length > 0) {
       logger.error(
         new AggregateError(failures, 'Category list updates failed'),
