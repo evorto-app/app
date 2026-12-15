@@ -780,7 +780,7 @@ test.describe('Manage the organizer team', () => {
     await testInfo.attach('markdown', {
       body: `
 {% callout type="note" title="Before you start" %}
-This guide is for people who can organize all events. The event must be published, must not have ended, and needs a free organizer/helper choice with a place left.
+You need **Organize all events**, **View all members** and **Modify organizers** in this organization. They can come from different roles. Signing up as an organizer does not grant these permissions. To add someone, the event must be published, must not have ended, and needs a free organizer/helper choice with a place left.
 {% /callout %}
 
 Members can sign up to help on their own. You can also put someone on the organizer team yourself, for example when the team was agreed in a meeting.
@@ -791,7 +791,7 @@ Members can sign up to help on their own. You can also put someone on the organi
 4. Type at least two letters of the member's name or email and select the person.
 5. Select **Add organizer**.
 
-The search lists only members whose roles allow this choice. Someone who already has a sign-up for the event, also as an attendee, has to end it first.
+Search works with or without accents and shows the full contact address of members whose roles allow this choice. Someone who already has a sign-up for the event, also as an attendee, has to end it first.
 `,
     });
 
@@ -809,7 +809,9 @@ The search lists only members whose roles allow this choice. Someone who already
     await expect(openAddOrganizer).toBeVisible({ timeout: 20_000 });
     await openAddOrganizer.click();
     const addDialog = page.getByRole('dialog', { name: 'Add organizer' });
-    await addDialog.getByLabel('Member').fill(scenario.applicant.email);
+    await addDialog
+      .getByLabel('Member name or email')
+      .fill(scenario.applicant.email);
     await page.getByRole('option', { name: applicantName }).click();
     const addOrganizer = addDialog.getByRole('button', {
       exact: true,
@@ -844,7 +846,7 @@ The person is confirmed right away and gets an email. They can use the organizer
 1. Under **Organizer/helper team**, find the person and select **Remove organizer**.
 2. Read the confirmation and select **Remove organizer** again.
 
-Their place is free again, they lose the organizer tools that came with this sign-up, and they get an email. Removing works until the event starts and only for people who are not checked in. If the sign-up includes a payment, you also need permission to cancel tickets.
+Their place is free again, they lose the organizer tools that came with this sign-up, and they get an email. Removing works until the event starts and only for people who are not checked in. If the sign-up includes a payment, you also need **Cancel tickets and add-ons**. **Cancel ticket** is a separate action with its own permissions.
 `,
     });
 

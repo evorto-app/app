@@ -409,7 +409,11 @@ describe('organizer assignment against PostgreSQL', () => {
       .set({ reviewedAt: null, reviewedBy: null, status: 'DRAFT' })
       .where(eq(eventInstances.id, world.eventId));
 
-  const adminPermissions = ['events:organizeAll'] as const;
+  const adminPermissions = [
+    'events:organizeAll',
+    'users:viewAll',
+    'organizers:modify',
+  ] as const;
 
   const addOrganizer = (
     world: World,
@@ -869,7 +873,7 @@ describe('organizer assignment against PostgreSQL', () => {
       expect(await registrationsOf(world, member.id)).toHaveLength(0);
     });
 
-    it('refuses callers without the permission, even a confirmed organizer', async () => {
+    it('rejects anonymous callers and does not grant assignment through a confirmed sign-up', async () => {
       const world = await seedWorld();
       const member = await seedMember(world);
 
@@ -978,7 +982,7 @@ describe('organizer assignment against PostgreSQL', () => {
       expect(await firstStatusOf(world, organizer.id)).toBe('CONFIRMED');
     });
 
-    it('is refused without the permission', async () => {
+    it('rejects removal without management grants', async () => {
       const world = await seedWorld();
       const member = await seedMember(world);
       expect(await added(world, member.id)).toBe('success');
@@ -1199,7 +1203,7 @@ describe('organizer assignment against PostgreSQL', () => {
       );
     });
 
-    it('refuses anonymous callers and members without the permission', async () => {
+    it('rejects anonymous callers and members without management grants', async () => {
       const world = await seedWorld();
       expectFailure(
         await findCandidates(world, 'Member', { permissions: [] }),
@@ -1238,7 +1242,52 @@ describe('organizer assignment against PostgreSQL', () => {
         ({ organizerAssignment }) => organizerAssignment?.issue,
       );
 
-    it('offers free organizer choices to administrators and nothing to others', async () => {
+    it.each(adminPermissions)(
+      'withholds management and denies all three RPCs without %s',
+      async (missing) => {
+        const world = await seedWorld({ spots: 2 });
+        const organizer = await seedMember(world);
+        const candidate = await seedMember(world);
+        expect(await added(world, organizer.id)).toBe('success');
+        const [registration] = await registrationsOf(world, organizer.id);
+        if (!registration) throw new Error('Registration missing');
+        const permissions: Permission[] = [
+          ...adminPermissions.filter((grant) => grant !== missing),
+          'events:cancelRegistrations',
+          'finance:manageReceipts',
+        ];
+        const result = await overview(world, permissions);
+        expect(result.organizerAssignment).toBeNull();
+        expect(result.registrationOptions).toContainEqual(
+          expect.objectContaining({
+            canCancelRegistrations: missing !== 'events:organizeAll',
+            canRemoveOrganizers: false,
+            registrationOptionId: world.organizerOptionId,
+          }),
+        );
+        for (const outcome of [
+          await findCandidates(world, candidate.communicationEmail, {
+            permissions,
+          }),
+          await addOrganizer(world, candidate.id, { permissions }),
+          await removeOrganizer(
+            world,
+            registration.id,
+            organizer.id,
+            permissions,
+          ),
+        ]) {
+          expect(expectFailure(outcome, 'RpcForbiddenError')).toMatchObject({
+            permission: missing,
+          });
+        }
+        expect(await registrationsOf(world, candidate.id)).toHaveLength(0);
+        expect(await firstStatusOf(world, organizer.id)).toBe('CONFIRMED');
+        expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(1);
+      },
+    );
+
+    it('offers free organizer choices with all three grants and none with receipt access alone', async () => {
       const world = await seedWorld({ spots: 3 });
       await database.insert(eventRegistrationQuestions).values({
         eventId: world.eventId,

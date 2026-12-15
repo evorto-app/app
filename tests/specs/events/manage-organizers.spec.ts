@@ -12,11 +12,12 @@ test.setTimeout(120_000);
 const organizerTeam = (page: Page) =>
   page.getByRole('region', { name: 'Organizer/helper team' });
 
-test('an administrator adds a member to the organizer team and removes them again', async ({
+test('organizer changes require all three grants in this organization, including across roles', async ({
   browser,
   database,
   makeAxeBuilder,
   page,
+  permissionOverride,
   registerDatabaseCleanup,
   seeded,
   testClock,
@@ -82,6 +83,7 @@ test('an administrator adds a member to the organizer team and removes them agai
     await member.fill(applicantName);
     const candidate = page.getByRole('option', { name: applicantName });
     await expect(candidate).toHaveCount(1);
+    await expect(candidate).toContainText(applicantEmail);
     const panel = page.getByRole('listbox');
     await expect(panel).toBeVisible();
     const field = addDialog
@@ -181,6 +183,39 @@ test('an administrator adds a member to the organizer team and removes them agai
     await expect(
       organizer.page.getByRole('button', { name: /^Remove organizer/ }),
     ).toHaveCount(0);
+
+    for (const missing of [
+      'events:organizeAll',
+      'users:viewAll',
+      'organizers:modify',
+    ] as const) {
+      await test.step(`Hide assignment without ${missing}`, async () => {
+        await permissionOverride({
+          roleName: 'Admin',
+          add: ['events:organizeAll', 'users:viewAll', 'organizers:modify'],
+          remove: [missing, 'users:assignRoles'],
+        });
+        await page.reload();
+        const team = organizerTeam(page);
+        await expect(
+          team.getByText(applicantName, { exact: true }),
+        ).toBeVisible({ timeout: 20_000 });
+        await expect(
+          team.getByRole('button', { name: 'Add organizer' }),
+        ).toHaveCount(0);
+        await expect(removeAction).toHaveCount(0);
+        await expect(
+          team.getByRole('button', { name: 'Cancel ticket' }),
+        ).toHaveCount(missing === 'events:organizeAll' ? 0 : 1);
+      });
+    }
+
+    await permissionOverride({
+      roleName: 'Section member',
+      add: ['organizers:modify'],
+    });
+    await page.reload();
+    await expect(removeAction).toBeVisible({ timeout: 20_000 });
 
     await page.setViewportSize({ height: 844, width: 390 });
     expect(

@@ -905,7 +905,7 @@ describe('organizer overview authorization', () => {
 
   it.effect.each([
     {
-      organizerAssignment: { issue: 'noFreeOrganizerOption', options: [] },
+      organizerAssignment: null,
       permission: 'events:organizeAll' as const,
     },
     {
@@ -913,7 +913,7 @@ describe('organizer overview authorization', () => {
       permission: 'finance:manageReceipts' as const,
     },
   ])(
-    'allows tenant-wide organizer authority through $permission',
+    'allows overview access but not team modification through $permission alone',
     ({ organizerAssignment, permission }) =>
       Effect.gen(function* () {
         const { attendeeQuery, databaseLayer, organizerLookup } =
@@ -977,7 +977,7 @@ describe('organizer overview authorization', () => {
         );
 
         expect(overview).toEqual({
-          organizerAssignment: { issue: 'noFreeOrganizerOption', options: [] },
+          organizerAssignment: null,
           registrationOptions: [],
           stats: { capacity: 6, checkedIn: 1, registered: 3 },
         });
@@ -1058,6 +1058,11 @@ describe('organizer overview authorization', () => {
 });
 
 describe('organizer assignment in the overview', () => {
+  const managerPermissions = [
+    'events:organizeAll',
+    'users:viewAll',
+    'organizers:modify',
+  ] as const;
   const runOverview = (
     fixture: ReturnType<typeof createEventQueryDatabase>,
     permissions: readonly Permission[],
@@ -1103,7 +1108,7 @@ describe('organizer assignment in the overview', () => {
           ],
         });
 
-        const overview = yield* runOverview(fixture, ['events:organizeAll']);
+        const overview = yield* runOverview(fixture, managerPermissions);
 
         expect(overview.organizerAssignment).toEqual({
           issue: null,
@@ -1145,14 +1150,14 @@ describe('organizer assignment in the overview', () => {
     Effect.gen(function* () {
       const fixture = createEventQueryDatabase({ eventEnd, eventStatus });
 
-      const overview = yield* runOverview(fixture, ['events:organizeAll']);
+      const overview = yield* runOverview(fixture, managerPermissions);
 
       expect(overview.organizerAssignment?.issue).toBe(issue);
     }),
   );
 
   it.effect(
-    'shows no organizer management to a confirmed organizer without the permission',
+    'shows no organizer management to a confirmed organizer without management grants',
     () =>
       Effect.gen(function* () {
         const fixture = createEventQueryDatabase({

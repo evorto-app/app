@@ -1,4 +1,7 @@
-import { RpcBadRequestError } from '@shared/errors/rpc-errors';
+import {
+  RpcBadRequestError,
+  RpcForbiddenError,
+} from '@shared/errors/rpc-errors';
 import { Effect } from 'effect';
 
 import { Database, type DatabaseClient } from '../../../../../db';
@@ -7,6 +10,37 @@ import {
   includesPermission,
   type Permission,
 } from '../../../../../shared/permissions/permissions';
+import { RpcAccess } from '../shared/rpc-access.service';
+
+const organizerManagementPermissions = [
+  'events:organizeAll',
+  'users:viewAll',
+  'organizers:modify',
+] as const satisfies readonly Permission[];
+
+export const missingOrganizerPermission = (
+  permissions: readonly Permission[],
+) =>
+  organizerManagementPermissions.find(
+    (grant) => !includesPermission(grant, permissions),
+  );
+
+export const requireOrganizerManagement = Effect.fn(
+  'Events.requireOrganizerManagement',
+)(function* () {
+  yield* RpcAccess.ensureAuthenticated();
+  const context = yield* RpcAccess.current();
+  const permission = missingOrganizerPermission(context.permissions);
+  if (permission) {
+    return yield* Effect.fail(
+      new RpcForbiddenError({
+        message: 'You do not have permission to modify organizers.',
+        permission,
+      }),
+    );
+  }
+  return context;
+});
 
 export const registrationOptionPriceError = (option: {
   readonly isPaid: boolean;

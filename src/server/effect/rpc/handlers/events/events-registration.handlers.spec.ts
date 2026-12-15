@@ -7960,6 +7960,11 @@ describe('manual check-in access', () => {
 });
 
 describe('organizer management handlers', () => {
+  const managerPermissions = [
+    'events:organizeAll',
+    'users:viewAll',
+    'organizers:modify',
+  ] as const;
   const unusedDatabase = createRegistrationDatabaseTestLayer({
     executeValues: (statement) =>
       Effect.die(new Error(`Unexpected SQL: ${statement}`)),
@@ -8045,11 +8050,11 @@ describe('organizer management handlers', () => {
       }),
   );
 
-  it.effect('delegates to the service for an administrator', () =>
+  it.effect('delegates with all three organizer management grants', () =>
     Effect.gen(function* () {
       const calls: AddOrganizerCall[] = [];
 
-      yield* addOrganizer({ calls, permissions: ['events:organizeAll'] });
+      yield* addOrganizer({ calls, permissions: managerPermissions });
 
       expect(calls).toEqual([
         {
@@ -8134,7 +8139,7 @@ describe('organizer management handlers', () => {
   it.effect('does not find a sign-up of another person, event or tenant', () =>
     Effect.gen(function* () {
       const error = yield* removeOrganizer({
-        permissions: ['events:organizeAll'],
+        permissions: managerPermissions,
         registrationRows: [],
       });
       expect(error['_tag']).toBe('EventRegistrationNotFoundError');
@@ -8149,7 +8154,7 @@ describe('organizer management handlers', () => {
         registrationRow({ status: 'PENDING' }),
       ]) {
         const error = yield* removeOrganizer({
-          permissions: ['events:organizeAll'],
+          permissions: managerPermissions,
           registrationRows: [row],
         });
         expect(error['_tag']).toBe('EventRegistrationConflictError');

@@ -230,7 +230,12 @@ Important rules:
 - Special cases such as banned users, ESN-card-only access, and participation in another program should be modeled through roles and registration-option eligibility.
 - Organizer/helper signup uses distinct copy and grouping from participant
   tickets, even though both use the same registration-option model.
-- People who can organize all events may add a member to a free organizer option,
+- Organizer lookup (including full contact addresses), addition and removal require
+  Organize all events, View all members and Modify organizers across the member's
+  roles in the current organization. The last grant is separate from the Events
+  group and grants no directory access by itself. Ticket cancellation remains
+  separate; removing a sign-up with a payment also requires Cancel tickets and
+  add-ons. Authorized managers may add a member to a free organizer option,
   confirmed right away, or remove them. The sign-up window, approval and
   questions do not apply to this; capacity, role eligibility, the limit on current
   sign-ups and one active registration per person and event do. The person is

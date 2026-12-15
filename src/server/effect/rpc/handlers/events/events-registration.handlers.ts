@@ -104,7 +104,7 @@ import { tenantOutboundUrl } from '../../../../tenant-outbound-url';
 import { safeServerErrorSummary } from '../../../../utils/safe-server-error-summary';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { EventRegistrationService } from './event-registration.service';
-import { databaseEffect } from './events.shared';
+import { databaseEffect, requireOrganizerManagement } from './events.shared';
 
 type RegistrationScanRpcError =
   | EventRegistrationConflictError
@@ -2498,8 +2498,7 @@ export const eventRegistrationHandlers = {
     _options,
   ) =>
     Effect.gen(function* () {
-      yield* RpcAccess.ensurePermission('events:organizeAll');
-      const { tenant } = yield* RpcAccess.current();
+      const { tenant } = yield* requireOrganizerManagement();
 
       return yield* EventRegistrationService.addOrganizer({
         eventId,
@@ -3852,8 +3851,7 @@ export const eventRegistrationHandlers = {
     _options,
   ) =>
     Effect.gen(function* () {
-      yield* RpcAccess.ensurePermission('events:organizeAll');
-      const { tenant } = yield* RpcAccess.current();
+      const { tenant } = yield* requireOrganizerManagement();
       const user = yield* RpcAccess.requireUser();
 
       const registration = yield* databaseEffect((database) =>

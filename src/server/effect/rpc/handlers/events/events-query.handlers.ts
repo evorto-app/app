@@ -66,6 +66,8 @@ import {
   databaseEffect,
   getEsnCardDiscountedPriceByOptionId,
   isEsnCardEnabled,
+  missingOrganizerPermission,
+  requireOrganizerManagement,
 } from './events.shared';
 
 export const eventOrganizeCapabilities = ({
@@ -87,9 +89,7 @@ export const eventOrganizeCapabilities = ({
     canCheckInManually:
       canManageRegistrations &&
       includesPermission('events:checkInManually', permissions),
-    // Adding and removing organizers is an administrator decision; being an
-    // organizer is not enough.
-    canManageOrganizers: includesPermission('events:organizeAll', permissions),
+    canManageOrganizers: missingOrganizerPermission(permissions) === undefined,
     canViewOverview:
       canManageRegistrations ||
       includesPermission('finance:manageReceipts', permissions),
@@ -1477,8 +1477,7 @@ export const eventQueryHandlers = {
     _options,
   ) =>
     Effect.gen(function* () {
-      yield* RpcAccess.ensurePermission('events:organizeAll');
-      const { tenant } = yield* RpcAccess.current();
+      const { tenant } = yield* requireOrganizerManagement();
 
       const [option] = yield* databaseEffect((database) =>
         database
