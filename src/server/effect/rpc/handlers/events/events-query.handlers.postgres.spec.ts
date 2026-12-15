@@ -1070,6 +1070,65 @@ describe('optionless announcement discovery', () => {
     });
   });
 
+  it('offers link previews for exactly the events in the signed-out event list', async () => {
+    const listed = listedEventIds(await runEventList(anonymousContext));
+    expect(listed).toEqual(
+      [optionfulDefaultRoleId, optionfulUnrestrictedId].toSorted(),
+    );
+    for (const id of [
+      defaultAnnouncementId,
+      linkOnlyAnnouncementId,
+      matchingAnnouncementId,
+      optionfulDefaultRoleId,
+      optionfulMatchingId,
+      optionfulUnrestrictedId,
+    ]) {
+      const { linkPreview } = await runFindOne(anonymousContext, id);
+      expect(linkPreview).toEqual(
+        listed.includes(id)
+          ? {
+              imageUrl: null,
+              url: `https://${tenantContext.domain}/events/${id}`,
+            }
+          : null,
+      );
+    }
+    for (const id of [draftRestrictedId, otherTenantAnnouncementId]) {
+      await expect(runFindOne(anonymousContext, id)).rejects.toMatchObject({
+        _tag: 'EventNotFoundError',
+      });
+    }
+
+    const { linkPreview: memberPreview } = await runFindOne(
+      authenticatedContext({
+        roleIds: [defaultRoleId],
+        userId: matchingUserId,
+      }),
+      optionfulUnrestrictedId,
+    );
+    expect(memberPreview).toBeNull();
+  });
+
+  it.each([
+    {
+      imageUrl: `https://${tenantContext.domain}/tenant-assets/${tenantId}/logo/logo.png`,
+      logoUrl: `/tenant-assets/${tenantId}/logo/logo.png`,
+    },
+    {
+      imageUrl: 'https://cdn.example.org/logo.png',
+      logoUrl: 'https://cdn.example.org/logo.png',
+    },
+  ])('uses the section logo $logoUrl in link previews', async (logo) => {
+    const { linkPreview } = await runFindOne(
+      {
+        ...anonymousContext,
+        tenant: { ...tenantContext, logoUrl: logo.logoUrl },
+      },
+      optionfulUnrestrictedId,
+    );
+    expect(linkPreview?.imageUrl).toBe(logo.imageUrl);
+  });
+
   it('lists own drafts and submitted events without exposing unpublished events to other viewers or tenants', async () => {
     const statuses = ['APPROVED', 'DRAFT', 'PENDING_REVIEW'] as const;
     const creator = authenticatedContext({ roleIds: [], userId: creatorId });
