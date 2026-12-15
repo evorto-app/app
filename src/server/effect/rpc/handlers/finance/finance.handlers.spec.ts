@@ -133,6 +133,18 @@ const financeTransactionsOptions = {
   rpc: financeTransactionsRpc.middleware(RpcRequestContextMiddleware),
 };
 
+const financeSummaryRpc = [...AppRpcs.requests.values()].find(
+  (rpc) => rpc._tag === 'finance.transactions.summaryByEvent',
+);
+if (!financeSummaryRpc)
+  throw new Error('finance.transactions.summaryByEvent RPC is missing');
+const financeSummaryOptions = {
+  client: new Rpc.ServerClient(1),
+  headers: Headers.empty,
+  requestId: RpcMessage.RequestId(1),
+  rpc: financeSummaryRpc.middleware(RpcRequestContextMiddleware),
+};
+
 const tenant = {
   cancellationDeadlineHoursBeforeStart: 120,
   currency: 'EUR' as const,
@@ -181,6 +193,7 @@ interface TestReceiptSettings {
 const createContextLayer = (
   permissions: readonly Permission[],
   options: {
+    authenticated?: boolean;
     database?: unknown;
     receiptMediaService?: Partial<
       Context.Service.Shape<typeof ReceiptMediaService>
@@ -190,7 +203,7 @@ const createContextLayer = (
 ) => {
   const requestContext = {
     authData: {},
-    authenticated: true,
+    authenticated: options.authenticated ?? true,
     permissions,
     tenant: options.receiptSettings
       ? { ...tenant, receiptSettings: options.receiptSettings }
@@ -967,6 +980,7 @@ describe('financeHandlers composition', () => {
       'finance.receipts.review',
       'finance.receipts.submit',
       'finance.transactions.findMany',
+      'finance.transactions.summaryByEvent',
     ]);
   });
 });
@@ -1658,6 +1672,47 @@ describe('finance transaction permissions', () => {
         expect(error['_tag']).toBe('RpcForbiddenError');
         expect(error).toMatchObject({ permission: 'finance:viewTransactions' });
       }),
+  );
+});
+
+describe('finance event money summary permissions', () => {
+  const summarize = (
+    permissions: readonly Permission[],
+    options: { authenticated?: boolean } = {},
+  ) =>
+    financeHandlers['finance.transactions.summaryByEvent'](
+      { eventId: 'event-1' },
+      financeSummaryOptions,
+    ).pipe(
+      Effect.flip,
+      Effect.provide(createContextLayer(permissions, options)),
+    );
+
+  it.effect('rejects anonymous callers', () =>
+    Effect.gen(function* () {
+      const error = yield* summarize([], { authenticated: false });
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+    }),
+  );
+
+  it.effect('rejects members without finance transaction access', () =>
+    Effect.gen(function* () {
+      const error = yield* summarize(['events:organizeAll']);
+      expect(error['_tag']).toBe('RpcForbiddenError');
+      expect(error).toMatchObject({ permission: 'finance:viewTransactions' });
+    }),
+  );
+
+  it.effect('does not accept receipt permissions instead', () =>
+    Effect.gen(function* () {
+      const error = yield* summarize([
+        'finance:approveReceipts',
+        'finance:manageReceipts',
+        'finance:refundReceipts',
+      ]);
+      expect(error['_tag']).toBe('RpcForbiddenError');
+      expect(error).toMatchObject({ permission: 'finance:viewTransactions' });
+    }),
   );
 });
 

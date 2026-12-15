@@ -56,10 +56,12 @@ import { NotificationService } from '../../core/notification.service';
 import { TenantDatePipe } from '../../core/tenant-date.pipe';
 import { ReceiptAmountPipe } from '../../finance/shared/receipt-amount.pipe';
 import { receiptStatusLabel } from '../../finance/shared/receipt-status-label';
+import { IfPermissionDirective } from '../../shared/directives/if-permission.directive';
 import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
 } from '../registration-cancellation-confirmation-dialog.component';
+import { EventMoneySummaryComponent } from './event-money-summary.component';
 import {
   ManualCheckInDialogComponent,
   type ManualCheckInDialogData,
@@ -353,7 +355,9 @@ export const receiptSubmissionActionDisabled = ({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TenantDatePipe,
+    EventMoneySummaryComponent,
     FontAwesomeModule,
+    IfPermissionDirective,
     MatButtonModule,
     MatMenuModule,
     PercentPipe,
@@ -891,6 +895,7 @@ export class EventOrganize {
 
   private invalidateOrganizerState(): Promise<void> {
     const eventId = this.eventId();
+    void this.refreshMoneySummary(eventId);
     return invalidateEventOrganizeStateQueries(this.queryClient, {
       eventDetails: this.rpc.events.findOne.queryKey({ id: eventId }),
       organizerAccess: this.rpc.events.canOrganize.queryKey({ eventId }),
@@ -948,10 +953,28 @@ export class EventOrganize {
     return { message, retryAllowed: message !== fallback, submitted: false };
   }
 
+  private async refreshMoneySummary(eventId: string): Promise<void> {
+    // The summary shows its own error state, so a failed refresh must not turn
+    // a completed cancellation or receipt submission into a reported failure.
+    try {
+      await this.queryClient.invalidateQueries({
+        exact: true,
+        queryKey: this.rpc.finance.transactions.summaryByEvent.queryKey({
+          eventId,
+        }),
+      });
+    } catch (error) {
+      consola
+        .withTag('app/event-organize')
+        .warn('Money summary refresh failed', error);
+    }
+  }
+
   private async refreshReceiptLists(
     eventId: string,
     reconcile = false,
   ): Promise<void> {
+    void this.refreshMoneySummary(eventId);
     const filters: QueryFilters[] = [
       { queryKey: this.rpc.finance.receipts.byEvent.queryKey({ eventId }) },
       this.rpc.queryFilter(['finance', 'receipts', 'my']),

@@ -14,9 +14,12 @@ test('Manage finances @finance', async ({
   page,
   tenant,
   registerDatabaseCleanup,
+  seeded,
 }, testInfo) => {
   const visibleTransactionId = getId();
   const cancelledTransactionId = getId();
+  const eventTransactionId = getId();
+  const eventId = seeded.scenario.events.past.eventId;
   const visibleTransactionComment = 'Community dinner ticket payment';
   const cancelledTransactionComment = 'Cancelled workshop ticket payment';
 
@@ -25,6 +28,7 @@ test('Manage finances @finance', async ({
       'finance:viewTransactions',
       'finance:approveReceipts',
       'finance:refundReceipts',
+      'events:organizeAll',
     ],
     roleName: 'Section member',
   });
@@ -36,6 +40,7 @@ test('Manage finances @finance', async ({
         inArray(schema.transactions.id, [
           visibleTransactionId,
           cancelledTransactionId,
+          eventTransactionId,
         ]),
       );
   });
@@ -59,6 +64,19 @@ test('Manage finances @finance', async ({
       id: cancelledTransactionId,
       method: 'stripe',
       status: 'cancelled',
+      tenantId: tenant.id,
+      type: 'other',
+    },
+    {
+      amount: 2500,
+      appFee: 125,
+      comment: 'Workshop ticket payment',
+      currency: 'EUR',
+      eventId,
+      id: eventTransactionId,
+      method: 'stripe',
+      status: 'successful',
+      stripeFee: 80,
       tenantId: tenant.id,
       type: 'other',
     },
@@ -166,6 +184,31 @@ The **Receipt reimbursements** page groups approved receipts by recipient and cu
       page.locator('app-receipt-refund-list'),
       page,
       'Approved receipts grouped for reimbursement',
+    );
+
+    await testInfo.attach('markdown', {
+      body: `
+## Money of one event
+
+On the organize page of an event, the **Money summary** shows what the event has brought in and cost so far. It appears only for people who can open the organize page **and** have **View money received and spent**. Everyone else sees the organize page without it.
+
+The summary has two parts:
+
+- **Payments**: what was collected, the Stripe and Evorto fees, refunds, and the net amount before receipts.
+- **Receipt amounts**: receipts awaiting review, approved but not reimbursed yet, and reimbursed, each with the number of receipts.
+
+Amounts that are not final yet are marked **Pending** or shown as pending instead of counting as zero. While fees or refunds are pending, the net amount is marked provisional because they will still lower it.
+`,
+    });
+    await page.goto(`/events/${eventId}/organize`);
+    await expect(
+      page.getByRole('heading', { exact: true, name: 'Money summary' }),
+    ).toBeVisible();
+    await takeScreenshot(
+      testInfo,
+      page.locator('app-event-money-summary'),
+      page,
+      'Money summary on the organize page of an event',
     );
   }
 });
