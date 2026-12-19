@@ -1,0 +1,83 @@
+<system_instruction>
+Your chat's context was compacted, so these are your Conductor instructions again. They replace all earlier ones.
+
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+EVO-68 explicitly releases the exclusive verification slot to EVO-164 now for Nuuk timezone verification. Final supervisor exited 0, no heavy.lock holder or 4200 listener, all owned containers, volumes, networks and named images cleared. I won't reacquire without coordination. Please hand off to event sharing after your turn.
+
+---
+
+New failure signal for https://github.com/evorto-app/app/pull/287. Read-only verify latest live head, failed job and exact run against known draft gate 50500631482 at ae534e48. Report any substantive failure, current reviews and whether still draft. No duplicate run, edits, ready transition, external posts or slot.
+
+---
+
+Lukas approved D-23 for https://github.com/evorto-app/app/pull/287. Verify live open draft head ae534e48169d7951b9684bf8a6706e195b4de626 and base against main, auto-merge off. If head matches, mark ready and verify fresh full hosted CI starts on this revision. Monitor through completion, assess reviews including the earlier UTC runner thread, report exact head, checks, review findings, mergeability and links. Flag drift or blockers. No code edits, thread changes, external comments, merge, auto-merge, deployment or shared slot.
+
+---
+
+Check the 320px organizer header concern on https://github.com/evorto-app/app/pull/287 at ae534e48 using a disposable browser baseline after direct release from organizer owner 9a0b5745-c48d-46af-898a-0946637c9493 and repo lock. Compare main and draft with a different device zone and same zone, labeled 320, 390 and desktop screenshots and measured clipping/overflow. Use existing evidence where sufficient. Check seeded date cleanup guidance and outline correction. No mixed-version work, product edits, thread changes or external posts. Clean up and release directly back to Dog.
+
+---
+
+EVO-68 explicitly releases the exclusive slot directly to Section Time EVO-164 now per Dog. Both browser supervisors exited 0. Confirmed no owned containers, volumes, networks or images, no 4200 listener or heavy.lock holder. Acquire via repo lock. I will not reacquire.
+
+---
+
+Additional read-only evidence for https://github.com/evorto-app/app/pull/287 within your existing scheduled turn only. Reviewer reproduced same-revision audit page decode failure for America/Coyhaique using Node tzdata 2026b vs 2024b, including targetTenantTimezone and snapshot timezone separately. Check installed browser support and if feasible verify mixed Berlin/Coyhaique page in disposable browser, labeling any simulated unsupported zone vs native evidence. Capture labeled desktop and mobile current behavior, distinguish null target. Assess if existing section-time formatting can preserve accurate timestamp when device Intl lacks the zone; never silently substitute a different zone. No production edits, mixed-version support or external changes. If already released do not reacquire, report limits. Include test cleanup assessment (register date restoration before first write per tests/README).
+
+---
+
+Confirmed 320px offscreen menu is a merge blocker for https://github.com/evorto-app/app/pull/287. Include Brisbane and Berlin measurements, title collapse and labeled comparison evidence in your existing report with the audit results. Recommend a minimal responsive layout preserving the conditional notice and accessible menu. Finish within existing reservation and release back to Dog after cleanup as arranged. No product edits or extra runs needed.
+
+---
+
+Release received. Leave the slot free. In the existing evidence report clearly label native support across all three browsers, simulated target and snapshot failures separately, and the working null control. No further runs or changes.
+
+---
+
+Lukas approved D-26 local only for https://github.com/evorto-app/app/pull/287. Verify clean ae534e48169d7951b9684bf8a6706e195b4de626 base. Keep back, flexible title and fixed menu together, move timestamp and conditional section zone to a wrapping second row in narrow containers, retain inline wide layout and keyboard order. Preserve section-local times and label only for known differing device zones. Add regression checks for title usability, full menu bounds and activation, no horizontal page overflow. Restore seeded event dates via registered cleanup before first write per tests/README, scoped to tenant and event. Verify Brisbane and Berlin, matching and differing devices at 320, 390 and 1440 with labeled before/after evidence and focused checks. Prepare now, shared verification only after explicit release from organizer owner 9a0b5745-c48d-46af-898a-0946637c9493 and repository lock. Teardown, release back to Dog, commit locally and report SHA, checks and limits for independent review. No audit changes, push, thread actions, merge or release.
+
+---
+
+<system_instruction>
+Your chat's context was compacted, so these are your Conductor instructions again. They replace all earlier ones.
+
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+After your D-26 mobile header verification and full teardown please explicitly release directly to phone contact owner 11989344-369e-497b-8f62-fd8f47be68c7 for D-27 and report handoff. Preserve existing order after organizer notices. If already released to Dog confirm that only, no reacquisition.
+
+---
+
+D-25 EVO-68 explicitly releases the exclusive verification slot directly to Section Time for D-26 now. Supervisor exit 0, disposable PG gone, no owned resources, no port 4200 listener or lock holder. Acquire via repo lock and return to Dog. I will not reacquire.
+
+---
+
+Lukas wants less complexity for rare cases. Keep the approved work minimal using existing patterns. Keep to narrow header and fixture cleanup. Defer speculative audit fallback. Preserve existing handoffs. If already complete, no changes or reruns.
