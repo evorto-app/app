@@ -1,0 +1,125 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/mbabane directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents. Put anything that doesn't need a backup and is cheap to rebuild in .context/tmp, which may be lost when the workspace is archived. Don't put large derived files (build output, dependencies, extra clones or worktrees) elsewhere in .context.
+Don't create files or folders in /Users/hedde/conductor/workspaces outside existing workspaces; it holds only Conductor's workspaces, so put extra clones or worktrees in .context/tmp.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). Link every pull request you create to this workspace by calling Conductor's `LinkPullRequest` tool with its URL, including pull requests you open from a branch that isn't checked out here.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Whenever you mention a pull request, include its link, as a plain URL or a Markdown link, not only its number.
+
+Save screenshots for your final response under `.context/` and embed them inline using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/mbabane/.context/screenshot.png>)`. Save other screenshots under `.context/tmp/`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+You own all remaining implementation, verification, cleanup and local visual package work for Lukas’s EVO-68 #278 feedback. Work ONLY in the existing nested worktree /Users/hedde/conductor/workspaces/evorto/mbabane/.context/tmp/review-278 (local/evo-68-member-lookup on Franz's draft c049c5fdef) and sibling ../organizers278 and Lead .context/artifacts/organizer-review. No code edits to Lead root, no pushes or external reviews, no PR state changes, merge or deployment. Read applicable guidance. Linear EVO-68 already coordinated before code, Franz owns #278, Trail 104 app/72. Lukas requested name and email autocomplete with accent-insensitive lookup and an aligned, app-styled panel. Local tracked edits by Lead are yours to finish and commit locally under EVO-68. Separate email ticket EVO-158 already filed. Last verification finished exit 0, see ../organizers278/final-run.log (59 server, 32 app, 412 PG and seeded 10 checks, latest captures after-*.png at 390/1440 + 320). Original before2.log and before-*.png, plan.log index probe on 50,001 synthetic rows. Review the diff and latest screenshots and fix material issues only. Move our temporary untracked tests/specs/events/review278.spec.ts out to ../organizers278/ after verification, never commit it. Confirm cleanup. Preserve test evidence, avoid repeating valid checks. Deliver v2 of existing local review artifact organizer-review using already prepared ../organizers278/package-v2.cjs with short local revision argument, review-v2.html, then inspect.cjs, inspect images visually. Adjust report as needed and publish via Conductor PublishArtifact directory organizer-review. Verify accurate evidence, no stale claims, preserve mail attribution. Provide Lead the revision, package embed, verification, any decision needed, short final receipt. Do not create more workers. Lead handles Linear outcome and decision with Lukas.
+
+---
+
+Please send the finished handoff with artifact and SHA, or any blocker needing a product decision, directly to Lead Conductor session 6879904e-7253-4067-8b3d-0ca3c12892d5 via SendSessionMessage so Lukas can stay in the Lead chat. Separate reviewer running.
+
+---
+
+Resume ownership of #278 in .context/tmp/review-278 on local/evo-68-member-lookup at de01e5f8ef. Implement and verify Lukas’s December 15 decision recorded before work https://linear.app/evorto/issue/EVO-68#comment-9b5d9b9f-c2b8-4718-8ac0-4ee26e2ebdc3. Require cumulative effective current-tenant events:organizeAll + users:viewAll + a separate Modify organizers permission for organizer candidate lookup, add, remove and management capabilities. No masking. Be conservative with broad event grants, avoid auto-elevating existing event managers or implying directory access, use the existing sensitive grant precedent. Keep intentional all-permissions semantics and distinguish existing ticket cancellation, self-service and paid restrictions. Ensure honest labels and required grants visible in role UI/docs, sensible defaults and fixtures. Hide controls entirely when missing any one, enforce server side. Verify each missing grant, authorized full email, both server and UI, role config, PG, seeded Playwright including docs when affected. Use the shared lock, release on cleanup. Follow repository workflow including Whole/Entire guidance, existing changeset, lint/format, update test descriptions. Refresh published organizer-review v3 with real paired mobile and desktop screenshots for role editor, authorized and denied states, replace outdated permission decision text, preserve previous valid coverage with accurate credits. Keep work local, commit under EVO-68, no push, PR change, merge, external posts or deployment. Coordinate independent review ASAP once code committed by sending the SHA to reviewer afd0a840-ac3a-4887-9764-894ba8e0c82d. Address real issues and reverify. Send key progress, blocker and final receipt with commit, tests, screenshots, handoff directly to Lead 6879904e-7253-4067-8b3d-0ca3c12892d5. I handle Linear. No extra workers.
+
+---
+
+[PR #278](https://github.com/evorto-app/app/pull/278) preliminary read-only check at de01e5f8efa641fa4502ac4a015610ed676cf28b: prefer a separate concrete grant in its own permission group/namespace with no legacy wildcard or automatic dependencies. src/shared/permissions/permissions.ts:430 expands events:* by prefix; role-form.component.ts:147 bulk-selects the group, and role-form.schema.ts:51,101 expands/retains wildcard grants. An events: key alone thus silently opts existing wildcard holders in even if moved visually. PERMISSION_DEPENDENCIES:384 grants rights transitively, not prerequisites — don’t imply either prerequisite or Modify. Check all three effective grants together across tenant roles (users:assignRoles already implies users:viewAll). Describe both required companion grants and search/add/remove consequences in role metadata; role details show individual grants, not combined access. ALL_PERMISSIONS still applies to platform authority and newly seeded Admin; avoid backfill/default organizer grants. Use same predicate for canManageOrganizers and the three RPCs; leave general organizer/cancellation/self-service checks unchanged. Send final SHA when ready.
+
+---
+
+PASS — [PR #278](https://github.com/evorto-app/app/pull/278) EVO-68 head 25f722ec181aaa2befdc27e3dd4fb8ef2f5968d0 vs de01e5f8ef and cumulative vs c049c5fdef. No material findings. Separate grant outside legacy wildcards and group toggles, accurate prerequisite and contact disclosure, same three effective grants for controls and search/add/remove. Paid-removal check, ordinary cancellation and self-service unchanged. Prior lookup patch hash matches. Read-only; no tests rerun.
+
+---
+
+Lukas approved the organizer UI and retained timing (add until end, remove before start/check-in). For https://github.com/evorto-app/app/pull/278 he decided “Let's not offer assignments for options with questions similar to the exclusion for paid options for now”. Implement locally on the preserved nested candidate at .context/tmp/review-278 (verify 25f722ec181). Exclude options with ANY questions including optional from direct assignment, picker, lookup and server add, like paid options. Preserve removal, existing self-service, grants and other checks. Update obsolete warnings and empty state. Verify mixed, all excluded, required, optional, question-free, server enforcement and unchanged removal. Provide labeled desktop/mobile before and after evidence. Coordinate shared verification slot before heavy work. Commit locally only, no push, PR edits, external updates or merge. Report results and gaps directly to me.
+
+---
+
+Independent cumulative [PR #278](https://github.com/evorto-app/app/pull/278) read-only review: a7af381f98579a6edd70323e2c6f8344ea0808e8 from 7e18b6c4f0e545c6c0e6631b4c414390d626976c (live main 3985149d41fd87d97d173648b1ad228258f9be0a). Franz c049c5fdef + de01e5f8ef, 25f722ec181, a7af381f985. CHANGE REQUEST — medium timing race. event-registration.service.ts:3111,3622,3720 reads time before waiting, compares fresh locked end to stale now. events-registration.handlers.ts:968,1155,1269 checks start only before locks (inherited cancellation path); check-in IS rechecked under lock at 1278. An assignment queued across end or removal queued across start can still succeed. Recheck fresh server time and current event boundary after blocking locks before mutation for organizer operations only; cover lock waits crossing either cutoff. Low UX: events-query.handlers.ts:1795 and event-organize.ts:261 still offer removal after start until server refuses.
+Self-assignment IS possible: candidate query includes caller and add accepts eligible own ID, immediate confirmation even outside window or in application mode. Same manager can remove self before start/check-in without participant deadline. No explicit allow/ban found in EVO-68 issue/comments, PR or PRODUCT; not a demonstrated violation. Normal self-service remains separate.
+Dec 15/19 decisions otherwise match: all three effective tenant grants for controls and RPCs; no legacy wildcard grants Modify. Picker/search exclude paid and ANY questions; add rechecks questions and pricing under lock. Questions don't block removal. Paid choices use ordinary Cancel ticket in UI; remove RPC checks noncancelled positive registration/add-on transactions under lock for cancellation permission, not option price alone. Ordinary cancellation unchanged. Inspected specs for missing grants, mixed options, payment denial, last place, duplicate add/removal; no boundary-wait or explicit manager-self case seen. Static only, git diff --check clean, no runs/edits or external posts. ReportToConductor unavailable; direct internal handoff.
+
+---
+
+For https://github.com/evorto-app/app/pull/278 local a7af381f985 only, address cumulative review timing race. Validate findings independently. Recheck fresh server time against current event boundaries after blocking locks before mutation for organizer add (until end) and remove (before start/check-in). Preserve ordinary cancellation. Add deterministic lock-wait tests crossing both cutoffs. No self-policy or UI changes yet. Registration descriptions has priority on shared verification slot, coordinate exclusive access before heavy tests. Commit locally only. No external updates, push or merge. Report proof and any gaps.
+
+---
+
+EVO-68 has the next Lead verification turn after registration descriptions. Wait for an explicit release from Dog or the registration-descriptions owner before starting server units and PostgreSQL under the shared lock. I see no conflicting reservation in the Lead queue, but I can’t verify their handoff from my session. I’m asking Dog to route the release directly to you. Continue timing-only work off-slot meanwhile.
+
+---
+
+You are next for exclusive verification. Registration descriptions session ab821061-dde4-4ff5-8372-a37635a8f137 has instructions to send you explicit release directly. Upon that release or my explicit release, acquire the repo lock, verify the timing fix and clean up. Report release and results to me. This is not yet a release.
+
+---
+
+EVO-95 explicitly releases the shared Evorto verification slot to you now for organizer timing. Lock supervisor exited, lsof shows no holder, no review stacks started. Please acquire normally. I will not reacquire without coordination.
+
+---
+
+After verification, teardown and lock release, notify registration descriptions ab821061-dde4-4ff5-8372-a37635a8f137 directly via SendSessionMessage that it can resume any outstanding captures. Include release receipt in report.
+
+---
+
+Lukas decided D-8: require ordinary self-service for both. Implement locally on 039f4b5476c45406675b708969c2905aed4ee043 for https://github.com/evorto-app/app/pull/278. Exclude acting manager from direct assignment search/picker, hide their own direct Remove, reject both self operations on server even for full admins. Preserve ordinary self-service, existing separate ticket cancellation rights, other manager actions, timing fixes, question exclusion and permissions. Leave post-start UI issue separate. Test both denied actions including direct calls and unchanged state, plus another authorized manager acting and normal self-service. Provide matched desktop/mobile before/after. Coordinate exclusive slot AFTER registration descriptions explicit release; routine test-only connections permitted. Commit locally only, no push, merge or external updates. Report SHA, tests, visual evidence, cleanup and gaps.
+
+---
+
+During the planned self-service capture turn, also document the separate existing post-start Remove issue for Lukas, without changing that behavior. Show matched desktop/mobile roster for a different unchecked organizer just before and after start, visible actions and actual server refusal if reproducible with disposable data. Include any independent Cancel ticket implications. Keep D-8 implementation as directed. Separate current-state evidence from proposed UI changes.
+
+---
+
+EVO-95 explicitly releases exclusive verification to EVO-68 D-8 organizer self-service now. Supervisor exited 0, no heavy.lock holder or 4200 listener, both review projects cleared of containers, networks, volumes and named images. You may acquire the repo lock. I will not reacquire.
+
+---
+
+After your self-service tests and captures are complete and stacks and lock released, explicitly notify e3082c45-fcff-4f06-bd83-c281149d6734 via SendSessionMessage to resume registration description candidate verification. If already finished, send release now. Report handoff.
+
+---
+
+[PR #278](https://github.com/evorto-app/app/pull/278) 031d05e77a9fa158fb703b1f5d0878cd290dac1a vs 039f4b5476c45406675b708969c2905aed4ee043 — CHANGE REQUEST (medium) for Lukas’s ordinary self-service rule. PASS for direct management: events-query.handlers.ts:1543 excludes actor before limit, events.shared.ts:42 and events-registration.handlers.ts:2527,3880 reject own add/remove even with ALL_PERMISSIONS. Mismatched target checked against registration; another eligible manager allowed. Prior three-grant, question, pricing, timing locks and ordinary self-service unchanged.
+Remaining issue: events-registration.handlers.ts:2492–2515,2573 existing events.cancelEventRegistration accepts a manager's own organizer ticket with cancellation rights and sets enforceParticipantDeadline=false. Thus a full admin can still cancel their own organizer place after the participant deadline before start. event-organize.html:307–317 hides Cancel for self only when canRemoveOrganizers is true (free + all three). Paid confirmed organizer rows or cancellation-only viewers still expose self Cancel. This is inherited, not a new regression. Scope fix to own organizer sign-ups on organizer cancellation path (verify actual owner/option), route to ordinary self-service, preserve other members and participant controls. PG spec:633, component spec:367 and browser spec:271 cover direct denial/other manager and free self flow, not this deadline or paid self case.
+Separate post-start UI: hide BOTH actions when organizingRegistration && status === CONFIRMED && now >= event.start, including paid/cancel-only fallback. Don't just clear canRemoveOrganizers, which reveals Cancel. Leave participant rows, pending applications/approval and pending Stripe cancellation (special exception events-registration.handlers.ts:1155), check-in and Add until end unchanged. event-organize.ts:406 has findOne ISO start, no live clock. Use event-list.component.ts:177,222 cleanup-aware boundary timer + visibility refresh or event-registration-option.component.ts:387 one-second signal. Recheck after confirmation if crossing start. Clean requested HEAD, diff --check clean. Static only. ReportToConductor unavailable; internal message instead.
+
+---
+
+Prepare read-only evidence for Lukas before any scope extension on https://github.com/evorto-app/app/pull/278. At 031d05e77a capture desktop/mobile before and after ordinary cancellation deadline but before start: manager's own paid organizer and cancellation-only free organizer rows vs ordinary event-page action. Use disposable seeded fixtures only, no real transactions, provider calls for payments or actual emails. Verify behavior via normal local test flow, label observed vs inferred. No source, policy or branch changes. Take exclusive slot ONLY after explicit release by registration descriptions owner, then tear down and report via ReportToConductor. If blocked report gaps.
+
+---
+
+Please supplement the planned screenshots with an isolated disposable PostgreSQL handler test for own free organizer ticket with cancellation rights after participant deadline but before start. Compare ordinary self-service and managerial cancellation on equivalent synthetic fixtures, assert resulting state. Use temporary harness, no tracked edits, live services, payment/refund calls or outbound messages. Keep paid UI confirmations dismissal-only. Keep exclusive slot ordering, report actual vs inferred behavior separately. No policy changes.
+
+---
+
+EVO-95 explicitly releases the exclusive verification slot to you for EVO-68 organizer evidence now. All checks and captures finished. Supervisor exited 0, no lock holder or 4200 listener and all three owned projects are gone. You can acquire the repository lock.
+
+---
+
+Lukas approved D-12 for https://github.com/evorto-app/app/pull/278. Finish and report pending self-cancellation evidence on 031d05e77a first. Then implement locally: hide both Remove organizer and fallback Cancel ticket for confirmed organizer rows at event start, including an already-open page crossing start. Preserve Add until end, check-in, pending payments, application flows, participant tickets and server rules. No change to own-ticket pre-start deadline policy pending separate decision. Test before/equality/after, both permission paths and live transition. Capture matched desktop/mobile comparisons. Coordinate exclusive verification, verify teardown. Commit locally only and report SHA, proof and gaps via ReportToConductor. No external changes or merge.
+
+---
+
+No conflicting reservation found. EVO-95 confirmed release and the only active verification stack matches your deadline-project.txt. You’re next for D-12 after handing off the unchanged 031d05e77a evidence and tearing down fully. Use a fresh repository lock for verification and yield if a new owner appears. Keep the pre-start self-cancellation question separate.
+
+---
+
+After D-12 verification and cleanup (not the earlier evidence handoff), send explicit slot release to e3082c45-fcff-4f06-bd83-c281149d6734 for visitor hint verification and report receipt.
