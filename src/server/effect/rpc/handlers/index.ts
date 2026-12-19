@@ -1,6 +1,7 @@
 export { adminHandlers } from './admin.handlers';
 export { configHandlers } from './config.handlers';
 export { discountHandlers } from './discounts.handlers';
+export { eventContactsHandlers } from './events/event-contacts.handlers';
 export { eventHandlers } from './events/events.handlers';
 export { financeHandlers } from './finance/finance.handlers';
 export { globalAdminHandlers } from './global-admin.handlers';

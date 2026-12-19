@@ -37,6 +37,44 @@
         }
       </mat-form-field>
       <mat-form-field subscriptSizing="dynamic">
+        <mat-label>Phone number (optional)</mat-label>
+        <input
+          matInput
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          [formField]="profileForm.phoneNumber"
+        />
+        @if (
+          profileForm.phoneNumber().touched() &&
+          profileForm.phoneNumber().invalid()
+        ) {
+          <mat-error
+            >Enter the number with its country code, for example starting with
+            +49.</mat-error
+          >
+        }
+        <mat-hint
+          >Include the country code, for example +49 for Germany.</mat-hint
+        >
+      </mat-form-field>
+      <div class="grid gap-1">
+        <mat-checkbox
+          aria-describedby="share-phone-number-help"
+          [formField]="profileForm.sharePhoneNumber"
+        >
+          Share my number for events
+        </mat-checkbox>
+        <p
+          id="share-phone-number-help"
+          class="body-small text-on-surface-variant"
+        >
+          When you have a confirmed place at an event, its organizers and people
+          who can organize all events see it. When you organize an event,
+          confirmed attendees see it too. You can turn this off at any time.
+        </p>
+      </div>
+      <mat-form-field subscriptSizing="dynamic">
         <mat-label>IBAN (for reimbursements)</mat-label>
         <input
           matInput
