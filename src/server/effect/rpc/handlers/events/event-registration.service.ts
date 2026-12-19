@@ -3688,43 +3688,16 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   );
                 }
 
-                if (organizerAssignment) {
-                  if (
-                    !lockedEligibility.organizingRegistration ||
-                    lockedEligibility.questions.length > 0
-                  ) {
-                    return yield* Effect.fail(
-                      new EventRegistrationConflictError({
-                        message: messages.changedWhileSigningUp,
-                      }),
-                    );
-                  }
-                  // The event row is locked above, so this end time is current.
-                  const [lockedEvent] = yield* tx
-                    .select({ end: eventInstances.end })
-                    .from(eventInstances)
-                    .where(
-                      and(
-                        eq(eventInstances.id, eventId),
-                        eq(eventInstances.tenantId, tenant.id),
-                      ),
-                    );
-                  if (!lockedEvent) {
-                    return yield* Effect.fail(
-                      new EventRegistrationNotFoundError({
-                        message:
-                          'The selected sign-up choice is no longer available.',
-                      }),
-                    );
-                  }
-                  if (lockedEvent.end <= now) {
-                    return yield* Effect.fail(
-                      new EventRegistrationConflictError({
-                        message:
-                          'This event has already ended, so organizers can no longer be added.',
-                      }),
-                    );
-                  }
+                if (
+                  organizerAssignment &&
+                  (!lockedEligibility.organizingRegistration ||
+                    lockedEligibility.questions.length > 0)
+                ) {
+                  return yield* Effect.fail(
+                    new EventRegistrationConflictError({
+                      message: messages.changedWhileSigningUp,
+                    }),
+                  );
                 }
 
                 const paymentSettings = mustLockStripeAccount
@@ -3876,6 +3849,37 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     activeFutureRegistrations.length >= activeRegistrationLimit
                   ) {
                     return { _tag: 'TenantLimitReached' } as const;
+                  }
+                }
+
+                if (organizerAssignment) {
+                  // The event row is locked above, so this end time is current.
+                  const [lockedEvent] = yield* tx
+                    .select({ end: eventInstances.end })
+                    .from(eventInstances)
+                    .where(
+                      and(
+                        eq(eventInstances.id, eventId),
+                        eq(eventInstances.tenantId, tenant.id),
+                      ),
+                    );
+                  if (!lockedEvent) {
+                    return yield* Effect.fail(
+                      new EventRegistrationNotFoundError({
+                        message:
+                          'The selected sign-up choice is no longer available.',
+                      }),
+                    );
+                  }
+                  const assignmentTime =
+                    yield* registrationServiceNow(pinnedNowIso);
+                  if (lockedEvent.end <= assignmentTime) {
+                    return yield* Effect.fail(
+                      new EventRegistrationConflictError({
+                        message:
+                          'This event has already ended, so organizers can no longer be added.',
+                      }),
+                    );
                   }
                 }
 

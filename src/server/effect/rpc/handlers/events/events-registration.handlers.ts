@@ -1765,6 +1765,20 @@ export const cancelRegistrationForTenant = Effect.fn(
             );
           }
 
+          // Follow the eligibility lock order (tenant, event, option).
+          const [removalEvent] = organizerRemoval
+            ? yield* tx
+                .select({ start: eventInstances.start })
+                .from(eventInstances)
+                .where(
+                  and(
+                    eq(eventInstances.id, lockedRegistration.eventId),
+                    eq(eventInstances.tenantId, tenant.id),
+                  ),
+                )
+                .for('share')
+            : [];
+
           const lockedRegistrationOptions = yield* tx
             .select({
               cancellationDeadlineHoursBeforeStart:
@@ -1837,6 +1851,18 @@ export const cancelRegistrationForTenant = Effect.fn(
               new EventRegistrationConflictError({
                 message:
                   'Payment fees or historical Stripe source ownership changed for a registration or add-on source, so this request did not cancel the registration, create a refund, or release inventory. Reconcile the payment and retry cancellation.',
+              }),
+            );
+          }
+
+          if (
+            organizerRemoval &&
+            (!removalEvent ||
+              removalEvent.start <= (yield* registrationHandlerNow))
+          ) {
+            return yield* Effect.fail(
+              new EventRegistrationConflictError({
+                message: 'Registration can no longer be cancelled',
               }),
             );
           }

@@ -8,11 +8,12 @@ import {
   expect,
   it,
 } from '@effect/vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ConfigProvider, Effect, Layer } from 'effect';
 import * as Headers from 'effect/http/Headers';
 import { Rpc, RpcMessage } from 'effect/rpc';
+import { Settings } from 'luxon';
 import { Pool } from 'pg';
 import StripeClientLibrary from 'stripe';
 
@@ -547,6 +548,84 @@ describe('organizer assignment against PostgreSQL', () => {
     expect(outcome.error._tag).toBe(tag);
     return outcome.error;
   };
+
+  it.each(['add', 'remove'] as const)(
+    'refuses organizer %s when the rescheduled cutoff is reached during a lock wait',
+    async (operation) => {
+      const removing = operation === 'remove';
+      const cutoff = Date.now() + DAY;
+      const world = await seedWorld({
+        eventEnd: new Date(cutoff + 2 * DAY),
+        eventStart: new Date(removing ? cutoff + DAY : cutoff - DAY),
+      });
+      const member = await seedMember(world);
+      if (removing) expect(await added(world, member.id)).toBe('success');
+      const before = await registrationsOf(world, member.id);
+      const mails = await mailsOf(world);
+      const previousNow = Settings.now;
+      let now = cutoff - 1;
+      let pending: Promise<Outcome<void>> | undefined;
+      try {
+        Settings.now = () => now;
+        await database.transaction(async (tx) => {
+          const [writer] = await tx
+            .select({ pid: sql<number>`pg_backend_pid()` })
+            .from(tenants)
+            .where(eq(tenants.id, world.tenantId))
+            .for('update');
+          if (!writer) throw new Error('Missing tenant lock');
+          const [registration] = before;
+          if (removing && !registration)
+            throw new Error('Registration missing');
+          pending = registration
+            ? removeOrganizer(world, registration.id, member.id)
+            : addOrganizer(world, member.id);
+
+          // Wait for the RPC to pass preflight. Neither a fresh clock alone
+          // nor a fresh event alone can detect this cutoff.
+          await expect
+            .poll(
+              async () => {
+                const blocked = await pool.query(
+                  `SELECT 1 FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'
+                     AND $1::int = ANY(pg_blocking_pids(pid))`,
+                  [writer.pid],
+                );
+                return blocked.rowCount;
+              },
+              { timeout: 3000 },
+            )
+            .toBe(1);
+          await tx
+            .update(eventInstances)
+            .set(
+              removing
+                ? { start: new Date(cutoff) }
+                : { end: new Date(cutoff) },
+            )
+            .where(eq(eventInstances.id, world.eventId));
+          now = cutoff;
+        });
+        if (!pending) throw new Error('Missing organizer request');
+        const error = expectFailure(
+          await pending,
+          'EventRegistrationConflictError',
+        );
+        expect(error.message).toContain(
+          removing ? 'can no longer be cancelled' : 'already ended',
+        );
+        expect(await registrationsOf(world, member.id)).toEqual(before);
+        expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(
+          removing ? 1 : 0,
+        );
+        expect(await mailsOf(world)).toEqual(mails);
+      } finally {
+        Settings.now = previousNow;
+        await pending;
+      }
+    },
+  );
 
   describe('adding an organizer', () => {
     it('confirms the person, takes the place, records the acquisition and mails the added person', async () => {
