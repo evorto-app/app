@@ -28,6 +28,20 @@ describe('normalizePhoneNumber', () => {
     }
   });
 
+  it.each([
+    ['61', '412 000 000', '+61412000000'],
+    ['353', '87 000 0000', '+353870000000'],
+    ['358', '40 000 0000', '+358400000000'],
+  ])('normalizes international spellings for +%s', (code, local, expected) => {
+    for (const prefix of ['+', '00']) {
+      for (const trunk of ['', '(0) ', '0']) {
+        const input = `${prefix}${code} ${trunk}${local}`;
+        expect(normalizePhoneNumber(input), input).toBe(expected);
+      }
+    }
+    expect(isValidPhoneNumberInput(`0${local}`)).toBe(false);
+  });
+
   it('removes invisible characters left by pasted contacts', () => {
     expect(normalizePhoneNumber('‪+49 151 00000000‬')).toBe('+4915100000000');
     expect(normalizePhoneNumber('‎+49\u{A0}151\u{200B}00000000')).toBe(
@@ -36,9 +50,15 @@ describe('normalizePhoneNumber', () => {
     expect(normalizePhoneNumber('+49‑151–00000000')).toBe('+4915100000000');
   });
 
-  it('keeps the leading zero of countries that dial it', () => {
-    expect(normalizePhoneNumber('+39 06 00000000')).toBe('+390600000000');
-    expect(normalizePhoneNumber('0039 06 00000000')).toBe('+390600000000');
+  it('keeps the significant Italian zero with or without parentheses', () => {
+    for (const prefix of ['+', '00']) {
+      expect(normalizePhoneNumber(`${prefix}39 06 00000000`)).toBe(
+        '+390600000000',
+      );
+      expect(normalizePhoneNumber(`${prefix}39 (0)6 00000000`)).toBe(
+        '+390600000000',
+      );
+    }
   });
 
   it('is idempotent', () => {
