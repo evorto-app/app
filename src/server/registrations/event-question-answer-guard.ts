@@ -53,14 +53,14 @@ export const eventQuestionHistoryMutationIds = ({
 
   return before.flatMap((question) => {
     const next = submittedById.get(question.id);
-    return !next ||
-      (question.description?.trim() || null) !== next.description ||
-      question.registrationOptionId !== next.registrationOptionId ||
-      question.required !== next.required ||
-      question.sortOrder !== next.sortOrder ||
-      question.title.trim() !== next.title
-      ? [question.id]
-      : [];
+    return next &&
+      (question.description?.trim() || null) === next.description &&
+      question.registrationOptionId === next.registrationOptionId &&
+      question.required === next.required &&
+      question.sortOrder === next.sortOrder &&
+      question.title.trim() === next.title
+      ? []
+      : [question.id];
   });
 };
 
