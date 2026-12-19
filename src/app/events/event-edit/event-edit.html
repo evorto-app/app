@@ -211,6 +211,11 @@
               <h2 id="registration-options-heading" class="title-large">
                 Sign-up choices
               </h2>
+              @if (timezoneLabel(); as timezone) {
+                <p class="body-medium text-on-surface-variant mb-4">
+                  Times shown in {{ timezone }}.
+                </p>
+              }
               @if (eventModel().simpleModeEnabled) {
                 <p class="text-on-surface-variant mt-1 text-sm">
                   Both choices remain fully editable. Switch to advanced setup

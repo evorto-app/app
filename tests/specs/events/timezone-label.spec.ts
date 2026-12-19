@@ -21,6 +21,11 @@ for (const timezoneId of [
       const html = await response?.text();
       expect(html).toContain('<time');
       expect(html).not.toContain(label);
+      await page
+        .locator(
+          'app-event-list router-outlet + ng-component:not([aria-busy="true"])',
+        )
+        .waitFor({ state: 'attached' });
       const schedule = page.locator('header time');
       await expect(schedule).toHaveCount(2);
       const start = await schedule.first().getAttribute('datetime');
@@ -38,32 +43,39 @@ for (const timezoneId of [
   });
 }
 
-test.describe('Device DST gap at midnight', () => {
-  test.use({ timezoneId: 'America/Nuuk' });
+for (const [timezoneId, instant, expected] of [
+  ['America/New_York', '2026-03-08T01:30:00Z', '08.03.2026 · 02:30'],
+  ['America/Nuuk', '2026-03-28T22:30:00Z', '28.03.2026 · 23:30'],
+  ['America/Nuuk', '2027-03-27T22:30:00Z', '27.03.2027 · 23:30'],
+] as const) {
+  test.describe(`Device DST gap in ${timezoneId} at ${instant}`, () => {
+    test.use({ timezoneId });
 
-  test('keeps the Berlin date after hydration', async ({
-    database,
-    page,
-    seeded,
-    tenant,
-  }) => {
-    const eventId = seeded.scenario.events.freeOpen.eventId;
-    await database
-      .update(schema.eventInstances)
-      .set({
-        start: new Date('2027-03-27T22:30:00Z'),
-        end: new Date('2027-03-27T22:55:00Z'),
-      })
-      .where(
-        and(
-          eq(schema.eventInstances.id, eventId),
-          eq(schema.eventInstances.tenantId, tenant.id),
-        ),
-      );
-    await page.goto(`/events/${eventId}`);
-    await expect(page.getByText('Times shown in Europe/Berlin.')).toBeVisible();
-    await expect(page.locator('header time').first()).toHaveText(
-      '27.03.2027 · 23:30',
-    );
+    test('keeps the Berlin date after hydration', async ({
+      database,
+      page,
+      seeded,
+      tenant,
+    }) => {
+      const eventId = seeded.scenario.events.freeOpen.eventId;
+      const start = new Date(instant);
+      await database
+        .update(schema.eventInstances)
+        .set({
+          start,
+          end: new Date(start.getTime() + 25 * 60_000),
+        })
+        .where(
+          and(
+            eq(schema.eventInstances.id, eventId),
+            eq(schema.eventInstances.tenantId, tenant.id),
+          ),
+        );
+      await page.goto(`/events/${eventId}`);
+      await expect(
+        page.getByText('Times shown in Europe/Berlin.'),
+      ).toBeVisible();
+      await expect(page.locator('header time').first()).toHaveText(expected);
+    });
   });
-});
+}

@@ -23,8 +23,20 @@ export const TENANT_DATE_PIPE_TIMEZONE =
 // Keep the date pipe pure. A device change only updates the adjacent label.
 export const injectRowTimezoneSuffix = () => {
   const device = inject(DeviceTimezoneService);
-  return (timezone: string) =>
-    shouldShowTimezone(timezone, device.timezone()) ? ' ' + timezone : '';
+  const suffixes = computed(() => {
+    const deviceZone = device.timezone();
+    const cache = new Map<string, string>();
+    return (timezone: string) => {
+      const cached = cache.get(timezone);
+      if (cached !== undefined) return cached;
+      const suffix = shouldShowTimezone(timezone, deviceZone)
+        ? ' ' + timezone
+        : '';
+      cache.set(timezone, suffix);
+      return suffix;
+    };
+  });
+  return (timezone: string) => suffixes()(timezone);
 };
 
 export const injectTimezoneSuffix = () => {
