@@ -304,12 +304,23 @@
                           </div>
                           @let checkInAction =
                             manualCheckInAction(user, registrationOption);
+                          @let organizerRemoval =
+                            registrationOption.canRemoveOrganizers &&
+                            user.status === "CONFIRMED";
+                          @let selfId = maybeSelfQuery.data()?.id;
+                          @let canRemove =
+                            organizerRemoval &&
+                            selfId &&
+                            selfId !== user.userId;
+                          @let canCancel =
+                            !organizerRemoval &&
+                            registrationOption.canCancelRegistrations;
                           @if (
                             (registrationOption.canApproveRegistrations &&
                               user.manualApprovalAvailable &&
                               !user.paymentSetupRequired) ||
-                            registrationOption.canCancelRegistrations ||
-                            registrationOption.canRemoveOrganizers ||
+                            canCancel ||
+                            canRemove ||
                             checkInAction !== null
                           ) {
                             <div class="flex flex-wrap gap-2">
@@ -375,10 +386,7 @@
                                   }}
                                 </button>
                               }
-                              @if (
-                                registrationOption.canRemoveOrganizers &&
-                                user.status === "CONFIRMED"
-                              ) {
+                              @if (canRemove) {
                                 <button
                                   mat-stroked-button
                                   type="button"
@@ -399,9 +407,7 @@
                                 >
                                   Remove organizer
                                 </button>
-                              } @else if (
-                                registrationOption.canCancelRegistrations
-                              ) {
+                              } @else if (canCancel) {
                                 @if (user.status !== "CANCELLED") {
                                   <button
                                     mat-stroked-button

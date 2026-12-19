@@ -1479,7 +1479,7 @@ export const eventQueryHandlers = {
     _options,
   ) =>
     Effect.gen(function* () {
-      const { tenant } = yield* requireOrganizerManagement();
+      const { tenant, user } = yield* requireOrganizerManagement();
 
       const [option] = yield* databaseEffect((database) =>
         database
@@ -1540,6 +1540,7 @@ export const eventQueryHandlers = {
           .where(
             and(
               eq(usersToTenants.tenantId, tenant.id),
+              ne(users.id, user.id),
               searchFilter,
               // An option without roles is open to every member.
               option.roleIds.length === 0

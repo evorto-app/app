@@ -27,7 +27,7 @@ export const missingOrganizerPermission = (
 
 export const requireOrganizerManagement = Effect.fn(
   'Events.requireOrganizerManagement',
-)(function* () {
+)(function* (targetUserId?: string) {
   yield* RpcAccess.ensureAuthenticated();
   const context = yield* RpcAccess.current();
   const permission = missingOrganizerPermission(context.permissions);
@@ -39,7 +39,15 @@ export const requireOrganizerManagement = Effect.fn(
       }),
     );
   }
-  return context;
+  const user = yield* RpcAccess.requireUser();
+  if (targetUserId === user.id) {
+    return yield* Effect.fail(
+      new RpcForbiddenError({
+        message: 'Use the event page to manage your own sign-up.',
+      }),
+    );
+  }
+  return { tenant: context.tenant, user };
 });
 
 export const registrationOptionPriceError = (option: {

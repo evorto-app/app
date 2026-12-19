@@ -82,7 +82,10 @@
         } @else if (searchLoading()) {
           <p>Searching members…</p>
         } @else if (noMatch()) {
-          <p>No member matches “{{ typedText() }}”.</p>
+          <p>
+            No other eligible member matches “{{ typedText() }}”. To join
+            yourself, sign up on the event page.
+          </p>
         }
       </div>
       @if (searchFailed()) {

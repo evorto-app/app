@@ -199,6 +199,7 @@ describe('EventOrganize organizer management', () => {
   });
 
   const render = async (overview: Overview) => {
+    queryClient.setQueryData(['self'], { id: 'user-Manager' });
     loadOverview.mockResolvedValue(overview);
     const created = TestBed.createComponent(EventOrganize);
     fixture = created;
@@ -361,6 +362,21 @@ describe('EventOrganize organizer management', () => {
       // The pending application keeps today's action.
       expect(button('Cancel sign-up')).toBeDefined();
       expect(button('Remove organizer Bea Helper')).toBeUndefined();
+    });
+
+    it('keeps direct removal for other organizers without substituting ticket cancellation for self', async () => {
+      const { button } = await render(
+        overviewWith(null, [
+          option('helper', {
+            canCancelRegistrations: true,
+            canRemoveOrganizers: true,
+            users: [person('Manager'), person('Alex')],
+          }),
+        ]),
+      );
+      expect(button('Remove organizer Manager Helper')).toBeUndefined();
+      expect(button('Cancel ticket')).toBeUndefined();
+      expect(button('Remove organizer Alex Helper')).toBeDefined();
     });
 
     it('keeps Cancel ticket when the viewer cannot remove organizers', async () => {

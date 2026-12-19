@@ -310,7 +310,8 @@ component regressions retain retry recovery for temporary failures.
   submissions, using disposable cloned events removed by cleanup.
 - `specs/events/manage-organizers.spec.ts` checks full-address lookup, assignment,
   removal and mail, hidden team controls for each missing grant, separate ticket
-  cancellation, combined authority across roles in the active organization,
+  cancellation, a manager's own sign-up and cancellation through the event page,
+  combined authority across roles in the active organization,
   and mixed and fully excluded choices with optional and required questions.
 - `specs/events/organizer-signup.spec.ts` creates disposable simple and
   advanced events with separate participant and organizer/helper categories.

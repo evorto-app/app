@@ -2524,7 +2524,7 @@ export const eventRegistrationHandlers = {
     _options,
   ) =>
     Effect.gen(function* () {
-      const { tenant } = yield* requireOrganizerManagement();
+      const { tenant } = yield* requireOrganizerManagement(userId);
 
       return yield* EventRegistrationService.addOrganizer({
         eventId,
@@ -3877,8 +3877,8 @@ export const eventRegistrationHandlers = {
     _options,
   ) =>
     Effect.gen(function* () {
-      const { tenant } = yield* requireOrganizerManagement();
-      const user = yield* RpcAccess.requireUser();
+      const { tenant, user } =
+        yield* requireOrganizerManagement(expectedUserId);
 
       const registration = yield* databaseEffect((database) =>
         database.query.eventRegistrations.findFirst({

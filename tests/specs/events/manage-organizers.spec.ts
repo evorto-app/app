@@ -268,6 +268,68 @@ test('organizer changes require all three grants in this organization, including
   }
 });
 
+test('a manager uses ordinary event sign-up and cancellation for their own organizer place', async ({
+  database,
+  page,
+  seeded,
+  registerDatabaseCleanup,
+}) => {
+  const scenario = await seedOrganizerSignupScenario({
+    database,
+    mode: 'simple',
+    seeded,
+  });
+  registerDatabaseCleanup(() => scenario.cleanup());
+  const { event, reviewer, organizerOption } = scenario;
+  const name = reviewer.firstName + ' ' + reviewer.lastName;
+  const url = '/events/' + event.id;
+  const team = organizerTeam(page);
+  await page.goto(url + '/organize');
+  const add = team.getByRole('button', { name: 'Add organizer', exact: true });
+  await expect(add).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('[ngh]')).toHaveCount(0);
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Add organizer' });
+  await dialog.getByLabel('Member name or email').fill(reviewer.email);
+  await expect(dialog).toContainText('No other eligible member matches');
+  await expect(page.getByRole('option', { name })).toHaveCount(0);
+
+  await page.goto(url);
+  await waitForRegistrationPage(page);
+  const card = page
+    .locator('app-event-registration-option')
+    .filter({ hasText: organizerOption.title });
+  await card.getByRole('button', { name: 'Sign up', exact: true }).click();
+  const active = page.locator('app-event-active-registration');
+  await expect(active).toContainText('Confirmed', { timeout: 20000 });
+  await page.goto(url + '/organize');
+  await expect(team.getByText(name, { exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.locator('[ngh]')).toHaveCount(0);
+  await expect(
+    team.getByRole('button', { name: /^Remove organizer|^Cancel ticket/ }),
+  ).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to event', exact: true }).click();
+  await waitForRegistrationPage(page);
+  await page
+    .getByRole('button', { name: 'Cancel ticket', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Cancel your ticket?' })
+    .getByRole('button', { name: 'Cancel ticket', exact: true })
+    .click();
+  await expect(active).toHaveCount(0, { timeout: 20000 });
+  expect(
+    await database.query.eventRegistrations.findFirst({
+      where: { eventId: event.id, userId: reviewer.id },
+    }),
+  ).toMatchObject({
+    registrationOptionId: organizerOption.id,
+    status: 'CANCELLED',
+  });
+});
+
 test('offers only question-free organizer choices and explains when none remain', async ({
   database,
   page,

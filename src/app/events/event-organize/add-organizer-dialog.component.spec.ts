@@ -320,7 +320,7 @@ describe('AddOrganizerDialogComponent', () => {
     type('nobody');
 
     await settle(() => {
-      expect(text()).toContain('No member matches “nobody”.');
+      expect(text()).toContain('No other eligible member matches “nobody”.');
     });
   });
 

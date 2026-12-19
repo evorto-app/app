@@ -44,7 +44,10 @@ import {
   users,
   usersToTenants,
 } from '../../db/schema';
-import { type Permission } from '../../shared/permissions/permissions';
+import {
+  ALL_PERMISSIONS,
+  type Permission,
+} from '../../shared/permissions/permissions';
 import {
   AppRpcs,
   RpcRequestContext,
@@ -626,6 +629,63 @@ describe('organizer assignment against PostgreSQL', () => {
       }
     },
   );
+
+  it('excludes the acting admin and reserves direct changes to their sign-up for another manager', async () => {
+    const world = await seedWorld({ optionOverrides: { roleIds: [] } });
+    const manager = await seedMember(world);
+    const other = { ...world, adminId: manager.id };
+    const email = world.adminId + '.login@example.com';
+    expect(
+      await findCandidates(world, email, { permissions: ALL_PERMISSIONS }),
+    ).toEqual({ status: 'success', value: [] });
+    expect(await findCandidates(other, email)).toMatchObject({
+      status: 'success',
+      value: [{ id: world.adminId }],
+    });
+    expectFailure(
+      await addOrganizer(world, world.adminId, {
+        permissions: ALL_PERMISSIONS,
+      }),
+      'RpcForbiddenError',
+    );
+    expect(await registrationsOf(world)).toEqual([]);
+    expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(0);
+    expect(await mailsOf(world)).toEqual([]);
+
+    expect(await added(other, world.adminId)).toBe('success');
+    const [registration] = await registrationsOf(world);
+    if (!registration) throw new Error('Registration missing');
+    const mails = await mailsOf(world);
+    expectFailure(
+      await removeOrganizer(
+        world,
+        registration.id,
+        world.adminId,
+        ALL_PERMISSIONS,
+      ),
+      'RpcForbiddenError',
+    );
+    expectFailure(
+      await removeOrganizer(
+        world,
+        registration.id,
+        manager.id,
+        ALL_PERMISSIONS,
+      ),
+      'EventRegistrationNotFoundError',
+    );
+    expect(await registrationsOf(world)).toEqual([registration]);
+    expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(1);
+    expect(await mailsOf(world)).toEqual(mails);
+    const removal = await removeOrganizer(
+      other,
+      registration.id,
+      world.adminId,
+    );
+    expect(removal.status).toBe('success');
+    expect(await firstStatusOf(world, world.adminId)).toBe('CANCELLED');
+    expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(0);
+  });
 
   describe('adding an organizer', () => {
     it('confirms the person, takes the place, records the acquisition and mails the added person', async () => {
