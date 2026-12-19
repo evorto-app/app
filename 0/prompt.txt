@@ -1,0 +1,17 @@
+Independent PASS. Publication cleared under Lukas’s approval for D-32 https://github.com/evorto-app/app/pull/279 open draft 0361e9617372381d2628758cc565141edf9bde6f → b59e5121d50e803b628b1af22cd1860e032024a7 on explicit destination evo-44-section-admin-role. Confirm successful post-fixture spec typecheck exit. Request Copilot on published head and mark ready for full CI. Recheck exact clean candidate, live destination, auto-merge off and main 8db757a126fcb5074d5714abb54d9ae62ea4e4d6 before push. Stop on unexpected drift. Normal fast-forward only, preserving Franz’s authorship, history and description. Verify remote SHA and monitor fresh full hosted checks and reviews through completion. Report links, exact head, substantive blockers, outstanding threads and mergeability. No other edits, comments, thread actions, merge, auto-merge, deployment or shared slot.
+
+---
+
+Continue approved D-32 for https://github.com/evorto-app/app/pull/279. Integrate current main 17b5255d12c9739ce73b72929f7c4805ea715e82 locally into published b59e5121 before ready. Verify both overlaps, preserve reviewed behavior, run focused affected unit tests, spec typecheck and diff checks. No heavy shared runs. Report exact local SHA and evidence for quick independent integration clearance before fast-forward and ready. No unrelated edits, thread changes, comments or merge to main.
+
+---
+
+D-32 independent integration PASS. Cleared to publish d88674915315046cb5e982e7d34c2dced1c4070f to https://github.com/evorto-app/app/pull/279. Recheck exact clean SHA, open draft at b59e5121d50e803b628b1af22cd1860e032024a7, main 17b5255d12c9739ce73b72929f7c4805ea715e82 and auto-merge off. Stop on unexpected drift. Normal fast-forward only to evo-44-section-admin-role preserving Franz’s history and description. Verify remote SHA, request Copilot re-review, mark ready and monitor fresh full hosted CI and reviews through completion. Report head, links, checks, unresolved threads, actionable blockers and mergeability. No further edits, comments, thread actions, merge, auto-merge, deployment or shared runs.
+
+---
+
+Phone sharing merged to main 8af4150528eefa1003f70583ff67fe63bf24c4a3. Finish current D-32 review monitoring, check overlap read-only especially request-context-resolver.spec.ts UserContextFixture where both phone fields and sectionAdminRole must survive. Report actual conflicts. No further refresh, edits or push without clearance.
+
+---
+
+Continue D-32 locally. Verify published d88674915315046cb5e982e7d34c2dced1c4070f and main 8af4150528eefa1003f70583ff67fe63bf24c4a3. Integrate main preserving both optional phone fields and nested sectionAdminRole in UserContextFixture. Verify the other five overlapping files preserve both features. Keep this strictly to integration. Run focused resolver, user and role units, typecheck, lint and diff checks without shared runs. Report exact local SHA and evidence for independent clearance BEFORE any further publication or ready transition. Stop for material conflicts. No review-driven product changes, comments, thread actions or merge to main.
