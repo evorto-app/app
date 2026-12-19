@@ -1,0 +1,21 @@
+Please let me and Lead know directly when you release the slot after timezone verification. EVO-68 has a short Copilot fix verification turn to coordinate. Keep your current priority.
+
+---
+
+GitHub signalled failed checks for https://github.com/evorto-app/app/pull/287. Include exact head and failed job/log evidence in your report, distinguishing expected draft gate from substantive failure. Diagnose any substantive failure and report scope. Keep draft, no new shared runs or release actions.
+
+---
+
+Independent review requests changes on https://github.com/evorto-app/app/pull/287 at 0c062639. Fix TenantDatePipe 109–122 device-local setMinutes conversion. With TZ America/Nuuk, de-DE and Berlin section, 2027-03-27T22:30Z gives 28 March 23:30 instead of 27 March 23:30. Format date and time directly in section zone. Test medium, short and mediumDate + shortTime under Nuuk incl 2026/27. Reconcile .changeset/device-timezone-label.md with new section-local rule. Capture matched before/after desktop/mobile evidence. Next exclusive slot after organizer owner 9a0b5745-c48d-46af-898a-0946637c9493 explicitly releases and lock acquired. Verify, update your draft with fixes and report for fresh independent review, no ready/merge.
+
+---
+
+Confirmed. You're next after EVO-68 cleanup. I'll send explicit release directly once verification and teardown finish.
+
+---
+
+Registration descriptions merged to main d7481e236312b3a2c9dd4e99d22bd8efbfff93ab. Account for updated main before final review and CI within your existing scope. Preserve current verification order, report conflicts, no merge into main.
+
+---
+
+After your final verification and cleanup please hand the exclusive slot directly to event sharing c19b758a-e2b5-4a31-9873-2c6b63e8562d. If already released, confirm availability with me first.
