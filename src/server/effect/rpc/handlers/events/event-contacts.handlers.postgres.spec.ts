@@ -38,6 +38,7 @@ import {
 import {
   UsersFindMany,
   UsersUpdateProfile,
+  type UsersUpdateProfileInput,
 } from '../../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { userHandlers } from '../users.handlers';
@@ -117,6 +118,7 @@ const fixtureUsers = {
     phone: 'shared',
   },
   siblingCrew: { firstName: 'Sibyl', lastName: 'Crew', phone: 'shared' },
+  staleEditor: { firstName: 'Sam', lastName: 'Editor', phone: 'shared' },
   viewer: { firstName: 'Vera', lastName: 'Viewer', phone: 'shared' },
 } satisfies Record<string, FixtureUser>;
 
@@ -264,26 +266,34 @@ const attendeePhoneNumbers = (
     ),
   );
 
-const saveProfile = (
+interface PhoneEdit {
+  expectedPhone: NonNullable<UsersUpdateProfileInput['expectedPhone']>;
+  phoneNumber: null | string;
+  sharePhoneNumber?: boolean;
+}
+
+const profileUpdate = (
   name: FixtureName,
-  phone: { phoneNumber?: null | string; sharePhoneNumber?: boolean },
+  phone?: PhoneEdit,
+  firstName = fixtureUsers[name].firstName,
 ) =>
-  Effect.runPromise(
-    userHandlers['users.updateProfile'](
-      {
-        communicationEmail: emailOf(name),
-        firstName: fixtureUsers[name].firstName,
-        lastName: fixtureUsers[name].lastName,
-        ...phone,
-      },
-      createRpcOptions(
-        UsersUpdateProfile.middleware(RpcRequestContextMiddleware),
-      ),
-    ).pipe(
-      Effect.provideService(RpcRequestContext, contextFor(name)),
-      Effect.provide(handlerLayer),
+  userHandlers['users.updateProfile'](
+    {
+      communicationEmail: emailOf(name),
+      firstName,
+      lastName: fixtureUsers[name].lastName,
+      ...phone,
+    },
+    createRpcOptions(
+      UsersUpdateProfile.middleware(RpcRequestContextMiddleware),
     ),
+  ).pipe(
+    Effect.provideService(RpcRequestContext, contextFor(name)),
+    Effect.provide(handlerLayer),
   );
+
+const saveProfile = (name: FixtureName, phone?: PhoneEdit) =>
+  Effect.runPromise(profileUpdate(name, phone));
 
 const failureOf = (result: {
   error?: unknown;
@@ -927,6 +937,10 @@ describe('event contact details', () => {
 
     it('hides a number on the very next call once the opt-in is withdrawn', async () => {
       await saveProfile('consentParticipant', {
+        expectedPhone: {
+          number: phoneNumberOf('consentParticipant'),
+          shared: true,
+        },
         phoneNumber: phoneNumberOf('consentParticipant'),
         sharePhoneNumber: false,
       });
@@ -939,6 +953,7 @@ describe('event contact details', () => {
       });
 
       await saveProfile('consentCrew', {
+        expectedPhone: { number: phoneNumberOf('consentCrew'), shared: true },
         phoneNumber: phoneNumberOf('consentCrew'),
       });
       expect(await crewNumberSeenByParticipant()).toEqual([null]);
@@ -947,6 +962,7 @@ describe('event contact details', () => {
 
     it('shares again only on an explicit opt-in', async () => {
       await saveProfile('consentCrew', {
+        expectedPhone: { number: phoneNumberOf('consentCrew'), shared: false },
         phoneNumber: phoneNumberOf('consentCrew'),
         sharePhoneNumber: true,
       });
@@ -959,7 +975,7 @@ describe('event contact details', () => {
 
     it('keeps number and consent when a save leaves the phone fields out', async () => {
       const before = await phoneColumns('consentCrew');
-      await saveProfile('consentCrew', {});
+      await saveProfile('consentCrew');
       expect(await phoneColumns('consentCrew')).toEqual(before);
       expect(await crewNumberSeenByParticipant()).toEqual([
         phoneNumberOf('consentCrew'),
@@ -969,11 +985,53 @@ describe('event contact details', () => {
     it('keeps the date of the choice through later saves', async () => {
       const before = await phoneColumns('consentCrew');
       await saveProfile('consentCrew', {
+        expectedPhone: { number: phoneNumberOf('consentCrew'), shared: true },
         phoneNumber: phoneNumberOf('consentCrew'),
         sharePhoneNumber: true,
       });
       expect(before?.phoneNumberSharedAt).toEqual(expect.any(Date));
       expect(await phoneColumns('consentCrew')).toEqual(before);
+    });
+
+    it('rejects a stale replacement after withdrawal without saving any profile fields', async () => {
+      const number = phoneNumberOf('staleEditor');
+      const expectedPhone = { number, shared: true };
+      await saveProfile('staleEditor', {
+        expectedPhone,
+        phoneNumber: number,
+        sharePhoneNumber: false,
+      });
+
+      const result = await Effect.runPromise(
+        settle(
+          profileUpdate(
+            'staleEditor',
+            {
+              expectedPhone,
+              phoneNumber: fakeNumber(998),
+              sharePhoneNumber: true,
+            },
+            'Changed',
+          ),
+        ),
+      );
+      expect(failureOf(result)).toMatchObject({
+        _tag: 'RpcBadRequestError',
+        reason: 'phoneNumberConflict',
+      });
+      const persisted = await database.query.users.findFirst({
+        columns: {
+          firstName: true,
+          phoneNumber: true,
+          phoneNumberSharedAt: true,
+        },
+        where: { id: userId.staleEditor },
+      });
+      expect(persisted).toEqual({
+        firstName: fixtureUsers.staleEditor.firstName,
+        phoneNumber: number,
+        phoneNumberSharedAt: null,
+      });
     });
 
     it('keeps contact and payout details out of a failed save', async () => {
@@ -983,11 +1041,12 @@ describe('event contact details', () => {
         userHandlers['users.updateProfile'](
           {
             communicationEmail: emailOf('consentCrew'),
+            expectedPhone: { number: phoneNumber, shared: true },
             // PostgreSQL rejects a NUL character in text.
             firstName: 'Broken\0Name',
             iban,
             lastName: fixtureUsers.consentCrew.lastName,
-            phoneNumber,
+            phoneNumber: fakeNumber(999),
             sharePhoneNumber: true,
           },
           createRpcOptions(
@@ -1002,12 +1061,14 @@ describe('event contact details', () => {
       const report = Exit.isFailure(exit) ? Cause.pretty(exit.cause) : '';
       expect(report).toContain('Saving the profile failed');
       expect(report).not.toContain(phoneNumber);
+      expect(report).not.toContain(fakeNumber(999));
       expect(report).not.toContain(iban);
       expect(report).not.toContain(emailOf('consentCrew'));
     });
 
     it('clears the consent together with the number', async () => {
       await saveProfile('consentCrew', {
+        expectedPhone: { number: phoneNumberOf('consentCrew'), shared: true },
         phoneNumber: null,
         sharePhoneNumber: true,
       });
@@ -1018,6 +1079,7 @@ describe('event contact details', () => {
       expect(await crewNumberSeenByParticipant()).toEqual([null]);
 
       await saveProfile('consentCrew', {
+        expectedPhone: { number: null, shared: false },
         phoneNumber: phoneNumberOf('consentCrew'),
       });
       expect(await crewNumberSeenByParticipant()).toEqual([null]);
@@ -1029,6 +1091,10 @@ describe('event contact details', () => {
         .set({ status: 'CANCELLED' })
         .where(eq(eventRegistrations.id, registrationId.consentParticipant));
       await saveProfile('consentParticipant', {
+        expectedPhone: {
+          number: phoneNumberOf('consentParticipant'),
+          shared: false,
+        },
         phoneNumber: phoneNumberOf('consentParticipant'),
         sharePhoneNumber: true,
       });
