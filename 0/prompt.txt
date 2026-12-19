@@ -1,0 +1,13 @@
+D-43 Answers verification finished. I explicitly release the shared verification slot directly to you for D-44 Section Time now, per Dog. All owned Compose resources gone, disposable PostgreSQL removed, port 4200 free and repository lock released. I will not reacquire.
+
+---
+
+D-44 independent PASS. Cleared to publish exact clean 279d0f3ef735baa090a3cb330c54a69857e10171 and update title/description on https://github.com/evorto-app/app/pull/287 per Lukas. Recheck live ready head 49274323ac77e49545b0b672ac0fb1b5ab55a0c5, main 8af4150528eefa1003f70583ff67fe63bf24c4a3, auto-merge off. Stop for unexpected drift. Normal fast-forward only. Use proposed title and description with reviewer qualification: stored instants and scheduling rules unchanged, operational displays gain conditional labels and platform audit uses target section zone when available. Keep external formats unchanged. Explicitly note 515 units, browser 26/27 and 8/9, both failures temporary desktop no-JS contacts assertion, schedules passed and intermittent loading also observed on main, insufficient samples to compare rates. Retain historical checks as historical, links and generated notes. Verify remote SHA and updated text, request Copilot re-review and monitor fresh full CI and reviews to completion, include current CI link. Report findings, checks and remaining threads. No additional code, comments, thread actions, merge, deployment or shared runs.
+
+---
+
+Complete the existing D-35 guidance/test scope locally on https://github.com/evorto-app/app/pull/287 at 279d0f3ef735baa090a3cb330c54a69857e10171. Correct only the stale event-discovery.doc.ts participant example and its assertions to the approved EVO-164 rule. Wait for the hydrated Los Angeles viewer and section equivalent and verify correct actual times and labels. Check generated guide. No production changes, new runner or unrelated edits. D-45 released to Dog, assigning you exclusive verification now. Acquire repo lock, use disposable fixtures, run focused guide test, lint/format/diff, clean up and explicitly release to Dog. Report local commit, evidence and limits for review. No push, thread changes, external comments or merge.
+
+---
+
+Order unchanged. Your guide check remains next in our queue. Wait using the normal repository lock and proceed only once acquired. Leave existing holders and their files untouched. No additional clearance needed. Release back to Dog after cleanup.
