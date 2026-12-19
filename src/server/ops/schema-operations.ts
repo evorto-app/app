@@ -341,11 +341,11 @@ const analyzeStatement = (
       if (!decoded.column.notNull) {
         return;
       }
-      return decoded.column.default !== undefined ||
-        decoded.column.generated !== undefined ||
-        decoded.column.identity !== undefined
-        ? undefined
-        : unsafeOperationReason(index, decoded.type);
+      return decoded.column.default === undefined &&
+        decoded.column.generated === undefined &&
+        decoded.column.identity === undefined
+        ? unsafeOperationReason(index, decoded.type)
+        : undefined;
     }
     case 'add_pk': {
       return createdTables.has(tableMemberKey(decoded.pk))
@@ -417,10 +417,10 @@ export const analyzeSchemaPlan = (
       Option.getOrUndefined(decodeStatementHeader(statement))?.type ??
       'invalid_statement',
   );
-  const unsafeReasons = plan.statements.flatMap((statement, index) => {
-    const reason = analyzeStatement(statement, index, createdTables);
-    return reason ? [reason] : [];
-  });
+  const unsafeReasons = plan.statements.flatMap(
+    (statement, index) =>
+      analyzeStatement(statement, index, createdTables) ?? [],
+  );
   if (plan.hints.length > 0) {
     unsafeReasons.unshift('Drizzle reported data-loss or confirmation hints');
   }
