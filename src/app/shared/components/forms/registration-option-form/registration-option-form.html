@@ -153,16 +153,4 @@
   </mat-checkbox>
 </section>
 
-<section class="flex flex-col gap-2">
-  <span class="text-on-surface-variant text-sm">
-    Details shown before sign-up
-  </span>
-  <app-editor [control]="form.description" />
-</section>
-
-<section class="flex flex-col gap-2">
-  <span class="text-on-surface-variant text-sm">
-    Details shown after sign-up
-  </span>
-  <app-editor [control]="form.registeredDescription" />
-</section>
+<app-registration-option-details-form [details]="form" />

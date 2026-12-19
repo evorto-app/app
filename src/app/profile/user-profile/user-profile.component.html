@@ -45,6 +45,18 @@
           <dt class="text-on-surface-variant">Email for updates</dt>
           <dd>{{ user.communicationEmail }}</dd>
         </div>
+        <div>
+          <dt class="text-on-surface-variant">Phone number</dt>
+          @let phone = profilePhoneNumberSummary(user);
+          <dd>
+            @if (phone.number; as number) {
+              {{ number }}
+              <span class="text-on-surface-variant">· {{ phone.status }}</span>
+            } @else {
+              {{ phone.status }}
+            }
+          </dd>
+        </div>
         @if (user.homeTenantName) {
           <div>
             <dt class="text-on-surface-variant">Home organization</dt>

@@ -1,6 +1,7 @@
 import { asRpcMutation, asRpcQuery } from '@heddendorp/effect-angular-query';
 import { IbanInput } from '@shared/iban';
 import { EmailAddressInput } from '@shared/notification-email';
+import { PhoneNumberInput } from '@shared/phone-number';
 import {
   literalUnion,
   nonNegativeNumber,
@@ -151,10 +152,21 @@ export const UsersSetHomeTenant = asRpcMutation(
 
 export const UsersUpdateProfileInput = Schema.Struct({
   communicationEmail: EmailAddressInput,
+  /** Compare the exact stored values from when the editor opened on phone writes. */
+  expectedPhone: Schema.optional(
+    Schema.Struct({
+      number: Schema.NullOr(Schema.String),
+      shared: Schema.Boolean,
+    }),
+  ),
   firstName: Schema.NonEmptyString,
   iban: Schema.optional(Schema.NullOr(IbanInput)),
   lastName: Schema.NonEmptyString,
   paypalEmail: Schema.optional(Schema.NullOr(EmailAddressInput)),
+  /** Leave out to keep the saved number and its sharing choice unchanged. */
+  phoneNumber: Schema.optional(Schema.NullOr(PhoneNumberInput)),
+  /** Only an explicit `true` shares the number sent with it. */
+  sharePhoneNumber: Schema.optional(Schema.Boolean),
 });
 
 export type UsersUpdateProfileInput = Schema.Schema.Type<

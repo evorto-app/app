@@ -74,6 +74,18 @@ labelled as retired.
 Communication email is user-managed and may differ from the Auth0 login email.
 It is the address used for product notifications across the user's tenants.
 
+A phone number is optional, belongs to the user across tenants, and is visible
+only to its owner until they explicitly choose to share it. A shared number is
+returned only between people with a confirmed registration for the same event in
+the same tenant: confirmed attendees see the confirmed organizers' numbers, and
+confirmed organizers, as well as users with the tenant-wide event-organizing
+capability, see the numbers of everyone with a confirmed registration. Finance
+access to an event's organizer overview does not include phone numbers.
+Organizer names are shown to confirmed attendees with or without a number. The
+server checks this on every request, so withdrawing the choice, cancelling, or
+removing the number takes effect on the next load. Phone numbers never appear in
+public pages, member lists, or roster exports.
+
 Tenants are resolved by domain. For relaunch, each tenant has one active primary
 domain. Production email and Stripe return origins use HTTPS and are derived
 from the normalized primary domain. Local development uses an explicitly

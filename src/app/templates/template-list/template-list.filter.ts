@@ -16,6 +16,6 @@ export const filterTemplateCategories = (
     const templates = category.templates.filter((template) =>
       template.title.toLowerCase().includes(normalizedSearch),
     );
-    return templates.length > 0 ? [{ ...category, templates }] : [];
+    return templates.length > 0 ? { ...category, templates } : [];
   });
 };

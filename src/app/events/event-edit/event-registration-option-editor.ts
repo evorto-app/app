@@ -23,15 +23,14 @@ import {
 import type { EventGraphRegistrationOptionFormModel } from './event-graph-form.model';
 
 import { CurrencyAmountInputComponent } from '../../shared/components/controls/currency-amount-input/currency-amount-input.component';
-import { EditorComponent } from '../../shared/components/controls/editor/editor.component';
 import { RoleSelectComponent } from '../../shared/components/controls/role-select/role-select.component';
+import { RegistrationOptionDetailsForm } from '../../shared/components/forms/registration-option-details-form/registration-option-details-form';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NumberStepperComponent,
     CurrencyAmountInputComponent,
-    EditorComponent,
     FormField,
     MatButtonModule,
     MatCheckboxModule,
@@ -40,6 +39,7 @@ import { RoleSelectComponent } from '../../shared/components/controls/role-selec
     MatInputModule,
     MatSelectModule,
     MatTimepickerModule,
+    RegistrationOptionDetailsForm,
     RoleSelectComponent,
   ],
   selector: 'app-event-registration-option-editor',
