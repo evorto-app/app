@@ -9,7 +9,18 @@ import {
   UserRoleAssignmentNotFoundError,
   UserSelfRoleRemovalError,
 } from '@shared/rpc-contracts/app-rpcs/users.errors';
-import { and, count, eq, gte, ilike, inArray, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+} from 'drizzle-orm';
 import { Effect } from 'effect';
 import { DateTime } from 'luxon';
 
@@ -783,6 +794,17 @@ export const userHandlers = {
         });
       }
 
+      const expected =
+        input.phoneNumber === undefined ? undefined : input.expectedPhone;
+      const conflict = () =>
+        new RpcBadRequestError({
+          message:
+            'Your phone number or sharing choice changed elsewhere. Nothing was saved. Reload your profile and try again.',
+          reason: 'phoneNumberConflict',
+        });
+      if (input.phoneNumber !== undefined && !expected)
+        return yield* conflict();
+
       const phoneNumberFields =
         input.phoneNumber === undefined
           ? {}
@@ -795,7 +817,7 @@ export const userHandlers = {
                   : null,
             };
 
-      yield* Database.use((database) =>
+      const updated = yield* Database.use((database) =>
         database
           .update(users)
           .set({
@@ -806,8 +828,24 @@ export const userHandlers = {
             paypalEmail: input.paypalEmail ?? null,
             ...phoneNumberFields,
           })
-          .where(eq(users.id, user.id))
+          .where(
+            and(
+              eq(users.id, user.id),
+              expected
+                ? and(
+                    expected.number === null
+                      ? isNull(users.phoneNumber)
+                      : eq(users.phoneNumber, expected.number),
+                    expected.shared
+                      ? isNotNull(users.phoneNumberSharedAt)
+                      : isNull(users.phoneNumberSharedAt),
+                  )
+                : undefined,
+            ),
+          )
+          .returning({ id: users.id })
           .pipe(Effect.mapError(profileSaveDefect), Effect.orDie),
       );
+      if (expected && updated.length === 0) return yield* conflict();
     }),
 } satisfies Partial<AppRpcHandlers>;

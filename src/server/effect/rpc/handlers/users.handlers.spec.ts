@@ -130,26 +130,46 @@ const userHandlerOptions = <R extends Rpc.Any>(rpc: R) => ({
   rpc,
 });
 
-const runProfileUpdate = (input: Partial<UsersUpdateProfileInput>) =>
+const runProfileUpdate = (
+  input: Partial<UsersUpdateProfileInput>,
+  matched = true,
+) =>
   Effect.gen(function* () {
     const writes: Record<string, unknown>[] = [];
     const databaseLayer = createRegistrationDatabaseTestLayer({
       executeValues: (statement, parameters) =>
         Effect.sync(() => {
           expect(statement).toMatch(/^update "users" set /);
+          if (input.phoneNumber !== undefined)
+            expect(input.expectedPhone).toBeDefined();
           writes.push(
             Object.fromEntries(
               [
-                ...statement.matchAll(
-                  /"(\w+)" = (?:coalesce\("users"\."\w+", )?\$(\d+)/g,
-                ),
+                ...statement
+                  .slice(0, statement.indexOf(' where '))
+                  .matchAll(
+                    /"(\w+)" = (?:coalesce\("users"\."\w+", )?\$(\d+)/g,
+                  ),
               ].map(([, column, position]) => [
                 column,
                 parameters[Number(position) - 1],
               ]),
             ),
           );
-          return [];
+          if (input.expectedPhone) {
+            expect(statement).toContain(
+              input.expectedPhone.shared
+                ? '"phoneNumberSharedAt" is not null'
+                : '"phoneNumberSharedAt" is null',
+            );
+            if (input.expectedPhone.number === null)
+              expect(statement).toContain('"phoneNumber" is null');
+            else {
+              expect(statement).toMatch(/where .*"phoneNumber" = \$\d+/);
+              expect(parameters.at(-1)).toBe(input.expectedPhone.number);
+            }
+          }
+          return matched ? [[createUser().id]] : [];
         }),
     });
     yield* userHandlers['users.updateProfile'](
@@ -1352,7 +1372,7 @@ describe('userHandlers', () => {
         (statement, parameters) =>
           Effect.sync(() => {
             expect(statement).toBe(
-              'update "users" set "communicationEmail" = $1, "firstName" = $2, "iban" = $3, "lastName" = $4, "paypalEmail" = $5, "updatedAt" = $6 where "users"."id" = $7',
+              'update "users" set "communicationEmail" = $1, "firstName" = $2, "iban" = $3, "lastName" = $4, "paypalEmail" = $5, "updatedAt" = $6 where "users"."id" = $7 returning "id"',
             );
             expect(parameters).toHaveLength(7);
             const [
@@ -1379,7 +1399,7 @@ describe('userHandlers', () => {
             });
             expect(userId).toBe(user.id);
             expect(updatedAt).toEqual(expect.any(String));
-            return [];
+            return [[user.id]];
           }),
       );
       const databaseLayer = createRegistrationDatabaseTestLayer({
@@ -1430,6 +1450,7 @@ describe('userHandlers', () => {
           { share: undefined, shared: false },
         ]) {
           const written = yield* runProfileUpdate({
+            expectedPhone: { number: null, shared: false },
             phoneNumber: '+447700900123',
             sharePhoneNumber: testCase.share,
           });
@@ -1443,9 +1464,36 @@ describe('userHandlers', () => {
       }),
   );
 
+  it.effect(
+    'rejects unguarded and conflicting phone writes without echoing either number',
+    () =>
+      Effect.gen(function* () {
+        for (const expectedPhone of [
+          undefined,
+          { number: '+447700900123', shared: false },
+        ]) {
+          const error = yield* runProfileUpdate(
+            {
+              expectedPhone,
+              phoneNumber: '+447700900124',
+              sharePhoneNumber: true,
+            },
+            false,
+          ).pipe(Effect.flip);
+          expect(error).toMatchObject({
+            _tag: 'RpcBadRequestError',
+            message: expect.stringContaining('Reload'),
+            reason: 'phoneNumberConflict',
+          });
+          expect(JSON.stringify(error)).not.toContain('447700');
+        }
+      }),
+  );
+
   it.effect('updateProfile clears the sharing choice with the number', () =>
     Effect.gen(function* () {
       const written = yield* runProfileUpdate({
+        expectedPhone: { number: '+447700900123', shared: true },
         phoneNumber: null,
         sharePhoneNumber: true,
       });

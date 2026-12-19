@@ -123,6 +123,13 @@ export const UsersSetHomeTenant = asRpcMutation(
 
 export const UsersUpdateProfileInput = Schema.Struct({
   communicationEmail: EmailAddressInput,
+  /** Compare the exact stored values from when the editor opened on phone writes. */
+  expectedPhone: Schema.optional(
+    Schema.Struct({
+      number: Schema.NullOr(Schema.String),
+      shared: Schema.Boolean,
+    }),
+  ),
   firstName: Schema.NonEmptyString,
   iban: Schema.optional(Schema.NullOr(IbanInput)),
   lastName: Schema.NonEmptyString,

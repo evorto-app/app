@@ -41,6 +41,7 @@ import {
   profileReimbursementReadiness,
   profileTransferClaimPath,
   profileUpdateErrorMessage,
+  profileUpdateInput,
   profileUserAfterEdit,
   UserProfileComponent,
 } from './user-profile.component';
@@ -71,6 +72,8 @@ describe('profile overview', () => {
           id: 'user-1',
           lastName: 'Name',
           paypalEmail: null,
+          phoneNumber: null,
+          phoneNumberShared: false,
         },
         {
           communicationEmail: 'new@example.com',
@@ -90,9 +93,39 @@ describe('profile overview', () => {
       id: 'user-1',
       lastName: 'Person',
       paypalEmail: null,
-      phoneNumber: '+447700900123',
-      phoneNumberShared: true,
+      phoneNumber: null,
+      phoneNumberShared: false,
     });
+  });
+
+  it('omits a reformatted number but guards intentional changes against the opening snapshot', () => {
+    const profileEdit = {
+      communicationEmail: 'updates@example.org',
+      firstName: 'Alice',
+      iban: null,
+      lastName: 'Changed',
+      paypalEmail: null,
+    };
+    const original = {
+      phoneNumber: '+44 7700 900123',
+      phoneNumberShared: true,
+    };
+    const result = {
+      ...profileEdit,
+      phoneNumber: '+447700900123',
+      sharePhoneNumber: true,
+    };
+    expect(profileUpdateInput(original, result)).toStrictEqual(profileEdit);
+    for (const edit of [
+      { ...result, sharePhoneNumber: false },
+      { ...result, phoneNumber: '+447700900124' },
+      { ...result, phoneNumber: null, sharePhoneNumber: false },
+    ]) {
+      expect(profileUpdateInput(original, edit)).toStrictEqual({
+        ...edit,
+        expectedPhone: { number: original.phoneNumber, shared: true },
+      });
+    }
   });
 
   it('describes the phone number and who sees it', () => {
@@ -213,16 +246,8 @@ describe('UserProfileComponent save outcomes', () => {
     lastName: 'Changed',
     paypalEmail: 'refunds@example.org',
   };
-  const payload = {
-    ...profileEdit,
-    phoneNumber: null,
-    sharePhoneNumber: false,
-  } satisfies UpdateInput;
-  const cachedEdit = {
-    ...profileEdit,
-    phoneNumber: null,
-    phoneNumberShared: false,
-  };
+  const payload = profileEdit satisfies UpdateInput;
+  const cachedEdit = profileEdit;
   const savedUser: ProfileUser = { ...originalUser, ...cachedEdit };
   const unknownMessage =
     "We couldn't confirm whether your profile was saved. Open your profile in another tab to check before trying again. Your entries are still here.";
@@ -694,6 +719,39 @@ describe('UserProfileComponent save outcomes', () => {
         'Profile operation or fixture cleanup failed',
         { cause: failures[0] },
       );
+  });
+
+  it('preserves a newer deletion in both caches while a stale profile save refreshes', async () => {
+    const shared = {
+      ...originalUser,
+      phoneNumber: '+447700900123',
+      phoneNumberShared: true,
+    };
+    queryClient.setQueryData(selfKey, shared);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Shared for events');
+    });
+    const editor = await openEditor();
+    const deleted = {
+      ...originalUser,
+      phoneNumber: null,
+      phoneNumberShared: false,
+    };
+    queryClient.setQueryData(selfKey, deleted);
+    queryClient.setQueryData(maybeSelfKey, deleted);
+    const latest = { ...deleted, ...profileEdit };
+    const refresh = gate<ProfileUser>(latest);
+    findSelf.mockImplementationOnce(() => refresh.promise);
+    findMaybeSelf.mockImplementationOnce(() => refresh.promise);
+    const operation = editor.submitForm();
+    await vi.waitFor(expectRefreshes);
+    expectSingleMutation();
+    expect(queryClient.getQueryData(selfKey)).toEqual(latest);
+    expect(queryClient.getQueryData(maybeSelfKey)).toEqual(latest);
+    refresh.release(latest);
+    await operation;
+    expect(root.textContent).not.toContain('Shared for events');
   });
 
   it.each([
@@ -1173,13 +1231,11 @@ describe('UserProfileComponent save outcomes', () => {
       });
       update.mockImplementationOnce(async (result) => {
         await profileWrite.promise;
-        const { sharePhoneNumber, ...fields } = result;
         currentUser = {
           ...currentUser,
-          ...fields,
+          ...result,
           iban: result.iban ?? undefined,
           paypalEmail: result.paypalEmail ?? undefined,
-          phoneNumberShared: sharePhoneNumber,
         };
       });
       findSelf.mockImplementationOnce(() => selfRead.promise);

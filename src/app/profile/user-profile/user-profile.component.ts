@@ -1,3 +1,5 @@
+import type { UsersUpdateProfileInput } from '@shared/rpc-contracts/app-rpcs/users.rpcs';
+
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,6 +17,7 @@ import {
   faTicket,
 } from '@fortawesome/duotone-regular-svg-icons';
 import { RpcUnauthorizedError } from '@shared/errors/rpc-errors';
+import { normalizePhoneNumber } from '@shared/phone-number';
 import {
   injectMutation,
   injectQuery,
@@ -76,6 +79,29 @@ export const profilePhoneNumberSummary = ({
   };
 };
 
+export const profileUpdateInput = (
+  original: Pick<EditProfileDialogData, 'phoneNumber' | 'phoneNumberShared'>,
+  result: EditProfileDialogResult,
+): UsersUpdateProfileInput => {
+  const { phoneNumber, sharePhoneNumber, ...fields } = result;
+  const originalNumber =
+    normalizePhoneNumber(original.phoneNumber ?? '') || null;
+  const originalShared = originalNumber !== null && original.phoneNumberShared;
+  if (phoneNumber === originalNumber && sharePhoneNumber === originalShared) {
+    return fields;
+  }
+
+  return {
+    ...fields,
+    expectedPhone: {
+      number: original.phoneNumber,
+      shared: original.phoneNumberShared,
+    },
+    phoneNumber,
+    sharePhoneNumber,
+  };
+};
+
 export const profileUserAfterEdit = <
   T extends {
     communicationEmail: string;
@@ -83,8 +109,6 @@ export const profileUserAfterEdit = <
     iban?: null | string | undefined;
     lastName: string;
     paypalEmail?: null | string | undefined;
-    phoneNumber?: null | string | undefined;
-    phoneNumberShared?: boolean | undefined;
   },
 >(
   user: T,
@@ -96,8 +120,6 @@ export const profileUserAfterEdit = <
   iban: result.iban ?? null,
   lastName: result.lastName,
   paypalEmail: result.paypalEmail ?? null,
-  phoneNumber: result.phoneNumber,
-  phoneNumberShared: result.sharePhoneNumber,
 });
 
 export const profileUpdateErrorMessage = (error: unknown): string => {
@@ -158,6 +180,10 @@ export class UserProfileComponent {
     const user = this.profileUser();
     if (!user) return;
 
+    const originalPhone = {
+      phoneNumber: user.phoneNumber ?? null,
+      phoneNumberShared: user.phoneNumberShared ?? false,
+    };
     this.profileDialogOpen.set(true);
     try {
       const dialogReference = this.dialog.open<
@@ -171,11 +197,12 @@ export class UserProfileComponent {
           iban: user.iban ?? null,
           lastName: user.lastName,
           paypalEmail: user.paypalEmail ?? null,
-          phoneNumber: user.phoneNumber ?? null,
-          phoneNumberShared: user.phoneNumberShared ?? false,
+          ...originalPhone,
           save: async (result): Promise<EditProfileSaveOutcome> => {
             try {
-              await this.updateProfileMutation.mutateAsync(result);
+              await this.updateProfileMutation.mutateAsync(
+                profileUpdateInput(originalPhone, result),
+              );
             } catch (error) {
               return {
                 message: profileUpdateErrorMessage(error),

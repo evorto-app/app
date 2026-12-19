@@ -278,11 +278,13 @@ describe('profile payout input prerequisite', () => {
     expect(
       Schema.decodeUnknownSync(UsersUpdateProfileInput)({
         ...required,
+        expectedPhone: { number: '+44 7700 900122', shared: false },
         phoneNumber: ' +44 7700 900 123 ',
         sharePhoneNumber: true,
       }),
     ).toEqual({
       ...required,
+      expectedPhone: { number: '+44 7700 900122', shared: false },
       phoneNumber: '+447700900123',
       sharePhoneNumber: true,
     });
