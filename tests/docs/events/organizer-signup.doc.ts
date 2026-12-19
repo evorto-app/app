@@ -262,6 +262,10 @@ The card identifies the ticket **Type** as **Organizer/helper**, shows the event
 
 Select **Organize this event** to open the organizer overview for this event. **Organizer/helper team** and **Attendee sign-ups** are separate groups. Buttons appear only for actions you are allowed to use. If what you are allowed to do changes before you submit, Evorto blocks the action and explains why.
 
+Each person has a link to email them. If they have a confirmed place and share their phone number, you can also call them or write to them on WhatsApp, for example when someone is late.
+
+Attendees with a confirmed place see the organizers' names on the event page. They see your phone number only if you share it: open **Profile**, select **Edit profile**, add your number, and select **Share my number for events**.
+
 {% callout type="warning" title="Access ends when the ticket ends" %}
 Cancelling a confirmed organizer/helper ticket immediately frees the place and removes the organizer tools that came with this ticket. A saved or copied organizer link then opens **Access not allowed**. This does not remove access provided in other ways, such as an administrator's access to all events.
 {% /callout %}

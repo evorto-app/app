@@ -1,3 +1,5 @@
+import type { UsersUpdateProfileInput } from '@shared/rpc-contracts/app-rpcs/users.rpcs';
+
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,6 +17,7 @@ import {
   faTicket,
 } from '@fortawesome/duotone-regular-svg-icons';
 import { RpcUnauthorizedError } from '@shared/errors/rpc-errors';
+import { normalizePhoneNumber } from '@shared/phone-number';
 import {
   injectMutation,
   injectQuery,
@@ -58,6 +61,45 @@ export const profileReimbursementReadiness = ({
     return 'PayPal account added.';
   }
   return 'No reimbursement details added.';
+};
+
+export const profilePhoneNumberSummary = ({
+  phoneNumber,
+  phoneNumberShared,
+}: {
+  phoneNumber?: null | string | undefined;
+  phoneNumberShared?: boolean | undefined;
+}): { number: null | string; status: string } => {
+  if (!phoneNumber) {
+    return { number: null, status: 'No phone number added.' };
+  }
+  return {
+    number: phoneNumber,
+    status: phoneNumberShared ? 'Shared for events' : 'Not shared',
+  };
+};
+
+export const profileUpdateInput = (
+  original: Pick<EditProfileDialogData, 'phoneNumber' | 'phoneNumberShared'>,
+  result: EditProfileDialogResult,
+): UsersUpdateProfileInput => {
+  const { phoneNumber, sharePhoneNumber, ...fields } = result;
+  const originalNumber =
+    normalizePhoneNumber(original.phoneNumber ?? '') || null;
+  const originalShared = originalNumber !== null && original.phoneNumberShared;
+  if (phoneNumber === originalNumber && sharePhoneNumber === originalShared) {
+    return fields;
+  }
+
+  return {
+    ...fields,
+    expectedPhone: {
+      number: original.phoneNumber,
+      shared: original.phoneNumberShared,
+    },
+    phoneNumber,
+    sharePhoneNumber,
+  };
 };
 
 export const profileUserAfterEdit = <
@@ -117,6 +159,7 @@ export class UserProfileComponent {
   protected readonly faRightFromBracket = faRightFromBracket;
   protected readonly faTicket = faTicket;
   protected readonly profileDialogOpen = signal(false);
+  protected readonly profilePhoneNumberSummary = profilePhoneNumberSummary;
   protected readonly profileReimbursementReadiness =
     profileReimbursementReadiness;
   protected readonly profileTransferClaimPath = profileTransferClaimPath;
@@ -137,6 +180,10 @@ export class UserProfileComponent {
     const user = this.profileUser();
     if (!user) return;
 
+    const originalPhone = {
+      phoneNumber: user.phoneNumber ?? null,
+      phoneNumberShared: user.phoneNumberShared ?? false,
+    };
     this.profileDialogOpen.set(true);
     try {
       const dialogReference = this.dialog.open<
@@ -150,9 +197,12 @@ export class UserProfileComponent {
           iban: user.iban ?? null,
           lastName: user.lastName,
           paypalEmail: user.paypalEmail ?? null,
+          ...originalPhone,
           save: async (result): Promise<EditProfileSaveOutcome> => {
             try {
-              await this.updateProfileMutation.mutateAsync(result);
+              await this.updateProfileMutation.mutateAsync(
+                profileUpdateInput(originalPhone, result),
+              );
             } catch (error) {
               return {
                 message: profileUpdateErrorMessage(error),
