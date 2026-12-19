@@ -185,9 +185,39 @@
           <div class="grid items-start gap-8 @5xl:grid-cols-2">
             @for (group of registrationGroups(); track group.id) {
               <section class="grid gap-3" [attr.aria-labelledby]="group.id">
-                <h2 [id]="group.id" class="title-large">
-                  {{ group.title }}
-                </h2>
+                <div
+                  class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                >
+                  <h2 [id]="group.id" class="title-large">
+                    {{ group.title }}
+                  </h2>
+                  @if (
+                    group.id === organizerGroupId && organizerAssignment();
+                    as assignment
+                  ) {
+                    @if (assignment.issue === null) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="openAddOrganizerDialog()"
+                      >
+                        <fa-duotone-icon
+                          matButtonIcon
+                          class="mat-icon"
+                          [icon]="faUserPlus"
+                        />
+                        <span>Add organizer</span>
+                      </button>
+                    } @else {
+                      <p
+                        class="body-small text-on-surface-variant"
+                        data-testid="add-organizer-unavailable"
+                      >
+                        {{ organizerAssignmentIssueMessage(assignment.issue) }}
+                      </p>
+                    }
+                  }
+                </div>
                 @for (
                   registrationOption of group.options;
                   track registrationOption.registrationOptionId
@@ -274,11 +304,29 @@
                           </div>
                           @let checkInAction =
                             manualCheckInAction(user, registrationOption);
+                          @let cancellationOpen =
+                            !registrationOption.organizingRegistration ||
+                            user.status !== "CONFIRMED" ||
+                            beforeEventStart();
+                          @let organizerRemoval =
+                            registrationOption.canRemoveOrganizers &&
+                            user.status === "CONFIRMED";
+                          @let selfId = maybeSelfQuery.data()?.id;
+                          @let canRemove =
+                            cancellationOpen &&
+                            organizerRemoval &&
+                            selfId &&
+                            selfId !== user.userId;
+                          @let canCancel =
+                            cancellationOpen &&
+                            (!organizerRemoval || selfId === user.userId) &&
+                            registrationOption.canCancelRegistrations;
                           @if (
                             (registrationOption.canApproveRegistrations &&
                               user.manualApprovalAvailable &&
                               !user.paymentSetupRequired) ||
-                            registrationOption.canCancelRegistrations ||
+                            canCancel ||
+                            canRemove ||
                             checkInAction !== null
                           ) {
                             <div class="flex flex-wrap gap-2">
@@ -306,10 +354,7 @@
                                           : 'attendee'
                                     )
                                   "
-                                  [disabled]="
-                                    approveRegistrationMutation.isPending() ||
-                                    cancelRegistrationMutation.isPending()
-                                  "
+                                  [disabled]="registrationWritePending()"
                                 >
                                   {{
                                     checkInAction === "checkInGuests"
@@ -336,8 +381,7 @@
                                       paymentSetupRequired:
                                         user.paymentSetupRequired,
                                       mutationPending:
-                                        approveRegistrationMutation.isPending() ||
-                                        cancelRegistrationMutation.isPending(),
+                                        registrationWritePending(),
                                     })
                                   "
                                 >
@@ -348,18 +392,43 @@
                                   }}
                                 </button>
                               }
-                              @if (registrationOption.canCancelRegistrations) {
+                              @if (canRemove) {
+                                <button
+                                  mat-stroked-button
+                                  type="button"
+                                  [attr.aria-label]="
+                                    'Remove organizer ' +
+                                    user.firstName +
+                                    ' ' +
+                                    user.lastName
+                                  "
+                                  (click)="removeOrganizer(user)"
+                                  [disabled]="
+                                    organizerRegistrationActionDisabled({
+                                      checkedIn: user.checkedIn,
+                                      mutationPending:
+                                        registrationWritePending(),
+                                    })
+                                  "
+                                >
+                                  Remove organizer
+                                </button>
+                              } @else if (canCancel) {
                                 @if (user.status !== "CANCELLED") {
                                   <button
                                     mat-stroked-button
                                     type="button"
-                                    (click)="cancelRegistration(user)"
+                                    (click)="
+                                      cancelRegistration(
+                                        user,
+                                        registrationOption.organizingRegistration
+                                      )
+                                    "
                                     [disabled]="
                                       organizerRegistrationActionDisabled({
                                         checkedIn: user.checkedIn,
                                         mutationPending:
-                                          approveRegistrationMutation.isPending() ||
-                                          cancelRegistrationMutation.isPending(),
+                                          registrationWritePending(),
                                       })
                                     "
                                   >

@@ -19,6 +19,7 @@ import {
   EventGraphEditRecord,
   EventGraphRegistrationOptionInput,
   EventReviewStatus,
+  EventsAddOrganizer,
   EventsApproveRegistrationResult,
   EventsCancelEventRegistration,
   EventsCancellableRegistrationStatus,
@@ -30,6 +31,7 @@ import {
   EventsFindOneAddon,
   EventsFindOneForEditRegistrationOption,
   EventsFindOneRegistrationOption,
+  EventsFindOrganizerCandidates,
   EventsGetOrganizeOverviewUser,
   EventsJoinWaitlistPayload,
   EventsOutgoingRegistrationTransferRecord,
@@ -40,6 +42,7 @@ import {
   EventsRegistrationScanned,
   EventsRegistrationStatus,
   EventsRegistrationStatusRecord,
+  EventsRemoveOrganizer,
 } from '../../../../../shared/rpc-contracts/app-rpcs/events.rpcs';
 import { EventLocation } from '../../../../../types/location';
 
@@ -525,6 +528,72 @@ describe('events RPC cancellation precondition schema', () => {
         registrationId: 'registration-1',
       }),
     ).toThrow();
+  });
+});
+
+describe('events RPC organizer management payload schema', () => {
+  const candidatePayload = {
+    eventId: 'event-1',
+    registrationOptionId: 'option-1',
+  };
+
+  it('accepts a trimmed search of two to a hundred characters', () => {
+    for (const search of ['al', 'Alice Example', 'x'.repeat(100)]) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsFindOrganizerCandidates.payloadSchema)({
+          ...candidatePayload,
+          search,
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  it('rejects searches that are padded, too short or too long', () => {
+    for (const search of ['', 'a', ' al', 'al ', ' ', 'x'.repeat(101)]) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsFindOrganizerCandidates.payloadSchema)({
+          ...candidatePayload,
+          search,
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('names the event, the choice and the person when adding', () => {
+    const payload = {
+      eventId: 'event-1',
+      registrationOptionId: 'option-1',
+      userId: 'user-1',
+    };
+    expect(() =>
+      Schema.decodeUnknownSync(EventsAddOrganizer.payloadSchema)(payload),
+    ).not.toThrow();
+    for (const missing of Object.keys(payload)) {
+      expect(() =>
+        Schema.decodeUnknownSync(EventsAddOrganizer.payloadSchema)(
+          Object.fromEntries(
+            Object.entries(payload).filter(([key]) => key !== missing),
+          ),
+        ),
+      ).toThrow();
+    }
+  });
+
+  it('names the person whose sign-up is removed so a transferred ticket is not removed by mistake', () => {
+    const payload = {
+      eventId: 'event-1',
+      expectedUserId: 'user-1',
+      registrationId: 'registration-1',
+    };
+    expect(() =>
+      Schema.decodeUnknownSync(EventsRemoveOrganizer.payloadSchema)(payload),
+    ).not.toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(EventsRemoveOrganizer.payloadSchema)({
+        eventId: 'event-1',
+        registrationId: 'registration-1',
+      }),
+    ).toThrow(/expectedUserId/);
   });
 });
 

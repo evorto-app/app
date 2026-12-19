@@ -44,17 +44,23 @@ export const registrationCancellationEmailTitle = (
   kind: RegistrationCancellationKind,
 ): string => registrationCancellationCompletedLabel(kind);
 
+export const organizerRemovalEmailTitle = 'Removed from the organizer team';
+
 export interface RegistrationCancelledEmailProps {
   readonly cancellationKind: RegistrationCancellationKind;
   readonly cancelledBy: RegistrationCancellationActor;
   readonly eventTitle: string;
   readonly eventUrl: string;
+  /** A confirmed organizer sign-up that someone else ended. */
+  readonly organizerRemoval?: boolean;
   readonly refundOutcome: 'notStarted' | 'pending';
   readonly tenantName: string;
 }
 
 export interface RegistrationConfirmedEmailProps {
   readonly eventTitle: string;
+  /** Someone else added the recipient to the organizer team. */
+  readonly organizerAssignment?: boolean;
   readonly tenantName: string;
   readonly ticketUrl: string;
 }
@@ -275,25 +281,46 @@ ReceiptReviewedEmail.PreviewProps = {
 
 export const RegistrationConfirmedEmail = ({
   eventTitle,
+  organizerAssignment = false,
   tenantName,
   ticketUrl,
 }: RegistrationConfirmedEmailProps): ReactElement =>
-  TransactionalEmailLayout({
-    action: {
-      href: ticketUrl,
-      label: 'Open your ticket in Evorto',
-    },
-    body: [
-      paragraph('confirmed', `Your ticket for ${eventTitle} is confirmed.`),
-      paragraph(
-        'ticket-access',
-        'The ticket owner must sign in to Evorto before this link opens the ticket.',
-      ),
-    ],
-    preview: `Your ticket for ${eventTitle} is confirmed.`,
-    tenantName,
-    title: 'Ticket confirmed',
-  });
+  organizerAssignment
+    ? TransactionalEmailLayout({
+        action: {
+          href: ticketUrl,
+          label: 'Open the event in Evorto',
+        },
+        body: [
+          paragraph(
+            'organizer-added',
+            `You were added as an organizer for ${eventTitle}.`,
+          ),
+          paragraph(
+            'organizer-unavailable',
+            `If you cannot make it, please contact ${tenantName} so they can find someone else.`,
+          ),
+        ],
+        preview: `You were added as an organizer for ${eventTitle}.`,
+        tenantName,
+        title: "You're on the organizer team",
+      })
+    : TransactionalEmailLayout({
+        action: {
+          href: ticketUrl,
+          label: 'Open your ticket in Evorto',
+        },
+        body: [
+          paragraph('confirmed', `Your ticket for ${eventTitle} is confirmed.`),
+          paragraph(
+            'ticket-access',
+            'The ticket owner must sign in to Evorto before this link opens the ticket.',
+          ),
+        ],
+        preview: `Your ticket for ${eventTitle} is confirmed.`,
+        tenantName,
+        title: 'Ticket confirmed',
+      });
 
 RegistrationConfirmedEmail.PreviewProps = {
   eventTitle: 'City tour',
@@ -334,10 +361,13 @@ export const RegistrationCancelledEmail = ({
   cancelledBy,
   eventTitle,
   eventUrl,
+  organizerRemoval = false,
   refundOutcome,
   tenantName,
 }: RegistrationCancelledEmailProps): ReactElement => {
-  const title = registrationCancellationEmailTitle(cancellationKind);
+  const title = organizerRemoval
+    ? organizerRemovalEmailTitle
+    : registrationCancellationEmailTitle(cancellationKind);
   const refundCopy =
     refundOutcome === 'pending'
       ? 'A refund to your original payment method is in progress. Open Profile → Events to follow it.'
@@ -360,6 +390,9 @@ export const RegistrationCancelledEmail = ({
           ? 'An organizer'
           : 'Evorto';
     const body = (() => {
+      if (organizerRemoval) {
+        return `You were removed from the organizer team for ${eventTitle}.`;
+      }
       switch (cancellationKind) {
         case 'application': {
           return cancelledBy === 'participant'
@@ -381,7 +414,10 @@ export const RegistrationCancelledEmail = ({
     })();
     return {
       body,
-      nextStep: `${refundCopy} Open the event to see the latest details.`,
+      nextStep:
+        organizerRemoval && refundOutcome !== 'pending'
+          ? 'Open the event to see the latest details.'
+          : `${refundCopy} Open the event to see the latest details.`,
       preview: body,
     };
   })();

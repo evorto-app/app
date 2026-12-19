@@ -25,6 +25,16 @@
     )
   );
 
+  .organizer-member-results {
+    @include mat.autocomplete-overrides(
+      (
+        background-color: var(--mat-sys-surface-container-high),
+        container-elevation-shadow: var(--mat-sys-level2),
+        container-shape: var(--mat-sys-corner-small),
+      )
+    );
+  }
+
   @include mat.dialog-overrides(
     (
       container-color: var(--mat-sys-surface-container-high),

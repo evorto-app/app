@@ -22,6 +22,7 @@ import {
   EventRegistrationConflictError,
   EventRegistrationInternalError,
   EventRegistrationNotFoundError,
+  type EventsManageOrganizersError,
 } from '@shared/rpc-contracts/app-rpcs/events.errors';
 import {
   type EventCheckInMethod,
@@ -103,7 +104,7 @@ import { tenantOutboundUrl } from '../../../../tenant-outbound-url';
 import { safeServerErrorSummary } from '../../../../utils/safe-server-error-summary';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { EventRegistrationService } from './event-registration.service';
-import { databaseEffect } from './events.shared';
+import { databaseEffect, requireOrganizerManagement } from './events.shared';
 
 type RegistrationScanRpcError =
   | EventRegistrationConflictError
@@ -201,6 +202,14 @@ export const mapRegistrationMutationInternalError = (error: unknown) => {
         ),
       );
 };
+
+/** Like a registration mutation, but a missing permission stays a 403. */
+const mapManageOrganizersError = (
+  error: unknown,
+): Effect.Effect<never, EventsManageOrganizersError> =>
+  error instanceof RpcForbiddenError
+    ? Effect.fail(error)
+    : mapRegistrationMutationInternalError(error);
 
 export const withoutRegistrationInternalErrorCause = (
   error: EventRegistrationInternalError,
@@ -552,6 +561,12 @@ export const mapRegistrationAcquisitionGuardError = Effect.fn(
       )
     : Effect.die(error),
 );
+
+const organizerSignUpChangedConflict = () =>
+  new EventRegistrationConflictError({
+    message:
+      'This person is no longer a confirmed organizer for this event. Nothing was changed.',
+  });
 
 const registrationCancellationStateChangedConflict = () =>
   new EventRegistrationConflictError({
@@ -915,6 +930,12 @@ export interface CancelRegistrationForTenantArguments {
     readonly stripeAccountId: string;
     readonly transactionId: string;
   };
+  /**
+   * Set when an administrator takes a confirmed organizer off the team: the
+   * e-mail names the team instead of a ticket, and a sign-up with a payment is
+   * refused under the registration lock unless `paymentsAllowed`.
+   */
+  readonly organizerRemoval?: { readonly paymentsAllowed: boolean };
   readonly registrationId: string;
   readonly targetTenant: Tenant;
 }
@@ -941,6 +962,7 @@ export const cancelRegistrationForTenant = Effect.fn(
   expectedStatus,
   expectedUserId,
   expiredCheckout,
+  organizerRemoval,
   registrationId,
   targetTenant: tenant,
 }: CancelRegistrationForTenantArguments): Effect.fn.Return<
@@ -1323,6 +1345,22 @@ export const cancelRegistrationForTenant = Effect.fn(
           ) {
             return yield* Effect.fail(
               registrationCancellationStateChangedConflict(),
+            );
+          }
+          if (
+            organizerRemoval &&
+            !organizerRemoval.paymentsAllowed &&
+            lockedRegistrationTransactions.some(
+              (currentTransaction) =>
+                currentTransaction.amount > 0 &&
+                currentTransaction.status !== 'cancelled',
+            )
+          ) {
+            return yield* Effect.fail(
+              new EventRegistrationConflictError({
+                message:
+                  'This sign-up includes a payment, so someone who can cancel tickets has to end it. Nothing was changed.',
+              }),
             );
           }
           const pendingAddonTransaction = lockedRegistrationTransactions.find(
@@ -1733,10 +1771,26 @@ export const cancelRegistrationForTenant = Effect.fn(
             );
           }
 
+          // Follow the eligibility lock order (tenant, event, option).
+          const [removalEvent] = organizerRemoval
+            ? yield* tx
+                .select({ start: eventInstances.start })
+                .from(eventInstances)
+                .where(
+                  and(
+                    eq(eventInstances.id, lockedRegistration.eventId),
+                    eq(eventInstances.tenantId, tenant.id),
+                  ),
+                )
+                .for('share')
+            : [];
+
           const lockedRegistrationOptions = yield* tx
             .select({
               cancellationDeadlineHoursBeforeStart:
                 eventRegistrationOptions.cancellationDeadlineHoursBeforeStart,
+              organizingRegistration:
+                eventRegistrationOptions.organizingRegistration,
               refundFeesOnCancellation:
                 eventRegistrationOptions.refundFeesOnCancellation,
             })
@@ -1761,6 +1815,14 @@ export const cancelRegistrationForTenant = Effect.fn(
                 message: 'Registration option missing',
               }),
             );
+          }
+
+          // An editor can change the choice after the organizer preflight.
+          if (
+            organizerRemoval &&
+            lockedRegistrationOption.organizingRegistration !== true
+          ) {
+            return yield* Effect.fail(organizerSignUpChangedConflict());
           }
 
           if (
@@ -1805,6 +1867,18 @@ export const cancelRegistrationForTenant = Effect.fn(
               new EventRegistrationConflictError({
                 message:
                   'Payment fees or historical Stripe source ownership changed for a registration or add-on source, so this request did not cancel the registration, create a refund, or release inventory. Reconcile the payment and retry cancellation.',
+              }),
+            );
+          }
+
+          if (
+            organizerRemoval &&
+            (!removalEvent ||
+              removalEvent.start <= (yield* registrationHandlerNow))
+          ) {
+            return yield* Effect.fail(
+              new EventRegistrationConflictError({
+                message: 'Registration can no longer be cancelled',
               }),
             );
           }
@@ -2205,6 +2279,7 @@ export const cancelRegistrationForTenant = Effect.fn(
             cancelledBy,
             eventTitle: registration.event.title,
             eventUrl: notificationEventUrl,
+            ...(organizerRemoval && { organizerRemoval: true }),
             refundOutcome: refundTransactionId ? 'pending' : 'notStarted',
             registrationId: lockedRegistration.id,
             tenant,
@@ -2460,6 +2535,29 @@ const cancelRegistration = Effect.fn('cancelRegistration')(function* ({
 });
 
 export const eventRegistrationHandlers = {
+  'events.addOrganizer': (
+    { eventId, registrationOptionId, userId },
+    _options,
+  ) =>
+    Effect.gen(function* () {
+      const { tenant } = yield* requireOrganizerManagement(userId);
+
+      return yield* EventRegistrationService.addOrganizer({
+        eventId,
+        registrationOptionId,
+        tenant: {
+          currency: tenant.currency,
+          domain: tenant.domain,
+          emailSenderEmail: tenant.emailSenderEmail,
+          emailSenderName: tenant.emailSenderName,
+          id: tenant.id,
+          maxActiveRegistrationsPerUser: tenant.maxActiveRegistrationsPerUser,
+          name: tenant.name,
+          stripeAccountId: tenant.stripeAccountId,
+        },
+        userId,
+      });
+    }).pipe(Effect.catch(mapManageOrganizersError)),
   'events.approveRegistration': ({ eventId, registrationId }, _options) =>
     Effect.gen(function* () {
       yield* RpcAccess.ensureAuthenticated();
@@ -3786,6 +3884,62 @@ export const eventRegistrationHandlers = {
         user,
       });
     }).pipe(Effect.catch(mapRegistrationScanInternalError)),
+  'events.removeOrganizer': (
+    { eventId, expectedUserId, registrationId },
+    _options,
+  ) =>
+    Effect.gen(function* () {
+      const { tenant, user } =
+        yield* requireOrganizerManagement(expectedUserId);
+
+      const registration = yield* databaseEffect((database) =>
+        database.query.eventRegistrations.findFirst({
+          columns: { id: true, status: true },
+          where: {
+            eventId,
+            id: registrationId,
+            tenantId: tenant.id,
+            userId: expectedUserId,
+          },
+          with: {
+            registrationOption: {
+              columns: { organizingRegistration: true },
+            },
+          },
+        }),
+      );
+      if (!registration) {
+        return yield* Effect.fail(
+          new EventRegistrationNotFoundError({
+            message:
+              'This organizer sign-up was not found. It may already have been removed.',
+          }),
+        );
+      }
+      if (
+        registration.registrationOption?.organizingRegistration !== true ||
+        registration.status !== 'CONFIRMED'
+      ) {
+        return yield* Effect.fail(organizerSignUpChangedConflict());
+      }
+      yield* cancelRegistrationForTenant({
+        cancelledBy: 'organizer',
+        enforceParticipantDeadline: false,
+        executiveUserId: user.id,
+        expectedEventId: eventId,
+        expectedPaymentPending: false,
+        expectedStatus: 'CONFIRMED',
+        expectedUserId,
+        organizerRemoval: {
+          paymentsAllowed: includesPermission(
+            'events:cancelRegistrations',
+            user.permissions,
+          ),
+        },
+        registrationId,
+        targetTenant: tenant,
+      });
+    }).pipe(Effect.catch(mapManageOrganizersError)),
   'events.scanTicket': ({ registrationId }, _options) =>
     Effect.gen(function* () {
       yield* RpcAccess.ensureAuthenticated();

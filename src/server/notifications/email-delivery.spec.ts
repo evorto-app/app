@@ -583,6 +583,89 @@ describe('email delivery', () => {
   );
 
   it.effect(
+    'uses organizer copy for organizer assignments and removals and keeps the outbox kinds',
+    () =>
+      Effect.gen(function* () {
+        const { database, insertedValues } = yield* createEnqueueDatabase();
+        const tenant = {
+          emailSenderEmail: 'board@example.org',
+          emailSenderName: 'Example Section',
+          id: 'tenant-1',
+          name: 'Example Section',
+        };
+        const eventUrl = 'https://app.example/events/event-1';
+
+        yield* enqueueRegistrationConfirmedEmail(database, {
+          eventTitle: 'City tour',
+          organizerAssignment: true,
+          registrationId: 'registration-1',
+          tenant,
+          ticketUrl: eventUrl,
+          to: 'alice@example.com',
+        });
+        yield* enqueueRegistrationConfirmedEmail(database, {
+          eventTitle: 'City tour',
+          registrationId: 'registration-2',
+          tenant,
+          ticketUrl: eventUrl,
+          to: 'bob@example.com',
+        });
+        yield* enqueueRegistrationCancelledEmail(database, {
+          cancellationKind: 'ticket',
+          cancelledBy: 'organizer',
+          eventTitle: 'City tour',
+          eventUrl,
+          organizerRemoval: true,
+          refundOutcome: 'notStarted',
+          registrationId: 'registration-1',
+          tenant,
+          to: 'alice@example.com',
+        });
+        yield* enqueueRegistrationCancelledEmail(database, {
+          cancellationKind: 'ticket',
+          cancelledBy: 'organizer',
+          eventTitle: 'City tour',
+          eventUrl,
+          refundOutcome: 'notStarted',
+          registrationId: 'registration-2',
+          tenant,
+          to: 'bob@example.com',
+        });
+
+        expect(insertedValues.map((value) => value.subject)).toEqual([
+          'You were added as an organizer: City tour',
+          'Ticket confirmed: City tour',
+          'Removed from the organizer team: City tour',
+          'Ticket cancelled: City tour',
+        ]);
+        expect(insertedValues.map((value) => value.kind)).toEqual([
+          'registrationConfirmed',
+          'registrationConfirmed',
+          'registrationCancelled',
+          'registrationCancelled',
+        ]);
+        expect(insertedValues.map((value) => value.idempotencyKey)).toEqual([
+          'registration-confirmed/tenant-1/registration-1',
+          'registration-confirmed/tenant-1/registration-2',
+          'registration-cancelled/tenant-1/registration-1',
+          'registration-cancelled/tenant-1/registration-2',
+        ]);
+        expect(String(insertedValues[0]?.text)).toContain(
+          'You were added as an organizer for City tour.',
+        );
+        expect(String(insertedValues[1]?.text)).toContain(
+          'Your ticket for City tour is confirmed.',
+        );
+        expect(String(insertedValues[2]?.text)).toContain(
+          'You were removed from the organizer team',
+        );
+        expect(String(insertedValues[3]?.text)).toContain(
+          'An organizer cancelled your ticket for City tour.',
+        );
+      }),
+  );
+
+  it.effect(
     'keeps cancellation idempotency stable while rendering the exact cancellation actor',
     () =>
       Effect.gen(function* () {

@@ -116,6 +116,7 @@ describe('EventOrganize actions', () => {
       },
     });
     organizeOverview.mockResolvedValue({
+      organizerAssignment: null,
       registrationOptions: [],
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     });
@@ -190,6 +191,9 @@ describe('EventOrganize actions', () => {
               },
               getRegistrationStatus: {
                 queryKey: () => ['registration-status', 'event-1'],
+              },
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationKey: ['remove-organizer'] }),
               },
             },
             finance: {
@@ -284,11 +288,13 @@ describe('EventOrganize actions', () => {
 
   const withApplication = (paymentSetupRequired: boolean) => {
     organizeOverview.mockResolvedValue({
+      organizerAssignment: null,
       registrationOptions: [
         {
           canApproveRegistrations: true,
           canCancelRegistrations: true,
           canCheckInManually: false,
+          canRemoveOrganizers: false,
           organizingRegistration: false,
           registrationOptionId: 'option-1',
           registrationOptionTitle: 'Participant',

@@ -1,14 +1,17 @@
 import type {
   EventsCancellableRegistrationStatus,
+  EventsOrganizerAssignmentIssue,
   EventsRegistrationStatus,
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
 import { Clipboard } from '@angular/cdk/clipboard';
 import { PercentPipe } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DOCUMENT,
   effect,
   inject,
   input,
@@ -24,6 +27,7 @@ import {
   faCopy,
   faEllipsisVertical,
   faFileExcel,
+  faUserPlus,
 } from '@fortawesome/duotone-regular-svg-icons';
 import {
   RpcForbiddenError,
@@ -60,6 +64,12 @@ import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
 } from '../registration-cancellation-confirmation-dialog.component';
+import {
+  AddOrganizerDialogComponent,
+  type AddOrganizerDialogData,
+  type AddOrganizerDialogResult,
+  organizerEventEndedMessage,
+} from './add-organizer-dialog.component';
 import {
   ManualCheckInDialogComponent,
   type ManualCheckInDialogData,
@@ -130,6 +140,8 @@ export const invalidateEventOrganizeStateQueries = async (
   );
 };
 
+export const organizerGroupId = 'organizer-helper-team';
+
 export const groupEventOrganizeRegistrationOptions = <
   RegistrationOption extends { organizingRegistration: boolean },
 >(
@@ -138,7 +150,7 @@ export const groupEventOrganizeRegistrationOptions = <
   [
     {
       emptyMessage: 'No organizer/helper sign-ups yet.',
-      id: 'organizer-helper-team',
+      id: organizerGroupId,
       options: registrationOptions.filter(
         (option) => option.organizingRegistration,
       ),
@@ -339,6 +351,17 @@ export const organizerRegistrationCancellationActionLabel = ({
     registrationCancellationKind({ paymentPending, status }),
   );
 
+const organizerAssignmentIssueMessages = {
+  eventEnded: organizerEventEndedMessage,
+  eventNotPublished: 'Publish the event before adding organizers.',
+  noAssignableOrganizerOption:
+    'To add an organizer, you need a free organizer choice without sign-up questions.',
+} as const satisfies Record<EventsOrganizerAssignmentIssue, string>;
+
+export const organizerAssignmentIssueMessage = (
+  issue: EventsOrganizerAssignmentIssue,
+): string => organizerAssignmentIssueMessages[issue];
+
 export const receiptSubmissionActionDisabled = ({
   submissionUnavailable,
   submitPending,
@@ -373,6 +396,18 @@ export class EventOrganize {
   protected readonly cancelRegistrationMutation = injectMutation(() =>
     this.rpc.events.cancelEventRegistration.mutationOptions(),
   );
+  protected readonly removeOrganizerMutation = injectMutation(() => ({
+    ...this.rpc.events.removeOrganizer.mutationOptions(),
+    // A removal confirmed offline must never be queued for reconnect.
+    networkMode: 'always' as const,
+  }));
+  /** Any write that changes one person's sign-up from this list. */
+  protected readonly registrationWritePending = computed(
+    () =>
+      this.approveRegistrationMutation.isPending() ||
+      this.cancelRegistrationMutation.isPending() ||
+      this.removeOrganizerMutation.isPending(),
+  );
   protected readonly eventQuery = injectQuery(() =>
     this.rpc.events.findOne.queryOptions({ id: this.eventId() }),
   );
@@ -385,6 +420,19 @@ export class EventOrganize {
     ),
   );
   protected readonly event = computed(() => this.eventQuery.data());
+  private readonly eventStart = computed(() =>
+    Date.parse(this.event()?.start ?? ''),
+  );
+  private readonly eventEnd = computed(() =>
+    Date.parse(this.event()?.end ?? ''),
+  );
+  protected readonly beforeEventStart = signal(false);
+  private readonly eventEnded = signal(false);
+
+  // Recheck the clock on interaction even if a background tab delayed the timer.
+  private readonly hasEnded = () =>
+    this.eventEnded() || Date.now() >= this.eventEnd();
+
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly maybeSelfQuery = injectQuery(() =>
     this.rpc.users.maybeSelf.queryOptions(),
@@ -392,11 +440,23 @@ export class EventOrganize {
   protected readonly faCopy = faCopy;
   protected readonly faEllipsisVertical = faEllipsisVertical;
   protected readonly faFileExcel = faFileExcel;
+  protected readonly faUserPlus = faUserPlus;
   protected readonly organizerOverviewQuery = injectQuery(() =>
     this.rpc.events.getOrganizeOverview.queryOptions({
       eventId: this.eventId(),
     }),
   );
+  protected readonly organizerAssignment = computed(() => {
+    if (!this.organizerOverviewQuery.isSuccess()) return null;
+    const assignment = this.organizerOverviewQuery.data().organizerAssignment;
+    if (!assignment) return null;
+    return this.eventEnded() && assignment.issue !== 'eventNotPublished'
+      ? { ...assignment, issue: 'eventEnded' as const }
+      : assignment;
+  });
+  protected readonly organizerAssignmentIssueMessage =
+    organizerAssignmentIssueMessage;
+  protected readonly organizerGroupId = organizerGroupId;
   protected readonly organizerRegistrationActionDisabled =
     organizerRegistrationActionDisabled;
   protected readonly organizerRegistrationApprovalDisabled =
@@ -469,6 +529,29 @@ export class EventOrganize {
   private readonly queryClient = inject(QueryClient);
 
   constructor() {
+    const document = inject(DOCUMENT);
+    afterRenderEffect((onCleanup) => {
+      const start = this.eventStart();
+      const end = this.eventEnd();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const refresh = () => {
+        clearTimeout(timer);
+        const now = Date.now();
+        this.beforeEventStart.set(now < start);
+        this.eventEnded.set(now >= end);
+        const remaining = (now < start ? start : end) - now;
+        if (remaining > 0) {
+          // Browser timers overflow for events more than about 25 days away.
+          timer = setTimeout(refresh, Math.min(remaining, 2_147_483_647));
+        }
+      };
+      refresh();
+      document.addEventListener('visibilitychange', refresh);
+      onCleanup(() => {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', refresh);
+      });
+    });
     effect(() => {
       const event = this.event();
       if (event) {
@@ -490,9 +573,7 @@ export class EventOrganize {
     if (
       organizerRegistrationApprovalDisabled({
         manualApprovalAvailable: registration.manualApprovalAvailable,
-        mutationPending:
-          this.approveRegistrationMutation.isPending() ||
-          this.cancelRegistrationMutation.isPending(),
+        mutationPending: this.registrationWritePending(),
         paymentSetupRequired: registration.paymentSetupRequired,
       })
     ) {
@@ -547,6 +628,7 @@ export class EventOrganize {
       | 'status'
       | 'userId'
     >,
+    organizingRegistration = false,
   ): Promise<void> {
     const expectedPaymentPending = registration.paymentPending;
     const expectedStatus = registration.status;
@@ -557,9 +639,7 @@ export class EventOrganize {
     if (
       organizerRegistrationActionDisabled({
         checkedIn: registration.checkedIn,
-        mutationPending:
-          this.approveRegistrationMutation.isPending() ||
-          this.cancelRegistrationMutation.isPending(),
+        mutationPending: this.registrationWritePending(),
       })
     ) {
       return;
@@ -586,11 +666,16 @@ export class EventOrganize {
       return;
     }
     if (
+      organizingRegistration &&
+      expectedStatus === 'CONFIRMED' &&
+      !this.confirmOrganizerCancellationTime()
+    ) {
+      return;
+    }
+    if (
       organizerRegistrationActionDisabled({
         checkedIn: registration.checkedIn,
-        mutationPending:
-          this.approveRegistrationMutation.isPending() ||
-          this.cancelRegistrationMutation.isPending(),
+        mutationPending: this.registrationWritePending(),
       })
     ) {
       return;
@@ -605,47 +690,128 @@ export class EventOrganize {
         registrationId: registration.registrationId,
       },
       {
-        onError: async (error) => {
-          try {
-            await this.invalidateOrganizerState();
-          } finally {
-            this.notifications.showError(
-              getErrorMessage(
-                error,
-                'The cancellation outcome could not be confirmed. Load the page again to check the current sign-up status before trying again.',
-                [
-                  'EventRegistrationConflictError',
-                  'EventRegistrationNotFoundError',
-                ],
-              ),
-            );
-          }
-        },
-        onSuccess: async () => {
-          const completedMessage = registrationCancellationCompletedLabel(
-            registrationCancellationKind({
-              paymentPending: expectedPaymentPending,
-              status: expectedStatus,
-            }),
-          );
-          try {
-            await this.invalidateOrganizerState();
-          } catch (error) {
-            consola
-              .withTag('app/event-organize')
-              .error(
-                'Cancellation succeeded but the organizer view could not refresh',
-                error,
-              );
-            this.notifications.showError(
-              `${completedMessage}. The page could not be updated. Load the page again to check the current sign-up details.`,
-            );
-            return;
-          }
-          this.notifications.showSuccess(completedMessage);
-        },
+        onError: (error) =>
+          this.reportOrganizerWriteFailure(
+            error,
+            'The cancellation outcome could not be confirmed. Load the page again to check the current sign-up status before trying again.',
+          ),
+        onSuccess: () =>
+          this.reportOrganizerWriteSuccess(
+            registrationCancellationCompletedLabel(
+              registrationCancellationKind({
+                paymentPending: expectedPaymentPending,
+                status: expectedStatus,
+              }),
+            ),
+          ),
       },
     );
+  }
+
+  protected async removeOrganizer(
+    registration: Pick<
+      EventOrganizeParticipant,
+      | 'addonPurchases'
+      | 'checkedIn'
+      | 'firstName'
+      | 'lastName'
+      | 'paymentPending'
+      | 'registrationId'
+      | 'status'
+      | 'userId'
+    >,
+  ): Promise<void> {
+    if (
+      registration.status !== 'CONFIRMED' ||
+      organizerRegistrationActionDisabled({
+        checkedIn: registration.checkedIn,
+        mutationPending: this.registrationWritePending(),
+      })
+    ) {
+      return;
+    }
+    const name = `${registration.firstName} ${registration.lastName}`;
+
+    const confirmed = await firstValueFrom(
+      this.dialog
+        .open<
+          RegistrationCancellationConfirmationDialogComponent,
+          RegistrationCancellationConfirmationData,
+          boolean
+        >(RegistrationCancellationConfirmationDialogComponent, {
+          data: {
+            actor: 'organizer',
+            participantName: name,
+            paymentPending: registration.paymentPending,
+            removalRefundMayApply: registration.addonPurchases.some(
+              (purchase) => purchase.unitPrice > 0,
+            ),
+            removeOrganizer: true,
+            status: registration.status,
+          },
+          width: 'min(32rem, calc(100vw - 2rem))',
+        })
+        .afterClosed(),
+    );
+    if (
+      confirmed !== true ||
+      !this.confirmOrganizerCancellationTime() ||
+      organizerRegistrationActionDisabled({
+        checkedIn: registration.checkedIn,
+        mutationPending: this.registrationWritePending(),
+      })
+    ) {
+      return;
+    }
+
+    this.removeOrganizerMutation.mutate(
+      {
+        eventId: this.eventId(),
+        expectedUserId: registration.userId,
+        registrationId: registration.registrationId,
+      },
+      {
+        onError: (error) =>
+          this.reportOrganizerWriteFailure(
+            error,
+            error instanceof RpcForbiddenError
+              ? 'You do not have permission to remove this organizer.'
+              : 'The removal outcome could not be confirmed. Load the page again to check the current sign-up status before trying again.',
+          ),
+        onSuccess: () =>
+          this.reportOrganizerWriteSuccess(
+            `${name} was removed from the organizer team`,
+          ),
+      },
+    );
+  }
+
+  protected async openAddOrganizerDialog(): Promise<void> {
+    const assignment = this.organizerAssignment();
+    if (assignment === null || assignment.issue !== null || this.hasEnded()) {
+      return;
+    }
+    const result = await firstValueFrom(
+      this.dialog
+        .open<
+          AddOrganizerDialogComponent,
+          AddOrganizerDialogData,
+          AddOrganizerDialogResult
+        >(AddOrganizerDialogComponent, {
+          data: {
+            eventId: this.eventId(),
+            hasEnded: this.hasEnded,
+            options: assignment.options,
+          },
+          width: 'min(32rem, calc(100vw - 2rem))',
+        })
+        .afterClosed(),
+    );
+    if (result) {
+      await this.reportOrganizerWriteSuccess(
+        `${result.name} was added as an organizer`,
+      );
+    }
   }
 
   protected async checkInRegistration(
@@ -888,6 +1054,51 @@ export class EventOrganize {
     index: number,
     row: { type?: string },
   ) => row?.type === 'Registration Option';
+
+  private confirmOrganizerCancellationTime(): boolean {
+    if (Date.now() < this.eventStart()) return true;
+    this.beforeEventStart.set(false);
+    this.notifications.showError(
+      'This organizer ticket can only be cancelled before the event starts.',
+    );
+    return false;
+  }
+
+  private async reportOrganizerWriteFailure(
+    error: unknown,
+    fallback: string,
+  ): Promise<void> {
+    try {
+      await this.invalidateOrganizerState();
+    } finally {
+      this.notifications.showError(
+        getErrorMessage(error, fallback, [
+          'EventRegistrationConflictError',
+          'EventRegistrationNotFoundError',
+        ]),
+      );
+    }
+  }
+
+  private async reportOrganizerWriteSuccess(
+    completedMessage: string,
+  ): Promise<void> {
+    try {
+      await this.invalidateOrganizerState();
+    } catch (error) {
+      consola
+        .withTag('app/event-organize')
+        .error(
+          'Organizer change succeeded but the organizer view could not refresh',
+          error,
+        );
+      this.notifications.showError(
+        `${completedMessage}. The page could not be updated. Load the page again to check the current sign-up details.`,
+      );
+      return;
+    }
+    this.notifications.showSuccess(completedMessage);
+  }
 
   private invalidateOrganizerState(): Promise<void> {
     const eventId = this.eventId();

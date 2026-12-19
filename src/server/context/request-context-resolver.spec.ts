@@ -841,5 +841,6 @@ describe('request-context-resolver', () => {
 
     expect(permissions).toContain('events:create');
     expect(permissions).toContain('globalAdmin:manageTenants');
+    expect(permissions).toContain('organizers:modify');
   });
 });

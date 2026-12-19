@@ -91,6 +91,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/events/negative-registration-states.spec.ts
   - specs/events/organize-email-lists.spec.ts
   - specs/events/organizer-registration-export.spec.ts
+  - specs/events/manage-organizers.spec.ts
   - specs/events/organizer-signup.spec.ts
   - specs/events/registration-addons.test.ts
   - specs/events/registration-page-readiness.test.ts [offline helper]
@@ -307,6 +308,14 @@ component regressions retain retry recovery for temporary failures.
   periodic capacity refresh, transitions through overlapping and separated
   windows without reload, and full application choices that still accept
   submissions, using disposable cloned events removed by cleanup.
+- `specs/events/manage-organizers.spec.ts` checks full-address lookup, assignment,
+  removal and mail, hidden team controls for each missing grant, separate ticket
+  cancellation, a manager's own ticket confirmation dialog on the roster and
+  self-service sign-up and cancellation through the event page,
+  combined authority across roles in the active organization, live removal of
+  both confirmed organizer cancellation actions at event start,
+  expiry of the open assignment dialog and roster action at event end,
+  and mixed and fully excluded choices with optional and required questions.
 - `specs/events/organizer-signup.spec.ts` creates disposable simple and
   advanced events with separate participant and organizer/helper categories.
   It proves role-filtered choices, no organizer guests or waitlist, capacity,

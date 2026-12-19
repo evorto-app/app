@@ -68,6 +68,7 @@ const FINANCE_GROUP = {
 
 // Union type of all effective permissions and permission checks.
 export type Permission =
+  | 'organizers:modify'
   | 'receipts:approveOwn'
   | AdminPermissions
   | EventsPermissions
@@ -170,7 +171,7 @@ const PERMISSION_METADATA = {
   },
   'events:organizeAll': {
     description:
-      'Open organizer views, manage event receipts, and check in attendees for any organization event.',
+      'Open organizer views, manage event receipts and scan tickets for any organization event. This alone does not allow changing the organizer team.',
     label: 'Organize all events',
   },
   'events:review': {
@@ -213,6 +214,11 @@ const PERMISSION_METADATA = {
     description:
       'Open Members Hub to see organization roles and members that are marked for display there.',
     label: 'View Members Hub',
+  },
+  'organizers:modify': {
+    description:
+      'Requires both Organize all events and View all members in this organization. Search eligible members by name or email, see full contact addresses, add organizers to free choices without sign-up questions and remove organizers. Removing a sign-up with a payment also requires Cancel tickets and add-ons.',
+    label: 'Modify organizers',
   },
   'receipts:approveOwn': {
     description:
@@ -316,6 +322,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     permissions: FINANCE_GROUP.permissions.map((perm) =>
       permissionMeta(`${FINANCE_GROUP.key}:${perm}` as TenantRolePermission),
     ),
+  },
+  {
+    icon: faLock,
+    key: 'organizers',
+    label: 'Organizer team',
+    permissions: [permissionMeta('organizers:modify')],
   },
   {
     icon: faLock,

@@ -759,3 +759,114 @@ Open the applicant's event again after approval. This free application now shows
     }
   });
 });
+
+test.describe('Manage the organizer team', () => {
+  test.use({ storageState: adminStateFile });
+
+  test('Add or remove an organizer for someone else', async ({
+    database,
+    page,
+    registerDatabaseCleanup,
+    seeded,
+  }, testInfo) => {
+    const scenario = await seedOrganizerSignupScenario({
+      database,
+      mode: 'simple',
+      seeded,
+    });
+    registerDatabaseCleanup(() => scenario.cleanup());
+    const applicantName = `${scenario.applicant.firstName} ${scenario.applicant.lastName}`;
+
+    await testInfo.attach('markdown', {
+      body: `
+{% callout type="note" title="Before you start" %}
+You need **Organize all events**, **View all members** and **Modify organizers** in this organization. They can come from different roles. Signing up as an organizer does not grant these permissions. To add someone, the event must be published, must not have ended, and needs a free organizer/helper choice with a place left and no sign-up questions.
+{% /callout %}
+
+Sign up for your own place on the event page. With **Cancel tickets and add-ons**, you can also use **Cancel ticket** on your own organizer row until the event starts, even after the participant cancellation deadline, provided you have not checked in. **Add organizer** and **Remove organizer** are only for other members.
+
+1. Open the event and select **Organize this event**.
+2. Under **Organizer/helper team**, select **Add organizer**.
+3. Choose the organizer choice if there are several.
+4. Type at least two letters of the member's name or email and select the person.
+5. Select **Add organizer**.
+
+Search works with or without accents and shows the full contact address of members whose roles allow this choice. Someone who already has a sign-up for the event, also as an attendee, has to end it first.
+`,
+    });
+
+    await openEventFromNavigation(page, scenario);
+    await page
+      .getByRole('link', { exact: true, name: 'Organize this event' })
+      .click();
+    const organizerTeam = page.getByRole('region', {
+      name: 'Organizer/helper team',
+    });
+    const openAddOrganizer = organizerTeam.getByRole('button', {
+      exact: true,
+      name: 'Add organizer',
+    });
+    await expect(openAddOrganizer).toBeVisible({ timeout: 20_000 });
+    await openAddOrganizer.click();
+    const addDialog = page.getByRole('dialog', { name: 'Add organizer' });
+    await addDialog
+      .getByLabel('Member name or email')
+      .fill(scenario.applicant.email);
+    await page.getByRole('option', { name: applicantName }).click();
+    const addOrganizer = addDialog.getByRole('button', {
+      exact: true,
+      name: 'Add organizer',
+    });
+    await expect(addOrganizer).toBeEnabled();
+    await takeScreenshot(
+      testInfo,
+      addDialog,
+      page,
+      'Choose the member to add to the organizer team',
+    );
+    await addOrganizer.click();
+    const removeOrganizer = organizerTeam.getByRole('button', {
+      exact: true,
+      name: `Remove organizer ${applicantName}`,
+    });
+    await expect(removeOrganizer).toBeVisible({ timeout: 20_000 });
+    await takeScreenshot(
+      testInfo,
+      organizerTeam,
+      page,
+      'The added member is confirmed in the organizer team',
+    );
+
+    await testInfo.attach('markdown', {
+      body: `
+The person is confirmed right away and gets an email. They can use the organizer tools of this event from now on. You can add people even when the sign-up window is closed or the choice normally needs approval. For paid choices or choices with any questions, even optional ones, ask the member to sign up themselves. Questions do not prevent you from removing an existing organizer.
+
+### Remove someone from the team
+
+1. Under **Organizer/helper team**, find the person and select **Remove organizer**.
+2. Read the confirmation and select **Remove organizer** again.
+
+Their place is free again, they lose the organizer tools that came with this sign-up, and they get an email. Removing works until the event starts and only for people who are not checked in. If the sign-up includes a payment, you also need **Cancel tickets and add-ons**. **Cancel ticket** is a separate action with its own permissions.
+`,
+    });
+
+    await removeOrganizer.click();
+    const removeDialog = page.getByRole('dialog', {
+      name: `Remove ${applicantName} from the organizer team?`,
+    });
+    await expect(removeDialog).toBeVisible();
+    await takeScreenshot(
+      testInfo,
+      removeDialog,
+      page,
+      'Confirm removing a member from the organizer team',
+    );
+    await removeDialog
+      .getByRole('button', { exact: true, name: 'Remove organizer' })
+      .click();
+    await expect(
+      page.getByText(`${applicantName} was removed from the organizer team`),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(removeOrganizer).toHaveCount(0);
+  });
+});

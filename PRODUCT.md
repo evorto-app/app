@@ -230,6 +230,16 @@ Important rules:
 - Special cases such as banned users, ESN-card-only access, and participation in another program should be modeled through roles and registration-option eligibility.
 - Organizer/helper signup uses distinct copy and grouping from participant
   tickets, even though both use the same registration-option model.
+- Organizer lookup (including full contact addresses), addition and removal require
+  Organize all events, View all members and Modify organizers across the member's
+  roles in the current organization. The last grant is separate from the Events
+  group and grants no directory access by itself. Ticket cancellation remains
+  separate; removing a sign-up with a payment also requires Cancel tickets and
+  add-ons. Direct assignment is limited to free organizer options without
+  questions, even optional ones. Questions do not prevent removal.
+  Assignment confirms immediately, bypassing the sign-up window and approval.
+  Capacity, role eligibility, the limit on current sign-ups and one active
+  registration per person and event still apply. The person is told by email.
 - A role-ineligible user who follows a direct event link sees an explicit
   ineligible state and no registration action rather than a misleading empty
   registration area.

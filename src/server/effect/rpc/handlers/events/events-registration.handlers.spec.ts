@@ -317,6 +317,7 @@ const createUser = ({
 });
 
 interface HandlerContextOptions {
+  authenticated?: boolean;
   nowIso?: string;
   stripe?: Stripe;
   tenant?: Tenant;
@@ -324,6 +325,7 @@ interface HandlerContextOptions {
 }
 
 const createSqlContextLayer = <E>({
+  authenticated = true,
   databaseLayer,
   nowIso,
   stripe = createStripeClientDouble(),
@@ -332,7 +334,7 @@ const createSqlContextLayer = <E>({
 }: HandlerContextOptions & { databaseLayer: Layer.Layer<Database, E> }) => {
   const requestContext = {
     authData: {},
-    authenticated: true,
+    authenticated,
     permissions: user.permissions,
     tenant: currentTenant,
     user,
@@ -3272,6 +3274,7 @@ const createFreeCancellationDatabase = ({
               [
                 registration.registrationOption
                   .cancellationDeadlineHoursBeforeStart,
+                false,
                 registration.registrationOption.refundFeesOnCancellation,
               ],
             ];
@@ -4041,7 +4044,7 @@ const createPaidCancellationDatabase = ({
               registration.registrationOptionId,
               registration.eventId,
             ]);
-            return [[0, refundFeesOnCancellation]];
+            return [[0, false, refundFeesOnCancellation]];
           }
           if (
             statement.includes(
@@ -7953,6 +7956,210 @@ describe('manual check-in access', () => {
       expect(fixture.writes).toEqual([]);
       expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
       fixture.expectComplete();
+    }),
+  );
+});
+
+describe('organizer management handlers', () => {
+  const managerPermissions = [
+    'events:organizeAll',
+    'users:viewAll',
+    'organizers:modify',
+  ] as const;
+  const unusedDatabase = createRegistrationDatabaseTestLayer({
+    executeValues: (statement) =>
+      Effect.die(new Error(`Unexpected SQL: ${statement}`)),
+  });
+
+  interface AddOrganizerCall {
+    readonly eventId: string;
+    readonly registrationOptionId: string;
+    readonly tenantId: string;
+    readonly userId: string;
+  }
+
+  const addOrganizer = ({
+    authenticated = true,
+    calls = [],
+    permissions,
+  }: {
+    authenticated?: boolean;
+    calls?: AddOrganizerCall[];
+    permissions: readonly Permission[];
+  }) =>
+    eventRegistrationHandlers['events.addOrganizer'](
+      {
+        eventId: 'event-1',
+        registrationOptionId: 'option-1',
+        userId: 'member-1',
+      },
+      handlerOptions('events.addOrganizer'),
+    ).pipe(
+      Effect.provide(
+        Layer.succeed(EventRegistrationService, {
+          addOrganizer: (input) => {
+            calls.push({
+              eventId: input.eventId,
+              registrationOptionId: input.registrationOptionId,
+              tenantId: input.tenant.id,
+              userId: input.userId,
+            });
+            return Effect.void;
+          },
+          approveManualRegistration: () => Effect.die('unused'),
+          joinWaitlist: () => Effect.die('unused'),
+          registerForEvent: () => Effect.die('unused'),
+        }),
+      ),
+      Effect.provide(
+        createSqlContextLayer({
+          authenticated,
+          databaseLayer: unusedDatabase,
+          user: createUser({ permissions }),
+        }),
+      ),
+    );
+
+  it.effect('refuses anonymous callers when adding an organizer', () =>
+    Effect.gen(function* () {
+      const calls: AddOrganizerCall[] = [];
+      const error = yield* addOrganizer({
+        authenticated: false,
+        calls,
+        permissions: [],
+      }).pipe(Effect.flip);
+
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+      expect(calls).toEqual([]);
+    }),
+  );
+
+  it.effect(
+    'refuses members without events:organizeAll when adding an organizer',
+    () =>
+      Effect.gen(function* () {
+        const calls: AddOrganizerCall[] = [];
+        // Check-in access for confirmed organizers does not extend to this.
+        const error = yield* addOrganizer({
+          calls,
+          permissions: ['events:checkInManually', 'events:cancelRegistrations'],
+        }).pipe(Effect.flip);
+
+        expect(error['_tag']).toBe('RpcForbiddenError');
+        expect(error).toMatchObject({ permission: 'events:organizeAll' });
+        expect(calls).toEqual([]);
+      }),
+  );
+
+  it.effect('delegates with all three organizer management grants', () =>
+    Effect.gen(function* () {
+      const calls: AddOrganizerCall[] = [];
+
+      yield* addOrganizer({ calls, permissions: managerPermissions });
+
+      expect(calls).toEqual([
+        {
+          eventId: 'event-1',
+          registrationOptionId: 'option-1',
+          tenantId: tenant.id,
+          userId: 'member-1',
+        },
+      ]);
+    }),
+  );
+
+  const removeOrganizer = ({
+    authenticated = true,
+    permissions,
+    registrationRows = [],
+  }: {
+    authenticated?: boolean;
+    permissions: readonly Permission[];
+    registrationRows?: readonly (readonly unknown[])[];
+  }) =>
+    eventRegistrationHandlers['events.removeOrganizer'](
+      {
+        eventId: 'event-1',
+        expectedUserId: 'member-1',
+        registrationId: 'registration-1',
+      },
+      handlerOptions('events.removeOrganizer'),
+    ).pipe(
+      Effect.provide(
+        createSqlContextLayer({
+          authenticated,
+          databaseLayer: createRegistrationDatabaseTestLayer({
+            executeValues: (statement, parameters) =>
+              Effect.sync(() => {
+                if (statement.includes(' from "event_registrations" as "d0"')) {
+                  expect(parameters).toContain('registration-1');
+                  expect(parameters).toContain('member-1');
+                  expect(parameters).toContain('event-1');
+                  expect(parameters).toContain(tenant.id);
+                  return registrationRows.map((row) => [...row]);
+                }
+                throw new Error(`Unexpected SQL: ${statement}`);
+              }),
+          }),
+          user: createUser({ permissions }),
+        }),
+      ),
+      Effect.flip,
+    );
+
+  const registrationRow = ({
+    organizing = true,
+    status = 'CONFIRMED',
+  }: {
+    organizing?: boolean;
+    status?: string;
+  }) => ['registration-1', status, { organizingRegistration: organizing }];
+
+  it.effect('refuses anonymous callers when removing an organizer', () =>
+    Effect.gen(function* () {
+      const error = yield* removeOrganizer({
+        authenticated: false,
+        permissions: [],
+      });
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+    }),
+  );
+
+  it.effect(
+    'refuses members without events:organizeAll before reading anything',
+    () =>
+      Effect.gen(function* () {
+        const error = yield* removeOrganizer({
+          permissions: ['events:cancelRegistrations'],
+        });
+        expect(error['_tag']).toBe('RpcForbiddenError');
+        expect(error).toMatchObject({ permission: 'events:organizeAll' });
+      }),
+  );
+
+  it.effect('does not find a sign-up of another person, event or tenant', () =>
+    Effect.gen(function* () {
+      const error = yield* removeOrganizer({
+        permissions: managerPermissions,
+        registrationRows: [],
+      });
+      expect(error['_tag']).toBe('EventRegistrationNotFoundError');
+    }),
+  );
+
+  it.effect('only removes confirmed organizer sign-ups', () =>
+    Effect.gen(function* () {
+      for (const row of [
+        registrationRow({ organizing: false }),
+        registrationRow({ status: 'CANCELLED' }),
+        registrationRow({ status: 'PENDING' }),
+      ]) {
+        const error = yield* removeOrganizer({
+          permissions: managerPermissions,
+          registrationRows: [row],
+        });
+        expect(error['_tag']).toBe('EventRegistrationConflictError');
+      }
     }),
   );
 });

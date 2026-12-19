@@ -11,6 +11,27 @@ import {
   TenantRolePermissionSchema,
 } from './permissions';
 
+it('keeps organizer modification explicit and independent of directory and event access', () => {
+  const modify = Schema.decodeUnknownSync(TenantRolePermissionSchema)(
+    'organizers:modify',
+  );
+  expect(includesPermission(modify, ALL_PERMISSIONS)).toBe(true);
+  expect(includesPermission(modify, ['events:*', 'users:*', 'admin:*'])).toBe(
+    false,
+  );
+  expect(
+    includesPermission(
+      modify,
+      ALL_PERMISSIONS.filter((grant) => grant !== modify),
+    ),
+  ).toBe(false);
+  expect(includesPermission('users:viewAll', [modify])).toBe(false);
+  expect(includesPermission('events:organizeAll', [modify])).toBe(false);
+  expect(() =>
+    Schema.decodeUnknownSync(TenantRolePermissionSchema)('organizers:*'),
+  ).toThrow();
+});
+
 it('keeps own receipt approval explicit outside finance and available to all-permissions admins', () => {
   const permission = Schema.decodeUnknownSync(TenantRolePermissionSchema)(
     'receipts:approveOwn',
