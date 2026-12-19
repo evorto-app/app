@@ -16,7 +16,7 @@
     @if (eventQuery.isSuccess()) {
       <span class="text-on-surface-variant shrink-0 text-sm">
         {{ eventQuery.data().start | date: "shortDate" }} •
-        {{ eventQuery.data().start | date: "shortTime" }}
+        {{ eventQuery.data().start | date: "shortTime" }}{{ timezoneSuffix() }}
       </span>
     }
     @if (organizerOverviewQuery.isSuccess()) {
@@ -525,7 +525,8 @@
                   <p class="text-on-surface-variant text-sm">
                     Submitted by {{ receipt.submittedByFirstName }}
                     {{ receipt.submittedByLastName }} on
-                    {{ receipt.createdAt | date: "medium" }}
+                    {{ receipt.createdAt | date: "medium"
+                    }}{{ timezoneSuffix() }}
                   </p>
                   <div
                     class="mt-3 grid grid-cols-1 gap-2 text-sm md:grid-cols-3"

@@ -54,7 +54,7 @@
       <div class="grid gap-1">
         <h2 class="title-large">{{ claim.event.title }}</h2>
         <p class="body-medium text-on-surface-variant">
-          {{ claim.event.start | date: "medium" }}
+          {{ claim.event.start | date: "medium" }}{{ timezoneSuffix() }}
         </p>
       </div>
       <div
@@ -147,7 +147,8 @@
             <dt class="body-medium">Attendee check-in</dt>
             <dd class="body-medium sm:text-right">
               @if (claim.bundle.checkInTime) {
-                Checked in {{ claim.bundle.checkInTime | date: "medium" }}
+                Checked in {{ claim.bundle.checkInTime | date: "medium"
+                }}{{ timezoneSuffix() }}
               } @else {
                 Not checked in
               }
@@ -240,9 +241,9 @@
         </dl>
       </div>
       <p class="body-small text-on-surface-variant">
-        Accept before {{ claim.expiresAt | date: "medium" }}. If payment is
-        required, the ticket and included items stay with the sender until the
-        online payment finishes.
+        Accept before {{ claim.expiresAt | date: "medium"
+        }}{{ timezoneSuffix() }}. If payment is required, the ticket and
+        included items stay with the sender until the online payment finishes.
       </p>
     </section>
 

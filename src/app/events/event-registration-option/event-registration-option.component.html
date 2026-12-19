@@ -41,21 +41,19 @@
         Sign-up opens {{ openingCountdown() }}
       </p>
       <p class="body-medium text-on-surface-variant">
-        <time
-          [attr.datetime]="registrationOption().openRegistrationTime"
-          [attr.title]="timezone"
-          >{{
-            registrationOption().openRegistrationTime | date: "medium"
-          }}</time
+        <time [attr.datetime]="registrationOption().openRegistrationTime"
+          >{{ registrationOption().openRegistrationTime | date: "medium"
+          }}{{ timezoneSuffix() }}</time
         >
       </p>
     </div>
   } @else if (registrationOpen() === "tooLate") {
     <p class="body-large">
       Sign-up closed
-      <time [attr.datetime]="registrationOption().closeRegistrationTime">{{
-        registrationOption().closeRegistrationTime | date: "medium"
-      }}</time>
+      <time [attr.datetime]="registrationOption().closeRegistrationTime"
+        >{{ registrationOption().closeRegistrationTime | date: "medium"
+        }}{{ timezoneSuffix() }}</time
+      >
     </p>
   }
   @if (registrationOption().description) {

@@ -1,6 +1,6 @@
 # Events Module Guidelines
 
-- Keep event dates in the tenant IANA timezone. Hide its label only after the browser confirms the same canonical zone; retain it for SSR, disabled JavaScript, or unknown device zones. Never compare current UTC offsets to decide whether zones match.
+- Follow the shared website time rule in ../AGENTS.md. For grouped schedules and check-in history, show one label for the group.
 
 - Public event details contain the schedule and public description, never meeting points or online joining details. These belong beside a confirmed ticket and must be withheld in public and unconfirmed-registration RPC responses. Keep exact meeting information out of public seed descriptions as well.
 

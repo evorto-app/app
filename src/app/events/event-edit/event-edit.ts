@@ -37,6 +37,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 
 import { ConfigService } from '../../core/config.service';
+import { injectTimezoneLabel } from '../../core/device-timezone.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import {
@@ -157,6 +158,7 @@ export class EventEdit {
   private readonly tenantTimezone = resolveTenantRuntimeTimezone(
     this.config.tenantSignal()?.timezone,
   );
+  protected readonly timezoneLabel = injectTimezoneLabel(this.tenantTimezone);
   protected readonly eventModel = signal<EventGraphFormModel>(
     createEmptyEventGraphFormModel(this.tenantTimezone),
   );

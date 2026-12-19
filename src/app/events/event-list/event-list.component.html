@@ -67,7 +67,7 @@
         <p
           class="title-medium sticky top-0 z-10 bg-surface-container px-4 py-2"
         >
-          {{ day.day | date }}
+          {{ day.day | date }}{{ timezoneSuffix() }}
         </p>
         @for (event of day.events; track event.id) {
           <a
@@ -124,14 +124,14 @@
                   @if (details.availability; as availability) {
                     @if (availability.kind === "opens") {
                       @let exactOpening =
-                        availability.opensAt | date: "MMM d, y, HH:mm OOOO";
+                        availability.opensAt | date: "MMM d, y, HH:mm";
                       <time
                         [attr.datetime]="availability.opensAt"
-                        [attr.title]="exactOpening"
+                        [attr.title]="exactOpening + timezoneSuffix()"
                       >
                         {{ availability.text }}
                         <span [class.sr-only]="cardTime() !== null">{{
-                          exactOpening
+                          exactOpening + timezoneSuffix()
                         }}</span>
                       </time>
                     } @else {
@@ -249,7 +249,7 @@
                   <time
                     class="body-large"
                     [attr.datetime]="event.start"
-                    [title]="(event.start | date: 'medium') ?? ''"
+                    [title]="(event.start | date: 'medium') + timezoneSuffix()"
                     >{{ previewDate() }}</time
                   >
                 </div>

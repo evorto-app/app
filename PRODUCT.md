@@ -648,6 +648,11 @@ Evorto uses the fixed `de-DE` formatting locale for all tenants. This affects
 date, number, and money formatting only; the interface, emails, generated
 documentation, and tenant-authored content remain English-only.
 
+Website times always use the section’s IANA time zone. Show the section zone
+only when the device reports a different canonical zone. Aliases match. SSR,
+disabled JavaScript and unknown zones receive the same local times without
+a label. Explicit time zone settings remain visible.
+
 Supported tenant currencies are `EUR`, `CZK`, and `AUD`. The business timezone
 is an IANA timezone name and defaults to `Europe/Berlin`. Currency is the
 default for newly configured event/finance flows, while recorded monetary

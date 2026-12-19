@@ -20,6 +20,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faClock, faUsersGear } from '@fortawesome/duotone-regular-svg-icons';
 
 import {
+  injectTimezoneSuffix,
   TENANT_DATE_PIPE_TIMEZONE,
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
@@ -90,6 +91,7 @@ export const eventListSignUpStateLabel = (
   templateUrl: './event-list.component.html',
 })
 export class EventListComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly eventListService = inject(EventListService);

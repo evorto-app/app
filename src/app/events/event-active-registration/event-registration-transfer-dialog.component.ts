@@ -16,7 +16,10 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 
 export interface EventRegistrationTransferDialogData {
   readonly claimCode: string;
@@ -43,6 +46,7 @@ type CopiedTransferValue = 'code' | 'page';
   templateUrl: './event-registration-transfer-dialog.component.html',
 })
 export class EventRegistrationTransferDialogComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   protected readonly copied = signal<CopiedTransferValue | null>(null);
   protected readonly copyError = signal(false);
   protected readonly data =
