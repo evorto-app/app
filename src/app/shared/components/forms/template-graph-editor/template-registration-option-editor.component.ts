@@ -23,8 +23,8 @@ import {
 
 import { CurrencyAmountInputComponent } from '../../controls/currency-amount-input/currency-amount-input.component';
 import { DurationSelectorComponent } from '../../controls/duration-selector/duration-selector.component';
-import { EditorComponent } from '../../controls/editor/editor.component';
 import { RoleSelectComponent } from '../../controls/role-select/role-select.component';
+import { RegistrationOptionDetailsForm } from '../registration-option-details-form/registration-option-details-form';
 import { TemplateGraphRegistrationOptionFormModel } from './template-graph-form.model';
 
 export type TemplateTaxRateLoadState = 'error' | 'loading' | 'ready';
@@ -36,7 +36,6 @@ export type TemplateTaxRateLoadState = 'error' | 'loading' | 'ready';
     NumberStepperComponent,
     CurrencyAmountInputComponent,
     DurationSelectorComponent,
-    EditorComponent,
     FontAwesomeModule,
     FormField,
     MatButtonModule,
@@ -44,6 +43,7 @@ export type TemplateTaxRateLoadState = 'error' | 'loading' | 'ready';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    RegistrationOptionDetailsForm,
     RoleSelectComponent,
   ],
   selector: 'app-template-registration-option-editor',

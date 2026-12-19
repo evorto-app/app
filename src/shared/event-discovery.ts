@@ -25,3 +25,18 @@ export const eventDiscoveryDescription = ({
     ? 'Members with at least one selected role see this announcement in Events. This setting does not give anyone a role or send a message.'
     : 'This announcement does not appear in Events. People can still open its direct link.';
 };
+
+/** Signed-out viewers use the tenant's default user roles. With none, even
+ * choices with an empty role list require signing in. */
+export const registrationOptionMatchesRoles = ({
+  roleIds,
+  signedIn,
+  viewerRoleIds,
+}: {
+  roleIds: readonly string[];
+  signedIn: boolean;
+  viewerRoleIds: ReadonlySet<string>;
+}): boolean =>
+  roleIds.length === 0
+    ? signedIn || viewerRoleIds.size > 0
+    : roleIds.some((id) => viewerRoleIds.has(id));
