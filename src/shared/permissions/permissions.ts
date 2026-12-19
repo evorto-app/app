@@ -367,7 +367,7 @@ export const ROLE_GRANTABLE_PERMISSION_GROUPS: RolePermissionGroup[] =
     ...group,
     permissions: group.permissions.flatMap((permission) =>
       isRoleGrantablePermission(permission.key)
-        ? [{ ...permission, key: permission.key }]
+        ? { ...permission, key: permission.key }
         : [],
     ),
   })).filter((group) => group.permissions.length > 0);
