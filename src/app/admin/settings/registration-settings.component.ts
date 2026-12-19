@@ -32,7 +32,7 @@ import {
 import { injectMutation } from '@tanstack/angular-query-experimental';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import { createTenantSettingsController } from './settings-form';
+import { createTenantSettingsController } from './tenant-settings-controller';
 import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 export interface RegistrationSettingsModel {

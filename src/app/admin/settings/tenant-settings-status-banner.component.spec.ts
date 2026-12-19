@@ -1,10 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
-import type {
-  TenantSettingsPhase,
-  TenantSettingsSaveOutcome,
-} from './settings-form';
+import type { TenantSettingsSaveOutcome } from './settings-form';
+import type { TenantSettingsPhase } from './tenant-settings-controller';
 
 import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 

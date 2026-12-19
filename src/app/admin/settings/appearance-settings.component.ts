@@ -46,11 +46,8 @@ import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { footerIconOptions } from '../../core/footer-icons';
 import { NotificationService } from '../../core/notification.service';
-import {
-  createTenantSettingsController,
-  optionalTrimmed,
-  tenantSettingsSaveDisabled,
-} from './settings-form';
+import { optionalTrimmed, tenantSettingsSaveDisabled } from './settings-form';
+import { createTenantSettingsController } from './tenant-settings-controller';
 import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 interface AppearanceSettingsModel {

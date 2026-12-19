@@ -6,10 +6,8 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
-import type {
-  TenantSettingsPhase,
-  TenantSettingsSaveOutcome,
-} from './settings-form';
+import type { TenantSettingsSaveOutcome } from './settings-form';
+import type { TenantSettingsPhase } from './tenant-settings-controller';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

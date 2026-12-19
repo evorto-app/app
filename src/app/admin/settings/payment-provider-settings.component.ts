@@ -40,10 +40,8 @@ import { injectMutation } from '@tanstack/angular-query-experimental';
 
 import { supportedTenantCurrencies } from '../../../types/custom/tenant';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import {
-  createTenantSettingsController,
-  optionalTrimmed,
-} from './settings-form';
+import { optionalTrimmed } from './settings-form';
+import { createTenantSettingsController } from './tenant-settings-controller';
 import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 interface PaymentProviderSettingsModel {

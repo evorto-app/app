@@ -40,10 +40,8 @@ import {
 } from '../../core/geography-labels';
 import { LocationSelectorField } from '../../shared/components/controls/location-selector/location-selector-field/location-selector-field';
 import { tenantIdentityRows as buildTenantIdentityRows } from './organization-settings.identity';
-import {
-  createTenantSettingsController,
-  optionalTrimmed,
-} from './settings-form';
+import { optionalTrimmed } from './settings-form';
+import { createTenantSettingsController } from './tenant-settings-controller';
 import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 export interface OrganizationSettingsModel {
