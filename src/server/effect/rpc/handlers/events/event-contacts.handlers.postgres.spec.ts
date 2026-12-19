@@ -118,6 +118,7 @@ const fixtureUsers = {
     phone: 'shared',
   },
   siblingCrew: { firstName: 'Sibyl', lastName: 'Crew', phone: 'shared' },
+  siblingTwin: { firstName: 'Sibyl', lastName: 'Crew', phone: 'none' },
   staleEditor: { firstName: 'Sam', lastName: 'Editor', phone: 'shared' },
   viewer: { firstName: 'Vera', lastName: 'Viewer', phone: 'shared' },
 } satisfies Record<string, FixtureUser>;
@@ -523,6 +524,14 @@ describe('event contact details', () => {
     const crewOption = main(crewOptionId);
     await database.insert(eventRegistrations).values([
       registration('participant', 'CONFIRMED', participantOption),
+      {
+        ...registration('participant', 'CANCELLED', crewOption),
+        id: createId(),
+      },
+      {
+        ...registration('crewShared', 'CANCELLED', crewOption),
+        id: createId(),
+      },
       registration('participantHidden', 'CONFIRMED', participantOption),
       registration('participantPending', 'PENDING', participantOption),
       registration('participantWaitlisted', 'WAITLIST', participantOption),
@@ -532,6 +541,11 @@ describe('event contact details', () => {
       registration('crewSameFirstName', 'CONFIRMED', crewOption),
       registration('crewPending', 'PENDING', crewOption),
       registration('crewCancelled', 'CANCELLED', crewOption),
+      registration('siblingTwin', 'CONFIRMED', {
+        eventId: siblingEventId,
+        registrationOptionId: siblingCrewOptionId,
+        tenantId,
+      }),
       registration('siblingCrew', 'CONFIRMED', {
         eventId: siblingEventId,
         registrationOptionId: siblingCrewOptionId,
@@ -702,19 +716,16 @@ describe('event contact details', () => {
             firstName: 'Anna',
             lastName: 'Adler',
             phoneNumber: null,
-            registrationId: registrationId.crewSameFirstName,
           },
           {
             firstName: 'Anna',
             lastName: 'Crew',
             phoneNumber: phoneNumberOf('crewShared'),
-            registrationId: registrationId.crewShared,
           },
           {
             firstName: 'Bruno',
             lastName: 'Crew',
             phoneNumber: null,
-            registrationId: registrationId.crewHidden,
           },
         ],
       };
@@ -724,10 +735,26 @@ describe('event contact details', () => {
         'crewShared',
         'crewHidden',
       ] as const) {
-        expect(await organizers(contextFor(caller), eventId), caller).toEqual(
-          expected,
-        );
+        expect(
+          await organizers(contextFor(caller), eventId),
+          caller,
+        ).toStrictEqual(expected);
       }
+    });
+
+    it('keeps identical names in registration order without exposing IDs', async () => {
+      const name = { firstName: 'Sibyl', lastName: 'Crew' };
+      const shared = { ...name, phoneNumber: phoneNumberOf('siblingCrew') };
+      const hidden = { ...name, phoneNumber: null };
+      expect(
+        await organizers(contextFor('siblingTwin'), siblingEventId),
+      ).toStrictEqual({
+        status: 'success',
+        value:
+          registrationId.siblingCrew < registrationId.siblingTwin
+            ? [shared, hidden]
+            : [hidden, shared],
+      });
     });
 
     it('does not exempt events:organizeAll from the sign-up rule', async () => {
@@ -1114,6 +1141,41 @@ describe('event contact details', () => {
         phoneNumberOf('consentParticipant'),
       ]);
     });
+  });
+
+  it('distinguishes empty contact lists from denied reads after cancellation', async () => {
+    const participant = contextFor('consentParticipant');
+    const crew = contextFor('consentCrew');
+    const empty = { status: 'success', value: [] };
+    const forbidden = { _tag: 'RpcForbiddenError' };
+    await database
+      .update(users)
+      .set({ phoneNumberSharedAt: null })
+      .where(
+        inArray(users.id, [userId.consentCrew, userId.consentParticipant]),
+      );
+    expect(await attendeePhoneNumbers(crew, consentEventId)).toStrictEqual(
+      empty,
+    );
+    expect(await organizers(participant, consentEventId)).toStrictEqual({
+      status: 'success',
+      value: [{ firstName: 'Cora', lastName: 'Consent', phoneNumber: null }],
+    });
+    await database
+      .update(eventRegistrations)
+      .set({ status: 'CANCELLED' })
+      .where(eq(eventRegistrations.id, registrationId.consentCrew));
+    expect(
+      failureOf(await attendeePhoneNumbers(crew, consentEventId)),
+    ).toMatchObject(forbidden);
+    expect(await organizers(participant, consentEventId)).toStrictEqual(empty);
+    await database
+      .update(eventRegistrations)
+      .set({ status: 'CANCELLED' })
+      .where(eq(eventRegistrations.id, registrationId.consentParticipant));
+    expect(
+      failureOf(await organizers(participant, consentEventId)),
+    ).toMatchObject(forbidden);
   });
 
   describe('other payloads', () => {

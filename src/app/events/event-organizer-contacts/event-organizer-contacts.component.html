@@ -9,7 +9,7 @@
         Organizers
       </h3>
       <ul class="grid gap-1">
-        @for (organizer of organizers; track organizer.registrationId) {
+        @for (organizer of organizers; track $index) {
           <li
             class="flex min-h-10 flex-wrap items-center justify-between gap-x-2"
           >

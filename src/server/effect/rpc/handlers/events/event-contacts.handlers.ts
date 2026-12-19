@@ -1,8 +1,9 @@
 import { RpcForbiddenError } from '@shared/errors/rpc-errors';
 import { includesPermission } from '@shared/permissions/permissions';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 
+import type { DatabaseClient } from '../../../../../db';
 import type { AppRpcHandlers } from '../shared/handler-types';
 
 import {
@@ -23,37 +24,40 @@ const sharedPhoneNumber = sql<
   null | string
 >`case when ${users.phoneNumberSharedAt} is not null then ${users.phoneNumber} end`;
 
-const loadCallerRegistrations = ({
-  eventId,
-  tenantId,
-  userId,
-}: {
-  eventId: string;
-  tenantId: string;
-  userId: string;
-}) =>
-  databaseEffect((database) =>
-    database
-      .select({
-        organizing: eventRegistrationOptions.organizingRegistration,
-      })
-      .from(eventRegistrations)
-      .innerJoin(
-        eventRegistrationOptions,
-        eq(
-          eventRegistrations.registrationOptionId,
-          eventRegistrationOptions.id,
-        ),
-      )
-      .where(
-        and(
-          eq(eventRegistrations.tenantId, tenantId),
-          eq(eventRegistrations.eventId, eventId),
-          eq(eventRegistrations.userId, userId),
-          eq(eventRegistrations.status, 'CONFIRMED'),
-        ),
-      ),
+const confirmedRegistrations = (tenantId: string, eventId: string) =>
+  and(
+    eq(eventRegistrations.tenantId, tenantId),
+    eq(eventRegistrations.eventId, eventId),
+    eq(eventRegistrations.status, 'CONFIRMED'),
   );
+
+// One reader row anchors the left joins even when there are no contacts.
+// No reader row means forbidden. Both decisions use the same statement snapshot.
+const confirmedReader = (
+  database: DatabaseClient,
+  tenantId: string,
+  eventId: string,
+  userId: string,
+  role: 'attendee' | 'organizer',
+) =>
+  database
+    .select({ eligible: sql`1`.as('eligible') })
+    .from(eventRegistrations)
+    .innerJoin(
+      eventRegistrationOptions,
+      eq(eventRegistrations.registrationOptionId, eventRegistrationOptions.id),
+    )
+    .where(
+      and(
+        confirmedRegistrations(tenantId, eventId),
+        eq(eventRegistrations.userId, userId),
+        role === 'organizer'
+          ? eq(eventRegistrationOptions.organizingRegistration, true)
+          : undefined,
+      ),
+    )
+    .limit(1)
+    .as('reader');
 
 export const eventContactsHandlers = {
   'eventContacts.attendeePhoneNumbers': ({ eventId }, _options) =>
@@ -62,30 +66,31 @@ export const eventContactsHandlers = {
       const { tenant } = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
 
-      if (!includesPermission('events:organizeAll', user.permissions)) {
-        const registrations = yield* loadCallerRegistrations({
-          eventId,
-          tenantId: tenant.id,
-          userId: user.id,
-        });
-        if (registrations.every(({ organizing }) => !organizing)) {
-          return yield* contactsForbidden();
-        }
-      }
-
       const attendees = yield* databaseEffect((database) =>
         database
           .select({
             phoneNumber: sharedPhoneNumber,
             registrationId: eventRegistrations.id,
           })
-          .from(eventRegistrations)
-          .innerJoin(users, eq(eventRegistrations.userId, users.id))
-          .where(
+          .from(
+            includesPermission('events:organizeAll', user.permissions)
+              ? sql`(select 1) as reader`
+              : confirmedReader(
+                  database,
+                  tenant.id,
+                  eventId,
+                  user.id,
+                  'organizer',
+                ),
+          )
+          .leftJoin(
+            eventRegistrations,
+            confirmedRegistrations(tenant.id, eventId),
+          )
+          .leftJoin(
+            users,
             and(
-              eq(eventRegistrations.tenantId, tenant.id),
-              eq(eventRegistrations.eventId, eventId),
-              eq(eventRegistrations.status, 'CONFIRMED'),
+              eq(eventRegistrations.userId, users.id),
               isNotNull(users.phoneNumber),
               isNotNull(users.phoneNumberSharedAt),
             ),
@@ -97,8 +102,11 @@ export const eventContactsHandlers = {
           ),
       );
 
+      if (attendees.length === 0) return yield* contactsForbidden();
       return attendees.flatMap(({ phoneNumber, registrationId }) =>
-        phoneNumber === null ? [] : { phoneNumber, registrationId },
+        phoneNumber === null || registrationId === null
+          ? []
+          : { phoneNumber, registrationId },
       );
     }),
   'eventContacts.organizers': ({ eventId }, _options) =>
@@ -107,45 +115,44 @@ export const eventContactsHandlers = {
       const { tenant } = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
 
-      const registrations = yield* loadCallerRegistrations({
-        eventId,
-        tenantId: tenant.id,
-        userId: user.id,
-      });
-      if (registrations.length === 0) {
-        return yield* contactsForbidden();
-      }
-
-      return yield* databaseEffect((database) =>
+      const organizers = yield* databaseEffect((database) =>
         database
           .select({
             firstName: users.firstName,
             lastName: users.lastName,
             phoneNumber: sharedPhoneNumber,
-            registrationId: eventRegistrations.id,
           })
-          .from(eventRegistrations)
-          .innerJoin(
-            eventRegistrationOptions,
-            eq(
-              eventRegistrations.registrationOptionId,
-              eventRegistrationOptions.id,
-            ),
+          .from(
+            confirmedReader(database, tenant.id, eventId, user.id, 'attendee'),
           )
-          .innerJoin(users, eq(eventRegistrations.userId, users.id))
-          .where(
+          .leftJoin(
+            eventRegistrations,
             and(
-              eq(eventRegistrations.tenantId, tenant.id),
-              eq(eventRegistrations.eventId, eventId),
-              eq(eventRegistrations.status, 'CONFIRMED'),
-              eq(eventRegistrationOptions.organizingRegistration, true),
+              confirmedRegistrations(tenant.id, eventId),
+              inArray(
+                eventRegistrations.registrationOptionId,
+                database
+                  .select({ id: eventRegistrationOptions.id })
+                  .from(eventRegistrationOptions)
+                  .where(
+                    eq(eventRegistrationOptions.organizingRegistration, true),
+                  ),
+              ),
             ),
           )
+          .leftJoin(users, eq(eventRegistrations.userId, users.id))
           .orderBy(
             asc(users.firstName),
             asc(users.lastName),
             asc(eventRegistrations.id),
           ),
+      );
+
+      if (organizers.length === 0) return yield* contactsForbidden();
+      return organizers.flatMap(({ firstName, lastName, phoneNumber }) =>
+        firstName === null || lastName === null
+          ? []
+          : { firstName, lastName, phoneNumber },
       );
     }),
 } satisfies Partial<AppRpcHandlers>;

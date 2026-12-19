@@ -13,7 +13,6 @@ export const EventContactsOrganizer = Schema.Struct({
   lastName: Schema.NonEmptyString,
   /** Null unless the organizer chose to share their number. */
   phoneNumber: Schema.NullOr(Schema.String),
-  registrationId: Schema.NonEmptyString,
 });
 
 export type EventContactsOrganizer = Schema.Schema.Type<

@@ -73,13 +73,11 @@ describe('EventOrganizerContactsComponent', () => {
       firstName: 'Ada',
       lastName: 'Lovelace',
       phoneNumber: '+447700900123',
-      registrationId: 'registration-1',
     },
     {
       firstName: 'Grace',
       lastName: 'Hopper',
       phoneNumber: null,
-      registrationId: 'registration-2',
     },
   ];
 
@@ -110,6 +108,25 @@ describe('EventOrganizerContactsComponent', () => {
       'Call Ada Lovelace at +447700900123',
     ]);
     expect(items[1]?.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('keeps separate rows for identical names with different sharing choices', async () => {
+    const name = { firstName: 'Ada', lastName: 'Crew' };
+    const root = await render(
+      vi.fn<OrganizersQuery>().mockResolvedValue([
+        { ...name, phoneNumber: null },
+        { ...name, phoneNumber: '+447700900123' },
+      ]),
+    );
+    await settle(root, () => root.querySelectorAll('li').length === 2);
+    const rows = [...root.querySelectorAll('li')];
+    expect(
+      rows.map((row) => row.querySelector('span')?.textContent.trim()),
+    ).toEqual(['Ada Crew', 'Ada Crew']);
+    expect(rows[0]?.querySelector('a')).toBeNull();
+    expect(
+      rows[1]?.querySelector('a[href="tel:+447700900123"]'),
+    ).not.toBeNull();
   });
 
   it('does not keep numbers cached after the page is left', async () => {
