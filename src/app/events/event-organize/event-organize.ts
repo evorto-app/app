@@ -7,9 +7,11 @@ import type {
 import { Clipboard } from '@angular/cdk/clipboard';
 import { PercentPipe } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DOCUMENT,
   effect,
   inject,
   input,
@@ -415,6 +417,10 @@ export class EventOrganize {
     ),
   );
   protected readonly event = computed(() => this.eventQuery.data());
+  private readonly eventStart = computed(() =>
+    Date.parse(this.event()?.start ?? ''),
+  );
+  protected readonly beforeEventStart = signal(false);
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly maybeSelfQuery = injectQuery(() =>
     this.rpc.users.maybeSelf.queryOptions(),
@@ -508,6 +514,26 @@ export class EventOrganize {
   private readonly queryClient = inject(QueryClient);
 
   constructor() {
+    const document = inject(DOCUMENT);
+    afterRenderEffect((onCleanup) => {
+      const start = this.eventStart();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const refresh = () => {
+        clearTimeout(timer);
+        const remaining = start - Date.now();
+        this.beforeEventStart.set(remaining > 0);
+        if (remaining > 0) {
+          // Browser timers overflow for events more than about 25 days away.
+          timer = setTimeout(refresh, Math.min(remaining, 2_147_483_647));
+        }
+      };
+      refresh();
+      document.addEventListener('visibilitychange', refresh);
+      onCleanup(() => {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', refresh);
+      });
+    });
     effect(() => {
       const event = this.event();
       if (event) {
@@ -584,6 +610,7 @@ export class EventOrganize {
       | 'status'
       | 'userId'
     >,
+    organizingRegistration = false,
   ): Promise<void> {
     const expectedPaymentPending = registration.paymentPending;
     const expectedStatus = registration.status;
@@ -618,6 +645,13 @@ export class EventOrganize {
         .afterClosed(),
     );
     if (confirmed !== true) {
+      return;
+    }
+    if (
+      organizingRegistration &&
+      expectedStatus === 'CONFIRMED' &&
+      !this.confirmOrganizerCancellationTime()
+    ) {
       return;
     }
     if (
@@ -703,6 +737,7 @@ export class EventOrganize {
     );
     if (
       confirmed !== true ||
+      !this.confirmOrganizerCancellationTime() ||
       organizerRegistrationActionDisabled({
         checkedIn: registration.checkedIn,
         mutationPending: this.registrationWritePending(),
@@ -995,6 +1030,15 @@ export class EventOrganize {
     index: number,
     row: { type?: string },
   ) => row?.type === 'Registration Option';
+
+  private confirmOrganizerCancellationTime(): boolean {
+    if (Date.now() < this.eventStart()) return true;
+    this.beforeEventStart.set(false);
+    this.notifications.showError(
+      'This organizer ticket can only be cancelled before the event starts.',
+    );
+    return false;
+  }
 
   private async reportOrganizerWriteFailure(
     error: unknown,

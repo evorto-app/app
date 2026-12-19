@@ -191,6 +191,7 @@ describe('EventOrganize organizer management', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     fixture?.destroy();
     fixture = undefined;
     queryClient.clear();
@@ -351,6 +352,69 @@ describe('EventOrganize organizer management', () => {
           person('Bea', { paymentPending: true, status: 'PENDING' }),
         ],
       });
+
+    const start = Date.parse('2030-01-02T10:00:00.000Z');
+    it.each([true, false])(
+      'closes confirmed organizer cancellation exactly at start with removal grant %s',
+      async (direct) => {
+        vi.setSystemTime(start - 1000);
+        const { button } = await render(
+          overviewWith(null, [
+            { ...helperOption(direct), canCheckInManually: true },
+          ]),
+        );
+        const remove = 'Remove organizer Alex Helper';
+        const cancel = 'Cancel ticket';
+        expect(button(direct ? remove : cancel)).toBeDefined();
+        for (const now of [start, start + 1]) {
+          vi.setSystemTime(now);
+          document.dispatchEvent(new Event('visibilitychange'));
+          fixture?.detectChanges();
+          expect(button(remove)).toBeUndefined();
+          expect(button(cancel)).toBeUndefined();
+          expect(button('Check in Alex Helper')).toBeDefined();
+          expect(button('Cancel sign-up')).toBeDefined();
+        }
+      },
+    );
+
+    it('keeps participant ticket controls after the event starts', async () => {
+      vi.setSystemTime(start + 1);
+      const { button } = await render(
+        overviewWith(null, [
+          option('guest', {
+            canCancelRegistrations: true,
+            organizingRegistration: false,
+            users: [person('Guest')],
+          }),
+        ]),
+      );
+      expect(button('Cancel ticket')).toBeDefined();
+    });
+
+    it.each([true, false])(
+      'rechecks the start after the dialog with removal grant %s',
+      async (direct) => {
+        vi.setSystemTime(start - 1000);
+        const { button } = await render(
+          overviewWith(null, [helperOption(direct)]),
+        );
+        openDialog.mockImplementationOnce(() => {
+          vi.setSystemTime(start);
+          return { afterClosed: () => of(true) };
+        });
+        button(
+          direct ? 'Remove organizer Alex Helper' : 'Cancel ticket',
+        )?.click();
+        await vi.waitFor(() =>
+          expect(showError).toHaveBeenCalledWith(
+            'This organizer ticket can only be cancelled before the event starts.',
+          ),
+        );
+        expect(cancelRegistration).not.toHaveBeenCalled();
+        expect(removeOrganizer).not.toHaveBeenCalled();
+      },
+    );
 
     it('offers Remove organizer instead of Cancel ticket for confirmed organizers', async () => {
       const { button } = await render(overviewWith(null, [helperOption(true)]));

@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import { eventRegistrationQuestions } from '../../../src/db/schema';
+import {
+  eventInstances,
+  eventRegistrationQuestions,
+} from '../../../src/db/schema';
 
 import { adminStateFile, organizerStateFile } from '../../../helpers/user-data';
 import { expect, test } from '../../support/fixtures/axe-test';
@@ -328,6 +331,75 @@ test('a manager uses ordinary event sign-up and cancellation for their own organ
     registrationOptionId: organizerOption.id,
     status: 'CANCELLED',
   });
+});
+
+test.describe('Organizer actions at event start', () => {
+  test.use({ usePlaywrightClock: true });
+  for (const direct of [true, false]) {
+    test(`hides ${direct ? 'Remove organizer' : 'Cancel ticket'} on an open roster when the event starts`, async ({
+      page,
+      database,
+      seeded,
+      testClock,
+      permissionOverride,
+      registerDatabaseCleanup,
+    }) => {
+      const scenario = await seedOrganizerSignupScenario({
+        database,
+        mode: 'simple',
+        seeded,
+      });
+      registerDatabaseCleanup(() => scenario.cleanup());
+      const { event, applicant } = scenario;
+      const name = `${applicant.firstName} ${applicant.lastName}`;
+      const team = organizerTeam(page);
+      const start = testClock.plus({ minutes: 1 });
+      await database
+        .update(eventInstances)
+        .set({
+          start: start.toJSDate(),
+          end: start.plus({ hours: 2 }).toJSDate(),
+        })
+        .where(eq(eventInstances.id, event.id));
+      await page.goto(`/events/${event.id}/organize`);
+      const add = team.getByRole('button', {
+        name: 'Add organizer',
+        exact: true,
+      });
+      await expect(add).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('[ngh]')).toHaveCount(0);
+      await add.click();
+      const dialog = page.getByRole('dialog', { name: 'Add organizer' });
+      await dialog.getByLabel('Member name or email').fill(applicant.email);
+      await page.getByRole('option', { name }).click();
+      await dialog
+        .getByRole('button', { name: 'Add organizer', exact: true })
+        .click();
+      const remove = team.getByRole('button', {
+        name: `Remove organizer ${name}`,
+      });
+      const cancel = team.getByRole('button', {
+        name: 'Cancel ticket',
+        exact: true,
+      });
+      await expect(remove).toBeEnabled({ timeout: 20_000 });
+      if (!direct) {
+        await permissionOverride({
+          roleName: 'Admin',
+          remove: ['organizers:modify'],
+        });
+        await page.reload();
+        await expect(cancel).toBeEnabled({ timeout: 20_000 });
+      }
+      const checkIn = team.getByRole('button', { name: `Check in ${name}` });
+      await expect(checkIn).toBeEnabled();
+      await page.clock.fastForward(61_000);
+      await expect(remove).toHaveCount(0);
+      await expect(cancel).toHaveCount(0);
+      await expect(checkIn).toBeEnabled();
+      if (direct) await expect(add).toBeVisible();
+    });
+  }
 });
 
 test('offers only question-free organizer choices and explains when none remain', async ({
