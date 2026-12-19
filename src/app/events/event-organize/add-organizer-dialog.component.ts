@@ -41,8 +41,12 @@ import {
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 
+export const organizerEventEndedMessage =
+  'This event has ended, so organizers can no longer be added.';
+
 export interface AddOrganizerDialogData {
   readonly eventId: string;
+  readonly hasEnded: () => boolean;
   readonly options: readonly EventsOrganizerAssignmentOption[];
 }
 
@@ -103,6 +107,8 @@ export class AddOrganizerDialogComponent {
     this.dialogRef.afterOpened().subscribe(() => this.dialogOpened.set(true));
   }
 
+  protected readonly ended = computed(this.data.hasEnded);
+  protected readonly endedMessage = organizerEventEndedMessage;
   protected readonly optionLabel = organizerOptionLabel;
   protected readonly candidateName = organizerCandidateName;
   protected readonly searchMaxLength = ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH;
@@ -161,7 +167,7 @@ export class AddOrganizerDialogComponent {
   );
 
   protected readonly candidatesQuery = injectQuery(() => {
-    const search = this.committedSearch();
+    const search = this.ended() ? '' : this.committedSearch();
     const registrationOptionId = this.selectedOptionId();
     return {
       ...this.rpc.events.findOrganizerCandidates.queryOptions({
@@ -178,6 +184,7 @@ export class AddOrganizerDialogComponent {
   });
   protected readonly candidates = computed<readonly EventsOrganizerCandidate[]>(
     () =>
+      !this.ended() &&
       this.searchSettled() &&
       !this.searchTooShort() &&
       this.candidatesQuery.isSuccess()
@@ -227,6 +234,7 @@ export class AddOrganizerDialogComponent {
   });
   protected readonly canSubmit = computed(
     () =>
+      !this.ended() &&
       this.selectedOption() !== null &&
       this.optionHasPlaces() &&
       this.selectedCandidate() !== null &&
@@ -262,6 +270,7 @@ export class AddOrganizerDialogComponent {
     const candidate = this.selectedCandidate();
     const registrationOptionId = this.selectedOptionId();
     if (
+      this.data.hasEnded() ||
       !this.canSubmit() ||
       candidate === null ||
       registrationOptionId === null

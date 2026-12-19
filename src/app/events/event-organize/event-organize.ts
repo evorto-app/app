@@ -68,6 +68,7 @@ import {
   AddOrganizerDialogComponent,
   type AddOrganizerDialogData,
   type AddOrganizerDialogResult,
+  organizerEventEndedMessage,
 } from './add-organizer-dialog.component';
 import {
   ManualCheckInDialogComponent,
@@ -351,7 +352,7 @@ export const organizerRegistrationCancellationActionLabel = ({
   );
 
 const organizerAssignmentIssueMessages = {
-  eventEnded: 'This event has ended, so organizers can no longer be added.',
+  eventEnded: organizerEventEndedMessage,
   eventNotPublished: 'Publish the event before adding organizers.',
   noAssignableOrganizerOption:
     'To add an organizer, you need a free organizer choice without sign-up questions.',
@@ -420,7 +421,16 @@ export class EventOrganize {
   private readonly eventStart = computed(() =>
     Date.parse(this.event()?.start ?? ''),
   );
+  private readonly eventEnd = computed(() =>
+    Date.parse(this.event()?.end ?? ''),
+  );
   protected readonly beforeEventStart = signal(false);
+  private readonly eventEnded = signal(false);
+
+  // Recheck the clock on interaction even if a background tab delayed the timer.
+  private readonly hasEnded = () =>
+    this.eventEnded() || Date.now() >= this.eventEnd();
+
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly maybeSelfQuery = injectQuery(() =>
     this.rpc.users.maybeSelf.queryOptions(),
@@ -434,11 +444,14 @@ export class EventOrganize {
       eventId: this.eventId(),
     }),
   );
-  protected readonly organizerAssignment = computed(() =>
-    this.organizerOverviewQuery.isSuccess()
-      ? this.organizerOverviewQuery.data().organizerAssignment
-      : null,
-  );
+  protected readonly organizerAssignment = computed(() => {
+    if (!this.organizerOverviewQuery.isSuccess()) return null;
+    const assignment = this.organizerOverviewQuery.data().organizerAssignment;
+    if (!assignment) return null;
+    return this.eventEnded() && assignment.issue !== 'eventNotPublished'
+      ? { ...assignment, issue: 'eventEnded' as const }
+      : assignment;
+  });
   protected readonly organizerAssignmentIssueMessage =
     organizerAssignmentIssueMessage;
   protected readonly organizerGroupId = organizerGroupId;
@@ -517,11 +530,14 @@ export class EventOrganize {
     const document = inject(DOCUMENT);
     afterRenderEffect((onCleanup) => {
       const start = this.eventStart();
+      const end = this.eventEnd();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const refresh = () => {
         clearTimeout(timer);
-        const remaining = start - Date.now();
-        this.beforeEventStart.set(remaining > 0);
+        const now = Date.now();
+        this.beforeEventStart.set(now < start);
+        this.eventEnded.set(now >= end);
+        const remaining = (now < start ? start : end) - now;
         if (remaining > 0) {
           // Browser timers overflow for events more than about 25 days away.
           timer = setTimeout(refresh, Math.min(remaining, 2_147_483_647));
@@ -768,7 +784,7 @@ export class EventOrganize {
 
   protected async openAddOrganizerDialog(): Promise<void> {
     const assignment = this.organizerAssignment();
-    if (assignment === null || assignment.issue !== null) {
+    if (assignment === null || assignment.issue !== null || this.hasEnded()) {
       return;
     }
     const result = await firstValueFrom(
@@ -778,7 +794,11 @@ export class EventOrganize {
           AddOrganizerDialogData,
           AddOrganizerDialogResult
         >(AddOrganizerDialogComponent, {
-          data: { eventId: this.eventId(), options: assignment.options },
+          data: {
+            eventId: this.eventId(),
+            hasEnded: this.hasEnded,
+            options: assignment.options,
+          },
           width: 'min(32rem, calc(100vw - 2rem))',
         })
         .afterClosed(),

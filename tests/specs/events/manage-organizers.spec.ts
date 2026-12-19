@@ -411,6 +411,62 @@ test.describe('Organizer actions at event start', () => {
   }
 });
 
+test.describe('Organizer assignment at event end', () => {
+  test.use({ usePlaywrightClock: true });
+
+  test('retires a selected member and the underlying Add action without reloading', async ({
+    page,
+    database,
+    seeded,
+    testClock,
+    registerDatabaseCleanup,
+  }) => {
+    const scenario = await seedOrganizerSignupScenario({
+      database,
+      mode: 'simple',
+      seeded,
+    });
+    registerDatabaseCleanup(() => scenario.cleanup());
+    const { event, applicant } = scenario;
+    await database
+      .update(eventInstances)
+      .set({
+        start: testClock.plus({ seconds: 30 }).toJSDate(),
+        end: testClock.plus({ minutes: 1 }).toJSDate(),
+      })
+      .where(eq(eventInstances.id, event.id));
+    await page.goto(`/events/${event.id}/organize`);
+    const team = organizerTeam(page);
+    const add = team.getByRole('button', {
+      name: 'Add organizer',
+      exact: true,
+    });
+    await expect(add).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('[ngh]')).toHaveCount(0);
+    await page.clock.fastForward(31000);
+    await add.click();
+    const dialog = page.getByRole('dialog', { name: 'Add organizer' });
+    const member = dialog.getByLabel('Member name or email');
+    await member.fill(applicant.email);
+    await page.getByRole('option', { name: applicant.firstName }).click();
+    const submit = dialog.getByRole('button', {
+      name: 'Add organizer',
+      exact: true,
+    });
+    await expect(submit).toBeEnabled();
+    await page.clock.fastForward(31000);
+    const notice =
+      'This event has ended, so organizers can no longer be added.';
+    await expect(dialog).toContainText(notice);
+    await expect(member).toHaveCount(0);
+    await expect(submit).toHaveCount(0);
+    await expect(dialog).not.toContainText(applicant.email);
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(team).toContainText(notice);
+    await expect(add).toHaveCount(0);
+  });
+});
+
 test('offers only question-free organizer choices and explains when none remain', async ({
   database,
   page,

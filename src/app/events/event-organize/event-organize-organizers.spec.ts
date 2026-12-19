@@ -133,6 +133,7 @@ describe('EventOrganize organizer management', () => {
                 queryOptions: () => ({
                   queryFn: () =>
                     Promise.resolve({
+                      end: '2030-01-02T12:00:00.000Z',
                       start: '2030-01-02T10:00:00.000Z',
                       title: 'Team event',
                     }),
@@ -256,6 +257,23 @@ describe('EventOrganize organizer management', () => {
       },
     );
 
+    it('rejects a late click and replaces Add at the exact end on visibility refresh', async () => {
+      const end = Date.parse('2030-01-02T12:00:00.000Z');
+      vi.setSystemTime(end - 1000);
+      const { button, text } = await render(
+        overviewWith({ issue: null, options: [assignmentOption] }),
+      );
+      const add = button('Add organizer');
+      expect(add).toBeDefined();
+      vi.setSystemTime(end);
+      add?.click();
+      expect(openDialog).not.toHaveBeenCalled();
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture?.detectChanges();
+      expect(button('Add organizer')).toBeUndefined();
+      expect(text()).toContain('This event has ended');
+    });
+
     it('shows the button once, in the organizer group only', async () => {
       const { root } = await render(
         overviewWith({ issue: null, options: [assignmentOption] }, [
@@ -295,6 +313,7 @@ describe('EventOrganize organizer management', () => {
       expect(component).toBe(AddOrganizerDialogComponent);
       expect(config.data).toEqual({
         eventId: 'event-1',
+        hasEnded: expect.any(Function),
         options: [assignmentOption],
       });
       expect(queryClient.invalidateQueries).toHaveBeenCalledWith(

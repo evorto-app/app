@@ -314,6 +314,7 @@ component regressions retain retry recovery for temporary failures.
   self-service sign-up and cancellation through the event page,
   combined authority across roles in the active organization, live removal of
   both confirmed organizer cancellation actions at event start,
+  expiry of the open assignment dialog and roster action at event end,
   and mixed and fully excluded choices with optional and required questions.
 - `specs/events/organizer-signup.spec.ts` creates disposable simple and
   advanced events with separate participant and organizer/helper categories.

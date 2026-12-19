@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DEFAULT_OPTIONS,
@@ -62,11 +63,13 @@ const alexis = {
 };
 
 describe('AddOrganizerDialogComponent', () => {
+  const ended = signal(false);
   const addOrganizer = vi.fn();
   const findCandidates = vi.fn();
   let queryClient: QueryClient;
 
   beforeEach(async () => {
+    ended.set(false);
     addOrganizer.mockReset().mockResolvedValue(undefined);
     findCandidates.mockReset().mockImplementation(async () => [alex, alexis]);
     queryClient = new QueryClient({
@@ -127,7 +130,9 @@ describe('AddOrganizerDialogComponent', () => {
       AddOrganizerDialogComponent,
       AddOrganizerDialogData,
       AddOrganizerDialogResult
-    >(AddOrganizerDialogComponent, { data: { eventId: 'event-1', options } });
+    >(AddOrganizerDialogComponent, {
+      data: { eventId: 'event-1', hasEnded: ended, options },
+    });
     dialogRef.afterClosed().subscribe((result) => {
       closedResults.push(result);
     });
@@ -341,7 +346,39 @@ describe('AddOrganizerDialogComponent', () => {
     });
   });
 
-  it('adds the member, blocks closing while the request runs and closes with the name', async () => {
+  it('does not look up a debounced search after the event ends', async () => {
+    const { overlay, type } = await openDialog();
+    vi.useFakeTimers();
+    try {
+      type('alex');
+      ended.set(true);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(500);
+      TestBed.tick();
+      expect(overlay.querySelector('input')).toBeNull();
+      expect(findCandidates).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops visible results at event end and leaves only Close', async () => {
+    const { button, closedResults, overlay, resultOptions, settle, type } =
+      await openDialog();
+    type('alex');
+    await settle(() => expect(resultOptions()).toHaveLength(2));
+    ended.set(true);
+    await settle(() => {
+      expect(resultOptions()).toHaveLength(0);
+      expect(overlay.querySelector('input')).toBeNull();
+      expect(submitButton(overlay)).toBeUndefined();
+    });
+    button('Close').click();
+    await settle(() => expect(closedResults).toEqual([undefined]));
+    expect(addOrganizer).not.toHaveBeenCalled();
+  });
+
+  it('lets an addition pending at event end finish and closes with the name', async () => {
     const gate = new Subject<undefined>();
     addOrganizer.mockReturnValue(firstValueFrom(gate));
     const { closedResults, dialogRef, overlay, pickResult, settle, type } =
@@ -365,6 +402,12 @@ describe('AddOrganizerDialogComponent', () => {
       expect.anything(),
     );
 
+    ended.set(true);
+    await settle(() => {
+      expect(overlay.querySelector('input')).toBeNull();
+      expect(submitButton(overlay)?.disabled).toBe(true);
+      expect(dialogRef.disableClose).toBe(true);
+    });
     gate.next(undefined);
 
     await settle(() => {
