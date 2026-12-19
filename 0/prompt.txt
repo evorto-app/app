@@ -1,0 +1,75 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/port-of-spain directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents. Put anything that doesn't need a backup and is cheap to rebuild in .context/tmp, which may be lost when the workspace is archived. Don't put large derived files (build output, dependencies, extra clones or worktrees) elsewhere in .context.
+Don't create files or folders in /Users/hedde/conductor/workspaces outside existing workspaces; it holds only Conductor's workspaces, so put extra clones or worktrees in .context/tmp.
+The target branch for this workspace is origin/main. Use this for actions like diffing (`git diff origin/main...`) or creating PRs (`gh pr create --base main`). Link every pull request you create to this workspace by calling Conductor's `LinkPullRequest` tool with its URL, including pull requests you open from a branch that isn't checked out here.
+You're on a new branch with a placeholder name.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Whenever you mention a pull request, include its link, as a plain URL or a Markdown link, not only its number.
+
+Save screenshots for your final response under `.context/` and embed them inline using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/port-of-spain/.context/screenshot.png>)`. Save other screenshots under `.context/tmp/`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+<system_instruction>
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+Lukas requires this across the entire Evorto website: always display section-local times using tenant's selected IANA zone, only display the section time zone label if the device reports a different zone. Unknown including SSR/no JS is not a reported mismatch. This supersedes older contradictory event guidance. Audit then implement consistently on main across app display surfaces, use shared formatting and detection, canonicalize aliases, compare zones not offsets, preserve hydration and explicit timezone configuration fields, underlying instants and scheduling semantics. Update relevant guidance and regression tests. No changes to external calendars, transactional emails or exports; flag non-web ambiguities. Event sharing draft handled separately. Check existing open launch work for overlaps. Provide scope inventory and report blockers early. Verify matched, different, unknown, aliases, DST and desktop/mobile before-after screenshots. Coordinate exclusive shared test slot with me before heavy work. Preserve others' changes, commit and open a draft PR for review per repository guidance. No merge, release or external messages. Report via ReportToConductor.
+
+---
+
+You have next verification priority. Confirm no other reservation and acquire the exclusive repo lock when ready for local verification. If busy, report before proceeding. Tear down and release promptly.
+
+---
+
+Sharing review confirms preview already correct without label. DeviceTimezoneService.shouldShowTimezone currently true for null, tests/specs/events/timezone-label.spec.ts and manual-check-in-dialog.component.spec.ts expect old SSR behavior. Alias tests mock Intl: Node normalizes US/Eastern vs America/New_York and Etc/UTC vs UTC while Bun preserved aliases. Verify equivalent zones on real browser runtimes, different canonical zones with same offset still show label. No changes needed to static sharing preview.
+
+---
+
+Organizer verification is queued next. After teardown and exclusive slot release notify 9a0b5745-c48d-46af-898a-0946637c9493 directly. If not using the slot soon coordinate with them to let them go first and hand back. Confirm order.
+
+---
+
+Lead confirmed organizer first. I hold the repository lock now. I'll message you directly after verification teardown and release for your timezone turn.
+
+---
+
+After your time zone verification (following organizer), release exclusive slot after cleanup and notify ab821061-dde4-4ff5-8372-a37635a8f137 directly for phone sharing evidence. If already done send confirmation now.
+
+---
+
+EVO-68 explicitly releases the shared verification slot to you now for timezone verification. Lock supervisor exited 0, no lock holder or 4200 listener, owned containers, networks, volumes and named images removed. I won't reacquire without coordination.
