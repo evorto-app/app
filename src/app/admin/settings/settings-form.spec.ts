@@ -169,52 +169,57 @@ type SettingsRpc = ReturnType<typeof AppRpc.injectClient>;
 const settingsControls = (component: FocusedSettingsComponent) => {
   if (component instanceof AppearanceSettingsComponent) {
     return {
+      reload: component['settings'].reload,
       save: component['save'].bind(component),
-      saveOutcome: component['saveOutcome'],
+      saveOutcome: component['settings'].saveOutcome,
       settingsForm: component['settingsForm'],
-      settingsInteractionReady: component['settingsInteractionReady'],
-      settingsLocked: component['settingsLocked'],
-      settingsPhase: component['settingsPhase'],
+      settingsInteractionReady: component['settings'].interactionReady,
+      settingsLocked: component['settings'].locked,
+      settingsPhase: component['settings'].phase,
     };
   }
   if (component instanceof LegalSettingsComponent) {
     return {
+      reload: component['settings'].reload,
       save: component['save'].bind(component),
-      saveOutcome: component['saveOutcome'],
+      saveOutcome: component['settings'].saveOutcome,
       settingsForm: component['settingsForm'],
-      settingsInteractionReady: component['settingsInteractionReady'],
-      settingsLocked: component['settingsLocked'],
-      settingsPhase: component['settingsPhase'],
+      settingsInteractionReady: component['settings'].interactionReady,
+      settingsLocked: component['settings'].locked,
+      settingsPhase: component['settings'].phase,
     };
   }
   if (component instanceof OrganizationSettingsComponent) {
     return {
+      reload: component['settings'].reload,
       save: component['save'].bind(component),
-      saveOutcome: component['saveOutcome'],
+      saveOutcome: component['settings'].saveOutcome,
       settingsForm: component['settingsForm'],
-      settingsInteractionReady: component['settingsInteractionReady'],
-      settingsLocked: component['settingsLocked'],
-      settingsPhase: component['settingsPhase'],
+      settingsInteractionReady: component['settings'].interactionReady,
+      settingsLocked: component['settings'].locked,
+      settingsPhase: component['settings'].phase,
     };
   }
   if (component instanceof PaymentProviderSettingsComponent) {
     return {
+      reload: component['settings'].reload,
       save: component['save'].bind(component),
-      saveOutcome: component['saveOutcome'],
+      saveOutcome: component['settings'].saveOutcome,
       settingsForm: component['settingsForm'],
-      settingsInteractionReady: component['settingsInteractionReady'],
-      settingsLocked: component['settingsLocked'],
-      settingsPhase: component['settingsPhase'],
+      settingsInteractionReady: component['settings'].interactionReady,
+      settingsLocked: component['settings'].locked,
+      settingsPhase: component['settings'].phase,
     };
   }
   if (component instanceof RegistrationSettingsComponent) {
     return {
+      reload: component['settings'].reload,
       save: component['save'].bind(component),
-      saveOutcome: component['saveOutcome'],
+      saveOutcome: component['settings'].saveOutcome,
       settingsForm: component['settingsForm'],
-      settingsInteractionReady: component['settingsInteractionReady'],
-      settingsLocked: component['settingsLocked'],
-      settingsPhase: component['settingsPhase'],
+      settingsInteractionReady: component['settings'].interactionReady,
+      settingsLocked: component['settings'].locked,
+      settingsPhase: component['settings'].phase,
     };
   }
   throw new Error('Unexpected focused settings component');
@@ -1420,6 +1425,47 @@ describe('focused settings follow-up read ownership', () => {
       );
     });
   }
+
+  it('ignores manual reload requests until a terminal save outcome settles', async () => {
+    await withSettingsFixture(
+      settingsCase('legal'),
+      async ({
+        defer,
+        fixture,
+        readConfig,
+        reload,
+        savedTenant,
+        saveMutation,
+        track,
+      }) => {
+        const controls = settingsControls(fixture.componentInstance);
+        controls.reload();
+        expect(reload).not.toHaveBeenCalled();
+
+        const mutation = defer<undefined>(undefined);
+        const read = defer(savedTenant);
+        saveMutation.mockReturnValueOnce(mutation.promise);
+        readConfig.mockReturnValueOnce(read.promise);
+
+        const saving = track(controls.save(new Event('submit')));
+        await vi.waitFor(() => expect(controls.settingsPhase()).toBe('saving'));
+        controls.reload();
+        expect(reload).not.toHaveBeenCalled();
+
+        mutation.resolve(undefined);
+        await vi.waitFor(() =>
+          expect(controls.settingsPhase()).toBe('reading'),
+        );
+        controls.reload();
+        expect(reload).not.toHaveBeenCalled();
+
+        read.resolve(savedTenant);
+        await saving;
+        controls.reload();
+        expect(reload).not.toHaveBeenCalled();
+      },
+    );
+  });
 
   for (const name of ['organization', 'payment']) {
     it(`${name}: reloads after a changed time zone or currency only once its saved settings are read`, async () => {

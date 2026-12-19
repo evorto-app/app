@@ -1,12 +1,9 @@
 import type { ClientTenantConfig } from '@shared/rpc-contracts/app-rpcs/config.rpcs';
 
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   effect,
-  inject,
   signal,
   untracked,
 } from '@angular/core';
@@ -17,7 +14,6 @@ import {
   FormField,
   required,
   schema,
-  submit,
   validate,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,24 +29,11 @@ import {
   type AdminTenantRegistrationSettingsSnapshot,
   adminTenantRegistrationSettingsSnapshot,
 } from '@shared/tenant-settings-snapshot';
-import {
-  injectMutation,
-  QueryClient,
-} from '@tanstack/angular-query-experimental';
+import { injectMutation } from '@tanstack/angular-query-experimental';
 
-import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import { NotificationService } from '../../core/notification.service';
-import {
-  initializedTenant,
-  isTenantSettingsConflict,
-  readTenantSettings,
-  tenantSettingsInteractionReady,
-  tenantSettingsSaveDenial,
-  tenantSettingsSaveDisabled,
-  type TenantSettingsSaveOutcome,
-  tenantSettingsShouldHydrate,
-} from './settings-form';
+import { createTenantSettingsController } from './settings-form';
+import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 export interface RegistrationSettingsModel {
   cancellationDeadlineHoursBeforeStart: number;
@@ -128,19 +111,15 @@ export const registrationSettingsFormSchema = schema<RegistrationSettingsModel>(
     MatFormFieldModule,
     MatInputModule,
     RouterLink,
+    TenantSettingsStatusBannerComponent,
   ],
   selector: 'app-registration-settings',
   templateUrl: './registration-settings.component.html',
 })
 export class RegistrationSettingsComponent {
   protected readonly faArrowLeft = faArrowLeft;
-  protected readonly saveOutcome = signal<null | TenantSettingsSaveOutcome>(
-    null,
-  );
-  protected readonly settingsPhase = signal<'reading' | 'saving' | null>(null);
-  protected readonly settingsLocked = computed(
-    () => this.settingsPhase() !== null || this.saveOutcome() !== null,
-  );
+  protected readonly settings =
+    createTenantSettingsController<AdminTenantRegistrationSettingsSnapshot>();
   private readonly model = signal<RegistrationSettingsModel>({
     cancellationDeadlineHoursBeforeStart: 120,
     maxActiveRegistrationsPerUser: 0,
@@ -148,108 +127,40 @@ export class RegistrationSettingsComponent {
   });
   protected readonly settingsForm = form(this.model, (settings) => {
     apply(settings, registrationSettingsFormSchema);
-    disabled(settings, () => this.settingsLocked());
+    disabled(settings, () => this.settings.locked());
   });
-  protected readonly settingsInteractionReady =
-    tenantSettingsInteractionReady();
-  protected readonly tenantSettingsSaveDisabled = tenantSettingsSaveDisabled;
   private readonly rpc = AppRpc.injectClient();
   protected readonly updateMutation = injectMutation(() =>
     this.rpc.admin.tenant.updateRegistrationSettings.mutationOptions(),
   );
-  private readonly configService = inject(ConfigService);
-  private readonly currentTenant = computed(() =>
-    initializedTenant(this.configService),
-  );
-  private readonly document = inject(DOCUMENT);
-  private readonly notifications = inject(NotificationService);
-  private readonly queryClient = inject(QueryClient);
-  // Signal Forms excludes disabled fields from its dirty state.
-  private readonly retainedSettingsDirty = signal(false);
-  private expectedSettings: AdminTenantRegistrationSettingsSnapshot | null =
-    null;
 
   constructor() {
     effect(() => {
-      this.hydrateFromTenant(this.currentTenant());
+      this.hydrateFromTenant(this.settings.currentTenant());
     });
   }
 
   public hasUnsavedSettingsChanges(): boolean {
-    return this.retainedSettingsDirty() || this.settingsForm().dirty();
-  }
-
-  protected reloadSettings(): void {
-    if (this.settingsPhase() !== null || this.saveOutcome() === null) return;
-    this.document.defaultView?.location.reload();
+    return this.settings.hasUnsavedChanges(this.settingsForm);
   }
 
   protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    const expectedSettings = this.expectedSettings;
-    if (
-      !expectedSettings ||
-      tenantSettingsSaveDisabled({
-        formInvalid: this.settingsForm().invalid(),
-        formSubmitting: this.settingsForm().submitting(),
-        interactionReady: this.settingsInteractionReady(),
-        mutationPending:
-          this.updateMutation.isPending() || this.settingsLocked(),
-      })
-    ) {
-      return;
-    }
-
-    await submit(this.settingsForm, async (formState) => {
-      if (this.settingsLocked()) return;
-      this.retainedSettingsDirty.set(this.hasUnsavedSettingsChanges());
-      this.settingsPhase.set('saving');
-      try {
-        try {
-          await this.updateMutation.mutateAsync({
-            ...formState().value(),
-            expectedSettings,
-          });
-        } catch (error) {
-          if (isTenantSettingsConflict(error)) {
-            this.saveOutcome.set('stale');
-            return;
-          }
-          const denial = tenantSettingsSaveDenial(error);
-          if (denial) {
-            this.notifications.showError(denial);
-          } else {
-            this.saveOutcome.set('unknown');
-          }
-          return;
-        }
-        this.settingsPhase.set('reading');
-        try {
-          const readState = await readTenantSettings(this.queryClient, [
-            this.rpc.queryFilter(['config', 'tenant']),
-          ]);
-          if (readState === 'paused') {
-            this.saveOutcome.set('saved-read-paused');
-            return;
-          }
-        } catch {
-          this.saveOutcome.set('saved-read-failed');
-          return;
-        }
-        this.settingsForm().reset();
-        this.retainedSettingsDirty.set(false);
-        this.notifications.showSuccess('Sign-up rules updated');
-      } finally {
-        this.settingsPhase.set(null);
-      }
+    await this.settings.save({
+      event,
+      form: this.settingsForm,
+      mutationPending: this.updateMutation.isPending(),
+      readFilters: [this.rpc.queryFilter(['config', 'tenant'])],
+      successMessage: 'Sign-up rules updated',
+      write: (settings, expectedSettings) =>
+        this.updateMutation.mutateAsync({
+          ...settings,
+          expectedSettings,
+        }),
     });
   }
 
   private hydrateFromTenant(tenant: ClientTenantConfig): void {
-    if (
-      this.settingsLocked() ||
-      !tenantSettingsShouldHydrate(this.hasUnsavedSettingsChanges())
-    ) {
+    if (!this.settings.canHydrate(this.settingsForm)) {
       return;
     }
     untracked(() => {
@@ -260,9 +171,10 @@ export class RegistrationSettingsComponent {
         transferDeadlineHoursBeforeStart:
           tenant.transferDeadlineHoursBeforeStart,
       });
-      this.expectedSettings = adminTenantRegistrationSettingsSnapshot(tenant);
-      this.settingsForm().reset();
-      this.retainedSettingsDirty.set(false);
+      this.settings.markHydrated(
+        this.settingsForm,
+        adminTenantRegistrationSettingsSnapshot(tenant),
+      );
     });
   }
 }
