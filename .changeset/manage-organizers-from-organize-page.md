@@ -4,7 +4,7 @@ default: minor
 
 # Add and remove organizers from the organize page
 
-Managers can add or remove other members. Use the event page for your own sign-up or cancellation.
+Managers can add or remove other members. Sign up for your own place on the event page. With **Cancel tickets and add-ons**, you can also use **Cancel ticket** on your own organizer row until the event starts, even after the participant cancellation deadline, provided you have not checked in.
 
 When the event starts, the organizer team list hides **Remove organizer** and **Cancel ticket** for confirmed organizers, even if the page is already open.
 

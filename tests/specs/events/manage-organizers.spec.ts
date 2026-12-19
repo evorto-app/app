@@ -311,8 +311,17 @@ test('a manager uses ordinary event sign-up and cancellation for their own organ
   });
   await expect(page.locator('[ngh]')).toHaveCount(0);
   await expect(
-    team.getByRole('button', { name: /^Remove organizer|^Cancel ticket/ }),
+    team.getByRole('button', { name: /^Remove organizer/ }),
   ).toHaveCount(0);
+  await team
+    .getByRole('button', { name: 'Cancel ticket', exact: true })
+    .click();
+  const confirmation = page.getByRole('dialog');
+  await expect(
+    confirmation.getByRole('button', { name: 'Cancel ticket', exact: true }),
+  ).toBeEnabled();
+  await confirmation.getByRole('button', { name: 'Go back' }).click();
+  await expect(confirmation).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to event', exact: true }).click();
   await waitForRegistrationPage(page);
   await page

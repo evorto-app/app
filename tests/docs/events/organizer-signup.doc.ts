@@ -783,7 +783,7 @@ test.describe('Manage the organizer team', () => {
 You need **Organize all events**, **View all members** and **Modify organizers** in this organization. They can come from different roles. Signing up as an organizer does not grant these permissions. To add someone, the event must be published, must not have ended, and needs a free organizer/helper choice with a place left and no sign-up questions.
 {% /callout %}
 
-Use the event page to sign up or cancel your own ticket. **Add organizer** and **Remove organizer** are only for other members.
+Sign up for your own place on the event page. With **Cancel tickets and add-ons**, you can also use **Cancel ticket** on your own organizer row until the event starts, even after the participant cancellation deadline, provided you have not checked in. **Add organizer** and **Remove organizer** are only for other members.
 
 1. Open the event and select **Organize this event**.
 2. Under **Organizer/helper team**, select **Add organizer**.

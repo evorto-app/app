@@ -428,20 +428,30 @@ describe('EventOrganize organizer management', () => {
       expect(button('Remove organizer Bea Helper')).toBeUndefined();
     });
 
-    it('keeps direct removal for other organizers without substituting ticket cancellation for self', async () => {
-      const { button } = await render(
-        overviewWith(null, [
-          option('helper', {
-            canCancelRegistrations: true,
-            canRemoveOrganizers: true,
-            users: [person('Manager'), person('Alex')],
-          }),
-        ]),
-      );
-      expect(button('Remove organizer Manager Helper')).toBeUndefined();
-      expect(button('Cancel ticket')).toBeUndefined();
-      expect(button('Remove organizer Alex Helper')).toBeDefined();
-    });
+    it.each([
+      { canCancelRegistrations: true, canRemoveOrganizers: true },
+      { canCancelRegistrations: true, canRemoveOrganizers: false },
+      { canCancelRegistrations: false, canRemoveOrganizers: true },
+      { canCancelRegistrations: false, canRemoveOrganizers: false },
+    ])(
+      'requires ticket cancellation for self before start with %o',
+      async (permissions) => {
+        vi.setSystemTime(start - 1000);
+        const { button } = await render(
+          overviewWith(null, [
+            option('helper', { ...permissions, users: [person('Manager')] }),
+          ]),
+        );
+        expect(button('Remove organizer Manager Helper')).toBeUndefined();
+        expect(Boolean(button('Cancel ticket'))).toBe(
+          permissions.canCancelRegistrations,
+        );
+        vi.setSystemTime(start);
+        document.dispatchEvent(new Event('visibilitychange'));
+        fixture?.detectChanges();
+        expect(button('Cancel ticket')).toBeUndefined();
+      },
+    );
 
     it('keeps Cancel ticket when the viewer cannot remove organizers', async () => {
       const { button } = await render(
