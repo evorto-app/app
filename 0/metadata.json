@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA775WGC0RVFSGM8E6PPGGJ9",
+  "session_id": "01a28e68-698f-76d0-8bff-193755a9d9e3",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T13:17:08.121245Z",
+  "branch": "heddendorp/evo-95-review",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/shared/components/forms/registration-option-details-form/registration-option-details-form.html",
+    "src/app/shared/components/forms/registration-option-details-form/registration-option-details-form.spec.ts",
+    "src/app/shared/components/forms/registration-option-details-form/registration-option-details-form.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.ts",
+    "src/shared/event-discovery.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "9240c2c9fd4b",
+  "checkpoint_transcript_start": 106,
+  "transcript_lines_at_start": 106,
+  "compact_transcript_start": 24,
+  "token_usage": {
+    "input_tokens": 64865,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6787939,
+    "output_tokens": 13559,
+    "api_call_count": 62,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}

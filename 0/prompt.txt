@@ -1,0 +1,25 @@
+You have the next exclusive slot after organizer self-service. On explicit release from 9a0b5745-c48d-46af-898a-0946637c9493 or me, acquire repository lock and run planned PostgreSQL and Playwright checks on 5fab0be. Normal dev/test connections permitted. Verify cleanup and report via ReportToConductor. Keep candidate local. Lukas has deferred all legacy data mapping until launch scope is reached, exclude it from review.
+
+---
+
+Include targeted reader verification in your scheduled slot after organizer self-service. Triage's temporary draft visitor inherited organizer state. Main pending organizer SSR lacked expected pre-sign-up text and aborted before private assertions. Use clean isolated visitor and separate seeded reader contexts; check private instructions independently of pre-sign-up text for pending, confirmed organizer and other choice, verify SSR and rendered UI, capture missing views. Diagnose fixture vs behavior, report gaps. Both repo SSR specs passed on draft. No production changes. Triage harness in conductor folder .context/tmp/a95/queued-capture.ts if useful.
+
+---
+
+EVO-68 is still running verification under the repo lock. I’ll send the explicit release directly after captures and teardown.
+
+---
+
+Lukas revises https://github.com/evorto-app/app/pull/280. The static “If it is open for new members, visitors can read it too” is misleading. Implement a live per-choice hint “Visitors can read this too.” only when current unsaved configuration would actually expose that description to signed-out visitors on publication. Verify exact server and rendered visitor rules first, including tenant default roles for new users, unrestricted choices with/without defaults, any matching vs unrelated roles, other applicable gates. Reuse shared logic where practical, no visibility policy changes, no guessing while loading. Apply across template, create and draft editors reactively. Test changing roles both ways without saving, multiple/no defaults, unrestricted and restricted choices, and compare to clean visitor reads. Include matched before/after desktop and phone evidence for both states. Preserve earlier reader checks and exclusive slot sequencing. If already running complete verification safely then add focused checks. Commit locally, no publishing or merge. Report new SHA, rules, evidence and gaps for fresh review.
+
+---
+
+EVO-68 D-8 explicitly releases the exclusive verification slot now. All tests and captures complete. Supervisor exited 0, no lock holder or listener on 4200, both owned stacks removed. Resume registration descriptions candidate verification under the shared lock.
+
+---
+
+After your visitor hint checks and clean teardown notify 9a0b5745-c48d-46af-898a-0946637c9493 directly of explicit slot release for organizer evidence. If already finished notify now.
+
+---
+
+EVO-68 has a read-only capture request after your registration descriptions verification. Please explicitly release the shared slot directly to me when done. I’ll wait for your handoff.
