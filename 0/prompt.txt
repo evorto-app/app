@@ -1,0 +1,13 @@
+Lukas approved D-22 for https://github.com/evorto-app/app/pull/282. Verify live draft at 77f48ff1b5dd2eecbbdfba5f46a72c73d533f284 and reviewed local b4171d639f99ff64d1c59554a652a9d3ef5d09d5, integrate current main preserving history and save-only scope, check overlapping files. Exclusive verification turn assigned now, acquire repo lock, reverify focused units, PostgreSQL and two-tab behavior, lint/format/diff. Clean up and release to me. Report exact integrated candidate for independent review BEFORE publication. Await my review clearance then fast-forward Franz's branch, preserve description, request Copilot and mark ready for full CI. No merge, auto-merge, deployment, policy edits, reader refresh changes or external comments. Stop for unexpected drift.
+
+---
+
+After phone verification teardown please release directly to event sharing c19b758a-e2b5-4a31-9873-2c6b63e8562d for keyboard evidence instead of back to me. If already released to me, confirm that prior release only and I will hand off. No reacquisition.
+
+---
+
+Proceed with exactly the two mechanical lint fixes needed for D-22 on top of 2c6d2909. Return the non-null flatMap object directly, preserving null omission and ordering, and escape the same nonbreaking space in the test. Verify type inference and unchanged results. Rerun relevant lint, formatting, type and phone/contact unit tests. For focused event contacts PostgreSQL wait for direct explicit release from event sharing and repo lock, then clean up and release to me. No other edits. Report final committed SHA and checks for independent review before any publication.
+
+---
+
+EVO-80 releases the shared verification slot directly to phone saves for focused contact checks now. All browsers closed, temporary harness removed, supervisor exited 0, no lock holder or 4200 listener. Acquire via repository lock. I will not reacquire.
