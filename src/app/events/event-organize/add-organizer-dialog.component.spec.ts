@@ -281,16 +281,21 @@ describe('AddOrganizerDialogComponent', () => {
     expect(input().value).toBe('Alex Able');
   });
 
-  it('drops the picked member when the text is edited afterwards', async () => {
-    const { overlay, pickResult, settle, type } = await openDialog();
+  it('requires a fresh pick even after retyping the same name', async () => {
+    const { overlay, pickResult, resultOptions, settle, type } =
+      await openDialog();
     type('alex');
     await pickResult('Alex Able');
+    await settle(() => expect(resultOptions()).toHaveLength(0));
 
     type('Alex Abl');
+    type('Alex Able');
 
     await settle(() => {
       expect(submitButton(overlay)?.disabled).toBe(true);
     });
+    expect(addOrganizer).not.toHaveBeenCalled();
+    await pickResult('Alex Able');
   });
 
   it('clears the picked member when another choice is selected', async () => {
@@ -393,6 +398,7 @@ describe('AddOrganizerDialogComponent', () => {
     });
     expect(submitButton(overlay)?.disabled).toBe(true);
     expect(dialogRef.disableClose).toBe(true);
+    expect(overlay.querySelector('input')?.disabled).toBe(true);
     expect(addOrganizer).toHaveBeenCalledExactlyOnceWith(
       {
         eventId: 'event-1',

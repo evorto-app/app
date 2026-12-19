@@ -396,9 +396,11 @@ export class EventOrganize {
   protected readonly cancelRegistrationMutation = injectMutation(() =>
     this.rpc.events.cancelEventRegistration.mutationOptions(),
   );
-  protected readonly removeOrganizerMutation = injectMutation(() =>
-    this.rpc.events.removeOrganizer.mutationOptions(),
-  );
+  protected readonly removeOrganizerMutation = injectMutation(() => ({
+    ...this.rpc.events.removeOrganizer.mutationOptions(),
+    // A removal confirmed offline must never be queued for reconnect.
+    networkMode: 'always' as const,
+  }));
   /** Any write that changes one person's sign-up from this list. */
   protected readonly registrationWritePending = computed(
     () =>
@@ -772,7 +774,9 @@ export class EventOrganize {
         onError: (error) =>
           this.reportOrganizerWriteFailure(
             error,
-            'The removal outcome could not be confirmed. Load the page again to check the current sign-up status before trying again.',
+            error instanceof RpcForbiddenError
+              ? 'You do not have permission to remove this organizer.'
+              : 'The removal outcome could not be confirmed. Load the page again to check the current sign-up status before trying again.',
           ),
         onSuccess: () =>
           this.reportOrganizerWriteSuccess(

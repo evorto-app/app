@@ -2,11 +2,13 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { RpcForbiddenError } from '@shared/errors/rpc-errors';
 import {
   EventRegistrationConflictError,
   EventRegistrationInternalError,
 } from '@shared/rpc-contracts/app-rpcs/events.errors';
 import {
+  onlineManager,
   provideTanStackQuery,
   QueryClient,
 } from '@tanstack/angular-query-experimental';
@@ -559,6 +561,23 @@ describe('EventOrganize organizer management', () => {
       },
     );
 
+    it('reports an offline failure immediately without replaying removal on reconnect', async () => {
+      openDialog.mockReturnValue({ afterClosed: () => of(true) });
+      removeOrganizer.mockRejectedValue(new Error('Offline'));
+      const { button } = await render(overviewWith(null, [helperOption(true)]));
+      const online = onlineManager.isOnline();
+      try {
+        onlineManager.setOnline(false);
+        button('Remove organizer Alex Helper')?.click();
+        await vi.waitFor(() => expect(showError).toHaveBeenCalledOnce());
+        expect(removeOrganizer).toHaveBeenCalledOnce();
+        expect(queryClient.isMutating()).toBe(0);
+      } finally {
+        onlineManager.setOnline(online);
+      }
+      expect(removeOrganizer).toHaveBeenCalledOnce();
+    });
+
     it('does not remove anyone when the confirmation is declined', async () => {
       openDialog.mockReturnValue({ afterClosed: () => of(false) });
       const { button } = await render(overviewWith(null, [helperOption(true)]));
@@ -573,6 +592,10 @@ describe('EventOrganize organizer management', () => {
     });
 
     it.each([
+      {
+        error: new RpcForbiddenError({ message: 'Private permission detail' }),
+        expected: 'You do not have permission to remove this organizer.',
+      },
       {
         error: new EventRegistrationConflictError({
           message: 'This sign-up changed. Reload the page.',

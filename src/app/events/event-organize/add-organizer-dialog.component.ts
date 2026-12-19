@@ -130,18 +130,27 @@ export class AddOrganizerDialogComponent {
     () => (this.selectedOption()?.availableSpots ?? 0) > 0,
   );
 
+  protected readonly addMutation = injectMutation(() => ({
+    ...this.rpc.events.addOrganizer.mutationOptions(),
+    // Offline, Query would pause the write and keep the dialog stuck open.
+    networkMode: 'always' as const,
+  }));
+
   protected readonly searchModel = signal({ query: '' });
   protected readonly searchForm = form(this.searchModel, (schema) => {
     debounce(schema.query, 300);
     maxLength(schema.query, ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH);
-    disabled(schema.query, () => !this.optionHasPlaces());
+    disabled(
+      schema.query,
+      () => !this.optionHasPlaces() || this.addMutation.isPending(),
+    );
   });
 
   /** Set when a result is picked; the input then holds that person's name. */
   private readonly pickedCandidate = signal<EventsOrganizerCandidate | null>(
     null,
   );
-  /** Typing after picking someone changes the text, which drops the pick. */
+  /** Also reject a model change that did not fire a native input event. */
   protected readonly selectedCandidate = computed(() => {
     const picked = this.pickedCandidate();
     return picked !== null &&
@@ -214,11 +223,6 @@ export class AddOrganizerDialogComponent {
       this.candidatesQuery.data().length === 0,
   );
 
-  protected readonly addMutation = injectMutation(() => ({
-    ...this.rpc.events.addOrganizer.mutationOptions(),
-    // Offline, Query would pause the write and keep the dialog stuck open.
-    networkMode: 'always' as const,
-  }));
   protected readonly errorMessage = computed(() => {
     const error = this.addMutation.error();
     if (error === null) {
@@ -248,11 +252,16 @@ export class AddOrganizerDialogComponent {
     }
     this.selectedOptionId.set(registrationOptionId);
     this.pickedCandidate.set(null);
-    this.searchForm.query().value.set('');
+    this.searchForm.query().reset('');
     this.addMutation.reset();
   }
 
+  protected clearCandidate(): void {
+    this.pickedCandidate.set(null);
+  }
+
   protected pickCandidate(candidateId: string): void {
+    if (this.addMutation.isPending() || this.data.hasEnded()) return;
     // Material writes the picked id into the input before this runs, so the
     // settled-text guard in candidates() can't be used here.
     const candidate = this.candidatesQuery.isSuccess()
@@ -260,8 +269,8 @@ export class AddOrganizerDialogComponent {
       : undefined;
     if (candidate && !candidate.alreadySignedUp) {
       this.pickedCandidate.set(candidate);
-      // Material wrote the id into the input; show the name instead.
-      this.searchForm.query().value.set(organizerCandidateName(candidate));
+      // Reset the buffered ID even when the name matches the last search.
+      this.searchForm.query().reset(organizerCandidateName(candidate));
       this.addMutation.reset();
     }
   }

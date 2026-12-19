@@ -46,6 +46,7 @@
             [attr.maxlength]="searchMaxLength"
             [formField]="searchForm.query"
             [matAutocomplete]="memberResults"
+            (input)="clearCandidate()"
           />
           @if (selectedCandidate(); as member) {
             <mat-hint class="wrap-anywhere">{{ member.email }}</mat-hint>

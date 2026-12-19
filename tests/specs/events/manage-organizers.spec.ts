@@ -112,6 +112,12 @@ test('organizer changes require all three grants in this organization, including
     await member.press('ArrowDown');
     await member.press('Enter');
     await expect(addAction).toBeEnabled();
+    await member.clear();
+    await member.fill(applicantName);
+    await expect(addAction).toBeDisabled();
+    await expect(candidate).toBeVisible();
+    await candidate.click();
+    await expect(addAction).toBeEnabled();
     await expect(addDialog.getByText(applicantEmail)).toBeVisible();
     expect(
       (await makeAxeBuilder().include('mat-dialog-container').analyze())
