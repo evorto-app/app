@@ -1,0 +1,122 @@
+import { describe, expect, it } from '@effect/vitest';
+import { Schema } from 'effect';
+
+import {
+  CanonicalPhoneNumber,
+  isCanonicalPhoneNumber,
+  isValidPhoneNumberInput,
+  normalizePhoneNumber,
+  phoneCallUrl,
+  PhoneNumberInput,
+  whatsAppUrl,
+} from './phone-number';
+
+describe('normalizePhoneNumber', () => {
+  it('accepts common spellings of the same German number', () => {
+    for (const spelling of [
+      '+49 151 00000000',
+      '+49-151-00000000',
+      '+49 (151) 000 000 00',
+      '+49/151/00000000',
+      '0049 151 00000000',
+      '+49 (0) 151 00000000',
+      '+49 0151 00000000',
+      '  +49 151 00000000  ',
+      '+49.151.00000000',
+    ]) {
+      expect(normalizePhoneNumber(spelling)).toBe('+4915100000000');
+    }
+  });
+
+  it('removes invisible characters left by pasted contacts', () => {
+    expect(normalizePhoneNumber('‪+49 151 00000000‬')).toBe('+4915100000000');
+    expect(normalizePhoneNumber('‎+49\u{A0}151\u{200B}00000000')).toBe(
+      '+4915100000000',
+    );
+    expect(normalizePhoneNumber('+49‑151–00000000')).toBe('+4915100000000');
+  });
+
+  it('keeps the leading zero of countries that dial it', () => {
+    expect(normalizePhoneNumber('+39 06 00000000')).toBe('+390600000000');
+    expect(normalizePhoneNumber('0039 06 00000000')).toBe('+390600000000');
+  });
+
+  it('is idempotent', () => {
+    for (const value of [
+      '+49 (0) 151 00000000',
+      '0039 06 00000000',
+      '+447700900123',
+      'not a number',
+    ]) {
+      const once = normalizePhoneNumber(value);
+      expect(normalizePhoneNumber(once)).toBe(once);
+    }
+  });
+});
+
+describe('phone number validation', () => {
+  it('accepts normalized international numbers', () => {
+    for (const value of [
+      '+447700900123',
+      '+4915100000000',
+      '+390600000000',
+      '+1234567',
+      '+123456789012345',
+    ]) {
+      expect(isCanonicalPhoneNumber(value)).toBe(true);
+      expect(isValidPhoneNumberInput(value)).toBe(true);
+    }
+  });
+
+  it('rejects national numbers, letters and out-of-range lengths', () => {
+    for (const value of [
+      '',
+      '0151 00000000',
+      '151 00000000',
+      '+49 151 CALL ME',
+      'abc',
+      '+12345',
+      '+1234567890123456',
+      '+0447700900123',
+      '+',
+      '++447700900123',
+      '+44 7700 900 123 ext 5',
+    ]) {
+      expect(isValidPhoneNumberInput(value)).toBe(false);
+    }
+  });
+
+  it('only treats the normalized spelling as canonical', () => {
+    expect(isCanonicalPhoneNumber('+44 7700 900123')).toBe(false);
+    expect(isCanonicalPhoneNumber('0044 7700 900123')).toBe(false);
+    expect(isCanonicalPhoneNumber('+4915100000000')).toBe(true);
+    expect(isCanonicalPhoneNumber('+49015100000000')).toBe(false);
+  });
+});
+
+describe('phone number schemas', () => {
+  it('canonicalizes input and rejects values that stay invalid', () => {
+    expect(Schema.decodeUnknownSync(PhoneNumberInput)('+44 7700 900 123')).toBe(
+      '+447700900123',
+    );
+    expect(() =>
+      Schema.decodeUnknownSync(PhoneNumberInput)('07700 900123'),
+    ).toThrow();
+  });
+
+  it('only decodes canonical stored values', () => {
+    expect(
+      Schema.decodeUnknownSync(CanonicalPhoneNumber)('+447700900123'),
+    ).toBe('+447700900123');
+    expect(() =>
+      Schema.decodeUnknownSync(CanonicalPhoneNumber)('+44 7700 900123'),
+    ).toThrow();
+  });
+});
+
+describe('phone number links', () => {
+  it('builds call and WhatsApp links from the canonical number', () => {
+    expect(phoneCallUrl('+447700900123')).toBe('tel:+447700900123');
+    expect(whatsAppUrl('+447700900123')).toBe('https://wa.me/447700900123');
+  });
+});

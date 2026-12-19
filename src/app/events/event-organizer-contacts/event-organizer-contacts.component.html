@@ -1,0 +1,48 @@
+@if (organizersQuery.isSuccess()) {
+  @let organizers = organizersQuery.data();
+  @if (organizers.length > 0) {
+    <section
+      aria-labelledby="event-organizer-contacts-title"
+      class="grid gap-2"
+    >
+      <h3 id="event-organizer-contacts-title" class="title-medium">
+        Organizers
+      </h3>
+      <ul class="grid gap-1">
+        @for (organizer of organizers; track organizer.registrationId) {
+          <li
+            class="flex min-h-10 flex-wrap items-center justify-between gap-x-2"
+          >
+            <span class="body-medium min-w-0 break-words">
+              {{ organizer.firstName }} {{ organizer.lastName }}
+            </span>
+            @if (organizer.phoneNumber) {
+              <app-contact-links
+                [name]="organizer.firstName + ' ' + organizer.lastName"
+                [phoneNumber]="organizer.phoneNumber"
+              />
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+} @else if (organizersQuery.isError()) {
+  <div class="flex flex-col items-start gap-2">
+    <p class="text-error body-medium" role="alert">
+      Organizer contacts could not be loaded.
+    </p>
+    <button
+      mat-button
+      type="button"
+      [disabled]="organizersQuery.isFetching()"
+      (click)="organizersQuery.refetch()"
+    >
+      {{ organizersQuery.isFetching() ? "Trying again…" : "Try again" }}
+    </button>
+  </div>
+} @else {
+  <p class="body-small text-on-surface-variant" role="status">
+    Loading organizers…
+  </p>
+}
