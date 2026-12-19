@@ -72,6 +72,17 @@ describe('ContactLinksComponent', () => {
     ]);
   });
 
+  it.each([false, true])(
+    'encodes the recipient once with compact=%s',
+    async (compact) => {
+      const email = 'ada?team#1%23@example.test';
+      const root = await render({ compact, email, name: 'Ada' });
+      expect(links(root).map(({ href }) => href)).toEqual([
+        'mailto:ada%3Fteam%231%2523@example.test',
+      ]);
+    },
+  );
+
   it('shows icon-only links with the same accessible names when compact', async () => {
     const root = await render({
       compact: true,

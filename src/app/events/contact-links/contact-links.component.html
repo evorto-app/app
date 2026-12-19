@@ -1,14 +1,14 @@
 @let contactName = name();
-@let address = email();
+@let emailHref = emailUrl();
 @let number = phoneNumber();
-@if (address || number) {
+@if (emailHref || number) {
   <div class="flex flex-wrap items-center gap-1">
     @if (compact()) {
-      @if (address) {
+      @if (emailHref) {
         <a
           mat-icon-button
           [attr.aria-label]="'Email ' + contactName"
-          [href]="'mailto:' + address"
+          [href]="emailHref"
           [matTooltip]="'Email ' + contactName"
         >
           <fa-duotone-icon [icon]="faEnvelope" />
@@ -35,11 +35,11 @@
         </a>
       }
     } @else {
-      @if (address) {
+      @if (emailHref) {
         <a
           mat-button
           [attr.aria-label]="'Email ' + contactName"
-          [href]="'mailto:' + address"
+          [href]="emailHref"
         >
           <fa-duotone-icon matButtonIcon class="mat-icon" [icon]="faEnvelope" />
           Email

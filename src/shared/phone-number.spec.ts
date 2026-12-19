@@ -115,6 +115,20 @@ describe('phone number schemas', () => {
 });
 
 describe('phone number links', () => {
+  it('keeps significant zeros and drops optional trunk prefixes in both links', () => {
+    for (const [input, expected] of [
+      ['+39 (0)6 00000000', '+390600000000'],
+      ['0039 (0)6 00000000', '+390600000000'],
+      ['+49 (0) 151 00000000', '+4915100000000'],
+      ['0044 (0) 7700 900123', '+447700900123'],
+    ] as const) {
+      const number = Schema.decodeUnknownSync(PhoneNumberInput)(input);
+      expect(number).toBe(expected);
+      expect(phoneCallUrl(number)).toBe(`tel:${expected}`);
+      expect(whatsAppUrl(number)).toBe(`https://wa.me/${expected.slice(1)}`);
+    }
+  });
+
   it('builds call and WhatsApp links from the canonical number', () => {
     expect(phoneCallUrl('+447700900123')).toBe('tel:+447700900123');
     expect(whatsAppUrl('+447700900123')).toBe('https://wa.me/447700900123');

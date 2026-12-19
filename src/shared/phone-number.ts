@@ -11,9 +11,7 @@ const trunkZeroAfterCountryCode = /^(\+(?:31|32|33|41|43|44|46|49))0+/;
 
 /** Brings common spellings of an international number into `+491511234567`. */
 export const normalizePhoneNumber = (value: string): string => {
-  const compact = value
-    .replaceAll('(0)', '')
-    .replaceAll(/[\s\p{Cf}\p{Pd}()./]/gu, '');
+  const compact = value.replaceAll(/[\s\p{Cf}\p{Pd}()./]/gu, '');
   const international = compact.startsWith('00')
     ? `+${compact.slice(2)}`
     : compact;

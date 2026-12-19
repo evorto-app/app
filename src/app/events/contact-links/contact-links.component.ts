@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -21,6 +26,12 @@ export class ContactLinksComponent {
   readonly name = input.required<string>();
   readonly phoneNumber = input<null | string>(null);
 
+  protected readonly emailUrl = computed(() => {
+    const address = this.email();
+    return address
+      ? `mailto:${encodeURIComponent(address).replaceAll('%40', '@')}`
+      : null;
+  });
   protected readonly faEnvelope = faEnvelope;
   protected readonly faMessageDots = faMessageDots;
   protected readonly faPhone = faPhone;
