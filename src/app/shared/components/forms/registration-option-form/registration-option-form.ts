@@ -23,8 +23,8 @@ import {
 import { ConfigService } from '../../../../core/config.service';
 import { tenantCurrencyCode } from '../../../../core/tenant-runtime';
 import { CurrencyAmountInputComponent } from '../../controls/currency-amount-input/currency-amount-input.component';
-import { EditorComponent } from '../../controls/editor/editor.component';
 import { RoleSelectComponent } from '../../controls/role-select/role-select.component';
+import { RegistrationOptionDetailsForm } from '../registration-option-details-form/registration-option-details-form';
 import { RegistrationOptionFormModel } from './registration-option-form.schema';
 
 @Component({
@@ -33,7 +33,6 @@ import { RegistrationOptionFormModel } from './registration-option-form.schema';
   imports: [
     NumberStepperComponent,
     CurrencyAmountInputComponent,
-    EditorComponent,
     FormField,
     MatCheckboxModule,
     MatSelectModule,
@@ -41,6 +40,7 @@ import { RegistrationOptionFormModel } from './registration-option-form.schema';
     MatTimepickerModule,
     MatFormFieldModule,
     MatInputModule,
+    RegistrationOptionDetailsForm,
     RoleSelectComponent,
   ],
   selector: 'app-registration-option-form',

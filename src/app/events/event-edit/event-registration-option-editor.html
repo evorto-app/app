@@ -240,16 +240,6 @@
       </mat-form-field>
     </section>
 
-    <section class="grid gap-2">
-      <span class="text-on-surface-variant text-sm">Public description</span>
-      <app-editor [control]="option.description" />
-    </section>
-
-    <section class="grid gap-2">
-      <span class="text-on-surface-variant text-sm">
-        Details shown after sign-up
-      </span>
-      <app-editor [control]="option.registeredDescription" />
-    </section>
+    <app-registration-option-details-form [details]="option" />
   </div>
 </article>

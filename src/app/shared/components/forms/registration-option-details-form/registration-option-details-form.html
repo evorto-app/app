@@ -1,0 +1,26 @@
+<fieldset class="grid min-w-0 content-start gap-2">
+  <legend class="title-small">Details shown before sign-up</legend>
+  <p class="text-on-surface-variant text-sm">
+    @if (forOrganizers()) {
+      For what future organizers need to know. Visible to people who can use
+      this organizer choice.
+    } @else {
+      Visible to people who can use this sign-up choice.
+    }
+    <span aria-live="polite">
+      @if (visitorHint(); as hint) {
+        &ngsp;{{ hint }}
+      }
+    </span>
+  </p>
+  <app-editor [control]="details().description" />
+</fieldset>
+
+<fieldset class="grid min-w-0 content-start gap-2">
+  <legend class="title-small">Details shown after sign-up</legend>
+  <p class="text-on-surface-variant text-sm">
+    For meeting details or group chat links. Visible only to people whose
+    sign-up for this choice is confirmed.
+  </p>
+  <app-editor [control]="details().registeredDescription" />
+</fieldset>
