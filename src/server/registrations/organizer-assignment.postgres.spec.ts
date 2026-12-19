@@ -552,6 +552,80 @@ describe('organizer assignment against PostgreSQL', () => {
     return outcome.error;
   };
 
+  const waitForBlockedRequest = async (writerPid: number) => {
+    await expect
+      .poll(
+        async () => {
+          const blocked = await pool.query(
+            `SELECT 1 FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'
+               AND $1::int = ANY(pg_blocking_pids(pid))`,
+            [writerPid],
+          );
+          return blocked.rowCount;
+        },
+        { timeout: 3000 },
+      )
+      .toBe(1);
+  };
+
+  it('refuses removal when the locked organizer choice becomes a participant choice', async () => {
+    const world = await seedWorld();
+    const member = await seedMember(world);
+    expect(await added(world, member.id)).toBe('success');
+    const before = await registrationsOf(world, member.id);
+    const [registration] = before;
+    if (!registration) throw new Error('Registration missing');
+    const mails = await mailsOf(world);
+    const option = () =>
+      database.query.eventRegistrationOptions.findFirst({
+        columns: {
+          confirmedSpots: true,
+          organizingRegistration: true,
+          reservedSpots: true,
+          spots: true,
+        },
+        where: { id: world.organizerOptionId },
+      });
+    const original = await option();
+    expect(original).toMatchObject({
+      confirmedSpots: 1,
+      organizingRegistration: true,
+    });
+    let pending: Promise<Outcome<void>> | undefined;
+    try {
+      await database.transaction(async (tx) => {
+        const [writer] = await tx
+          .select({ pid: sql<number>`pg_backend_pid()` })
+          .from(eventRegistrationOptions)
+          .where(eq(eventRegistrationOptions.id, world.organizerOptionId))
+          .for('update');
+        if (!writer) throw new Error('Missing option lock');
+        // The manager has the three organizer grants without ticket cancellation.
+        pending = removeOrganizer(world, registration.id, member.id);
+        await waitForBlockedRequest(writer.pid);
+        await tx
+          .update(eventRegistrationOptions)
+          .set({ organizingRegistration: false })
+          .where(eq(eventRegistrationOptions.id, world.organizerOptionId));
+      });
+      if (!pending) throw new Error('Missing organizer request');
+      const error = expectFailure(
+        await pending,
+        'EventRegistrationConflictError',
+      );
+      expect(error.message).toContain('no longer a confirmed organizer');
+      expect(await registrationsOf(world, member.id)).toEqual(before);
+      expect(await option()).toEqual({
+        ...original,
+        organizingRegistration: false,
+      });
+      expect(await mailsOf(world)).toEqual(mails);
+    } finally {
+      await pending;
+    }
+  });
+
   it.each(['add', 'remove'] as const)(
     'refuses organizer %s when the rescheduled cutoff is reached during a lock wait',
     async (operation) => {
@@ -586,20 +660,7 @@ describe('organizer assignment against PostgreSQL', () => {
 
           // Wait for the RPC to pass preflight. Neither a fresh clock alone
           // nor a fresh event alone can detect this cutoff.
-          await expect
-            .poll(
-              async () => {
-                const blocked = await pool.query(
-                  `SELECT 1 FROM pg_stat_activity
-                   WHERE datname = current_database() AND wait_event_type = 'Lock'
-                     AND $1::int = ANY(pg_blocking_pids(pid))`,
-                  [writer.pid],
-                );
-                return blocked.rowCount;
-              },
-              { timeout: 3000 },
-            )
-            .toBe(1);
+          await waitForBlockedRequest(writer.pid);
           await tx
             .update(eventInstances)
             .set(

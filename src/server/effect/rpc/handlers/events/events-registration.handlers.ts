@@ -562,6 +562,12 @@ export const mapRegistrationAcquisitionGuardError = Effect.fn(
     : Effect.die(error),
 );
 
+const organizerSignUpChangedConflict = () =>
+  new EventRegistrationConflictError({
+    message:
+      'This person is no longer a confirmed organizer for this event. Nothing was changed.',
+  });
+
 const registrationCancellationStateChangedConflict = () =>
   new EventRegistrationConflictError({
     message:
@@ -1783,6 +1789,8 @@ export const cancelRegistrationForTenant = Effect.fn(
             .select({
               cancellationDeadlineHoursBeforeStart:
                 eventRegistrationOptions.cancellationDeadlineHoursBeforeStart,
+              organizingRegistration:
+                eventRegistrationOptions.organizingRegistration,
               refundFeesOnCancellation:
                 eventRegistrationOptions.refundFeesOnCancellation,
             })
@@ -1807,6 +1815,14 @@ export const cancelRegistrationForTenant = Effect.fn(
                 message: 'Registration option missing',
               }),
             );
+          }
+
+          // An editor can change the choice after the organizer preflight.
+          if (
+            organizerRemoval &&
+            lockedRegistrationOption.organizingRegistration !== true
+          ) {
+            return yield* Effect.fail(organizerSignUpChangedConflict());
           }
 
           if (
@@ -3904,12 +3920,7 @@ export const eventRegistrationHandlers = {
         registration.registrationOption?.organizingRegistration !== true ||
         registration.status !== 'CONFIRMED'
       ) {
-        return yield* Effect.fail(
-          new EventRegistrationConflictError({
-            message:
-              'This person is no longer a confirmed organizer for this event. Nothing was changed.',
-          }),
-        );
+        return yield* Effect.fail(organizerSignUpChangedConflict());
       }
       yield* cancelRegistrationForTenant({
         cancelledBy: 'organizer',

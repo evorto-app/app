@@ -3274,6 +3274,7 @@ const createFreeCancellationDatabase = ({
               [
                 registration.registrationOption
                   .cancellationDeadlineHoursBeforeStart,
+                false,
                 registration.registrationOption.refundFeesOnCancellation,
               ],
             ];
@@ -4043,7 +4044,7 @@ const createPaidCancellationDatabase = ({
               registration.registrationOptionId,
               registration.eventId,
             ]);
-            return [[0, refundFeesOnCancellation]];
+            return [[0, false, refundFeesOnCancellation]];
           }
           if (
             statement.includes(
