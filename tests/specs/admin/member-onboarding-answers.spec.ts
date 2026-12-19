@@ -135,6 +135,15 @@ test.describe('with users:viewAll', () => {
       name: `View answers to onboarding questions: ${scenario.user.firstName} ${scenario.user.lastName}`,
     });
     await expect(openButton).toHaveText('View answers');
+    const name = row.getByText(
+      `${scenario.user.firstName} ${scenario.user.lastName}`,
+      { exact: true },
+    );
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(openButton).toBeInViewport({ ratio: 1 });
+    await expect(row.getByRole('cell').first().getByRole('button')).toHaveText(
+      'View answers',
+    );
     await openButton.click();
 
     const dialog = page.getByRole('dialog', { name: 'Onboarding answers' });
@@ -148,6 +157,14 @@ test.describe('with users:viewAll', () => {
     await expect(dialog.getByText('A friend told me')).toHaveCount(0);
     await expect(dialog).toContainText('Answered');
 
+    // Measure contrast after the Material dialog has finished fading in.
+    await dialog.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      );
+    });
     expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
 
     const dialogOverflows = await dialog.evaluate(
@@ -161,6 +178,15 @@ test.describe('with users:viewAll', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(openButton).toBeFocused();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(
+      page.getByRole('columnheader', { name: 'Onboarding' }),
+    ).toBeVisible();
+    await expect(row.getByRole('cell').last().getByRole('button')).toHaveText(
+      'View answers',
+    );
+    await expect(openButton).toHaveCount(1);
   });
 });
 

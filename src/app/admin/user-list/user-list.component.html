@@ -72,12 +72,35 @@
       </button>
     </div>
   }
-  <div class="overflow-x-auto overflow-y-hidden rounded-2xl">
+  <ng-template #answersAction let-element>
+    <button
+      mat-button
+      type="button"
+      [attr.aria-label]="
+        'View answers to onboarding questions: ' +
+        element.firstName +
+        ' ' +
+        element.lastName
+      "
+      (click)="openOnboardingAnswers(element)"
+    >
+      View answers
+    </button>
+  </ng-template>
+  <div class="@container overflow-x-auto overflow-y-hidden rounded-2xl">
     <table mat-table [dataSource]="usersQuery.data().users">
       <ng-container matColumnDef="name">
         <th mat-header-cell *matHeaderCellDef>Name</th>
         <td mat-cell *matCellDef="let element">
-          {{ element.firstName }} {{ element.lastName }}
+          <div class="@max-3xl:w-40 @max-3xl:py-2 @max-3xl:wrap-anywhere">
+            <span>{{ element.firstName }} {{ element.lastName }}</span>
+            <div class="@3xl:hidden">
+              <ng-container
+                [ngTemplateOutlet]="answersAction"
+                [ngTemplateOutletContext]="{ $implicit: element }"
+              />
+            </div>
+          </div>
         </td>
       </ng-container>
 
@@ -120,21 +143,14 @@
       </ng-container>
 
       <ng-container matColumnDef="onboarding">
-        <th mat-header-cell *matHeaderCellDef>Onboarding</th>
-        <td mat-cell *matCellDef="let element">
-          <button
-            mat-button
-            type="button"
-            [attr.aria-label]="
-              'View answers to onboarding questions: ' +
-              element.firstName +
-              ' ' +
-              element.lastName
-            "
-            (click)="openOnboardingAnswers(element)"
-          >
-            View answers
-          </button>
+        <th mat-header-cell *matHeaderCellDef class="@max-3xl:hidden!">
+          Onboarding
+        </th>
+        <td mat-cell *matCellDef="let element" class="@max-3xl:hidden!">
+          <ng-container
+            [ngTemplateOutlet]="answersAction"
+            [ngTemplateOutletContext]="{ $implicit: element }"
+          />
         </td>
       </ng-container>
 

@@ -114,7 +114,7 @@ describe('registration answer grouping', () => {
     expect(attendees[0]?.rows).toEqual([
       { answer: 'Vegan', questionId: 'q-diet', title: 'Dietary needs' },
     ]);
-    expect(attendees[2]?.awaitingApproval).toBe(true);
+    expect(attendees[2]?.pending).toBe(true);
     expect(attendees[3]?.rows[0]?.answer).toBeNull();
     expect(attendees[4]?.rows).toEqual([
       { answer: null, questionId: 'q-shirt', title: 'Shirt size' },
@@ -253,8 +253,9 @@ describe('EventRegistrationAnswersComponent', () => {
     attendeeToggle?.click();
 
     await settle(() => {
-      expect(text()).toContain('Awaiting approval');
+      expect(text()).toContain('Pending');
     });
+    expect(text()).not.toContain('Awaiting approval');
     expect(text()).toContain('Not answered');
     expect(root().querySelectorAll('dl')).toHaveLength(5);
     expect(root().querySelector('h3')?.textContent).toContain('Alice Able');

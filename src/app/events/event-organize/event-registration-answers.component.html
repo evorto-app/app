@@ -100,9 +100,9 @@
             <li class="bg-surface-container grid gap-2 rounded-xl p-4">
               <h3 class="title-medium break-words">
                 {{ attendee.name }}
-                @if (attendee.awaitingApproval) {
+                @if (attendee.pending) {
                   <span class="body-small text-on-surface-variant ml-2"
-                    >Awaiting approval</span
+                    >Pending</span
                   >
                 }
               </h3>

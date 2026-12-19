@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { insertFreeSeedRegistrationAcquisitions } from '../../../helpers/seed-registration-acquisitions';
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
@@ -13,6 +13,86 @@ test.setTimeout(120_000);
 
 test.describe('organizer registration answers', () => {
   test.use({ storageState: adminStateFile });
+
+  test('pending answers do not imply that approval is still required', async ({
+    database,
+    page,
+    registerDatabaseCleanup,
+    seeded,
+  }) => {
+    const scenario = await seedOrganizerRegistrationExportScenario({
+      database,
+      registerDatabaseCleanup,
+      seeded,
+    });
+    const eventId = scenario.event.id;
+    const paidOption = await database.query.eventRegistrationOptions.findFirst({
+      columns: { stripeTaxRateId: true },
+      where: { id: seeded.scenario.events.paidOpen.optionId },
+    });
+    if (!paidOption?.stripeTaxRateId)
+      throw new Error('Expected seeded paid option tax rate.');
+    await database
+      .update(schema.eventRegistrationOptions)
+      .set({
+        isPaid: true,
+        price: 500,
+        registrationMode: 'application',
+        reservedSpots: 1,
+        stripeTaxRateId: paidOption.stripeTaxRateId,
+      })
+      .where(eq(schema.eventRegistrationOptions.eventId, eventId));
+    const registrations = await database
+      .update(schema.eventRegistrations)
+      .set({
+        basePriceAtRegistration: 500,
+        checkedInGuestCount: 0,
+        checkInTime: null,
+        guestCount: 0,
+        status: 'PENDING',
+      })
+      .where(
+        and(
+          eq(schema.eventRegistrations.eventId, eventId),
+          eq(schema.eventRegistrations.status, 'CONFIRMED'),
+        ),
+      )
+      .returning();
+    const approved = registrations.find(
+      (row) => row.userId === scenario.questionAnswer.id,
+    );
+    if (!approved) throw new Error('Expected an answered application.');
+    // Represent approval with a local pending checkout. Never start a payment.
+    await database.insert(schema.transactions).values({
+      amount: 500,
+      currency: scenario.tenant.currency,
+      eventId,
+      eventRegistrationId: approved.id,
+      method: 'stripe',
+      status: 'pending',
+      stripeCheckoutSessionId: `cs_test_${approved.id}`,
+      targetUserId: approved.userId,
+      tenantId: scenario.tenant.id,
+      type: 'registration',
+    });
+    registerDatabaseCleanup(async (db) => {
+      await db
+        .delete(schema.transactions)
+        .where(eq(schema.transactions.eventRegistrationId, approved.id));
+    });
+
+    await page.goto(`/events/${eventId}/organize`);
+    const roster = page.getByRole('region', { name: 'Attendee sign-ups' });
+    await expect(roster.getByText('Payment pending')).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(roster.getByText('Awaiting approval')).toBeVisible();
+    const section = page.getByTestId('event-registration-answers');
+    await section.getByRole('radio', { name: 'By attendee' }).click();
+    await expect(section.getByText(scenario.formulaAnswer)).toBeVisible();
+    await expect(section.getByText('Pending', { exact: true })).toHaveCount(2);
+    await expect(section).not.toContainText('Awaiting approval');
+  });
 
   test('an admin reads the answers by question and by attendee', async ({
     database,

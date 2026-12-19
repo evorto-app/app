@@ -29,8 +29,8 @@ export interface AttendeeAnswerRow {
   readonly title: string;
 }
 export interface AttendeeAnswers {
-  readonly awaitingApproval: boolean;
   readonly name: string;
+  readonly pending: boolean;
   readonly registrationId: string;
   readonly rows: readonly AttendeeAnswerRow[];
 }
@@ -118,8 +118,9 @@ export const listAnswersByAttendee = (
   data: RegistrationAnswersData,
 ): readonly AttendeeAnswers[] =>
   data.registrations.map((registration) => ({
-    awaitingApproval: registration.status === 'PENDING',
     name: attendeeName(registration),
+    // Approval can leave a paid registration pending until checkout finishes.
+    pending: registration.status === 'PENDING',
     registrationId: registration.registrationId,
     rows: data.questions
       .filter(

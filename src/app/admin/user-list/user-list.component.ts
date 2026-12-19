@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -71,6 +72,7 @@ export class UserListOperations {
     MatPaginatorModule,
     MatSelectModule,
     MatTableModule,
+    NgTemplateOutlet,
     RouterLink,
   ],
   selector: 'app-user-list',

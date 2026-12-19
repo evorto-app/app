@@ -277,7 +277,7 @@ describe('UserListComponent load recovery', () => {
     expect(normalizeText(fixture)).toContain('Onboarding');
     const buttons: HTMLButtonElement[] = [
       ...fixture.nativeElement.querySelectorAll(
-        'button[aria-label^="View answers to onboarding questions:"]',
+        ':scope .mat-column-onboarding button[aria-label^="View answers to onboarding questions:"]',
       ),
     ];
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([

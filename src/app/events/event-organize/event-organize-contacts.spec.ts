@@ -220,6 +220,13 @@ describe('EventOrganize contact links', () => {
                       ),
                   }),
               },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  queryFn: async () => ({ questions: [], registrations: [] }),
+                  queryKey: ['registration-answers'],
+                }),
+              },
               getRegistrationStatus: {
                 queryKey: () => ['registration-status'],
               },
