@@ -309,9 +309,18 @@ Only Section Admins can create roles, change roles and give roles to members. Ot
     );
     await testInfo.attach('markdown', {
       body: `
+### Choose the first Section Admin
+
+A new organization starts with no one in the built-in **Section Admin** role. Once the first person you want to appoint has joined, an Evorto platform administrator opens **Members**, finds that person and selects **Section Admin** under **Assigned roles**. From then on, no one can remove the last Section Admin.
+
 ### Hand over the Section Admin role
 
-Every organization always keeps at least one Section Admin. To hand the role over, first give **Section Admin** to the next person under **Members**. Then open your own row and remove the role from yourself. If you are the only Section Admin, Evorto asks you to give the role to someone else first.
+In **Members**, give your successor **Section Admin** before you step down.
+
+- If you have another role you want to keep, open your own **Assigned roles** and deselect **Section Admin**. Keep at least one other role selected.
+- If **Section Admin** is your only role, you can't clear it yourself. Ask your successor to select the member role you should keep and then deselect **Section Admin** for you. If you should have no roles, ask them to deselect **Section Admin** without adding another role.
+
+Evorto doesn't automatically restore the default roles you received when you joined.
 
 `,
     });

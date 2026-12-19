@@ -205,8 +205,10 @@ component regressions retain retry recovery for temporary failures.
     `users:viewAll` but without `users:assignRoles` see read-only role chips.
   - `specs/admin/section-admin-role.spec.ts` covers the built-in Section Admin
     role: the "Built-in" marker, no edit link and a read-only edit URL, the
-    last-holder message that keeps the saved roles, and stepping down once a
-    second member holds the role.
+    first appointment by a platform administrator in Members, last-holder
+    protection, and handoff through Members. It checks that a successor can
+    clear the outgoing holder's only role, while self-removal requires keeping
+    another role, and verifies role management access on fresh page loads.
   - `specs/permissions/**`
   - `specs/permissions/override.test.ts` grants a regular user the Members Hub
     permission and verifies the Members Hub route renders a hub-visible
