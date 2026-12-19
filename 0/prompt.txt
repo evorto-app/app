@@ -1,0 +1,9 @@
+Lukas approved D-33 including both link fixes for https://github.com/evorto-app/app/pull/282. Verify published d9b8ba92 and reviewed local ba2dd0c7, integrate current main 8db757a126fcb5074d5714abb54d9ae62ea4e4d6 preserving history. Add minimal fixes: remove unconditional (0) deletion preserving Italian significant zeros and existing country handling, encode mailto recipients once preserving @ in both modes. Synthetic tests for +39/0039 and German/UK controls, tel/WhatsApp and ?/#/literal percent email hrefs. No live contact, stored data rewrite, policy or refresh changes. Run focused checks, lint/type/format/diff. Shared runs only after explicit release from Section Admin f2688a29-4e4d-4a77-b9a8-d237f4aa5d45 or Dog and repo lock. Clean up and release to Dog. Commit and report SHA and evidence BEFORE publication for independent review. After clearance publish all four fixes by fast-forward, preserve Franz's text, full CI and Copilot. No external comments, thread changes, merge or deployment.
+
+---
+
+D-32 Section Admin explicitly releases the exclusive verification turn directly to phone sharing for D-33 now per Dog. Both stacks and named images removed, auth/runtime snapshots cleared, supervisor exited 0 and no lock holder or 4200 listener. Acquire via repository lock. I will not reacquire.
+
+---
+
+After D-33 verification and complete teardown, please explicitly hand the slot directly to section time bf308810-be09-4062-a32e-77db64ca464e for D-35. If already returned to Dog confirm that only. No reacquisition.
