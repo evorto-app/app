@@ -229,7 +229,8 @@ Advanced setup supports any number of named choices and lets you choose which ch
 Paid sign-ups and add-ons use online payments only. There is no cash payment or option to mark a paid ticket as paid manually. If paid sign-ups are not ready, you can save only free choices and add-ons; existing prices stay in the form until you change them. An administrator with **Manage payments** access can open **Admin Tools** → **Payments** to review readiness. If the page still says paid sign-ups are not ready, contact Evorto support.
 Each sign-up choice includes:
 - **Sign-up choice name**: The label copied into events created from this template.
-- **Description** and **Description after sign-up**: Optional information shown before and after someone signs up, copied into the event.
+- **Details shown before sign-up**: Optional information for everyone whose role lets them use this choice. On the organizer choice, use it for what future organizers need to know.
+- **Details shown after sign-up**: Optional information, such as meeting details or a group chat link. Only people whose sign-up for this choice is confirmed can see it. Both texts are copied into the event.
 - **Enable payment**: Adds a price to this choice.
 - **Price**: The amount each person pays. It appears only when payment is enabled.
 - **ESNcard price**: An optional lower price for organizations that offer an ESNcard discount. Leave it empty to use the standard price.
