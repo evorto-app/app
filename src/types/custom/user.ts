@@ -52,5 +52,8 @@ export class User extends Schema.Class<User>('User')({
   lastName: Schema.NonEmptyString,
   paypalEmail: OptionalCanonicalEmail,
   permissions: Schema.Array(PermissionSchema),
+  // Checked on input only: a failed output check would log the number.
+  phoneNumber: Schema.optional(Schema.NullOr(Schema.String)),
+  phoneNumberShared: Schema.optional(Schema.Boolean),
   roleIds: Schema.Array(Schema.NonEmptyString),
 }) {}
