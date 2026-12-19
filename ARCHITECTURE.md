@@ -93,9 +93,11 @@ translation. Currency and business timezone remain tenant-specific runtime
 configuration. Supported currencies are `EUR`, `CZK`, and `AUD`; the timezone
 is an IANA name and defaults to `Europe/Berlin`. SSR and browser rendering must
 resolve the same tenant values: use currency for money defaults and
-recorded-money display, and use the tenant timezone for scheduling,
-registration/check-in windows, and date/time display. Do not let a viewer's
-browser timezone silently redefine an event's business time.
+recorded-money display. The tenant timezone governs organizer input and
+scheduling, including registration and check-in windows. Participant-facing
+website timestamps follow the viewer-local display and labeled section-time
+fallback in [Product Context](PRODUCT.md#website-date-and-time). A device's
+timezone affects presentation only; it must not redefine business time.
 
 ## Angular App Boundary
 
