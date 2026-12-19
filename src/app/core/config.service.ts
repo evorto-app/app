@@ -31,6 +31,13 @@ const themeColors = {
   { dark: string; light: string }
 >;
 
+export interface LinkPreview {
+  readonly description: string;
+  readonly imageUrl: null | string;
+  readonly title: string;
+  readonly url: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -52,6 +59,11 @@ export class ConfigService {
     return this._publicConfig;
   }
 
+  /** True only while the server renders a page for a signed-out visitor. */
+  public get signedOutServerRender(): boolean {
+    return this.requestContext !== null && !this.requestContext.user;
+  }
+
   public get tenant(): ClientTenantConfig {
     return this._tenant;
   }
@@ -68,6 +80,7 @@ export class ConfigService {
   );
 
   private document = inject(DOCUMENT);
+  private linkPreview: LinkPreview | null = null;
   private readonly meta = inject(Meta);
   private readonly platformId = inject(PLATFORM_ID);
 
@@ -116,8 +129,24 @@ export class ConfigService {
     this._publicConfig = pub;
   }
 
-  public updateDescription(description: string): void {
-    this.meta.updateTag({ content: description, name: 'description' });
+  /**
+   * Describe the current page to link previews. `null` returns to the
+   * organization's own description without any page details.
+   */
+  public updateLinkPreview(preview: LinkPreview | null): void {
+    this.linkPreview = preview;
+    this.updateMetaTag(
+      'name',
+      'description',
+      preview?.description ?? this.tenant.seoDescription,
+    );
+    this.updateMetaTag('name', 'twitter:card', preview && 'summary');
+    this.updateMetaTag('property', 'og:description', preview?.description);
+    this.updateMetaTag('property', 'og:image', preview?.imageUrl);
+    this.updateMetaTag('property', 'og:site_name', preview && this.tenant.name);
+    this.updateMetaTag('property', 'og:title', preview?.title);
+    this.updateMetaTag('property', 'og:type', preview && 'website');
+    this.updateMetaTag('property', 'og:url', preview?.url);
   }
 
   public updateTitle(title: null | string): void {
@@ -161,11 +190,7 @@ export class ConfigService {
       this.updateTitle(this.pageTitle ?? null);
     }
     this.updateFavicon(tenant.faviconUrl ?? 'favicon.ico');
-    if (tenant.seoDescription) {
-      this.updateDescription(tenant.seoDescription);
-    } else {
-      this.meta.removeTag("name='description'");
-    }
+    this.updateLinkPreview(this.linkPreview);
   }
 
   private updateFavicon(href: string): void {
@@ -177,6 +202,18 @@ export class ConfigService {
     this.renderer.setAttribute(icon, 'href', href);
     if (!existingIcon) {
       this.renderer.appendChild(this.document.head, icon);
+    }
+  }
+
+  private updateMetaTag(
+    attribute: 'name' | 'property',
+    key: string,
+    content: null | string | undefined,
+  ): void {
+    if (content) {
+      this.meta.updateTag({ [attribute]: key, content });
+    } else {
+      this.meta.removeTag(`${attribute}='${key}'`);
     }
   }
 }

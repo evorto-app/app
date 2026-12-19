@@ -149,6 +149,47 @@ describe('ConfigService theme initialization', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Section');
   });
 
+  it('describes a page to link previews and returns to the organization description', async () => {
+    const config = configure(
+      new Tenant({
+        ...createTenant('evorto'),
+        seoDescription: 'Events of our section',
+      }),
+    );
+    const tags = () =>
+      Object.fromEntries(
+        Array.from(
+          TestBed.inject(DOCUMENT).querySelectorAll<HTMLMetaElement>(
+            'meta[name="description"], meta[name^="twitter:"], meta[property^="og:"]',
+          ),
+          (tag) => [tag.name || tag.getAttribute('property'), tag.content],
+        ),
+      );
+    await config.initialize();
+    expect(config.signedOutServerRender).toBe(true);
+    expect(tags()).toEqual({ description: 'Events of our section' });
+
+    config.updateLinkPreview({
+      description: '02.01.2030 · 11:00 – Bring "boots" <b>',
+      imageUrl: 'https://section.example.test/logo.png',
+      title: 'Lakeside picnic',
+      url: 'https://section.example.test/events/event-1',
+    });
+    expect(tags()).toEqual({
+      description: '02.01.2030 · 11:00 – Bring "boots" <b>',
+      'og:description': '02.01.2030 · 11:00 – Bring "boots" <b>',
+      'og:image': 'https://section.example.test/logo.png',
+      'og:site_name': 'Section',
+      'og:title': 'Lakeside picnic',
+      'og:type': 'website',
+      'og:url': 'https://section.example.test/events/event-1',
+      'twitter:card': 'summary',
+    });
+
+    config.updateLinkPreview(null);
+    expect(tags()).toEqual({ description: 'Events of our section' });
+  });
+
   it('fails visibly when Angular did not provide request context', async () => {
     const publicConfigCall = vi.fn();
     queryClient = new QueryClient({
