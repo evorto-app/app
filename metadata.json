@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA859B441N4YGAZD9TADWQ4N",
+  "strategy": "manual-commit",
+  "branch": "evo-166-remove-angular-animations",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/remove-unused-angular-animations.md",
+    "bun.lock",
+    "package.json",
+    "src/app/app.config.ts",
+    "src/app/core/navigation/navigation.component.spec.ts",
+    "src/app/events/event-edit/event-edit.spec.ts",
+    "src/app/events/update-announcement-discovery-dialog/update-announcement-discovery-dialog.component.spec.ts",
+    "src/app/finance/receipt-approval-detail/receipt-approval-detail.component.spec.ts",
+    "src/app/finance/receipt-approval-list/receipt-approval-list.component.spec.ts",
+    "src/app/finance/receipt-refund-list/receipt-refund-list.component.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 37,
+    "layers": {
+      "betterleaks": 35,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 2,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
