@@ -24,6 +24,7 @@ import { NotificationService } from '../../core/notification.service';
       mat-button
       type="button"
       [disabled]="!interactive() || sharing()"
+      [disabledInteractive]="interactive()"
       (click)="share()"
     >
       <fa-duotone-icon matButtonIcon class="mat-icon" [icon]="faShareNodes" />
@@ -45,6 +46,8 @@ export class EventShareButtonComponent {
   }
 
   protected async share(): Promise<void> {
+    if (!this.interactive() || this.sharing()) return;
+
     const { id, title } = this.event();
     const url = new URL(
       `/events/${encodeURIComponent(id)}`,

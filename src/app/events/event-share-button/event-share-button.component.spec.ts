@@ -1,5 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationService } from '../../core/notification.service';
@@ -35,17 +36,44 @@ describe('EventShareButtonComponent', () => {
       value: share,
     });
 
-  const selectShare = async () => {
+  const renderShare = async () => {
     const fixture = TestBed.createComponent(EventShareButtonComponent);
     fixture.componentRef.setInput('event', { id: 'event-1', title: 'Picnic' });
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
     const button = root.querySelector('button');
-    expect(button?.textContent?.trim()).toBe('Share');
-    expect(button?.disabled).toBe(false);
-    button?.click();
+    if (!button) throw new Error('Expected the Share button');
+    expect(button.textContent?.trim()).toBe('Share');
+    expect(button.disabled).toBe(false);
+    return { button, fixture };
+  };
+
+  const selectShare = async () => {
+    const { button, fixture } = await renderShare();
+    button.click();
     await fixture.whenStable();
   };
+
+  it('keeps Share focused and ignores repeat activation while sharing', async () => {
+    supportWebShare();
+    const pending = new Subject<void>();
+    share.mockReturnValue(firstValueFrom(pending));
+    const { button, fixture } = await renderShare();
+    button.focus();
+    button.click();
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button);
+    button.click();
+    expect(share).toHaveBeenCalledOnce();
+
+    pending.next();
+    await fixture.whenStable();
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
 
   it('opens the share menu with the event title and link', async () => {
     supportWebShare();
