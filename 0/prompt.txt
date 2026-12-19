@@ -1,0 +1,13 @@
+Lukas approved D-32 for https://github.com/evorto-app/app/pull/279. Verify draft head 0361e9617372381d2628758cc565141edf9bde6f, auto-merge off and reviewed local 0d7647c446d1b1392395915f6384b2292520caed. Integrate live main preserving history, verify users.handlers.ts overlap and guide/test-only delta. Stop on unexpected drift or substantive conflicts. Check lint against current rules, formatting, diff and focused handoff browser tests and guide generation. Shared verification only after direct release from event sharing c19b758a-e2b5-4a31-9873-2c6b63e8562d or me and repo lock. Clean up and explicitly release back to Dog. Report integrated candidate SHA and evidence for independent review BEFORE publication. After my clearance, fast-forward Franz's branch, preserve description, request Copilot and mark ready for full CI. No unrelated changes, external comments, thread actions, merge or deployment.
+
+---
+
+D-28 explicitly releases the shared verification slot directly to Section Admin for D-32 now. All supervisors finished, no lock holder or 4200 listener, all three disposable stacks and named images removed, temporary harness and runtime snapshot cleared. Acquire via repository lock. I will not reacquire.
+
+---
+
+D-32 integration heads-up: main advanced to 8db757a126fcb5074d5714abb54d9ae62ea4e4d6 with no overlapping paths. Include current main in local integration if not already covered. After teardown please explicitly release directly to phone sharing 11989344-369e-497b-8f62-fd8f47be68c7 for D-33. If already released back to Dog, confirm previous release instead, no reacquisition. Do not incorporate unmerged phone changes.
+
+---
+
+Proceed with the single mechanical Unicorn 80 fix at permissions.ts:370 on 491f29d4 for D-32. Return the one plain object directly in flatMap. Preserve all filtering and ordering, verify equivalent grantable permissions, type checks and focused permission tests, full lint, format and diff. No other edits or shared verification runs. Commit locally and send exact SHA, results and limits for independent review before publication. Hold push and ready until clearance.
