@@ -411,6 +411,8 @@ const announcementPermission = signal(false);
 const openDialog = vi.fn();
 const showError = vi.fn();
 const showSuccess = vi.fn();
+const updateLinkPreview = vi.fn<ConfigService['updateLinkPreview']>();
+const updateTitle = vi.fn<ConfigService['updateTitle']>();
 const updateAnnouncementDiscovery = vi.fn(
   async (_input: { announcementRoleIds: string[]; eventId: string }) => true,
 );
@@ -434,6 +436,7 @@ const eventDetails = {
   hasRegistrationOptions: false,
   icon: { iconColor: 0xff_67_50_a4, iconName: 'calendar:fas' },
   id: 'event-1',
+  linkPreview: null,
   location: null,
   registrationOptions: [],
   registrationOptionsHiddenByEligibility: false,
@@ -487,6 +490,8 @@ describe('EventDetailsComponent load recovery', () => {
     openDialog.mockReset();
     showError.mockReset();
     showSuccess.mockReset();
+    updateLinkPreview.mockReset();
+    updateTitle.mockReset();
     updateAnnouncementDiscovery.mockReset().mockResolvedValue(true);
     queryClient = new QueryClient({
       defaultOptions: {
@@ -511,9 +516,10 @@ describe('EventDetailsComponent load recovery', () => {
         {
           provide: ConfigService,
           useValue: {
+            signedOutServerRender: false,
             tenant: tenantConfig,
-            updateDescription: vi.fn(),
-            updateTitle: vi.fn(),
+            updateLinkPreview,
+            updateTitle,
           },
         },
         {
@@ -677,6 +683,54 @@ describe('EventDetailsComponent load recovery', () => {
       '02.01.2030 · 23:30',
       '03.01.2030 · 03:00',
     ]);
+  });
+
+  it('describes a publicly listed event to link previews and clears it on leaving', async () => {
+    findEvent.mockResolvedValue({
+      ...eventDetails,
+      linkPreview: {
+        imageUrl: null,
+        url: 'https://section.example.org/events/event-1',
+      },
+    });
+    const fixture = render();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(updateLinkPreview).toHaveBeenLastCalledWith({
+        description: '02.01.2030 · 11:00 – Bring a notebook.',
+        imageUrl: null,
+        title: 'Recovery workshop',
+        url: 'https://section.example.org/events/event-1',
+      });
+    });
+    fixture.destroy();
+    expect(updateLinkPreview).toHaveBeenLastCalledWith(null);
+  });
+
+  it('gives link previews nothing about an event that is not listed publicly', async () => {
+    findEvent.mockResolvedValue(eventDetails);
+    const fixture = render();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(updateTitle).toHaveBeenCalledWith('Recovery workshop');
+    });
+    expect(updateLinkPreview.mock.calls.flat()).toEqual([null]);
+  });
+
+  it.each([
+    { shown: true, status: 'APPROVED' as const },
+    { shown: false, status: 'DRAFT' as const },
+    { shown: false, status: 'PENDING_REVIEW' as const },
+  ])('offers sharing for $status events: $shown', async ({ shown, status }) => {
+    findEvent.mockResolvedValue({ ...eventDetails, status });
+    const fixture = render();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Bring a notebook.');
+    });
+    expect(
+      fixture.nativeElement.querySelector('app-event-share-button') !== null,
+    ).toBe(shown);
   });
 
   it('keeps online joining details out of the public description', async () => {
@@ -1443,6 +1497,7 @@ describe('EventDetailsComponent review action outcomes', () => {
     hasRegistrationOptions: false,
     icon: { iconColor: 2, iconName: 'calendar:fas' },
     id: 'event-1',
+    linkPreview: null,
     location: null,
     registrationOptions: [],
     registrationOptionsHiddenByEligibility: false,
@@ -1653,12 +1708,16 @@ describe('EventDetailsComponent review action outcomes', () => {
         {
           provide: ConfigService,
           useValue: {
+            signedOutServerRender: false,
             tenant,
-            updateDescription: vi.fn<ConfigService['updateDescription']>(),
+            updateLinkPreview: vi.fn<ConfigService['updateLinkPreview']>(),
             updateTitle: vi.fn<ConfigService['updateTitle']>(),
           } satisfies Pick<
             ConfigService,
-            'tenant' | 'updateDescription' | 'updateTitle'
+            | 'signedOutServerRender'
+            | 'tenant'
+            | 'updateLinkPreview'
+            | 'updateTitle'
           >,
         },
         {

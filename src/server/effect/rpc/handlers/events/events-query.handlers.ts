@@ -36,6 +36,7 @@ import { Effect, Option } from 'effect';
 import { groupBy } from 'effect/Array';
 import { DateTime } from 'luxon';
 
+import type { RpcRequestContextShape } from '../../../../../shared/rpc-contracts/app-rpcs';
 import type { AppRpcHandlers } from '../shared/handler-types';
 
 import {
@@ -54,6 +55,7 @@ import { serverClockConfig } from '../../../../config/server-config';
 import { resolveRegistrationDiscount } from '../../../../discounts/registration-discount';
 import { verifiedDiscountCardCoversEvent } from '../../../../discounts/verified-discount-card';
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
+import { tenantOutboundUrl } from '../../../../tenant-outbound-url';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { loadEventGraphDetail } from './event-graph.loader';
 import {
@@ -246,6 +248,23 @@ export const eventRegistrationOptionRoleEligibilityFilter = ({
         ]
       : []),
   ) ?? sql<boolean>`false`;
+
+const eventLinkPreview = Effect.fn('eventLinkPreview')(function* (
+  tenant: RpcRequestContextShape['tenant'],
+  eventId: string,
+) {
+  const url = yield* tenantOutboundUrl(
+    tenant,
+    `/events/${encodeURIComponent(eventId)}`,
+  );
+  const { logoUrl } = tenant;
+  const imageUrl = logoUrl
+    ? URL.canParse(logoUrl)
+      ? logoUrl
+      : yield* tenantOutboundUrl(tenant, logoUrl)
+    : null;
+  return { imageUrl, url };
+}, Effect.orDie);
 
 export const eventReviewMetadata = <Reviewer>({
   canEdit,
@@ -1303,6 +1322,14 @@ export const eventQueryHandlers = {
         hasRegistrationOptions: hasAnyRegistrationOption,
         icon: event.icon,
         id: event.id,
+        // For a signed-out caller the options left here are the ones that list
+        // the event publicly. Link-only and role-restricted events have none.
+        linkPreview:
+          user === null &&
+          event.status === 'APPROVED' &&
+          visibleRegistrationOptions.length > 0
+            ? yield* eventLinkPreview(tenant, event.id)
+            : null,
         location: null,
         registrationOptions: visibleRegistrationOptions.map(
           (registrationOption) => {

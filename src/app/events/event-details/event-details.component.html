@@ -113,6 +113,9 @@
                 </dl>
               </div>
             }
+            @if (eventQuery.data().status === "APPROVED") {
+              <app-event-share-button [event]="eventQuery.data()" />
+            }
           </div>
         </div>
       </div>

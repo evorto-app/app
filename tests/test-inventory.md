@@ -96,6 +96,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/events/registration-addons.test.ts
   - specs/events/registration-page-readiness.test.ts [offline helper]
   - specs/events/registration-transfer.spec.ts
+  - specs/events/share-event.spec.ts
   - specs/events/price-labels-inclusive.spec.ts [finance]
   - specs/finance/finance-overview-permissions.spec.ts [finance, permissions]
   - specs/finance/receipts-flows.spec.ts [finance]
@@ -308,6 +309,11 @@ component regressions retain retry recovery for temporary failures.
   periodic capacity refresh, transitions through overlapping and separated
   windows without reload, and full application choices that still accept
   submissions, using disposable cloned events removed by cleanup.
+- `specs/events/share-event.spec.ts` reads the signed-out, no-JavaScript event
+  page like a link-preview service. It proves that only publicly listed events
+  put their title, date, description and the section logo into the document
+  head, while draft, role-restricted and link-only events keep the generic
+  section head. It also covers the device share menu and the copy-link fallback.
 - `specs/events/organizer-signup.spec.ts` creates disposable simple and
   advanced events with separate participant and organizer/helper categories.
   It proves role-filtered choices, no organizer guests or waitlist, capacity,

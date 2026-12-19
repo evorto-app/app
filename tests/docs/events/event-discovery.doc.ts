@@ -322,6 +322,19 @@ Select the event card. When there is enough space, the event list stays on the l
     'Event list beside the selected event details',
   );
 
+  const shareEvent = page.getByRole('button', { exact: true, name: 'Share' });
+  await expect(shareEvent).toBeEnabled();
+  await testInfo.attach('markdown', {
+    body: `
+## Share an event
+
+Select **Share** below the event date to send the event link to someone. On phones and in some desktop browsers this opens the device's share menu. Everywhere else Evorto copies the link and shows **Link copied**, so you can paste it into a message.
+
+When you paste the link into a messenger, its preview shows the title, date, beginning of the description and organization logo if the event is open to new members. For every other event the preview shows only your organization, not the event.
+`,
+  });
+  await takeScreenshot(testInfo, shareEvent, page, 'Share an event');
+
   await testInfo.attach('markdown', {
     body: `
 ## Open an event on a small screen
