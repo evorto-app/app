@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA870RN0M8XTSVAY0CMBE31J",
+  "session_id": "0d850864-7a62-47cb-84e4-5c7edb9faa07",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T22:33:35.002308Z",
+  "branch": "evo-168-share-admin-settings-behavior",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/evo-168-share-admin-settings-behavior.md",
+    "src/app/admin/settings/appearance-settings.component.html",
+    "src/app/admin/settings/appearance-settings.component.ts",
+    "src/app/admin/settings/legal-settings.component.html",
+    "src/app/admin/settings/legal-settings.component.ts",
+    "src/app/admin/settings/organization-settings.component.html",
+    "src/app/admin/settings/organization-settings.component.ts",
+    "src/app/admin/settings/payment-provider-settings.component.html",
+    "src/app/admin/settings/payment-provider-settings.component.ts",
+    "src/app/admin/settings/registration-settings.component.html",
+    "src/app/admin/settings/registration-settings.component.ts",
+    "src/app/admin/settings/settings-form.spec.ts",
+    "src/app/admin/settings/settings-form.ts",
+    "src/app/admin/settings/tenant-settings-status-banner.component.html",
+    "src/app/admin/settings/tenant-settings-status-banner.component.spec.ts",
+    "src/app/admin/settings/tenant-settings-status-banner.component.ts"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "00f6131906db",
+  "redaction": {
+    "replacements": 5,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
