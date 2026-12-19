@@ -164,7 +164,9 @@ test('reveals joining details only to the current confirmed ticket holder, inclu
     });
     const visitorPage = await visitor.newPage();
     const response = await visitorPage.goto(url);
-    expect(await response?.text()).not.toContain(address);
+    const visitorHtml = await response?.text();
+    expect(visitorHtml).not.toContain(address);
+    expect(visitorHtml).not.toContain(instructions);
     await expect(
       visitorPage.getByRole('region', { name: 'Meeting point', exact: true }),
     ).toHaveCount(0);

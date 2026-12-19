@@ -6,6 +6,7 @@ import type {
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
 import { RpcForbiddenError } from '@shared/errors/rpc-errors';
+import { registrationOptionMatchesRoles } from '@shared/event-discovery';
 import {
   includesPermission,
   type Permission,
@@ -912,9 +913,6 @@ export const eventQueryHandlers = {
                 Effect.map((roleRecords) => roleRecords.map((role) => role.id)),
               ),
           )));
-      const allowUnrestrictedOptions =
-        user !== null || rolesToFilterBy.length > 0;
-
       const event = yield* databaseEffect((database) =>
         database.query.eventInstances.findFirst({
           columns: {
@@ -1023,13 +1021,12 @@ export const eventQueryHandlers = {
       const roleIdsToFilterBy = new Set(rolesToFilterBy);
       const visibleRegistrationOptions = bypassRegistrationOptionEligibility
         ? event.registrationOptions
-        : event.registrationOptions.filter(
-            (registrationOption) =>
-              (allowUnrestrictedOptions &&
-                registrationOption.roleIds.length === 0) ||
-              registrationOption.roleIds.some((roleId) =>
-                roleIdsToFilterBy.has(roleId),
-              ),
+        : event.registrationOptions.filter((registrationOption) =>
+            registrationOptionMatchesRoles({
+              roleIds: registrationOption.roleIds,
+              signedIn: user !== null,
+              viewerRoleIds: roleIdsToFilterBy,
+            }),
           );
       const hasAnyRegistrationOption = event.registrationOptions.length > 0;
       const isRegistrationOptionsHiddenByEligibility =
@@ -1563,13 +1560,11 @@ export const eventQueryHandlers = {
                 addonPurchases: registration.addonPurchases.flatMap(
                   (purchase) =>
                     purchase.addOn
-                      ? [
-                          {
-                            quantity: purchase.quantity,
-                            title: purchase.addOn.title,
-                            unitPrice: purchase.unitPrice,
-                          },
-                        ]
+                      ? {
+                          quantity: purchase.quantity,
+                          title: purchase.addOn.title,
+                          unitPrice: purchase.unitPrice,
+                        }
                       : [],
                 ),
                 ...priceSnapshot,

@@ -175,13 +175,11 @@ export const platformAuditChangedRows = (
     if (!beforeDisplay || !afterDisplay) return [];
     if (beforeDisplay === 'Not set' && afterDisplay === 'Not set') return [];
     if (beforeDisplay === afterDisplay) return [];
-    return [
-      {
-        after: afterDisplay,
-        before: beforeDisplay,
-        label,
-      },
-    ];
+    return {
+      after: afterDisplay,
+      before: beforeDisplay,
+      label,
+    };
   });
   if (entry.action === 'registration.recoverCheckout') {
     return [
