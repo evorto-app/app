@@ -143,27 +143,30 @@ const createTenantDatabaseLayer = (
   );
 };
 
-type UserContextFixture = Pick<
-  typeof users.$inferSelect,
-  | 'auth0Id'
-  | 'communicationEmail'
-  | 'email'
-  | 'firstName'
-  | 'iban'
-  | 'id'
-  | 'lastName'
-  | 'paypalEmail'
-> & {
-  homeTenant?: Pick<typeof tenants.$inferSelect, 'name'>;
-  homeTenantId?: string;
-  tenantAssignments: {
-    roles: (Pick<typeof roles.$inferSelect, 'id'> & {
-      // The poisoned-role case deliberately returns malformed persisted JSON.
-      permissions: readonly string[];
-      sectionAdminRole?: boolean;
-    })[];
-  }[];
-};
+type UserContextFixture = Partial<
+  Pick<typeof users.$inferSelect, 'phoneNumber' | 'phoneNumberSharedAt'>
+> &
+  Pick<
+    typeof users.$inferSelect,
+    | 'auth0Id'
+    | 'communicationEmail'
+    | 'email'
+    | 'firstName'
+    | 'iban'
+    | 'id'
+    | 'lastName'
+    | 'paypalEmail'
+  > & {
+    homeTenant?: Pick<typeof tenants.$inferSelect, 'name'>;
+    homeTenantId?: string;
+    tenantAssignments: {
+      roles: (Pick<typeof roles.$inferSelect, 'id'> & {
+        // The poisoned-role case deliberately returns malformed persisted JSON.
+        permissions: readonly string[];
+        sectionAdminRole?: boolean;
+      })[];
+    }[];
+  };
 type UserContextLookup = (
   input: UserLookupInput,
 ) => Effect.Effect<undefined | UserContextFixture>;
@@ -213,6 +216,8 @@ const createUserDatabaseLayer = ({
           id: user.id,
           lastName: user.lastName,
           paypalEmail: user.paypalEmail,
+          phoneNumber: user.phoneNumber ?? null,
+          phoneNumberSharedAt: user.phoneNumberSharedAt ?? null,
           searchableInfo: null,
           updatedAt: createdAt,
         };

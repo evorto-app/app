@@ -56,6 +56,11 @@ export const users = pgTable(
       .primaryKey(),
     lastName: text().notNull(),
     paypalEmail: text(),
+    // Validated in the RPC contract and handler: the production schema plan
+    // rejects check constraints on existing tables.
+    phoneNumber: text(),
+    // When the user last chose to share the number; null means not shared.
+    phoneNumberSharedAt: timestamp(),
     searchableInfo: text().generatedAlwaysAs(
       (): SQL =>
         sql`lower(immutable_unaccent(

@@ -20,6 +20,8 @@ describe('editProfileDialogResultFromFormValue', () => {
         iban: ' '.repeat(3),
         lastName: ' Updated ',
         paypalEmail: '',
+        phoneNumber: '',
+        sharePhoneNumber: false,
       }),
     ).toEqual({
       communicationEmail: 'events@example.com',
@@ -27,6 +29,8 @@ describe('editProfileDialogResultFromFormValue', () => {
       iban: null,
       lastName: 'Updated',
       paypalEmail: null,
+      phoneNumber: null,
+      sharePhoneNumber: false,
     });
   });
 
@@ -38,6 +42,8 @@ describe('editProfileDialogResultFromFormValue', () => {
         iban: ' nl91 abna 0417 1643 00 ',
         lastName: 'One',
         paypalEmail: ' PayPal@Example.COM ',
+        phoneNumber: '',
+        sharePhoneNumber: false,
       }),
     ).toEqual({
       communicationEmail: 'finance@example.com',
@@ -45,6 +51,8 @@ describe('editProfileDialogResultFromFormValue', () => {
       iban: 'NL91ABNA0417164300',
       lastName: 'One',
       paypalEmail: 'paypal@example.com',
+      phoneNumber: null,
+      sharePhoneNumber: false,
     });
   });
 });
@@ -57,6 +65,8 @@ describe('profile payout serialization', () => {
       iban: ' nl91 abna 0417 1643 00 ',
       lastName: ' Updated ',
       paypalEmail: ' PayPal@Example.COM ',
+      phoneNumber: '',
+      sharePhoneNumber: false,
     });
     expect(result).toEqual({
       communicationEmail: 'events@example.com',
@@ -64,6 +74,8 @@ describe('profile payout serialization', () => {
       iban: 'NL91ABNA0417164300',
       lastName: 'Updated',
       paypalEmail: 'paypal@example.com',
+      phoneNumber: null,
+      sharePhoneNumber: false,
     });
     expect(
       Schema.encodeSync(UsersUpdateProfileInput)(
@@ -82,6 +94,7 @@ const withPayoutDialog = async (
     root: HTMLElement;
     saveProfile: ReturnType<typeof vi.fn<EditProfileDialogData['save']>>;
   }) => Promise<void>,
+  dataOverrides: Partial<EditProfileDialogData> = {},
 ): Promise<void> => {
   let fixture: ComponentFixture<EditProfileDialogComponent> | undefined;
   const failures: unknown[] = [];
@@ -95,7 +108,10 @@ const withPayoutDialog = async (
       iban: null,
       lastName: 'Doe',
       paypalEmail: null,
+      phoneNumber: null,
+      phoneNumberShared: false,
       save: saveProfile,
+      ...dataOverrides,
     };
     const close = vi.fn<(value?: EditProfileDialogResult) => void>();
     await TestBed.configureTestingModule({
@@ -204,6 +220,8 @@ describe('profile payout form validation', () => {
           iban: 'NL91ABNA0417164300',
           lastName: 'Doe',
           paypalEmail: 'paypal@example.com',
+          phoneNumber: null,
+          sharePhoneNumber: false,
         });
         expect(saveProfile).toHaveBeenCalledExactlyOnceWith({
           communicationEmail: 'events@example.com',
@@ -211,6 +229,8 @@ describe('profile payout form validation', () => {
           iban: 'NL91ABNA0417164300',
           lastName: 'Doe',
           paypalEmail: 'paypal@example.com',
+          phoneNumber: null,
+          sharePhoneNumber: false,
         });
         const saved = close.mock.calls[0]?.[0];
         if (!saved) throw new Error('Expected saved profile payload');
@@ -244,6 +264,8 @@ describe('profile payout form validation', () => {
         iban: null,
         lastName: 'Doe',
         paypalEmail: null,
+        phoneNumber: null,
+        sharePhoneNumber: false,
       });
       expect(saveProfile).toHaveBeenCalledExactlyOnceWith({
         communicationEmail: 'events@example.com',
@@ -251,7 +273,122 @@ describe('profile payout form validation', () => {
         iban: null,
         lastName: 'Doe',
         paypalEmail: null,
+        phoneNumber: null,
+        sharePhoneNumber: false,
       });
     });
+  });
+});
+
+describe('profile phone number', () => {
+  const ukNumber = '+447700900123';
+  const shareCheckbox = (root: HTMLElement): HTMLInputElement => {
+    const input = root.querySelector(':scope mat-checkbox input');
+    if (!(input instanceof HTMLInputElement))
+      throw new Error('Expected the share checkbox');
+    return input;
+  };
+  const submit = async (
+    fixture: ComponentFixture<EditProfileDialogComponent>,
+  ) => {
+    await fixture.componentInstance.onSubmit(new Event('submit'));
+    fixture.detectChanges();
+  };
+
+  it('blocks saving an invalid number and explains how to fix it', async () => {
+    await withPayoutDialog(
+      async ({ close, fill, fixture, root, saveProfile }) => {
+        fill('Phone number (optional)', '0151 2345678');
+        expect(root.textContent).toContain(
+          'Enter the number with its country code, for example starting with +49.',
+        );
+        await submit(fixture);
+        expect(saveProfile).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it('describes the field for phone keyboards and autofill', async () => {
+    await withPayoutDialog(({ field, root }) => {
+      const phone = field('Phone number (optional)');
+      expect(phone.type).toBe('tel');
+      expect(phone.getAttribute('autocomplete')).toBe('tel');
+      expect(phone.getAttribute('inputmode')).toBe('tel');
+      expect(root.textContent).toContain(
+        'Include the country code, for example +49 for Germany.',
+      );
+      return Promise.resolve();
+    });
+  });
+
+  it('saves the normalised number and keeps sharing off by default', async () => {
+    await withPayoutDialog(
+      async ({ close, fill, fixture, root, saveProfile }) => {
+        expect(shareCheckbox(root).disabled).toBe(true);
+        fill('Phone number (optional)', '0044 (0)7700 900 123');
+        expect(shareCheckbox(root).disabled).toBe(false);
+        expect(shareCheckbox(root).checked).toBe(false);
+        await submit(fixture);
+        const expected = expect.objectContaining({
+          phoneNumber: ukNumber,
+          sharePhoneNumber: false,
+        });
+        expect(saveProfile).toHaveBeenCalledExactlyOnceWith(expected);
+        expect(close).toHaveBeenCalledExactlyOnceWith(expected);
+      },
+    );
+  });
+
+  it('shares the number only after an explicit opt-in', async () => {
+    await withPayoutDialog(async ({ fill, fixture, root, saveProfile }) => {
+      fill('Phone number (optional)', ukNumber);
+      shareCheckbox(root).click();
+      fixture.detectChanges();
+      expect(shareCheckbox(root).checked).toBe(true);
+      expect(shareCheckbox(root).getAttribute('aria-describedby')).toBe(
+        'share-phone-number-help',
+      );
+      expect(
+        root.querySelector('#share-phone-number-help')?.textContent,
+      ).toContain('You can turn this off at any time.');
+      await submit(fixture);
+      expect(saveProfile).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          phoneNumber: ukNumber,
+          sharePhoneNumber: true,
+        }),
+      );
+    });
+  });
+
+  it('starts from the saved number and sharing choice', async () => {
+    await withPayoutDialog(
+      ({ field, root }) => {
+        expect(field('Phone number (optional)').value).toBe(ukNumber);
+        expect(shareCheckbox(root).checked).toBe(true);
+        return Promise.resolve();
+      },
+      { phoneNumber: ukNumber, phoneNumberShared: true },
+    );
+  });
+
+  it('stops sharing when the number is removed', async () => {
+    await withPayoutDialog(
+      async ({ fill, fixture, root, saveProfile }) => {
+        fill('Phone number (optional)', '');
+        fixture.detectChanges();
+        expect(shareCheckbox(root).checked).toBe(false);
+        expect(shareCheckbox(root).disabled).toBe(true);
+        await submit(fixture);
+        expect(saveProfile).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            phoneNumber: null,
+            sharePhoneNumber: false,
+          }),
+        );
+      },
+      { phoneNumber: ukNumber, phoneNumberShared: true },
+    );
   });
 });

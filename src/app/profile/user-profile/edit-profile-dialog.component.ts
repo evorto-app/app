@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -13,6 +14,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
@@ -28,6 +30,10 @@ import {
   isValidEmailAddressInput,
   normalizeEmailAddress,
 } from '@shared/notification-email';
+import {
+  isValidPhoneNumberInput,
+  normalizePhoneNumber,
+} from '@shared/phone-number';
 
 export interface EditProfileDialogData {
   communicationEmail: string;
@@ -35,6 +41,8 @@ export interface EditProfileDialogData {
   iban: null | string;
   lastName: string;
   paypalEmail: null | string;
+  phoneNumber: null | string;
+  phoneNumberShared: boolean;
   save: (result: EditProfileDialogResult) => Promise<EditProfileSaveOutcome>;
 }
 
@@ -44,6 +52,8 @@ export interface EditProfileDialogResult {
   iban: null | string;
   lastName: string;
   paypalEmail: null | string;
+  phoneNumber: null | string;
+  sharePhoneNumber: boolean;
 }
 
 export type EditProfileSaveOutcome =
@@ -55,18 +65,26 @@ export const editProfileDialogResultFromFormValue = (formValue: {
   iban: string;
   lastName: string;
   paypalEmail: string;
-}): EditProfileDialogResult => ({
-  communicationEmail: normalizeEmailAddress(formValue.communicationEmail),
-  firstName: formValue.firstName.trim(),
-  iban: normalizeIban(formValue.iban) || null,
-  lastName: formValue.lastName.trim(),
-  paypalEmail: normalizeEmailAddress(formValue.paypalEmail) || null,
-});
+  phoneNumber: string;
+  sharePhoneNumber: boolean;
+}): EditProfileDialogResult => {
+  const phoneNumber = normalizePhoneNumber(formValue.phoneNumber) || null;
+  return {
+    communicationEmail: normalizeEmailAddress(formValue.communicationEmail),
+    firstName: formValue.firstName.trim(),
+    iban: normalizeIban(formValue.iban) || null,
+    lastName: formValue.lastName.trim(),
+    paypalEmail: normalizeEmailAddress(formValue.paypalEmail) || null,
+    phoneNumber,
+    sharePhoneNumber: phoneNumber !== null && formValue.sharePhoneNumber,
+  };
+};
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatButtonModule,
+    MatCheckboxModule,
     MatDialogTitle,
     MatDialogContent,
     MatDialogActions,
@@ -87,6 +105,9 @@ export class EditProfileDialogComponent {
     iban: this.data.iban ?? '',
     lastName: this.data.lastName ?? '',
     paypalEmail: this.data.paypalEmail ?? '',
+    phoneNumber: this.data.phoneNumber ?? '',
+    sharePhoneNumber:
+      this.data.phoneNumber !== null && this.data.phoneNumberShared,
   });
   protected readonly saveConfirmed = signal(false);
   protected readonly saving = signal(false);
@@ -111,6 +132,20 @@ export class EditProfileDialogComponent {
           },
     );
     required(schemaPath.lastName);
+    validate(schemaPath.phoneNumber, ({ value }) =>
+      normalizePhoneNumber(value()).length === 0 ||
+      isValidPhoneNumberInput(value())
+        ? undefined
+        : {
+            kind: 'phoneNumber',
+            message: 'Enter a valid phone number with its country code.',
+          },
+    );
+    disabled(
+      schemaPath.sharePhoneNumber,
+      ({ valueOf }) =>
+        normalizePhoneNumber(valueOf(schemaPath.phoneNumber)).length === 0,
+    );
     validate(schemaPath.paypalEmail, ({ value }) =>
       normalizeEmailAddress(value()).length === 0 ||
       isValidEmailAddressInput(value())
@@ -125,6 +160,19 @@ export class EditProfileDialogComponent {
   private readonly dialogRef = inject(
     MatDialogRef<EditProfileDialogComponent, EditProfileDialogResult>,
   );
+
+  constructor() {
+    // A number that is no longer there cannot stay shared.
+    effect(() => {
+      const { phoneNumber, sharePhoneNumber } = this.profileModel();
+      if (sharePhoneNumber && normalizePhoneNumber(phoneNumber).length === 0) {
+        this.profileModel.update((model) => ({
+          ...model,
+          sharePhoneNumber: false,
+        }));
+      }
+    });
+  }
 
   async onSubmit(event: Event): Promise<void> {
     event.preventDefault();

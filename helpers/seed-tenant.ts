@@ -128,19 +128,32 @@ export interface SeedTenantResult {
   };
 }
 
+/** Numbers from the UK Ofcom drama range; they never reach a real phone. */
+const seededSharedPhoneNumbers: Partial<
+  Record<(typeof usersToAuthenticate)[number]['roles'], string>
+> = {
+  organizer: '+447700900101',
+  user: '+447700900102',
+};
+
 export const seedBaseUsers = async (
   database: NodePgDatabase<typeof relations>,
 ) => {
   const values = usersToAuthenticate
     .filter((data) => data.addToDb)
-    .map((data) => ({
-      auth0Id: data.authId,
-      communicationEmail: randEmail(),
-      email: data.email,
-      firstName: randFirstName(),
-      id: data.id,
-      lastName: randLastName(),
-    }));
+    .map((data) => {
+      const phoneNumber = seededSharedPhoneNumbers[data.roles] ?? null;
+      return {
+        auth0Id: data.authId,
+        communicationEmail: randEmail(),
+        email: data.email,
+        firstName: randFirstName(),
+        id: data.id,
+        lastName: randLastName(),
+        phoneNumber,
+        phoneNumberSharedAt: phoneNumber === null ? null : new Date(),
+      };
+    });
 
   if (values.length === 0) {
     consola.info('No base users configured to seed');

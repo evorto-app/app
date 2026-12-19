@@ -5,12 +5,24 @@ import {
 } from '@shared/errors/rpc-errors';
 import { isCanonicalIban } from '@shared/iban';
 import { isCanonicalEmailAddress } from '@shared/notification-email';
+import { isCanonicalPhoneNumber } from '@shared/phone-number';
 import {
   UserLastSectionAdminError,
   UserRoleAssignmentNotFoundError,
   UserSelfRoleRemovalError,
 } from '@shared/rpc-contracts/app-rpcs/users.errors';
-import { and, count, eq, gte, ilike, inArray, lte } from 'drizzle-orm';
+import {
+  and,
+  count,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+} from 'drizzle-orm';
 import { Effect } from 'effect';
 import { DateTime } from 'luxon';
 
@@ -27,6 +39,7 @@ import {
   users,
   usersToTenants,
 } from '../../../../db/schema';
+import { findSqlError } from '../../../../db/sql-error';
 import { includesPermission } from '../../../../shared/permissions/permissions';
 import { type UsersEventSummaryRecord } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
 import { isRegistrationEligibilityChangedAfterPaymentRefundOperationKey } from '../../../registrations/registration-eligibility';
@@ -41,6 +54,15 @@ const databaseEffect = <A>(
   operation: (database: DatabaseClient) => Effect.Effect<A, unknown, never>,
 ): Effect.Effect<A, never, Database> =>
   Database.use((database) => operation(database).pipe(Effect.orDie));
+
+/**
+ * The database error names every bound value. Defects are logged and sent to
+ * the client, so contact and payout details must not become part of one.
+ */
+const profileSaveDefect = (error: unknown) =>
+  new Error(
+    `Saving the profile failed: ${findSqlError(error)?.reason._tag ?? 'unknown database error'}`,
+  );
 
 export const normalizeUsersFindManySearch = (
   search: string | undefined,
@@ -798,8 +820,41 @@ export const userHandlers = {
           reason: 'invalidPaypalEmail',
         });
       }
+      if (
+        input.phoneNumber !== null &&
+        input.phoneNumber !== undefined &&
+        !isCanonicalPhoneNumber(input.phoneNumber)
+      ) {
+        return yield* new RpcBadRequestError({
+          message: 'Enter a valid phone number with its country code.',
+          reason: 'invalidPhoneNumber',
+        });
+      }
 
-      yield* databaseEffect((database) =>
+      const expected =
+        input.phoneNumber === undefined ? undefined : input.expectedPhone;
+      const conflict = () =>
+        new RpcBadRequestError({
+          message:
+            'Your phone number or sharing choice changed elsewhere. Nothing was saved. Reload your profile and try again.',
+          reason: 'phoneNumberConflict',
+        });
+      if (input.phoneNumber !== undefined && !expected)
+        return yield* conflict();
+
+      const phoneNumberFields =
+        input.phoneNumber === undefined
+          ? {}
+          : {
+              phoneNumber: input.phoneNumber,
+              phoneNumberSharedAt:
+                input.phoneNumber !== null && input.sharePhoneNumber === true
+                  ? // Later profile edits keep the date of the choice.
+                    sql`coalesce(${users.phoneNumberSharedAt}, ${sql.param(new Date(), users.phoneNumberSharedAt)})`
+                  : null,
+            };
+
+      const updated = yield* Database.use((database) =>
         database
           .update(users)
           .set({
@@ -808,8 +863,26 @@ export const userHandlers = {
             iban: input.iban ?? null,
             lastName: input.lastName,
             paypalEmail: input.paypalEmail ?? null,
+            ...phoneNumberFields,
           })
-          .where(eq(users.id, user.id)),
+          .where(
+            and(
+              eq(users.id, user.id),
+              expected
+                ? and(
+                    expected.number === null
+                      ? isNull(users.phoneNumber)
+                      : eq(users.phoneNumber, expected.number),
+                    expected.shared
+                      ? isNotNull(users.phoneNumberSharedAt)
+                      : isNull(users.phoneNumberSharedAt),
+                  )
+                : undefined,
+            ),
+          )
+          .returning({ id: users.id })
+          .pipe(Effect.mapError(profileSaveDefect), Effect.orDie),
       );
+      if (expected && updated.length === 0) return yield* conflict();
     }),
 } satisfies Partial<AppRpcHandlers>;
