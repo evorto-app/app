@@ -98,7 +98,7 @@ export const eventContactsHandlers = {
       );
 
       return attendees.flatMap(({ phoneNumber, registrationId }) =>
-        phoneNumber === null ? [] : [{ phoneNumber, registrationId }],
+        phoneNumber === null ? [] : { phoneNumber, registrationId },
       );
     }),
   'eventContacts.organizers': ({ eventId }, _options) =>

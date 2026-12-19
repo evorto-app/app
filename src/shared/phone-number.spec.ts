@@ -30,7 +30,9 @@ describe('normalizePhoneNumber', () => {
 
   it('removes invisible characters left by pasted contacts', () => {
     expect(normalizePhoneNumber('‪+49 151 00000000‬')).toBe('+4915100000000');
-    expect(normalizePhoneNumber('‎+49 151​00000000')).toBe('+4915100000000');
+    expect(normalizePhoneNumber('‎+49\u{A0}151\u{200B}00000000')).toBe(
+      '+4915100000000',
+    );
     expect(normalizePhoneNumber('+49‑151–00000000')).toBe('+4915100000000');
   });
 
