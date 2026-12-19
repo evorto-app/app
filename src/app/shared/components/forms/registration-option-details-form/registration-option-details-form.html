@@ -7,9 +7,11 @@
     } @else {
       Visible to people who can use this sign-up choice.
     }
-    @if (visibleToVisitors()) {
-      &ngsp;Visitors can read this too.
-    }
+    <span aria-live="polite">
+      @if (visitorHint(); as hint) {
+        &ngsp;{{ hint }}
+      }
+    </span>
   </p>
   <app-editor [control]="details().description" />
 </fieldset>

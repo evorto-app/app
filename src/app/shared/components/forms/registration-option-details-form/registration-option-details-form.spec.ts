@@ -6,10 +6,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import { APP_RPC_CLIENT } from '@app/core/effect-rpc-angular-client';
 import { createTestRpcQueryOptions } from '@app/testing/rpc-query-test-options';
+import { RpcForbiddenError } from '@shared/errors/rpc-errors';
 import {
+  onlineManager,
   provideTanStackQuery,
   QueryClient,
 } from '@tanstack/angular-query-experimental';
+import { firstValueFrom, ReplaySubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -62,6 +65,7 @@ describe('RegistrationOptionDetailsForm', () => {
     name: id,
   });
   const visitorHint = 'Visitors can read this too.';
+  const unavailable = 'Visitor access could not be checked.';
   const beforeText = () => textField('Details shown before sign-up');
 
   beforeEach(() => {
@@ -80,6 +84,73 @@ describe('RegistrationOptionDetailsForm', () => {
     });
     fixture = TestBed.createComponent(DetailsTestHost);
     fixture.detectChanges();
+  });
+
+  const expectHint = async (hint: null | string) => {
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(beforeText().includes(visitorHint)).toBe(hint === visitorHint);
+      expect(beforeText().includes(unavailable)).toBe(hint === unavailable);
+    });
+  };
+
+  const startLookup = () => {
+    const response = new ReplaySubject<RoleLookupRecord[]>(1);
+    const result = queryClient.fetchQuery({
+      queryFn: () => firstValueFrom(response),
+      queryKey: roleOptions.queryKey,
+      retry: false,
+    });
+    return { response, result };
+  };
+
+  it('distinguishes an unavailable lookup from loading and denial without losing edits', async () => {
+    await expectHint(unavailable);
+    const lookup = startLookup();
+    await expectHint(null);
+    const denied = new RpcForbiddenError({ message: 'Role lookup denied' });
+    lookup.response.error(denied);
+    await expect(lookup.result).rejects.toBe(denied);
+    await expectHint(unavailable);
+    const choice = fixture.componentInstance.details;
+    choice.description().value.set('Unsaved directions');
+    choice.roleIds().value.set(['other']);
+    const retry = startLookup();
+    await expectHint(null);
+    retry.response.next([role('other', true)]);
+    await retry.result;
+    await expectHint(visitorHint);
+    expect(choice.description().value()).toBe('Unsaved directions');
+    expect(choice.roleIds().value()).toEqual(['other']);
+  });
+
+  it('suppresses cached access and old errors during refresh, then uses current unsaved roles', async () => {
+    loadRoles([role('first', true)]);
+    await expectHint(visitorHint);
+    const wasOnline = onlineManager.isOnline();
+    try {
+      onlineManager.setOnline(false);
+      const refresh = startLookup();
+      await expectHint(unavailable);
+      onlineManager.setOnline(true);
+      await expectHint(null);
+      refresh.response.error(new Error('Offline'));
+      await expect(refresh.result).rejects.toThrow('Offline');
+      await expectHint(unavailable);
+      const roles = fixture.componentInstance.details.roleIds().value;
+      roles.set(['other']);
+      const retry = startLookup();
+      await expectHint(null);
+      retry.response.next([role('first', true)]);
+      await retry.result;
+      expect(roles()).toEqual(['other']);
+      roles.set(['first']);
+      await expectHint(visitorHint);
+      roles.set(['other']);
+      await expectHint(null);
+    } finally {
+      onlineManager.setOnline(wasOnline);
+    }
   });
 
   it('updates visitor access from unsaved roles, including any matching default', async () => {

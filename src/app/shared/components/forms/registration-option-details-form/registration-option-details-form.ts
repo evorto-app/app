@@ -44,12 +44,16 @@ export class RegistrationOptionDetailsForm {
   private readonly rolesQuery = injectQuery(() =>
     this.rpc.roles.findMany.queryOptions({}),
   );
-  protected readonly visibleToVisitors = computed(() => {
+  protected readonly visitorHint = computed(() => {
+    // Refetches can retain either old data or a previous error.
+    const status = this.rolesQuery.fetchStatus();
+    if (status === 'fetching') return null;
     if (
+      status === 'paused' ||
       !this.rolesQuery.isSuccess() ||
-      this.rolesQuery.fetchStatus() !== 'idle'
+      this.rolesQuery.isPlaceholderData()
     ) {
-      return false;
+      return 'Visitor access could not be checked.';
     }
     const defaultRoles = this.rolesQuery
       .data()
@@ -58,7 +62,9 @@ export class RegistrationOptionDetailsForm {
       roleIds: this.details().roleIds().value(),
       signedIn: false,
       viewerRoleIds: new Set(defaultRoles.map((role) => role.id)),
-    });
+    })
+      ? 'Visitors can read this too.'
+      : null;
   });
 
   protected readonly forOrganizers = computed(() =>
