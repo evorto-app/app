@@ -1,0 +1,13 @@
+Independent PASS. Publication cleared under Lukas’s approval for D-33 https://github.com/evorto-app/app/pull/282 open ready d9b8ba928c9856b22f645500f6c078252a4b14d9 → af9cd00c1ef6e4c6c24cd952e4cf9a9c04d01249 on evo-77-organizer-contact-details. Confirm successful final lint exit. Request Copilot re-review on published head. Recheck exact clean candidate, live destination, auto-merge off and main 8db757a126fcb5074d5714abb54d9ae62ea4e4d6 before push. Stop on unexpected drift. Normal fast-forward only, preserving Franz’s authorship, history and description. Verify remote SHA and monitor fresh full hosted checks and reviews through completion. Report links, exact head, substantive blockers, outstanding threads and mergeability. No other edits, comments, thread actions, merge, auto-merge, deployment or shared slot.
+
+---
+
+Brief read-only clarification of https://github.com/evorto-app/app/pull/282#discussion_r4990072591 using existing evidence and synthetic helper inputs only. Distinguish ordinary international +/00 input from optional (0) for the reported countries, and previous published behavior vs current. Recommend the simplest correction or deferral, no expanded country survey. No edits, real contacts, slot or external actions.
+
+---
+
+Lukas approved D-38 for https://github.com/evorto-app/app/pull/282. Verify clean published af9cd00c1ef6e4c6c24cd952e4cf9a9c04d01249. Extend only the existing trunk rule for 61, 353, 358. Add paired synthetic + and 00 tests with and without (0), bare domestic zero behavior and Italian significant zero control. No broader parsing changes or stored data edits. Event sharing merge is authorized and in flight, so prepare changes now and integrate current main after it lands. If still pending when ready report to me for coordination. Preserve Franz's branch history and description. Verify focused phone/contact tests, lint, types, format and diff, no live links or shared runs. Report local SHA, integration and evidence for independent review BEFORE publication. Once I clear the reviewed SHA, publish fast-forward, run full CI and request Copilot. No external comments, thread changes, merge or deployment.
+
+---
+
+Event sharing merged to 17b5255d12c9739ce73b72929f7c4805ea715e82. Proceed with the D-38 integration as planned. Verify combined event details and roster code preserves both features, flag overlaps.
