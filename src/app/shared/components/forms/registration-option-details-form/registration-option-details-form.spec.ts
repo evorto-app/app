@@ -1,8 +1,16 @@
 import '@angular/compiler';
+import type { RoleLookupRecord } from '@shared/rpc-contracts/app-rpcs/roles.rpcs';
+
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { APP_RPC_CLIENT } from '@app/core/effect-rpc-angular-client';
+import { createTestRpcQueryOptions } from '@app/testing/rpc-query-test-options';
+import {
+  provideTanStackQuery,
+  QueryClient,
+} from '@tanstack/angular-query-experimental';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   RegistrationOptionDetailsForm,
@@ -20,6 +28,7 @@ class DetailsTestHost {
     description: '<p>Bring a picnic blanket.</p>',
     organizingRegistration: false,
     registeredDescription: '<p>Meet at the north gate.</p>',
+    roleIds: [],
   });
   readonly details = form(this.model);
 }
@@ -37,10 +46,83 @@ describe('RegistrationOptionDetailsForm', () => {
     return (field.textContent ?? '').replaceAll(/\s+/g, ' ');
   };
 
+  let queryClient: QueryClient;
+  const roleOptions = createTestRpcQueryOptions({
+    overrides: { enabled: false },
+    pathSegments: ['roles', 'findMany'],
+    queryFn: async () => [],
+  });
+  const loadRoles = (roles: RoleLookupRecord[]) => {
+    queryClient.setQueryData(roleOptions.queryKey, roles);
+  };
+  const role = (id: string, defaultUserRole: boolean): RoleLookupRecord => ({
+    defaultOrganizerRole: !defaultUserRole,
+    defaultUserRole,
+    id,
+    name: id,
+  });
+  const visitorHint = 'Visitors can read this too.';
+  const beforeText = () => textField('Details shown before sign-up');
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [DetailsTestHost] });
+    queryClient = new QueryClient();
+    TestBed.configureTestingModule({
+      imports: [DetailsTestHost],
+      providers: [
+        provideTanStackQuery(queryClient),
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            roles: { findMany: { queryOptions: () => roleOptions } },
+          },
+        },
+      ],
+    });
     fixture = TestBed.createComponent(DetailsTestHost);
     fixture.detectChanges();
+  });
+
+  it('updates visitor access from unsaved roles, including any matching default', async () => {
+    expect(beforeText()).not.toContain(visitorHint);
+    loadRoles([
+      role('first', true),
+      role('other', false),
+      role('second', true),
+    ]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(beforeText()).toContain(visitorHint);
+    });
+    const choice = fixture.componentInstance.details;
+    choice.organizingRegistration().value.set(true);
+    const selections: [string[], boolean][] = [
+      [['other'], false],
+      [['other', 'second'], true],
+      [['other'], false],
+      [[], true],
+      [['first'], true],
+    ];
+    for (const [ids, visible] of selections) {
+      choice.roleIds().value.set(ids);
+      fixture.detectChanges();
+      expect(beforeText().includes(visitorHint)).toBe(visible);
+      expect(textField('Details shown after sign-up')).not.toContain(
+        visitorHint,
+      );
+    }
+  });
+
+  it('withholds the visitor hint for unrestricted choices without default user roles', async () => {
+    loadRoles([role('first', true)]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(beforeText()).toContain(visitorHint);
+    });
+    loadRoles([role('organizers', false)]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(beforeText()).not.toContain(visitorHint);
+    });
   });
 
   it('shows each text next to who can read it', () => {

@@ -3,11 +3,12 @@
   <p class="text-on-surface-variant text-sm">
     @if (forOrganizers()) {
       For what future organizers need to know. Visible to people who can use
-      this organizer choice. If it is open to new members, visitors can read it
-      too.
+      this organizer choice.
     } @else {
-      Visible to people who can use this sign-up choice. If it is open to new
-      members, visitors can read it too.
+      Visible to people who can use this sign-up choice.
+    }
+    @if (visibleToVisitors()) {
+      &ngsp;Visitors can read this too.
     }
   </p>
   <app-editor [control]="details().description" />

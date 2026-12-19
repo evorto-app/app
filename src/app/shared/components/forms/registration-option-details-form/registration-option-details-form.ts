@@ -5,6 +5,9 @@ import {
   input,
 } from '@angular/core';
 import { FieldTree } from '@angular/forms/signals';
+import { AppRpc } from '@app/core/effect-rpc-angular-client';
+import { registrationOptionMatchesRoles } from '@shared/event-discovery';
+import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { EditorComponent } from '../../controls/editor/editor.component';
 
@@ -12,6 +15,7 @@ export interface RegistrationOptionDetailsFormModel {
   description: string;
   organizingRegistration: boolean;
   registeredDescription: string;
+  roleIds: string[];
 }
 
 /**
@@ -34,6 +38,28 @@ export class RegistrationOptionDetailsForm {
         keyof RegistrationOptionDetailsFormModel
       >
     >();
+
+  private readonly rpc = AppRpc.injectClient();
+  // The role picker's filtered results are capped. Use the full tenant list.
+  private readonly rolesQuery = injectQuery(() =>
+    this.rpc.roles.findMany.queryOptions({}),
+  );
+  protected readonly visibleToVisitors = computed(() => {
+    if (
+      !this.rolesQuery.isSuccess() ||
+      this.rolesQuery.fetchStatus() !== 'idle'
+    ) {
+      return false;
+    }
+    const defaultRoles = this.rolesQuery
+      .data()
+      .filter((role) => role.defaultUserRole);
+    return registrationOptionMatchesRoles({
+      roleIds: this.details().roleIds().value(),
+      signedIn: false,
+      viewerRoleIds: new Set(defaultRoles.map((role) => role.id)),
+    });
+  });
 
   protected readonly forOrganizers = computed(() =>
     this.details().organizingRegistration().value(),

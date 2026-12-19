@@ -756,6 +756,31 @@ describe('optionless announcement discovery', () => {
     }
   });
 
+  it('uses only this tenant’s default user roles for signed-out choices', async () => {
+    const choices = async (eventId: string) => {
+      const event = await runFindOne(anonymousContext, eventId);
+      return event.registrationOptions;
+    };
+    const setDefault = (id: string, defaultUserRole: boolean) =>
+      database.update(roles).set({ defaultUserRole }).where(eq(roles.id, id));
+
+    try {
+      expect(await choices(optionfulUnrestrictedId)).toHaveLength(1);
+      expect(await choices(optionfulMatchingId)).toHaveLength(0);
+      await setDefault(matchingRoleId, true);
+      expect(await choices(optionfulMatchingId)).toHaveLength(1);
+      expect(await choices(optionfulDefaultRoleId)).toHaveLength(1);
+
+      await setDefault(matchingRoleId, false);
+      await setDefault(defaultRoleId, false);
+      expect(await choices(optionfulUnrestrictedId)).toHaveLength(0);
+      expect(await choices(optionfulDefaultRoleId)).toHaveLength(0);
+    } finally {
+      await setDefault(defaultRoleId, true);
+      await setDefault(matchingRoleId, false);
+    }
+  });
+
   it('returns sign-up choice details only to the people they are meant for', async () => {
     const eventId = optionfulUnrestrictedId;
     const participantOptionId = optionfulUnrestrictedOptionId;
