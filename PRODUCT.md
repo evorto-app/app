@@ -67,6 +67,10 @@ from a list. The application checks those requirements for every authenticated
 tenant user and immediately requires completion when an answer or the current
 policy acceptance is missing.
 
+Administrators who may view all members can read a member's latest onboarding
+answers for their own tenant. Answers to retired questions stay readable and are
+labelled as retired.
+
 Communication email is user-managed and may differ from the Auth0 login email.
 It is the address used for product notifications across the user's tenants.
 
@@ -282,6 +286,11 @@ without registrations remain valid.
 Registration questions attach to one concrete registration option. In advanced
 configuration, a shared question is represented by deliberate copies rather
 than an implicit organizer/participant shortcut.
+
+Everyone who can open an event's organize page can read the answers to its
+registration questions, on the page and in the roster export. The rule does not
+separate helpers from responsible organizers. Change the page and the export
+together.
 
 ### Add-ons and fulfillment
 

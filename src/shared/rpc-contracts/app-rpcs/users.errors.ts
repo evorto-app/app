@@ -6,6 +6,13 @@ import {
   RpcUnauthorizedError,
 } from '../../errors/rpc-errors';
 
+export class UserOnboardingAnswersNotFoundError extends Schema.TaggedError<UserOnboardingAnswersNotFoundError>()(
+  'UserOnboardingAnswersNotFoundError',
+  {
+    message: Schema.String,
+  },
+) {}
+
 export class UserRoleAssignmentNotFoundError extends Schema.TaggedError<UserRoleAssignmentNotFoundError>()(
   'UserRoleAssignmentNotFoundError',
   {
@@ -36,4 +43,12 @@ export const UsersAssignRolesError = Schema.Union([
 ]);
 export type UsersAssignRolesError = Schema.Schema.Type<
   typeof UsersAssignRolesError
+>;
+
+export const UsersGetOnboardingAnswersError = Schema.Union([
+  ForbiddenOrUnauthorizedRpcError,
+  UserOnboardingAnswersNotFoundError,
+]);
+export type UsersGetOnboardingAnswersError = Schema.Schema.Type<
+  typeof UsersGetOnboardingAnswersError
 >;

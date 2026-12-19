@@ -1,6 +1,7 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
 import { provideRouter } from '@angular/router';
 import {
@@ -11,11 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
+import { MemberOnboardingAnswersDialogComponent } from './member-onboarding-answers-dialog.component';
 import { UserListComponent, UserListOperations } from './user-list.component';
 
 const findUsers = vi.fn();
 const findRoles = vi.fn();
 const canAssignRoles = signal(false);
+const openDialog = vi.fn();
 
 const normalizeText = (fixture: ComponentFixture<UserListComponent>) =>
   fixture.nativeElement.textContent.replaceAll(/\s+/g, ' ').trim();
@@ -25,6 +28,7 @@ describe('UserListComponent load recovery', () => {
 
   beforeEach(async () => {
     canAssignRoles.set(false);
+    openDialog.mockReset();
     findRoles.mockReset();
     findRoles.mockResolvedValue([]);
     findUsers.mockReset();
@@ -66,6 +70,7 @@ describe('UserListComponent load recovery', () => {
             hasPermission: () => canAssignRoles.asReadonly(),
           },
         },
+        { provide: MatDialog, useValue: { open: openDialog } },
         {
           provide: NotificationService,
           useValue: {
@@ -237,5 +242,57 @@ describe('UserListComponent load recovery', () => {
     });
     expect(findRoles).toHaveBeenCalledTimes(2);
     expect(normalizeText(fixture)).toContain('alex@example.org');
+  });
+
+  it('opens the onboarding answers of the chosen member', async () => {
+    findUsers.mockResolvedValue({
+      users: [
+        {
+          email: 'alex@example.org',
+          firstName: 'Alex',
+          id: 'user-1',
+          lastName: 'Morgan',
+          roleIds: [],
+          roles: [],
+        },
+        {
+          email: 'sam@example.org',
+          firstName: 'Sam',
+          id: 'user-2',
+          lastName: 'Rivera',
+          roleIds: [],
+          roles: [],
+        },
+      ],
+      usersCount: 2,
+    });
+
+    const fixture = TestBed.createComponent(UserListComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('sam@example.org');
+    });
+
+    expect(normalizeText(fixture)).toContain('Onboarding');
+    const buttons: HTMLButtonElement[] = [
+      ...fixture.nativeElement.querySelectorAll(
+        'button[aria-label^="View answers to onboarding questions:"]',
+      ),
+    ];
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'View answers to onboarding questions: Alex Morgan',
+      'View answers to onboarding questions: Sam Rivera',
+    ]);
+    expect(buttons[1]?.textContent?.trim()).toBe('View answers');
+
+    buttons[1]?.click();
+    expect(openDialog).toHaveBeenCalledTimes(1);
+    expect(openDialog).toHaveBeenCalledWith(
+      MemberOnboardingAnswersDialogComponent,
+      expect.objectContaining({
+        data: { memberName: 'Sam Rivera', userId: 'user-2' },
+      }),
+    );
   });
 });

@@ -792,6 +792,7 @@ describe('eventHandlers composition', () => {
       'events.findOne',
       'events.getOrganizeOverview',
       'events.getPendingReviews',
+      'events.getRegistrationAnswers',
       'events.getRegistrationStatus',
       'events.joinWaitlist',
       'events.purchaseRegistrationAddon',

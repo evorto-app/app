@@ -1,0 +1,64 @@
+<h2 mat-dialog-title>Onboarding answers</h2>
+<mat-dialog-content>
+  <p class="body-medium text-on-surface-variant mb-4">{{ data.memberName }}</p>
+  @if (answersQuery.isPending()) {
+    <p role="status" class="body-medium">Loading answers…</p>
+  } @else if (answersQuery.isError()) {
+    <div
+      role="alert"
+      class="bg-error-container text-on-error-container flex flex-col items-start gap-3 rounded-xl p-4"
+    >
+      <div>
+        <h3 class="title-medium">The answers could not be loaded</h3>
+        <p class="body-medium mt-1">No answers are shown. Select Try again.</p>
+      </div>
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="answersQuery.isFetching()"
+        (click)="answersQuery.refetch()"
+      >
+        {{ answersQuery.isFetching() ? "Trying again…" : "Try again" }}
+      </button>
+    </div>
+  } @else if (answersQuery.isSuccess()) {
+    @let questions = answersQuery.data().questions;
+    @if (questions.length === 0) {
+      <p class="body-medium">This organization has no onboarding questions.</p>
+    } @else {
+      <dl class="flex flex-col gap-4">
+        @for (question of questions; track question.id) {
+          <div class="flex flex-col gap-1">
+            <dt class="title-small text-on-surface break-words">
+              {{ question.prompt }}
+              @if (question.retired) {
+                <span
+                  class="border-outline text-on-surface-variant label-small border ml-2 rounded-full px-2 py-0.5 align-middle"
+                  >Retired</span
+                >
+              }
+            </dt>
+            <dd class="body-medium text-on-surface m-0 break-words">
+              @if (question.answer === null) {
+                <span class="text-on-surface-variant">Not answered yet</span>
+              } @else {
+                <span class="whitespace-pre-line">{{ question.answer }}</span>
+                @if (question.answeredAt; as answeredAt) {
+                  <span class="body-small text-on-surface-variant mt-1 block">
+                    Answered
+                    <time [attr.datetime]="answeredAt">{{
+                      answeredAt | date: "medium"
+                    }}</time>
+                  </span>
+                }
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Close</button>
+</mat-dialog-actions>

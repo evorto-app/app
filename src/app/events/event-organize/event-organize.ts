@@ -60,6 +60,7 @@ import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
 } from '../registration-cancellation-confirmation-dialog.component';
+import { EventRegistrationAnswersComponent } from './event-registration-answers.component';
 import {
   ManualCheckInDialogComponent,
   type ManualCheckInDialogData,
@@ -97,6 +98,7 @@ interface EventOrganizeStateQueryKeys {
   eventDetails: readonly unknown[];
   organizerAccess: readonly unknown[];
   organizerOverview: readonly unknown[];
+  registrationAnswers: readonly unknown[];
   registrationStatus: readonly unknown[];
   scannerAccess: readonly unknown[];
   userEvents: readonly unknown[];
@@ -116,6 +118,7 @@ export const invalidateEventOrganizeStateQueries = async (
   await Promise.all(
     [
       queryKeys.organizerOverview,
+      queryKeys.registrationAnswers,
       queryKeys.eventDetails,
       queryKeys.registrationStatus,
       queryKeys.organizerAccess,
@@ -352,6 +355,7 @@ export const receiptSubmissionActionDisabled = ({
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EventRegistrationAnswersComponent,
     TenantDatePipe,
     FontAwesomeModule,
     MatButtonModule,
@@ -895,6 +899,9 @@ export class EventOrganize {
       eventDetails: this.rpc.events.findOne.queryKey({ id: eventId }),
       organizerAccess: this.rpc.events.canOrganize.queryKey({ eventId }),
       organizerOverview: this.rpc.events.getOrganizeOverview.queryKey({
+        eventId,
+      }),
+      registrationAnswers: this.rpc.events.getRegistrationAnswers.queryKey({
         eventId,
       }),
       registrationStatus: this.rpc.events.getRegistrationStatus.queryKey({
