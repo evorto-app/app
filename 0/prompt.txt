@@ -1,0 +1,36 @@
+D-39 release received. Leave the slot free. Include exact integrated SHA and evidence in the existing report for independent review, no additional runs or publication yet.
+
+---
+
+D-39 independent PASS. Cleared to publish exact 49274323ac77e49545b0b672ac0fb1b5ab55a0c5 to https://github.com/evorto-app/app/pull/287. Recheck clean local SHA, live open ready head dc2c7aa8355a255ab510041217b193ebae0ecdcd, main 17b5255d12c9739ce73b72929f7c4805ea715e82 and auto-merge off. Stop on unexpected drift. Normal fast-forward only, preserving description and history. Verify remote head, request Copilot re-review and monitor fresh full hosted CI and review through completion. Report exact SHA, links, actionable findings, outstanding threads, mergeability and any description mismatch with updated EVO-164. No further edits, comments, thread actions, merge, deployment or shared slot.
+
+---
+
+<system_instruction>
+Your chat's context was compacted, so these are your Conductor instructions again. They replace all earlier ones.
+
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+Phone sharing merged to main 8af4150528eefa1003f70583ff67fe63bf24c4a3. Finish D-39 monitoring, include read-only overlap assessment with that commit. No further refresh or push without clearance.
+
+---
+
+D-44 approved for https://github.com/evorto-app/app/pull/287. Verify published 49274323ac77e49545b0b672ac0fb1b5ab55a0c5 and integrate live main including phone sharing 8af4150528eefa1003f70583ff67fe63bf24c4a3 locally preserving both components, imports, contracts and tests. Verify combined confirmed participant page with schedule, organizer contacts and Share using synthetic data, desktop/mobile including differing and matching zones and labeled no JS fallback. Preserve access and consent, avoid live contact or share actions. Run focused checks, lint/types/diff, capture labeled before/after comparisons. Prepare now. Exclusive verification only after direct release from Answers adccc52e-ef1e-454f-9f44-fee5d01a37c8 or Dog and repo lock. Clean up and release to Dog. Report exact candidate and proposed title/description corrections for independent clearance BEFORE publication. After clearance, fast-forward, update PR title and description to accurate EVO-164 behavior and current evidence, preserve relevant history and links, run full CI and request Copilot. No other edits, thread changes, comments, merge or deployment.
+
+---
+
+Keep D-44 reservation after Answers. After full verification and cleanup, explicitly release directly to deletion evidence owner 37d9dc84-7c63-4271-b5b8-3a9d914bb1f4 for D-45 and report handoff. If already released to Dog, confirm prior release only.
