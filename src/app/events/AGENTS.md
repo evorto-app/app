@@ -8,3 +8,4 @@
 - Normalize optional API-bound strings (for example optional descriptions/tax ids) to `null` at submit boundaries.
 - Preserve typed mapping between form models, RPC contracts, and UI display models.
 - Keep registration lifecycle calls aligned with typed `AppRpc.injectClient()` helpers.
+- Link previews are public. Put event details into the server-rendered document head (title, description, `og:` tags) only when `events.findOne` returns `linkPreview`; the server sets it only for events in the signed-out event list.

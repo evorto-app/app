@@ -83,6 +83,9 @@
                 Times shown in {{ eventTimezone }}.
               </p>
             }
+            @if (eventQuery.data().status === "APPROVED") {
+              <app-event-share-button [event]="eventQuery.data()" />
+            }
           </div>
         </div>
       </div>
