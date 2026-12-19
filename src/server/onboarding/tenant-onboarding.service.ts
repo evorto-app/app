@@ -373,7 +373,7 @@ export const resolveMemberOnboardingAnswers = Effect.fn(
   const retired = questions
     .flatMap((question) =>
       question.retiredAt !== null && latest.has(question.id)
-        ? [{ question, retiredAt: question.retiredAt }]
+        ? { question, retiredAt: question.retiredAt }
         : [],
     )
     .toSorted((a, b) => b.retiredAt.getTime() - a.retiredAt.getTime())

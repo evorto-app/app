@@ -101,7 +101,7 @@ export const eventRegistrationAnswerHandlers = {
       const questions = questionRecords
         .flatMap((question) => {
           const option = optionsById.get(question.registrationOptionId);
-          return option ? [{ option, question }] : [];
+          return option ? { option, question } : [];
         })
         .toSorted(
           (left, right) =>
@@ -143,19 +143,17 @@ export const eventRegistrationAnswerHandlers = {
           if (!status) {
             return [];
           }
-          return [
-            {
-              answers: record.questionAnswers.map((answer) => ({
-                answer: answer.answer,
-                questionId: answer.questionId,
-              })),
-              firstName: record.user.firstName,
-              lastName: record.user.lastName,
-              registrationId: record.id,
-              registrationOptionId: record.registrationOptionId,
-              status,
-            },
-          ];
+          return {
+            answers: record.questionAnswers.map((answer) => ({
+              answer: answer.answer,
+              questionId: answer.questionId,
+            })),
+            firstName: record.user.firstName,
+            lastName: record.user.lastName,
+            registrationId: record.id,
+            registrationOptionId: record.registrationOptionId,
+            status,
+          };
         })
         .toSorted(
           (left, right) =>
