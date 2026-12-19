@@ -49,6 +49,7 @@ describe('EventOrganize contact links', () => {
     hasRegistrationOptions: false,
     icon: { iconColor: 2, iconName: 'calendar:fas' },
     id: 'event-1',
+    linkPreview: null,
     location: null,
     registrationOptions: [],
     registrationOptionsHiddenByEligibility: false,
