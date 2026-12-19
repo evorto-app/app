@@ -364,6 +364,50 @@ export const FinanceTransactionsFindMany = asRpcQuery(
   }),
 );
 
+const FinanceMoneyTotal = Schema.Struct({
+  amount: Schema.Number,
+  count: Schema.Number,
+});
+
+/**
+ * Money movements of one event in minor currency units. Amounts are positive;
+ * only `netAmount` can be negative.
+ */
+export const FinanceEventMoneySummary = Schema.Struct({
+  applicationFees: Schema.Struct({
+    charged: Schema.Number,
+    returned: Schema.Number,
+  }),
+  collected: FinanceMoneyTotal,
+  currency: Tenant.fields.currency,
+  /** Collected minus fees and refunds that are already known. */
+  netAmount: Schema.Number,
+  /** Completed payments whose provider fees are not recorded yet. */
+  paymentsWithPendingFees: Schema.Number,
+  pendingPayments: FinanceMoneyTotal,
+  pendingRefunds: FinanceMoneyTotal,
+  receipts: Schema.Struct({
+    approved: FinanceMoneyTotal,
+    reimbursed: FinanceMoneyTotal,
+    submitted: FinanceMoneyTotal,
+  }),
+  refunds: FinanceMoneyTotal,
+  stripeFees: Schema.Number,
+});
+export type FinanceEventMoneySummary = Schema.Schema.Type<
+  typeof FinanceEventMoneySummary
+>;
+
+export const FinanceTransactionsSummaryByEvent = asRpcQuery(
+  Rpc.make('finance.transactions.summaryByEvent', {
+    error: FinanceRpcError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+    }),
+    success: FinanceEventMoneySummary,
+  }),
+);
+
 export class FinanceRpcs extends RpcGroup.make(
   FinanceReceiptMediaCreateUpload,
   FinanceReceiptMediaFinalizeUpload,
@@ -376,4 +420,5 @@ export class FinanceRpcs extends RpcGroup.make(
   FinanceReceiptsReview,
   FinanceReceiptsSubmit,
   FinanceTransactionsFindMany,
+  FinanceTransactionsSummaryByEvent,
 ) {}

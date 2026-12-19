@@ -150,6 +150,7 @@ describe('EventOrganize actions', () => {
         {
           provide: ConfigService,
           useValue: {
+            permissions: [],
             tenant: {
               receiptSettings: { allowOther: false, receiptCountries: ['NL'] },
             },
@@ -212,6 +213,9 @@ describe('EventOrganize actions', () => {
                 submit: {
                   mutationOptions: () => ({ mutationFn: submitReceipt }),
                 },
+              },
+              transactions: {
+                summaryByEvent: { queryKey: () => ['money-summary'] },
               },
             },
             queryFilter: (queryKey: readonly string[]) => ({ queryKey }),

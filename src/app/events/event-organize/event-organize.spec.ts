@@ -145,6 +145,7 @@ describe('event organizer error notifications', () => {
         {
           provide: ConfigService,
           useValue: {
+            permissions: [],
             tenant: {
               receiptSettings: {
                 allowOther: false,
@@ -202,6 +203,9 @@ describe('event organizer error notifications', () => {
                 submit: {
                   mutationOptions: () => ({ mutationFn: submitReceipt }),
                 },
+              },
+              transactions: {
+                summaryByEvent: { queryKey: () => ['money-summary'] },
               },
             },
             users: {
@@ -846,7 +850,10 @@ describe('organizer cancellation outcome feedback', () => {
       imports: [OrganizerCancellationTestComponent],
       providers: [
         provideTanStackQuery(queryClient),
-        { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
+        {
+          provide: ConfigService,
+          useValue: { permissions: [], updateTitle: vi.fn() },
+        },
         {
           provide: MatDialog,
           useValue: { open: () => ({ afterClosed: () => of(true) }) },
@@ -906,6 +913,9 @@ describe('organizer cancellation outcome feedback', () => {
                 submit: {
                   mutationOptions: () => ({ mutationKey: ['receipt-submit'] }),
                 },
+              },
+              transactions: {
+                summaryByEvent: { queryKey: () => ['money-summary'] },
               },
             },
             users: {
@@ -1359,9 +1369,13 @@ describe('EventOrganize receipt submission outcomes', () => {
         },
         {
           provide: ConfigService,
-          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+          useValue: {
+            permissions: [],
+            tenant,
+            updateTitle: vi.fn(),
+          } satisfies Pick<
             ConfigService,
-            'tenant' | 'updateTitle'
+            'permissions' | 'tenant' | 'updateTitle'
           >,
         },
         {
@@ -1450,6 +1464,15 @@ describe('EventOrganize receipt submission outcomes', () => {
                     mutationFn: submitReceipt,
                     mutationKey: submitKey,
                   }),
+                },
+              },
+              transactions: {
+                summaryByEvent: {
+                  queryKey: (input: { eventId: string }) =>
+                    createRpcQueryKey(
+                      ['finance', 'transactions', 'summaryByEvent'],
+                      { input, keyPrefix: 'rpc', type: 'query' },
+                    ),
                 },
               },
             },
@@ -2784,7 +2807,10 @@ describe('EventOrganize email list copying', () => {
         { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         { provide: Clipboard, useValue: { copy } },
-        { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
+        {
+          provide: ConfigService,
+          useValue: { permissions: [], updateTitle: vi.fn() },
+        },
         { provide: NotificationService, useValue: { showError, showSuccess } },
         {
           provide: APP_RPC_CLIENT,
@@ -3071,9 +3097,13 @@ describe('EventOrganize registration workbook downloads', () => {
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         {
           provide: ConfigService,
-          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+          useValue: {
+            permissions: [],
+            tenant,
+            updateTitle: vi.fn(),
+          } satisfies Pick<
             ConfigService,
-            'tenant' | 'updateTitle'
+            'permissions' | 'tenant' | 'updateTitle'
           >,
         },
         {
