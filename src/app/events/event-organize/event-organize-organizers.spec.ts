@@ -80,7 +80,6 @@ const overviewWith = (
 
 const assignmentOption = {
   availableSpots: 3,
-  hasQuestions: false,
   registrationOptionId: 'helper',
   title: 'Helper',
 };
@@ -239,9 +238,9 @@ describe('EventOrganize organizer management', () => {
         message: 'This event has ended, so organizers can no longer be added.',
       },
       {
-        issue: 'noFreeOrganizerOption',
+        issue: 'noAssignableOrganizerOption',
         message:
-          'This event has no free organizer sign-up choice, so nobody can be added here.',
+          'To add an organizer, you need a free organizer choice without sign-up questions.',
       },
     ] as const)(
       'explains $issue instead of offering the button',
@@ -272,7 +271,7 @@ describe('EventOrganize organizer management', () => {
       expect(group?.contains(buttons[0] ?? null)).toBe(true);
     });
 
-    it('opens the dialog with the free choices and confirms an added organizer after refreshing', async () => {
+    it('opens the dialog with the eligible choices and confirms an added organizer after refreshing', async () => {
       openDialog.mockReturnValue({
         afterClosed: () => of({ name: 'Alex Able' }),
       });

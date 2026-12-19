@@ -235,11 +235,11 @@ Important rules:
   roles in the current organization. The last grant is separate from the Events
   group and grants no directory access by itself. Ticket cancellation remains
   separate; removing a sign-up with a payment also requires Cancel tickets and
-  add-ons. Authorized managers may add a member to a free organizer option,
-  confirmed right away, or remove them. The sign-up window, approval and
-  questions do not apply to this; capacity, role eligibility, the limit on current
-  sign-ups and one active registration per person and event do. The person is
-  told by email.
+  add-ons. Direct assignment is limited to free organizer options without
+  questions, even optional ones. Questions do not prevent removal.
+  Assignment confirms immediately, bypassing the sign-up window and approval.
+  Capacity, role eligibility, the limit on current sign-ups and one active
+  registration per person and event still apply. The person is told by email.
 - A role-ineligible user who follows a direct event link sees an explicit
   ineligible state and no registration action rather than a misleading empty
   registration area.

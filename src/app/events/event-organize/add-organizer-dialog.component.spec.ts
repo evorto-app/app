@@ -32,19 +32,16 @@ interface CandidateSearch {
 
 const helper = {
   availableSpots: 3,
-  hasQuestions: false,
   registrationOptionId: 'helper',
   title: 'Helper',
 };
 const lead = {
   availableSpots: 1,
-  hasQuestions: true,
   registrationOptionId: 'lead',
   title: 'Lead',
 };
 const full = {
   availableSpots: 0,
-  hasQuestions: false,
   registrationOptionId: 'full',
   title: 'Crew',
 };
@@ -217,15 +214,12 @@ describe('AddOrganizerDialogComponent', () => {
   });
 
   it('preselects the first choice with places and disables full choices', async () => {
-    const { overlay, settle, text } = await openDialog([full, lead, helper]);
+    const { overlay, settle } = await openDialog([full, lead, helper]);
 
     const select = overlay.querySelector('mat-select');
     await settle(() => {
       expect(select?.textContent).toContain('Lead · 1 place left');
     });
-    expect(text()).toContain(
-      'This choice has sign-up questions. They stay unanswered when you add someone.',
-    );
 
     select?.querySelector<HTMLElement>('.mat-mdc-select-trigger')?.click();
     await settle(() => {

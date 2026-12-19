@@ -30,6 +30,7 @@ import {
   lte,
   ne,
   not,
+  notExists,
   or,
   sql,
 } from 'drizzle-orm';
@@ -37,6 +38,7 @@ import { Effect, Option } from 'effect';
 import { groupBy } from 'effect/Array';
 import { DateTime } from 'luxon';
 
+import type { DatabaseClient } from '../../../../../db';
 import type { AppRpcHandlers } from '../shared/handler-types';
 
 import {
@@ -484,10 +486,23 @@ export const groupEventsByTenantDay = <EventRecord extends { start: string }>(
   return [...groupedEvents.values()];
 };
 
-/**
- * What an administrator may do about adding organizers to this event: the free
- * organizer choices, or the reason there is none to offer right now.
- */
+const directOrganizerChoice = (database: DatabaseClient) =>
+  and(
+    eq(eventRegistrationOptions.organizingRegistration, true),
+    eq(eventRegistrationOptions.isPaid, false),
+    notExists(
+      database
+        .select({ id: eventRegistrationQuestions.id })
+        .from(eventRegistrationQuestions)
+        .where(
+          eq(
+            eventRegistrationQuestions.registrationOptionId,
+            eventRegistrationOptions.id,
+          ),
+        ),
+    ),
+  );
+
 const loadOrganizerAssignment = Effect.fn('Events.loadOrganizerAssignment')(
   function* ({
     eventId,
@@ -513,17 +528,6 @@ const loadOrganizerAssignment = Effect.fn('Events.loadOrganizerAssignment')(
       database
         .select({
           confirmedSpots: eventRegistrationOptions.confirmedSpots,
-          hasQuestions: sql<boolean>`${exists(
-            database
-              .select({ id: eventRegistrationQuestions.id })
-              .from(eventRegistrationQuestions)
-              .where(
-                eq(
-                  eventRegistrationQuestions.registrationOptionId,
-                  eventRegistrationOptions.id,
-                ),
-              ),
-          )}`,
           registrationOptionId: eventRegistrationOptions.id,
           reservedSpots: eventRegistrationOptions.reservedSpots,
           spots: eventRegistrationOptions.spots,
@@ -540,8 +544,7 @@ const loadOrganizerAssignment = Effect.fn('Events.loadOrganizerAssignment')(
         .where(
           and(
             eq(eventRegistrationOptions.eventId, eventId),
-            eq(eventRegistrationOptions.organizingRegistration, true),
-            eq(eventRegistrationOptions.isPaid, false),
+            directOrganizerChoice(database),
           ),
         ),
     );
@@ -551,7 +554,6 @@ const loadOrganizerAssignment = Effect.fn('Events.loadOrganizerAssignment')(
           0,
           option.spots - option.confirmedSpots - option.reservedSpots,
         ),
-        hasQuestions: option.hasQuestions,
         registrationOptionId: option.registrationOptionId,
         title: option.title,
       }))
@@ -565,7 +567,7 @@ const loadOrganizerAssignment = Effect.fn('Events.loadOrganizerAssignment')(
         ? event.end <= now
           ? ('eventEnded' as const)
           : assignableOptions.length === 0
-            ? ('noFreeOrganizerOption' as const)
+            ? ('noAssignableOrganizerOption' as const)
             : null
         : ('eventNotPublished' as const);
     return { issue, options: assignableOptions };
@@ -1482,8 +1484,6 @@ export const eventQueryHandlers = {
       const [option] = yield* databaseEffect((database) =>
         database
           .select({
-            organizingRegistration:
-              eventRegistrationOptions.organizingRegistration,
             roleIds: eventRegistrationOptions.roleIds,
           })
           .from(eventRegistrationOptions)
@@ -1498,10 +1498,11 @@ export const eventQueryHandlers = {
             and(
               eq(eventRegistrationOptions.id, registrationOptionId),
               eq(eventRegistrationOptions.eventId, eventId),
+              directOrganizerChoice(database),
             ),
           ),
       );
-      if (!option?.organizingRegistration) {
+      if (!option) {
         return yield* Effect.fail(
           new EventRegistrationNotFoundError({
             message: 'This organizer choice is no longer available.',

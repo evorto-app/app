@@ -639,10 +639,8 @@ export const EventsGetOrganizeOverviewOption = Schema.Struct({
   users: Schema.Array(EventsGetOrganizeOverviewUser),
 });
 
-/** A free organizer choice an administrator can add members to. */
 export const EventsOrganizerAssignmentOption = Schema.Struct({
   availableSpots: NonNegativeInteger,
-  hasQuestions: Schema.Boolean,
   registrationOptionId: Schema.NonEmptyString,
   title: Schema.NonEmptyString,
 });
@@ -655,7 +653,7 @@ export type EventsOrganizerAssignmentOption = Schema.Schema.Type<
 export const EventsOrganizerAssignmentIssue = Schema.Literals([
   'eventEnded',
   'eventNotPublished',
-  'noFreeOrganizerOption',
+  'noAssignableOrganizerOption',
 ]);
 
 export type EventsOrganizerAssignmentIssue = Schema.Schema.Type<

@@ -28,12 +28,6 @@
       </mat-form-field>
     }
 
-    @if (selectedOption()?.hasQuestions) {
-      <p class="body-small text-on-surface-variant">
-        This choice has sign-up questions. They stay unanswered when you add
-        someone.
-      </p>
-    }
     @if (optionHasPlaces()) {
       <p class="body-small text-on-surface-variant">
         The person is confirmed right away and gets an email.

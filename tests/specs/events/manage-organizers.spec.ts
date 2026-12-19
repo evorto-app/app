@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { eq } from 'drizzle-orm';
+import { eventRegistrationQuestions } from '../../../src/db/schema';
 
 import { adminStateFile, organizerStateFile } from '../../../helpers/user-data';
 import { expect, test } from '../../support/fixtures/axe-test';
@@ -263,5 +265,62 @@ test('organizer changes require all three grants in this organization, including
     await expect(organizer.page).toHaveURL(/\/403$/);
   } finally {
     await organizer?.close();
+  }
+});
+
+test('offers only question-free organizer choices and explains when none remain', async ({
+  database,
+  page,
+  seeded,
+}) => {
+  const scenario = await seedOrganizerSignupScenario({
+    database,
+    mode: 'advanced',
+    seeded,
+  });
+  const { event, organizerOption, hiddenOrganizerOption } = scenario;
+  try {
+    if (!hiddenOrganizerOption)
+      throw new Error('Expected the second organizer choice');
+    await database.insert(eventRegistrationQuestions).values({
+      eventId: event.id,
+      registrationOptionId: organizerOption.id,
+      required: false,
+      title: 'Anything to know?',
+    });
+    await page.goto(`/events/${event.id}/organize`);
+    const team = organizerTeam(page);
+    const add = team.getByRole('button', {
+      name: 'Add organizer',
+      exact: true,
+    });
+    await expect(add).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('[ngh]')).toHaveCount(0);
+    await add.click();
+    const dialog = page.getByRole('dialog', { name: 'Add organizer' });
+    await expect(dialog.getByTestId('add-organizer-choice')).toContainText(
+      hiddenOrganizerOption.title,
+    );
+    await expect(dialog).not.toContainText(organizerOption.title);
+    await expect(dialog.locator('mat-select')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await database.insert(eventRegistrationQuestions).values({
+      eventId: event.id,
+      registrationOptionId: hiddenOrganizerOption.id,
+      required: true,
+      title: 'When can you arrive?',
+    });
+    await page.reload();
+    await expect(
+      team.getByText(
+        'To add an organizer, you need a free organizer choice without sign-up questions.',
+      ),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(add).toHaveCount(0);
+  } finally {
+    await database
+      .delete(eventRegistrationQuestions)
+      .where(eq(eventRegistrationQuestions.eventId, event.id));
+    await scenario.cleanup();
   }
 });

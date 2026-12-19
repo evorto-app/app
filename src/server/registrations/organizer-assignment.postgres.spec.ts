@@ -685,6 +685,10 @@ describe('organizer assignment against PostgreSQL', () => {
         optionOverrides: { isPaid: true, price: 500 },
       });
       const member = await seedMember(world);
+      expectFailure(
+        await findCandidates(world, member.communicationEmail),
+        'EventRegistrationNotFoundError',
+      );
 
       const outcome = await addOrganizer(world, member.id);
 
@@ -755,25 +759,36 @@ describe('organizer assignment against PostgreSQL', () => {
       expect(mail?.kind).toBe('registrationConfirmed');
     });
 
-    it('does not ask the added person to answer required questions', async () => {
-      const world = await seedWorld();
-      await database.insert(eventRegistrationQuestions).values({
-        eventId: world.eventId,
-        registrationOptionId: world.organizerOptionId,
-        required: true,
-        title: 'Dietary needs',
-      });
-      const member = await seedMember(world);
-
-      const outcome = await addOrganizer(world, member.id);
-
-      expect(outcome.status).toBe('success');
-      expect(
-        await database.query.eventRegistrationQuestionAnswers.findMany({
-          where: { tenantId: world.tenantId },
-        }),
-      ).toHaveLength(0);
-    });
+    it.each([true, false])(
+      'refuses lookup and a stale assignment after adding a question (required: %s)',
+      async (required) => {
+        const world = await seedWorld();
+        const member = await seedMember(world);
+        const before = await findCandidates(world, member.communicationEmail);
+        expect(
+          before.status === 'success' && before.value.map(({ id }) => id),
+        ).toEqual([member.id]);
+        await database.insert(eventRegistrationQuestions).values({
+          eventId: world.eventId,
+          registrationOptionId: world.organizerOptionId,
+          required,
+          title: 'Dietary needs',
+        });
+        expectFailure(
+          await findCandidates(world, member.communicationEmail),
+          'EventRegistrationNotFoundError',
+        );
+        expect(
+          expectFailure(
+            await addOrganizer(world, member.id),
+            'EventRegistrationConflictError',
+          ).message,
+        ).toContain('sign-up questions');
+        expect(await registrationsOf(world)).toHaveLength(0);
+        expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(0);
+        expect(await mailsOf(world)).toHaveLength(0);
+      },
+    );
 
     it('takes included add-ons out of stock', async () => {
       const world = await seedWorld();
@@ -1287,14 +1302,32 @@ describe('organizer assignment against PostgreSQL', () => {
       },
     );
 
-    it('offers free organizer choices with all three grants and none with receipt access alone', async () => {
+    it('offers only free choices without questions and still allows removal after questions are added', async () => {
       const world = await seedWorld({ spots: 3 });
-      await database.insert(eventRegistrationQuestions).values({
-        eventId: world.eventId,
-        registrationOptionId: world.organizerOptionId,
-        required: false,
-        title: 'Anything to know?',
-      });
+      const optionalId = createId();
+      const requiredId = createId();
+      await database.insert(eventRegistrationOptions).values(
+        [optionalId, requiredId].map((id) => ({
+          closeRegistrationTime: new Date(Date.now() + 6 * DAY),
+          eventId: world.eventId,
+          id,
+          isPaid: false,
+          openRegistrationTime: new Date(Date.now() - DAY),
+          organizingRegistration: true,
+          price: 0,
+          registrationMode: 'fcfs' as const,
+          spots: 4,
+          title: id === optionalId ? 'Welcome' : 'Set-up',
+        })),
+      );
+      await database.insert(eventRegistrationQuestions).values(
+        [optionalId, requiredId].map((registrationOptionId) => ({
+          eventId: world.eventId,
+          registrationOptionId,
+          required: registrationOptionId === requiredId,
+          title: 'Anything to know?',
+        })),
+      );
       await database.insert(eventRegistrationOptions).values({
         closeRegistrationTime: new Date(Date.now() + 6 * DAY),
         eventId: world.eventId,
@@ -1317,7 +1350,6 @@ describe('organizer assignment against PostgreSQL', () => {
         options: [
           {
             availableSpots: 2,
-            hasQuestions: true,
             registrationOptionId: world.organizerOptionId,
             title: 'Helpers',
           },
@@ -1330,6 +1362,23 @@ describe('organizer assignment against PostgreSQL', () => {
       expect(helpers?.canRemoveOrganizers).toBe(true);
       expect(helpers?.users).toHaveLength(1);
 
+      await database.insert(eventRegistrationQuestions).values({
+        eventId: world.eventId,
+        registrationOptionId: world.organizerOptionId,
+        required: false,
+        title: 'Arrival time?',
+      });
+      const excluded = await overview(world);
+      expect(excluded.organizerAssignment).toEqual({
+        issue: 'noAssignableOrganizerOption',
+        options: [],
+      });
+      expect(
+        excluded.registrationOptions.find(
+          (option) => option.registrationOptionId === world.organizerOptionId,
+        )?.canRemoveOrganizers,
+      ).toBe(true);
+
       // Viewing the overview without organizing rights is refused elsewhere;
       // a receipts manager sees it but cannot manage organizers.
       const asFinance = await overview(world, ['finance:manageReceipts']);
@@ -1339,6 +1388,11 @@ describe('organizer assignment against PostgreSQL', () => {
           ({ canRemoveOrganizers }) => !canRemoveOrganizers,
         ),
       ).toBe(true);
+      const [registration] = await registrationsOf(world, member.id);
+      if (!registration) throw new Error('Registration missing');
+      const removal = await removeOrganizer(world, registration.id, member.id);
+      expect(removal.status).toBe('success');
+      expect(await firstStatusOf(world, member.id)).toBe('CANCELLED');
     });
 
     it('explains why nobody can be added', async () => {
@@ -1357,7 +1411,7 @@ describe('organizer assignment against PostgreSQL', () => {
       });
       const { organizerAssignment } = await overview(noFreeChoice);
       expect(organizerAssignment).toEqual({
-        issue: 'noFreeOrganizerOption',
+        issue: 'noAssignableOrganizerOption',
         options: [],
       });
     });

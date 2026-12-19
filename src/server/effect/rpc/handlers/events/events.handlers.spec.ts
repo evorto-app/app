@@ -89,7 +89,6 @@ const attendeeProjectionSql =
 
 interface AssignableOrganizerOptionRow {
   readonly confirmedSpots: number;
-  readonly hasQuestions: boolean;
   readonly id: string;
   readonly reservedSpots: number;
   readonly spots: number;
@@ -142,7 +141,6 @@ const createEventQueryDatabase = ({
           expect(parameters).toEqual([tenant.id, 'event-1', true, false]);
           return assignableOptions.map((option) => [
             option.confirmedSpots,
-            option.hasQuestions,
             option.id,
             option.reservedSpots,
             option.spots,
@@ -1084,14 +1082,13 @@ describe('organizer assignment in the overview', () => {
     );
 
   it.effect(
-    'lists free organizer choices by title with the places that are left',
+    'lists assignable organizer choices by title with the places that are left',
     () =>
       Effect.gen(function* () {
         const fixture = createEventQueryDatabase({
           assignableOptions: [
             {
               confirmedSpots: 2,
-              hasQuestions: true,
               id: 'option-b',
               reservedSpots: 0,
               spots: 5,
@@ -1099,7 +1096,6 @@ describe('organizer assignment in the overview', () => {
             },
             {
               confirmedSpots: 3,
-              hasQuestions: false,
               id: 'option-a',
               reservedSpots: 2,
               spots: 4,
@@ -1115,13 +1111,11 @@ describe('organizer assignment in the overview', () => {
           options: [
             {
               availableSpots: 0,
-              hasQuestions: false,
               registrationOptionId: 'option-a',
               title: 'Bar team',
             },
             {
               availableSpots: 3,
-              hasQuestions: true,
               registrationOptionId: 'option-b',
               title: 'Stage crew',
             },
@@ -1144,7 +1138,7 @@ describe('organizer assignment in the overview', () => {
     {
       eventEnd: new Date('2099-01-02T00:00:00.000Z'),
       eventStatus: 'APPROVED' as const,
-      issue: 'noFreeOrganizerOption',
+      issue: 'noAssignableOrganizerOption',
     },
   ])('explains $issue', ({ eventEnd, eventStatus, issue }) =>
     Effect.gen(function* () {

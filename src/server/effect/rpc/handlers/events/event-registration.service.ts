@@ -3266,6 +3266,14 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
             }),
           );
         }
+        if (organizerAssignment && registrationOption.questions.length > 0) {
+          return yield* Effect.fail(
+            new EventRegistrationConflictError({
+              message:
+                'This choice has sign-up questions. Ask the member to sign up themselves.',
+            }),
+          );
+        }
         if (registrationOption.organizingRegistration && guestCount > 0) {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
@@ -3681,7 +3689,10 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 }
 
                 if (organizerAssignment) {
-                  if (!lockedEligibility.organizingRegistration) {
+                  if (
+                    !lockedEligibility.organizingRegistration ||
+                    lockedEligibility.questions.length > 0
+                  ) {
                     return yield* Effect.fail(
                       new EventRegistrationConflictError({
                         message: messages.changedWhileSigningUp,
@@ -3769,30 +3780,26 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   registrationOptionId: registrationOption.id,
                   tenantId: tenant.id,
                 });
-                // An administrator does not answer sign-up questions for
-                // someone else, so nothing is validated or stored for them.
-                const answerInserts = organizerAssignment
-                  ? []
-                  : yield* Effect.try({
-                      catch: (error) => error,
-                      try: () =>
-                        validateRegistrationQuestionAnswers({
-                          answers,
-                          questions: lockedEligibility.questions,
-                        }),
-                    }).pipe(
-                      Effect.catch((error) =>
-                        Effect.gen(function* () {
-                          if (error instanceof EventRegistrationConflictError)
-                            return yield* Effect.fail(error);
-                          return yield* failEventRegistrationInternalError(
-                            'eventRegistration.questionValidation',
-                            'Sign-up questions could not be checked. No sign-up was changed. Try again.',
-                            error,
-                          );
-                        }),
-                      ),
-                    );
+                const answerInserts = yield* Effect.try({
+                  catch: (error) => error,
+                  try: () =>
+                    validateRegistrationQuestionAnswers({
+                      answers,
+                      questions: lockedEligibility.questions,
+                    }),
+                }).pipe(
+                  Effect.catch((error) =>
+                    Effect.gen(function* () {
+                      if (error instanceof EventRegistrationConflictError)
+                        return yield* Effect.fail(error);
+                      return yield* failEventRegistrationInternalError(
+                        'eventRegistration.questionValidation',
+                        'Sign-up questions could not be checked. No sign-up was changed. Try again.',
+                        error,
+                      );
+                    }),
+                  ),
+                );
                 const lockedTaxRateById = lockedStripeAccount
                   ? yield* lockCurrentRegistrationTaxConfiguration(tx, {
                       addOns: addOnTaxExpectations,

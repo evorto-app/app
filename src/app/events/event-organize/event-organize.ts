@@ -351,8 +351,8 @@ export const organizerRegistrationCancellationActionLabel = ({
 const organizerAssignmentIssueMessages = {
   eventEnded: 'This event has ended, so organizers can no longer be added.',
   eventNotPublished: 'Publish the event before adding organizers.',
-  noFreeOrganizerOption:
-    'This event has no free organizer sign-up choice, so nobody can be added here.',
+  noAssignableOrganizerOption:
+    'To add an organizer, you need a free organizer choice without sign-up questions.',
 } as const satisfies Record<EventsOrganizerAssignmentIssue, string>;
 
 export const organizerAssignmentIssueMessage = (

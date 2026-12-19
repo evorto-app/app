@@ -217,7 +217,7 @@ const PERMISSION_METADATA = {
   },
   'organizers:modify': {
     description:
-      'Requires both Organize all events and View all members in this organization. Search eligible members by name or email, see full contact addresses, add organizers to free choices and remove organizers. Removing a sign-up with a payment also requires Cancel tickets and add-ons.',
+      'Requires both Organize all events and View all members in this organization. Search eligible members by name or email, see full contact addresses, add organizers to free choices without sign-up questions and remove organizers. Removing a sign-up with a payment also requires Cancel tickets and add-ons.',
     label: 'Modify organizers',
   },
   'receipts:approveOwn': {

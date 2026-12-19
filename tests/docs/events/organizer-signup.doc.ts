@@ -780,7 +780,7 @@ test.describe('Manage the organizer team', () => {
     await testInfo.attach('markdown', {
       body: `
 {% callout type="note" title="Before you start" %}
-You need **Organize all events**, **View all members** and **Modify organizers** in this organization. They can come from different roles. Signing up as an organizer does not grant these permissions. To add someone, the event must be published, must not have ended, and needs a free organizer/helper choice with a place left.
+You need **Organize all events**, **View all members** and **Modify organizers** in this organization. They can come from different roles. Signing up as an organizer does not grant these permissions. To add someone, the event must be published, must not have ended, and needs a free organizer/helper choice with a place left and no sign-up questions.
 {% /callout %}
 
 Members can sign up to help on their own. You can also put someone on the organizer team yourself, for example when the team was agreed in a meeting.
@@ -839,7 +839,7 @@ Search works with or without accents and shows the full contact address of membe
 
     await testInfo.attach('markdown', {
       body: `
-The person is confirmed right away and gets an email. They can use the organizer tools of this event from now on. You can add people even when the sign-up window is closed or the choice normally needs approval. Sign-up questions of the choice stay unanswered.
+The person is confirmed right away and gets an email. They can use the organizer tools of this event from now on. You can add people even when the sign-up window is closed or the choice normally needs approval. For paid choices or choices with any questions, even optional ones, ask the member to sign up themselves. Questions do not prevent you from removing an existing organizer.
 
 ### Remove someone from the team
 
