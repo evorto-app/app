@@ -197,6 +197,13 @@
               </div>
             </div>
           }
+          @if (canDelete()) {
+            <app-delete-event
+              [eventId]="eventQuery.data().id"
+              [eventTitle]="eventQuery.data().title"
+              [disabled]="!controlsInteractive() || reviewActionInProgress()"
+            />
+          }
         }
       </nav>
     </header>

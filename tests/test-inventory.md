@@ -83,6 +83,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/admin/user-role-assignment.spec.ts [admin, permissions]
   - specs/auth/storage-state-refresh.test.ts
   - specs/discounts/esn-discounts.test.ts [finance]
+  - specs/events/delete-event.spec.ts
   - specs/events/event-discovery-eligibility.test.ts
   - specs/events/event-list-card-details.spec.ts
   - specs/events/events.test.ts
@@ -115,6 +116,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/smoke/tenant-request-routing.test.ts
   - specs/smoke/local-tenant-isolation.test.ts
   - specs/template-categories/template-categories.test.ts
+  - specs/templates/delete-template.spec.ts
   - specs/templates/event-discount-snapshot.spec.ts
   - specs/templates/paid-option-requires-tax-rate.spec.ts [finance]
   - specs/templates/registration-configuration.spec.ts
@@ -163,9 +165,16 @@ component regressions retain retry recovery for temporary failures.
   - `specs/template-categories/**`
   - template-category create/edit page-backed coverage with explicit database
     readbacks for created and edited rows
-  - template-category docs create and edit a deterministic category, read back
-    the persisted rows, clean up the generated row, and explain the read-only
-    category experience for users without management permission
+  - template-category docs create, edit and delete a deterministic category,
+    read back the persisted rows, clean up the generated row, and explain the
+    read-only category experience for users without management permission
+  - `specs/templates/delete-template.spec.ts` deletes an unused template and
+    an empty category, proves a used template is refused with its reason, and
+    proves a category with templates keeps an unavailable delete button with
+    an accessible explanation
+  - `specs/events/delete-event.spec.ts` deletes unused draft and published
+    events, proves an event with a cancelled sign-up is refused, and proves
+    members and admins without edit-all access get no delete control
   - template permission coverage proves view-only users get neutral category
     navigation, a deliberate read-only category table, and no create, edit, or
     create-event actions

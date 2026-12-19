@@ -159,6 +159,11 @@ describe('CategoryListComponent save outcomes', () => {
       Client['templateCategories']['create']['mutationOptions']
     >['mutationFn']
   >;
+  type DeleteMutation = NonNullable<
+    ReturnType<
+      Client['templateCategories']['delete']['mutationOptions']
+    >['mutationFn']
+  >;
   type UpdateMutation = NonNullable<
     ReturnType<
       Client['templateCategories']['update']['mutationOptions']
@@ -179,6 +184,7 @@ describe('CategoryListComponent save outcomes', () => {
     'The category was saved, but the category list could not be updated. Close this dialog and load the category list again to see the saved details.';
   const create = vi.fn<CreateMutation>();
   const update = vi.fn<UpdateMutation>();
+  const remove = vi.fn<DeleteMutation>();
   const findGroups =
     vi.fn<() => Promise<readonly TemplatesByCategoryRecord[]>>();
   const findCategories =
@@ -304,6 +310,7 @@ describe('CategoryListComponent save outcomes', () => {
     permissions.set(['templates:manageCategories']);
     create.mockReset().mockResolvedValue(undefined);
     update.mockReset().mockResolvedValue(category);
+    remove.mockReset().mockResolvedValue(undefined);
     findGroups.mockReset().mockResolvedValue([{ ...category, templates: [] }]);
     findCategories.mockReset().mockResolvedValue([category]);
     queryClient = new QueryClient({
@@ -342,6 +349,11 @@ describe('CategoryListComponent save outcomes', () => {
                 mutationOptions: (): ReturnType<
                   Client['templateCategories']['create']['mutationOptions']
                 > => ({ mutationFn: create }),
+              },
+              delete: {
+                mutationOptions: (): ReturnType<
+                  Client['templateCategories']['delete']['mutationOptions']
+                > => ({ mutationFn: remove }),
               },
               findMany: {
                 queryOptions: (): ReturnType<
@@ -645,5 +657,129 @@ describe('CategoryListComponent save outcomes', () => {
     expect(dialog.openDialogs).toHaveLength(0);
     expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+  });
+  describe('deleting a category', () => {
+    const usedCategory: TemplatesByCategoryRecord = {
+      ...category,
+      id: 'category-2',
+      templates: [
+        {
+          icon: { iconColor: 1, iconName: 'calendar:fas' },
+          id: 'template-1',
+          title: 'City tour',
+        },
+      ],
+      title: 'Used category',
+    };
+    const rowFor = (title: string) => {
+      const found = [...root.querySelectorAll('tr')].find((row) =>
+        row.textContent?.includes(title),
+      );
+      if (!found) throw new Error(`Expected the ${title} row.`);
+      return found;
+    };
+    const deleteButton = (title: string) => {
+      const found = rowFor(title).querySelector<HTMLButtonElement>(
+        `button[aria-label="Delete category ${CSS.escape(title)}"]`,
+      );
+      if (!found) throw new Error(`Expected a delete button for ${title}.`);
+      return found;
+    };
+    const confirmDelete = async () => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          overlay.querySelector('app-delete-confirmation-dialog'),
+        ).not.toBeNull();
+      });
+      const confirm = [...overlay.querySelectorAll('button')].find(
+        (element) => element.textContent?.trim() === 'Delete category',
+      );
+      if (!confirm) throw new Error('Expected the confirm button.');
+      confirm.click();
+    };
+
+    it('gives every row its own delete button next to Edit, named by category', () => {
+      const cell = deleteButton(category.title).closest('td');
+      expect(cell?.textContent?.replaceAll(/\s+/g, ' ').trim()).toBe(
+        'Edit Delete',
+      );
+      expect(deleteButton(category.title).disabled).toBe(false);
+    });
+
+    it('keeps the button focusable but unavailable for a category with templates and says why', async () => {
+      findGroups.mockResolvedValue([usedCategory]);
+      await queryClient.invalidateQueries();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain(usedCategory.title);
+      });
+      const control = deleteButton(usedCategory.title);
+      expect(control.getAttribute('aria-disabled')).toBe('true');
+      expect(control.disabled).toBe(false);
+      expect(control.getAttribute('aria-describedby')).not.toBeNull();
+      const describedBy = control.getAttribute('aria-describedby') ?? '';
+      expect(
+        document.querySelector(
+          `[id="${CSS.escape(describedBy.split(' ', 1)[0] ?? '')}"]`,
+        )?.textContent,
+      ).toContain('Move or delete its templates first');
+      control.click();
+      fixture.detectChanges();
+      expect(dialog.openDialogs).toHaveLength(0);
+      await fixture.componentInstance.openCategoryDeleteDialog(usedCategory);
+      expect(dialog.openDialogs).toHaveLength(0);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('names the category, deletes it after confirmation and refreshes both lists', async () => {
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      deleteButton(category.title).click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(overlay.textContent).toContain(
+          'Delete template category "Existing category"?',
+        );
+      });
+      expect(overlay.textContent).toContain(
+        "Only the category is removed. This can't be undone.",
+      );
+      expect(remove).not.toHaveBeenCalled();
+      findGroups.mockResolvedValue([]);
+      await confirmDelete();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(dialog.openDialogs).toHaveLength(0);
+        expect(root.textContent).toContain('No template categories yet.');
+      });
+      expect(remove.mock.calls[0]?.[0]).toEqual({ id: category.id });
+      expect(invalidate).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the server reason and keeps the category when the delete is refused', async () => {
+      remove.mockRejectedValue({
+        _tag: 'RpcBadRequestError',
+        message: 'This category still has templates.',
+        reason: 'templateCategoryInUse',
+      });
+      deleteButton(category.title).click();
+      await confirmDelete();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(overlay.querySelector('[role="alert"]')?.textContent).toContain(
+          'This category still has templates.',
+        );
+      });
+      expect(root.textContent).toContain(category.title);
+      expect(findGroups).toHaveBeenCalledOnce();
+    });
+
+    it('does not offer delete after management permission is removed', () => {
+      permissions.set([]);
+      fixture.detectChanges();
+      expect(
+        root.querySelector('button[aria-label^="Delete category"]'),
+      ).toBeNull();
+    });
   });
 });

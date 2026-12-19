@@ -1,3 +1,4 @@
+import type { Permission } from '@shared/permissions/permissions';
 import type { TemplateFindOneRecord } from '@shared/rpc-contracts/app-rpcs/templates.rpcs';
 
 import { TestBed } from '@angular/core/testing';
@@ -146,10 +147,14 @@ describe('template detail add-on helpers', () => {
 
 describe('template detail query states', () => {
   const loadTemplate = vi.fn();
+  const deleteTemplate = vi.fn();
+  let granted: Permission[] = [];
   let queryClient: QueryClient;
 
   beforeEach(async () => {
     loadTemplate.mockReset();
+    deleteTemplate.mockReset().mockResolvedValue(undefined);
+    granted = [];
     queryClient = new QueryClient({
       defaultOptions: { queries: { gcTime: 0, retry: false } },
     });
@@ -160,7 +165,10 @@ describe('template detail query states', () => {
         provideRouter([]),
         {
           provide: PermissionsService,
-          useValue: { hasPermissionSync: () => false },
+          useValue: {
+            hasPermissionSync: (permission: Permission) =>
+              granted.includes(permission),
+          },
         },
         {
           provide: APP_RPC_CLIENT,
@@ -174,6 +182,9 @@ describe('template detail query states', () => {
               },
             },
             templates: {
+              delete: {
+                mutationOptions: () => ({ mutationFn: deleteTemplate }),
+              },
               findOne: {
                 queryOptions: () => ({
                   queryFn: loadTemplate,
@@ -295,4 +306,52 @@ describe('template detail query states', () => {
       });
     },
   );
+  describe('delete entry points', () => {
+    const render = async (permissions: Permission[]) => {
+      granted = permissions;
+      loadTemplate.mockResolvedValue(createTemplate());
+      const fixture = TestBed.createComponent(TemplateDetailsComponent);
+      fixture.componentRef.setInput('templateId', 'template-1');
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          fixture.nativeElement.querySelector('h1')?.textContent,
+        ).toContain('Template');
+      });
+      const root: unknown = fixture.nativeElement;
+      if (!(root instanceof HTMLElement))
+        throw new Error('Expected the template detail root');
+      return root;
+    };
+    const buttonLabels = (root: HTMLElement) =>
+      [...root.querySelectorAll('button')].map(
+        (element) => element.textContent?.trim() ?? '',
+      );
+
+    it('offers the actions menu and the desktop button to people who may delete', async () => {
+      const root = await render(['templates:delete']);
+      expect(
+        root.querySelector('[aria-label="Open template actions"]'),
+      ).not.toBeNull();
+      expect(buttonLabels(root)).toContain('Delete template');
+      expect(buttonLabels(root)).not.toContain('Edit template');
+    });
+
+    it('offers the actions menu to people who may only edit, without a delete button', async () => {
+      const root = await render(['templates:editAll']);
+      expect(
+        root.querySelector('[aria-label="Open template actions"]'),
+      ).not.toBeNull();
+      expect(buttonLabels(root)).not.toContain('Delete template');
+    });
+
+    it('shows no actions at all to read-only viewers', async () => {
+      const root = await render([]);
+      expect(
+        root.querySelector('[aria-label="Open template actions"]'),
+      ).toBeNull();
+      expect(buttonLabels(root)).not.toContain('Delete template');
+    });
+  });
 });

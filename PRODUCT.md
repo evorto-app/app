@@ -179,6 +179,12 @@ authorized as its editor.
 Publishing is the approval act. There is no separate "approved but not
 published" state for now.
 
+An event can be deleted only while nothing depends on it: no sign-ups, including
+cancelled ones, no payments, and no receipts. Creators may delete their own
+drafts; deleting any other event needs the edit-all-events capability. Deletion
+never removes people's records. An event that people signed up for has to be
+cancelled instead, which is a separate workflow.
+
 Ordinary events with sign-up choices do not have a separately chosen audience.
 The choices on the published event decide who discovers it:
 
@@ -467,6 +473,9 @@ Templates define reusable event structure only. They do not decide who can find
 an event or provide a default audience. Ordinary discovery comes from the
 created event's sign-up choices. Roles selected for an information-only
 announcement belong to that event and are not part of its template.
+
+A template can be deleted only if no event was created from it, and a template
+category only while it contains no templates.
 
 ## Roles, Capabilities, and Eligibility
 

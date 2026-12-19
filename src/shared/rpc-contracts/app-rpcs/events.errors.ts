@@ -87,6 +87,16 @@ export type EventsCreateRpcError = Schema.Schema.Type<
   typeof EventsCreateRpcError
 >;
 
+export const EventsDeleteRpcError = Schema.Union([
+  EventConflictError,
+  EventNotFoundError,
+  RpcForbiddenError,
+  RpcUnauthorizedError,
+]);
+export type EventsDeleteRpcError = Schema.Schema.Type<
+  typeof EventsDeleteRpcError
+>;
+
 export const EventsEventListRpcError = RpcForbiddenError;
 export type EventsEventListRpcError = Schema.Schema.Type<
   typeof EventsEventListRpcError
