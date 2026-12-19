@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA7BWYNZQX8XVH2VHWXK9QQK",
+  "session_id": "01a28ea5-9b98-70d0-8341-4de2254c88e4",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T14:39:38.52817Z",
+  "branch": "heddendorp/tenant-timezone-display",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/core/tenant-date.pipe.ts",
+    "src/app/events/event-edit/event-edit.html",
+    "src/app/templates/template-create-event/template-create-event.component.html",
+    "tests/specs/events/timezone-label.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "e98edfc0e3a0",
+  "checkpoint_transcript_start": 1034,
+  "transcript_lines_at_start": 1034,
+  "compact_transcript_start": 200,
+  "token_usage": {
+    "input_tokens": 5934,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1377409,
+    "output_tokens": 1779,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 5532,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 6,
+      "entropy": 5524,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
