@@ -100,6 +100,7 @@ import {
   EventRegistrationInternalError,
   EventRegistrationNotFoundError,
 } from './events.errors';
+import { lockOrganizerNotificationEmail } from './events.shared';
 
 const databaseEffect = <A>(
   operation: (database: DatabaseClient) => Effect.Effect<A, unknown, never>,
@@ -3850,6 +3851,9 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   }
                 }
 
+                const organizerRecipient = organizerAssignment
+                  ? yield* lockOrganizerNotificationEmail(tx, user.id)
+                  : undefined;
                 if (organizerAssignment) {
                   // The event row is locked above, so this end time is current.
                   const [lockedEvent] = yield* tx
@@ -4124,13 +4128,16 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 }
 
                 if (directConfirmationTicketUrl) {
-                  const communicationEmail =
-                    user.communicationEmail === undefined
-                      ? (yield* tx.query.users.findFirst({
-                          columns: { communicationEmail: true },
-                          where: { id: user.id },
-                        }))?.communicationEmail
-                      : user.communicationEmail;
+                  let recipient = organizerRecipient;
+                  if (recipient === undefined) {
+                    const communicationEmail =
+                      user.communicationEmail ??
+                      (yield* tx.query.users.findFirst({
+                        columns: { communicationEmail: true },
+                        where: { id: user.id },
+                      }))?.communicationEmail;
+                    recipient = communicationEmail?.trim() || user.email;
+                  }
                   yield* enqueueRegistrationConfirmedEmail(tx, {
                     eventTitle: registrationOption.event.title,
                     registrationId: userRegistration.id,
@@ -4142,7 +4149,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     },
                     ...(organizerAssignment && { organizerAssignment: true }),
                     ticketUrl: directConfirmationTicketUrl,
-                    to: communicationEmail?.trim() || user.email,
+                    to: recipient,
                   });
                 }
 
@@ -4254,7 +4261,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           const [member] = yield* databaseEffect((database) =>
             database
               .select({
-                communicationEmail: users.communicationEmail,
                 email: users.email,
                 id: users.id,
                 membershipId: usersToTenants.id,
@@ -4295,7 +4301,6 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
             registrationOptionId,
             tenant,
             user: {
-              communicationEmail: member.communicationEmail,
               email: member.email,
               id: member.id,
               roleIds: roleAssignments.map(({ roleId }) => roleId),

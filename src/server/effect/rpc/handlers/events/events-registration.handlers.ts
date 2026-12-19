@@ -104,7 +104,11 @@ import { tenantOutboundUrl } from '../../../../tenant-outbound-url';
 import { safeServerErrorSummary } from '../../../../utils/safe-server-error-summary';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { EventRegistrationService } from './event-registration.service';
-import { databaseEffect, requireOrganizerManagement } from './events.shared';
+import {
+  databaseEffect,
+  lockOrganizerNotificationEmail,
+  requireOrganizerManagement,
+} from './events.shared';
 
 type RegistrationScanRpcError =
   | EventRegistrationConflictError
@@ -1216,9 +1220,7 @@ export const cancelRegistrationForTenant = Effect.fn(
       }),
     );
   }
-  const cancellationRecipient = registrationNotificationEmail(
-    registration.user,
-  );
+  const registrationOwner = registration.user;
   const waitlistRecipients: {
     registrationId: string;
     to: string;
@@ -1871,6 +1873,12 @@ export const cancelRegistrationForTenant = Effect.fn(
             );
           }
 
+          const cancellationRecipient = organizerRemoval
+            ? yield* lockOrganizerNotificationEmail(
+                tx,
+                lockedRegistration.userId,
+              )
+            : registrationNotificationEmail(registrationOwner);
           if (
             organizerRemoval &&
             (!removalEvent ||

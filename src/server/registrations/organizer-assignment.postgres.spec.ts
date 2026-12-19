@@ -569,6 +569,79 @@ describe('organizer assignment against PostgreSQL', () => {
       .toBe(1);
   };
 
+  for (const action of ['add', 'remove'] as const) {
+    it.each(['before the request', 'during the lock wait'] as const)(
+      `queues one organizer ${action} notice to the current address when the profile changes %s`,
+      async (timing) => {
+        const world = await seedWorld();
+        const member = await seedMember(world);
+        if (action === 'remove') {
+          expect(await added(world, member.id)).toBe('success');
+        }
+        const [registration] = await registrationsOf(world, member.id);
+        const runAction = () => {
+          if (action === 'add') return added(world, member.id);
+          if (!registration) throw new Error('Missing organizer registration');
+          return removeOrganizer(world, registration.id, member.id).then(
+            (outcome) => outcome.status,
+          );
+        };
+        const currentEmail = `${member.id}.updated@example.com`;
+        const updateContact = async () => {
+          await database
+            .update(users)
+            .set({ communicationEmail: currentEmail })
+            .where(eq(users.id, member.id));
+          expect(
+            await database.query.users.findFirst({
+              columns: { communicationEmail: true },
+              where: { id: member.id },
+            }),
+          ).toEqual({ communicationEmail: currentEmail });
+        };
+
+        if (timing === 'before the request') {
+          await updateContact();
+          expect(await runAction()).toBe('success');
+        } else {
+          let pending: ReturnType<typeof runAction> | undefined;
+          try {
+            await database.transaction(async (tx) => {
+              const [writer] = await tx
+                .select({ pid: sql<number>`pg_backend_pid()` })
+                .from(eventRegistrationOptions)
+                .where(eq(eventRegistrationOptions.id, world.organizerOptionId))
+                .for('update');
+              if (!writer) throw new Error('Missing option lock');
+              pending = runAction();
+              await waitForBlockedRequest(writer.pid);
+              // Commit on another connection before releasing the option.
+              await updateContact();
+              await waitForBlockedRequest(writer.pid);
+            });
+            expect(await pending).toBe('success');
+          } finally {
+            await pending;
+          }
+        }
+
+        const adding = action === 'add';
+        expect(await registrationsOf(world, member.id)).toMatchObject([
+          { status: adding ? 'CONFIRMED' : 'CANCELLED' },
+        ]);
+        expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(
+          adding ? 1 : 0,
+        );
+        const kind = adding ? 'registrationConfirmed' : 'registrationCancelled';
+        const notices = await mailsOf(world);
+        expect(notices).toHaveLength(adding ? 1 : 2);
+        expect(notices.filter((notice) => notice.kind === kind)).toMatchObject([
+          { attempts: 0, status: 'queued', toEmail: currentEmail },
+        ]);
+      },
+    );
+  }
+
   it('refuses removal when the locked organizer choice becomes a participant choice', async () => {
     const world = await seedWorld();
     const member = await seedMember(world);
