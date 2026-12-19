@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA84JWA5CZQE6HP9S4T0CT3S",
+  "session_id": "01a28ea5-9b98-70d0-8341-4de2254c88e4",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T21:51:03.933127Z",
+  "branch": "heddendorp/tenant-timezone-display",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/remove-unused-inclusive-price-label.md",
+    ".changeset/share-event-with-link-preview.md",
+    "src/app/core/config.service.spec.ts",
+    "src/app/core/config.service.ts",
+    "src/app/events/AGENTS.md",
+    "src/app/events/event-details-ready.resolver.ts",
+    "src/app/events/event-details/event-details.component.html",
+    "src/app/events/event-details/event-details.component.spec.ts",
+    "src/app/events/event-details/event-details.component.ts",
+    "src/app/events/event-document-title.spec.ts",
+    "src/app/events/event-document-title.ts",
+    "src/app/events/event-edit/event-edit.spec.ts",
+    "src/app/events/event-link-preview.spec.ts",
+    "src/app/events/event-link-preview.ts",
+    "src/app/events/event-organize/event-organize.spec.ts",
+    "src/app/events/event-share-button/event-share-button.component.spec.ts",
+    "src/app/events/event-share-button/event-share-button.component.ts",
+    "src/app/shared/components/inclusive-price-label/inclusive-price-label.component.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts",
+    "tests/docs/events/event-discovery.doc.ts",
+    "tests/specs/events/share-event.spec.ts",
+    "tests/test-inventory.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "fa2bee77597e",
+  "checkpoint_transcript_start": 2808,
+  "transcript_lines_at_start": 2808,
+  "compact_transcript_start": 542,
+  "token_usage": {
+    "input_tokens": 20262,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 5789831,
+    "output_tokens": 5503,
+    "api_call_count": 48,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23964,
+    "layers": {
+      "betterleaks": 12,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 3,
+      "credentialed_uri": 9,
+      "entropy": 25737,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 7
+  }
+}
