@@ -36,7 +36,6 @@ import {
 import { DateTime } from 'luxon';
 
 import { ConfigService } from '../../core/config.service';
-import { injectTimezoneLabel } from '../../core/device-timezone.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import {
@@ -160,10 +159,9 @@ export class TemplateCreateEventComponent {
       : undefined,
   );
   private readonly config = inject(ConfigService);
-  private readonly tenantTimezone = resolveTenantRuntimeTimezone(
+  protected readonly tenantTimezone = resolveTenantRuntimeTimezone(
     this.config.tenantSignal()?.timezone,
   );
-  protected readonly timezoneLabel = injectTimezoneLabel(this.tenantTimezone);
   protected readonly createEventModel = signal<EventGeneralFormModel>(
     createEventGeneralFormModel({}, this.tenantTimezone),
   );

@@ -2,7 +2,6 @@
 
 import {
   afterNextRender,
-  computed,
   DestroyRef,
   DOCUMENT,
   inject,
@@ -32,17 +31,13 @@ export const shouldShowTimezone = (
   }
 };
 
-export const injectTimezoneLabel = (timezone: string) => {
-  const device = inject(DeviceTimezoneService);
-  return computed(() =>
-    shouldShowTimezone(timezone, device.timezone()) ? timezone : null,
-  );
-};
-
 const readDeviceTimezone = (): null | string => {
   try {
     const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return timezone || null;
+    if (!timezone) return null;
+    // Reject an unusable identifier before it reaches participant formatting.
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+    return timezone;
   } catch (error) {
     if (error instanceof RangeError) return null;
     throw error;

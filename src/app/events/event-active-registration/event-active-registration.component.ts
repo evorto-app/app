@@ -37,11 +37,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
-import {
-  injectTimezoneSuffix,
-  TenantDatePipe,
-} from '../../core/tenant-date.pipe';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
 import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
@@ -489,7 +486,7 @@ export const registrationTransferActionDisabled = (input: {
   imports: [
     NumberStepperComponent,
     CurrencyPipe,
-    TenantDatePipe,
+    EventDetailTimeComponent,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -510,7 +507,6 @@ export const registrationTransferActionDisabled = (input: {
   templateUrl: './event-active-registration.component.html',
 })
 export class EventActiveRegistrationComponent {
-  protected readonly timezoneSuffix = injectTimezoneSuffix();
   protected readonly isWebUrl = isWebUrl;
   public readonly eventId = input.required<string>();
   public readonly registrations =

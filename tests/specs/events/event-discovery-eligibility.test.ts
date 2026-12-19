@@ -50,9 +50,9 @@ const expectPublicEventDetails = async (
   await expect(
     page
       .locator('header')
-      .getByText(`Times shown in ${timezone}.`, { exact: true }),
+      .getByText(`Section time in ${timezone}.`, { exact: true }),
   ).toBeVisible();
-  const times = page.locator('header time');
+  const times = page.locator('header dl').last().locator('time');
   await expect(times).toHaveCount(2);
   for (const [index, value] of [event.start, event.end].entries()) {
     const date = DateTime.fromJSDate(value, { zone: timezone });

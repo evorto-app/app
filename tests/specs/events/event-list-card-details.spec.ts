@@ -184,7 +184,7 @@ test.describe('Event list card sign-up details', () => {
     await expect(card).toContainText('Opens in 2 hours');
     await expect(card.locator('time')).toHaveAttribute(
       'title',
-      /Europe\/Berlin$/u,
+      /Europe\/Paris$/u,
     );
     await expect(card.locator('time')).toHaveAttribute(
       'datetime',

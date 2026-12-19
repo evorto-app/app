@@ -20,7 +20,25 @@ const numericDatePattern = /^-?\d+(?:\.\d+)?$/;
 export const TENANT_DATE_PIPE_TIMEZONE =
   new InjectionToken<SupportedTenantTimezone>('TENANT_DATE_PIPE_TIMEZONE');
 
-// Keep the date pipe pure. A device change only updates the adjacent label.
+export const injectParticipantTime = () => {
+  const section = inject(TENANT_DATE_PIPE_TIMEZONE);
+  const device = inject(DeviceTimezoneService);
+  return computed(() => {
+    const zone = device.timezone();
+    const different = shouldShowTimezone(section, zone);
+    const primary = {
+      suffix: !zone || different ? ' ' + (zone ?? section) : '',
+      zone: zone ?? section,
+    };
+    return {
+      ...primary,
+      details: different
+        ? [primary, { suffix: ' ' + section, zone: section }]
+        : [primary],
+    };
+  });
+};
+
 export const injectRowTimezoneSuffix = () => {
   const device = inject(DeviceTimezoneService);
   const suffixes = computed(() => {
@@ -118,7 +136,7 @@ export class TenantDatePipe implements PipeTransform {
     }
 
     // Shifting a device-local Date can cross midnight in a device DST gap.
-    // Format both parts directly in the section zone.
+    // Format both parts directly in the requested zone.
     const date = (dateStyle: 'medium' | 'short') =>
       dateTime.toLocaleString({ dateStyle }, { locale });
     const time = () =>

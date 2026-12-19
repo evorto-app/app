@@ -917,7 +917,8 @@ ESNcard provider credential path.
     failed-read recovery. Signed-out checks preserve direct-link access while
     requiring sign-in for choices. Cleanup deletes its registration, options,
     and events and restores every isolated-tenant event time.
-  - `specs/events/timezone-label.spec.ts` checks that server-rendered schedules omit the zone and hydrated times stay section-local on matching, same-offset and distant devices, including device DST gaps. Organizer checks cover title space, section time, menu bounds and keyboard activation at 320, 390 and 1440 px.
+  - `specs/events/events.test.ts` verifies a traveling organizer creates and edits section times without shifting untouched sign-up windows or deadlines.
+  - `specs/events/timezone-label.spec.ts` checks labeled section schedules before hydration and without JavaScript, then participant times, section equivalents and DST gaps across matching, same-offset and distant zones. Organizer checks cover title space, section time, menu bounds and keyboard activation at 320, 390 and 1440 px.
   - `specs/events/event-discovery-eligibility.test.ts` covers role eligibility
     across attendee and organizer choices, unrestricted choices, signed-out
     default-role discovery, announcement role targeting, and shared-link

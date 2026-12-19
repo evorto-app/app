@@ -19,7 +19,8 @@
                     {{ event.title }}
                   </h2>
                   <p class="text-on-surface-variant text-sm">
-                    {{ event.start | date: "medium" }}{{ timezoneSuffix() }}
+                    {{ event.start | date: "medium" : participantTime().zone
+                    }}{{ participantTime().suffix }}
                   </p>
                 </div>
                 <span class="rounded bg-surface px-2 py-1 text-xs uppercase">
@@ -114,8 +115,10 @@
                   <div>
                     <dt class="text-on-surface-variant inline">Checked in:</dt>
                     <dd class="inline">
-                      {{ event.checkInTime | date: "medium"
-                      }}{{ timezoneSuffix() }}
+                      {{
+                        event.checkInTime
+                          | date: "medium" : participantTime().zone
+                      }}{{ participantTime().suffix }}
                     </dd>
                   </div>
                 }

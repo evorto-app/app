@@ -2,4 +2,4 @@
 default: patch
 ---
 
-Show website times in the section’s time zone and label them only when the device reports a different zone.
+Label the section time zone when organizers create or edit event dates and sign-up windows. Keep operational displays in section time.

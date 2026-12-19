@@ -67,7 +67,8 @@
         <p
           class="title-medium sticky top-0 z-10 bg-surface-container px-4 py-2"
         >
-          {{ day.day | date }}{{ timezoneSuffix() }}
+          {{ day.day | date: "mediumDate" : participantTime().zone
+          }}{{ participantTime().suffix }}
         </p>
         @for (event of day.events; track event.id) {
           <a
@@ -114,7 +115,11 @@
                   class="card-detail text-on-surface-variant flex shrink-0 flex-row items-center gap-2 pt-1 whitespace-nowrap tabular-nums"
                 >
                   <fa-duotone-icon [icon]="faClock" aria-hidden="true" />
-                  <p>{{ event.start | date: "shortTime" }}</p>
+                  <p>
+                    {{
+                      event.start | date: "shortTime" : participantTime().zone
+                    }}
+                  </p>
                 </div>
               </div>
               @if (details.availability || details.price) {
@@ -124,14 +129,15 @@
                   @if (details.availability; as availability) {
                     @if (availability.kind === "opens") {
                       @let exactOpening =
-                        availability.opensAt | date: "MMM d, y, HH:mm";
+                        availability.opensAt
+                          | date: "MMM d, y, HH:mm" : participantTime().zone;
                       <time
                         [attr.datetime]="availability.opensAt"
-                        [attr.title]="exactOpening + timezoneSuffix()"
+                        [attr.title]="exactOpening + participantTime().suffix"
                       >
                         {{ availability.text }}
                         <span [class.sr-only]="cardTime() !== null">{{
-                          exactOpening + timezoneSuffix()
+                          exactOpening + participantTime().suffix
                         }}</span>
                       </time>
                     } @else {
@@ -249,7 +255,10 @@
                   <time
                     class="body-large"
                     [attr.datetime]="event.start"
-                    [title]="(event.start | date: 'medium') + timezoneSuffix()"
+                    [title]="
+                      (event.start | date: 'medium' : participantTime().zone) +
+                      participantTime().suffix
+                    "
                     >{{ previewDate() }}</time
                   >
                 </div>

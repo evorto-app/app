@@ -11,7 +11,7 @@ import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import {
-  injectTimezoneSuffix,
+  injectParticipantTime,
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
 
@@ -269,7 +269,7 @@ export const registrationRefundSourceLabel = (
   templateUrl: './profile-events.component.html',
 })
 export class ProfileEventsComponent {
-  protected readonly timezoneSuffix = injectTimezoneSuffix();
+  protected readonly participantTime = injectParticipantTime();
   protected readonly faCalendarDays = faCalendarDays;
   protected readonly profileEventActionNote = profileEventActionNote;
   protected readonly profileEventAddonIncludedLabel =

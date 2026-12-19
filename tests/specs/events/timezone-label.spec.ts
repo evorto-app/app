@@ -11,48 +11,94 @@ for (const timezoneId of [
   test.describe(`Device timezone ${timezoneId}`, () => {
     test.use({ timezoneId });
 
-    test('keeps section time and labels only a confirmed mismatch', async ({
+    test('hydrates a labeled section schedule into participant time', async ({
       page,
       seeded,
     }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
       const response = await page.goto(
         `/events/${seeded.scenario.events.freeOpen.eventId}`,
       );
-      const label = 'Times shown in Europe/Berlin.';
       const html = await response?.text();
       expect(html).toContain('<time');
-      expect(html).not.toContain(label);
+      expect(html).toContain('Times shown in Europe/Berlin.');
       await page
         .locator(
           'app-event-list router-outlet + ng-component:not([aria-busy="true"])',
         )
         .waitFor({ state: 'attached' });
-      const schedule = page.locator('header time');
-      await expect(schedule).toHaveCount(2);
-      const start = await schedule.first().getAttribute('datetime');
+      const header = page
+        .locator('header')
+        .filter({ has: page.locator('time') });
+      const times = header.locator('time');
+      const matching = timezoneId === 'Europe/Berlin';
+      await expect(times).toHaveCount(matching ? 2 : 4);
+      if (matching) {
+        await expect(header).not.toContainText('Europe/Berlin');
+      } else {
+        await expect(header).toContainText(`Times shown in ${timezoneId}.`);
+        await expect(header).toContainText('Section time in Europe/Berlin.');
+      }
+      const start = await times.first().getAttribute('datetime');
       if (!start) throw new Error('Missing event start');
-      const time = new Intl.DateTimeFormat('de-DE', {
-        timeZone: 'Europe/Berlin',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date(start));
-      await expect(schedule.first()).toContainText(time);
-      await expect(page.getByText(label, { exact: true })).toHaveCount(
-        timezoneId === 'Europe/Berlin' ? 0 : 1,
-      );
+      const expected = (timeZone: string) =>
+        new Intl.DateTimeFormat('de-DE', {
+          timeZone,
+          timeStyle: 'short',
+        }).format(new Date(start));
+      await expect(times.first()).toContainText(expected(timezoneId));
+      if (!matching)
+        await expect(times.nth(2)).toContainText(expected('Europe/Berlin'));
+      expect(errors).toEqual([]);
     });
   });
 }
 
-for (const [timezoneId, instant, expected] of [
-  ['America/New_York', '2026-03-08T01:30:00Z', '08.03.2026 · 02:30'],
-  ['America/Nuuk', '2026-03-28T22:30:00Z', '28.03.2026 · 23:30'],
-  ['America/Nuuk', '2027-03-27T22:30:00Z', '27.03.2027 · 23:30'],
+test.describe('Without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, timezoneId: 'America/New_York' });
+  test('retains a single explicitly labeled Berlin schedule', async ({
+    page,
+    seeded,
+  }) => {
+    await page.goto(`/events/${seeded.scenario.events.freeOpen.eventId}`);
+    await expect(page.locator('header time')).toHaveCount(2);
+    await expect(
+      page.locator('header').getByText('Times shown in Europe/Berlin.'),
+    ).toBeVisible();
+  });
+});
+
+for (const [timezoneId, instant, viewer, expected] of [
+  [
+    'America/New_York',
+    '2026-03-08T01:30:00Z',
+    '07.03.2026 · 20:30',
+    '08.03.2026 · 02:30',
+  ],
+  [
+    'America/New_York',
+    '2027-03-28T01:30:00Z',
+    '27.03.2027 · 21:30',
+    '28.03.2027 · 03:30',
+  ],
+  [
+    'America/Nuuk',
+    '2026-03-28T22:30:00Z',
+    '28.03.2026 · 20:30',
+    '28.03.2026 · 23:30',
+  ],
+  [
+    'America/Nuuk',
+    '2027-03-27T22:30:00Z',
+    '27.03.2027 · 20:30',
+    '27.03.2027 · 23:30',
+  ],
 ] as const) {
-  test.describe(`Device DST gap in ${timezoneId} at ${instant}`, () => {
+  test.describe(`DST boundary in ${timezoneId} at ${instant}`, () => {
     test.use({ timezoneId });
 
-    test('keeps the Berlin date after hydration', async ({
+    test('shows the viewer date alongside the correct Berlin date', async ({
       database,
       page,
       registerDatabaseCleanup,
@@ -82,10 +128,10 @@ for (const [timezoneId, instant, expected] of [
         .set({ start, end: new Date(start.getTime() + 25 * 60_000) })
         .where(scope);
       await page.goto(`/events/${eventId}`);
-      await expect(
-        page.getByText('Times shown in Europe/Berlin.'),
-      ).toBeVisible();
-      await expect(page.locator('header time').first()).toHaveText(expected);
+      const times = page.locator('header time');
+      await expect(times).toHaveCount(4);
+      await expect(times.first()).toHaveText(viewer);
+      await expect(times.nth(2)).toHaveText(expected);
     });
   });
 }

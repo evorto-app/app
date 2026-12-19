@@ -1,9 +1,14 @@
-import { LOCALE_ID } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Settings } from 'luxon';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { TENANT_DATE_PIPE_TIMEZONE, TenantDatePipe } from './tenant-date.pipe';
+import { DeviceTimezoneService } from './device-timezone.service';
+import {
+  injectParticipantTime,
+  TENANT_DATE_PIPE_TIMEZONE,
+  TenantDatePipe,
+} from './tenant-date.pipe';
 
 describe('TenantDatePipe', () => {
   const originalDefaultZone = Settings.defaultZone;
@@ -24,6 +29,28 @@ describe('TenantDatePipe', () => {
   afterEach(() => {
     Settings.defaultZone = originalDefaultZone;
     TestBed.resetTestingModule();
+  });
+
+  it('updates participant labels and dates when a device reports or loses its zone', () => {
+    const timezone = signal<null | string>(null);
+    TestBed.overrideProvider(DeviceTimezoneService, { useValue: { timezone } });
+    const display = TestBed.runInInjectionContext(injectParticipantTime);
+    const pipe = TestBed.inject(TenantDatePipe);
+    const stamp = () =>
+      pipe.transform('2027-03-28T01:30:00Z', 'medium', display().zone) +
+      display().suffix;
+    expect(stamp()).toBe('28.03.2027, 03:30 Europe/Berlin');
+    timezone.set('America/New_York');
+    expect(stamp()).toBe('27.03.2027, 21:30 America/New_York');
+    expect(display().details.map(({ zone }) => zone)).toEqual([
+      'America/New_York',
+      'Europe/Berlin',
+    ]);
+    timezone.set('Europe/Berlin');
+    expect(stamp()).toBe('28.03.2027, 03:30');
+    timezone.set(null);
+    expect(stamp()).toBe('28.03.2027, 03:30 Europe/Berlin');
+    expect(display().details).toHaveLength(1);
   });
 
   it('applies the tenant IANA timezone with the offset for each instant', () => {

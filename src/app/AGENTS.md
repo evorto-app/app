@@ -2,7 +2,16 @@
 
 ## Website times
 
-Use TenantDatePipe with the section’s selected IANA zone. Use injectTimezoneSuffix for standalone times and injectTimezoneLabel for grouped schedules. Show the section zone only when the device reports a different canonical zone. Hide it during SSR, without JavaScript and while unknown. Never compare offsets. Keep date-only values, relative durations and explicit time zone settings separate.
+Use `injectParticipantTime` and pass its zone to the pure `TenantDatePipe`
+for participant timestamps, including event-day grouping. Show the device zone
+inline on canonical mismatch and both equivalents on event details. Until a
+device zone is known (including SSR and no JavaScript), label section time.
+Matching aliases need one time. Never compare offsets.
+
+Always label section time for organizer date, sign-up window and deadline
+inputs. Keep operational displays section-local with `injectTimezoneSuffix`
+for confirmed mismatches. Preserve date-only values, relative durations and
+explicit time zone settings.
 
 ## Angular Baseline
 
