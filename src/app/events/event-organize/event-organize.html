@@ -1,23 +1,26 @@
 <div
   class="@container bg-surface text-on-surface min-h-full p-4 lg:rounded-t-lg"
 >
-  <div class="mb-4 flex w-full flex-row items-center gap-2">
+  <header class="mb-4 flex w-full flex-wrap items-center gap-2 @xl:flex-nowrap">
     <a
       [routerLink]="['/events', eventId()]"
       aria-label="Back to event"
+      class="shrink-0"
       mat-icon-button
     >
       <fa-icon [icon]="faArrowLeft" />
     </a>
-    <h1 class="title-large min-w-0 break-words">
+    <h1 class="title-large min-w-0 flex-1 wrap-anywhere">
       {{ eventQuery.isSuccess() ? eventQuery.data().title : "Organize event" }}
     </h1>
-    <div class="grow"></div>
     @if (eventQuery.isSuccess()) {
-      <span class="text-on-surface-variant shrink-0 text-sm">
+      <time
+        class="text-on-surface-variant order-last w-full min-w-0 text-sm wrap-anywhere @xl:order-none @xl:w-auto @xl:max-w-1/2"
+        [attr.datetime]="eventQuery.data().start"
+      >
         {{ eventQuery.data().start | date: "shortDate" }} •
         {{ eventQuery.data().start | date: "shortTime" }}{{ timezoneSuffix() }}
-      </span>
+      </time>
     }
     @if (organizerOverviewQuery.isSuccess()) {
       <button
@@ -48,7 +51,7 @@
         </a>
       </mat-menu>
     }
-  </div>
+  </header>
 
   <main>
     @if (eventQuery.isPending()) {
