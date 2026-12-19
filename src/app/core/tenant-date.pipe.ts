@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   computed,
   inject,
@@ -106,19 +105,18 @@ export class TenantDatePipe implements PipeTransform {
       );
     }
 
-    const render = (pattern: string) =>
-      formatDate(dateTime.toMillis(), pattern, locale, dateTime.toFormat('ZZ'));
-    // Angular shifts a host-local Date with setMinutes. A time that exists
-    // in the section can fall into a DST gap on the device and shift an hour.
+    // Shifting a device-local Date can cross midnight in a device DST gap.
+    // Format both parts directly in the section zone.
+    const date = (dateStyle: 'medium' | 'short') =>
+      dateTime.toLocaleString({ dateStyle }, { locale });
     const time = () =>
       dateTime.toLocaleString(DateTime.TIME_SIMPLE, { locale });
     if (format === 'medium' || format === 'short') {
-      return `${render(format + 'Date')}, ${time()}`;
+      return `${date(format)}, ${time()}`;
     }
+    if (format === 'mediumDate') return date('medium');
+    if (format === 'shortDate') return date('short');
     if (format === 'shortTime' || format === 'mediumTime') return time();
-    if (format === 'MMM d, y, HH:mm' || format === 'yyyy-MM-dd HH:mm') {
-      return dateTime.toFormat(format, { locale });
-    }
-    return render(format);
+    return dateTime.toFormat(format, { locale });
   }
 }

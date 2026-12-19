@@ -1,3 +1,5 @@
+import { and, eq } from 'drizzle-orm';
+import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 
 for (const timezoneId of [
@@ -35,3 +37,33 @@ for (const timezoneId of [
     });
   });
 }
+
+test.describe('Device DST gap at midnight', () => {
+  test.use({ timezoneId: 'America/Nuuk' });
+
+  test('keeps the Berlin date after hydration', async ({
+    database,
+    page,
+    seeded,
+    tenant,
+  }) => {
+    const eventId = seeded.scenario.events.freeOpen.eventId;
+    await database
+      .update(schema.eventInstances)
+      .set({
+        start: new Date('2027-03-27T22:30:00Z'),
+        end: new Date('2027-03-27T22:55:00Z'),
+      })
+      .where(
+        and(
+          eq(schema.eventInstances.id, eventId),
+          eq(schema.eventInstances.tenantId, tenant.id),
+        ),
+      );
+    await page.goto(`/events/${eventId}`);
+    await expect(page.getByText('Times shown in Europe/Berlin.')).toBeVisible();
+    await expect(page.locator('header time').first()).toHaveText(
+      '27.03.2027 · 23:30',
+    );
+  });
+});
