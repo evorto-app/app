@@ -564,6 +564,15 @@ export const EventsFindOneAddon = Schema.Struct({
   totalAvailableQuantity: Schema.Number,
 });
 
+/**
+ * Absolute URLs for the event's public link preview. Present only for
+ * signed-out callers who can also find the event in the event list.
+ */
+export const EventsFindOneLinkPreview = Schema.Struct({
+  imageUrl: Schema.NullOr(Schema.NonEmptyString),
+  url: Schema.NonEmptyString,
+});
+
 export const EventsFindOne = asRpcQuery(
   Rpc.make('events.findOne', {
     error: EventsFindOneRpcError,
@@ -580,6 +589,7 @@ export const EventsFindOne = asRpcQuery(
       hasRegistrationOptions: Schema.Boolean,
       icon: iconSchema,
       id: Schema.NonEmptyString,
+      linkPreview: Schema.NullOr(EventsFindOneLinkPreview),
       location: Schema.NullOr(EventLocation),
       registrationOptions: Schema.Array(EventsFindOneRegistrationOption),
       registrationOptionsHiddenByEligibility: Schema.Boolean,
