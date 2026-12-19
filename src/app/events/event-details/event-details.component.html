@@ -484,7 +484,8 @@
                         [attr.datetime]="transfer.transferredAt"
                       >
                         Transferred
-                        {{ transfer.transferredAt | date: "medium" }}
+                        {{ transfer.transferredAt | date: "medium"
+                        }}{{ timezoneSuffix() }}
                       </time>
                     </div>
                     <p class="body-medium">{{ statusCopy.summary }}</p>

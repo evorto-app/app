@@ -48,6 +48,7 @@ import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { holdServerRenderWhile } from '../../core/server-render-pending';
 import {
+  injectTimezoneSuffix,
   TENANT_DATE_PIPE_TIMEZONE,
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
@@ -350,6 +351,7 @@ export class EventDetailsOperations {
   templateUrl: './event-details.component.html',
 })
 export class EventDetailsComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   public eventId = input.required<string>();
   private readonly config = inject(ConfigService);
   protected readonly discountCardsRequired = computed(

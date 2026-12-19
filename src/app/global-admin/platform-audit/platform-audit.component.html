@@ -44,7 +44,9 @@
               class="body-small text-on-surface-variant"
               [attr.datetime]="entry.createdAt"
             >
-              {{ entry.createdAt | date: "medium" }}
+              @let timezone = entry.targetTenantTimezone ?? siteTimezone;
+              {{ entry.createdAt | date: "medium" : timezone
+              }}{{ timezoneSuffix(timezone) }}
             </time>
           </div>
 

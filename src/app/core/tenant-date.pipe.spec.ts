@@ -41,6 +41,18 @@ describe('TenantDatePipe', () => {
     );
   });
 
+  it('keeps section wall time through device and section DST transitions', () => {
+    const pipe = TestBed.inject(TenantDatePipe);
+    // New York skips 02:30 on March 8, Berlin does not.
+    expect(pipe.transform('2026-03-08T01:30:00Z', 'medium')).toBe(
+      '08.03.2026, 02:30',
+    );
+    expect(pipe.transform('2026-03-29T00:59:00Z', 'shortTime')).toBe('01:59');
+    expect(pipe.transform('2026-03-29T01:00:00Z', 'shortTime')).toBe('03:00');
+    expect(pipe.transform('2026-10-25T00:30:00Z', 'shortTime')).toBe('02:30');
+    expect(pipe.transform('2026-10-25T01:30:00Z', 'shortTime')).toBe('02:30');
+  });
+
   it('renders the same output for server and browser host timezones', () => {
     const pipe = TestBed.inject(TenantDatePipe);
 

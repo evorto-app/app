@@ -1,5 +1,9 @@
 # App Guidelines
 
+## Website times
+
+Use TenantDatePipe with the section’s selected IANA zone. Use injectTimezoneSuffix for standalone times and injectTimezoneLabel for grouped schedules. Show the section zone only when the device reports a different canonical zone. Hide it during SSR, without JavaScript and while unknown. Never compare offsets. Keep date-only values, relative durations and explicit time zone settings separate.
+
 ## Angular Baseline
 
 - Use standalone components (no NgModules) and do not add `standalone: true`.

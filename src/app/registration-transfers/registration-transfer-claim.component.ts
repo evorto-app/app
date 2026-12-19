@@ -41,7 +41,7 @@ import {
 import { Schema } from 'effect';
 
 import { AppRpc } from '../core/effect-rpc-angular-client';
-import { TenantDatePipe } from '../core/tenant-date.pipe';
+import { injectTimezoneSuffix, TenantDatePipe } from '../core/tenant-date.pipe';
 
 interface TransferClaimAnswerModel {
   answer: string;
@@ -407,6 +407,7 @@ export class RegistrationTransferClaimOperations {
   templateUrl: './registration-transfer-claim.component.html',
 })
 export class RegistrationTransferClaimComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   public readonly claimCode = input.required<string>();
   public readonly enterAnotherCode = output();
   protected readonly claimErrorCopy = registrationTransferClaimErrorCopy;

@@ -141,6 +141,7 @@ describe('event organizer error notifications', () => {
     await TestBed.configureTestingModule({
       imports: [EventOrganize],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideTanStackQuery(queryClient),
         {
           provide: ConfigService,
@@ -845,6 +846,7 @@ describe('organizer cancellation outcome feedback', () => {
     await TestBed.configureTestingModule({
       imports: [OrganizerCancellationTestComponent],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideTanStackQuery(queryClient),
         { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
         {

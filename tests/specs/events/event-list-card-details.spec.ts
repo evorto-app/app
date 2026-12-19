@@ -25,7 +25,11 @@ const openEventList = async (page: Page): Promise<void> => {
 };
 
 test.describe('Event list card sign-up details', () => {
-  test.use({ storageState: userStateFile, usePlaywrightClock: true });
+  test.use({
+    storageState: userStateFile,
+    usePlaywrightClock: true,
+    timezoneId: 'Europe/Paris',
+  });
 
   test('refreshes available spots on the visible list', async ({
     database,
@@ -180,7 +184,7 @@ test.describe('Event list card sign-up details', () => {
     await expect(card).toContainText('Opens in 2 hours');
     await expect(card.locator('time')).toHaveAttribute(
       'title',
-      /GMT[+-]\d{2}:\d{2}/u,
+      /Europe\/Berlin$/u,
     );
     await expect(card.locator('time')).toHaveAttribute(
       'datetime',

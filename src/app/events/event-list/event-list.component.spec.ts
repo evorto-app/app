@@ -284,7 +284,8 @@ describe('EventListComponent load recovery', () => {
         ?.textContent?.replaceAll(/\s+/g, ' ');
 
     expect(cardText('full-event')).toContain('Full');
-    expect(cardText('later-event')).toContain('Dec 1, 2098, 10:00 GMT+01:00');
+    expect(cardText('later-event')).toContain('Dec 1, 2098, 10:00');
+    expect(cardText('later-event')).not.toContain('GMT');
     expect(
       fixture.nativeElement
         .querySelector(':scope a[href="/later-event"] time')

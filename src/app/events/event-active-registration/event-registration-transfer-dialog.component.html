@@ -43,10 +43,10 @@
     </div>
 
     <p class="body-small text-on-surface-variant">
-      The private transfer expires {{ data.expiresAt | date: "medium" }}. The
-      ticket stays with you until the new attendee's transfer is complete. If
-      payment is required, the transfer completes only after payment and any
-      refund starts afterwards.
+      The private transfer expires {{ data.expiresAt | date: "medium"
+      }}{{ timezoneSuffix() }}. The ticket stays with you until the new
+      attendee's transfer is complete. If payment is required, the transfer
+      completes only after payment and any refund starts afterwards.
     </p>
 
     @if (copyError()) {

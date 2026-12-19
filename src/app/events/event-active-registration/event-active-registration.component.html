@@ -251,7 +251,8 @@
                     {{ transferStatus.body }}
                     @if (transferStatus.showExpiry) {
                       The private offer expires
-                      {{ activeTransfer.expiresAt | date: "medium" }}.
+                      {{ activeTransfer.expiresAt | date: "medium"
+                      }}{{ timezoneSuffix() }}.
                     }
                   </p>
                 </div>
@@ -533,7 +534,7 @@
                               Continue the same payment page before
                               {{
                                 addOn.pendingCheckoutExpiresAt | date: "medium"
-                              }}.
+                              }}{{ timezoneSuffix() }}.
                             }
                             Your ticket updates only after the online payment is
                             confirmed.

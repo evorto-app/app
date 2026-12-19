@@ -14,7 +14,10 @@ import { MatTableModule } from '@angular/material/table';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 
 interface TransactionListFilter {
   readonly limit: number;
@@ -56,6 +59,7 @@ export class TransactionListQueries {
   templateUrl: './transaction-list.component.html',
 })
 export class TransactionListComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   protected readonly columnsToDisplay = [
     'created',
     'amount',

@@ -132,6 +132,7 @@ describe('RegistrationTransferClaimComponent form synchronization', () => {
     await TestBed.configureTestingModule({
       imports: [RegistrationTransferClaimComponent],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideTanStackQuery(queryClient),
         {
           provide: RegistrationTransferClaimOperations,
