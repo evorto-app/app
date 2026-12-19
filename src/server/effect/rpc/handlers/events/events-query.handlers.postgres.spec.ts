@@ -215,6 +215,7 @@ const runFindOne = (context: RpcRequestContextShape, id: string) =>
     ).pipe(
       Effect.provideService(RpcRequestContext, context),
       Effect.provide(handlerLayer),
+      Effect.provide(configLayer),
     ),
   );
 
