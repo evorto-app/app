@@ -1,0 +1,5 @@
+Registration descriptions merged to main d7481e236312b3a2c9dd4e99d22bd8efbfff93ab. Check live base and overlap with local test-only correction for https://github.com/evorto-app/app/pull/284 read-only. Report refresh needs, no publication, edits or shared runs.
+
+---
+
+Prepare a local integration of reviewed 2583c7f5 with main d7481e23 for https://github.com/evorto-app/app/pull/284, preserving history and confirming clean overlapping hunks. Stop if conflicts or head drift. After explicit release from section time bf308810-be09-4062-a32e-77db64ca464e and acquiring repository lock, rerun PostgreSQL including new registration description cases. Verify diff, clean up and report exact candidate, evidence and slot release. Local only, no push or external changes.
