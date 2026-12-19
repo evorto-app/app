@@ -1,6 +1,7 @@
 import { RpcBadRequestError } from '@shared/errors/rpc-errors';
 import { resolveReceiptCountrySettings } from '@shared/finance/receipt-countries';
 import { HubResources, HubResourcesConflictError } from '@shared/hub-resources';
+import { resolveRolePermissions } from '@shared/permissions/permissions';
 import {
   AdminRoleNotFoundError,
   AdminTenantNotFoundError,
@@ -50,6 +51,7 @@ import {
   roleNameConflictFromDatabase,
 } from '../../../roles/role-write';
 import {
+  ensureRoleIsNotSectionAdminRole,
   ensureTenantRetainsAnotherDefaultUserRole,
   ensureTenantRoleIsUnreferenced,
   lockTenantRoleGraph,
@@ -370,7 +372,17 @@ const normalizeHubRoleRecord = (role: {
   };
 };
 
-const decodeAdminRoleRecord = Schema.decodeUnknownSync(AdminRoleRecord);
+const decodeAdminRoleRecordFields = Schema.decodeUnknownSync(AdminRoleRecord);
+
+// Lists the effective grants: the built-in role stores none.
+const decodeAdminRoleRecord = (role: {
+  readonly permissions: unknown;
+  readonly sectionAdminRole: boolean;
+}) =>
+  decodeAdminRoleRecordFields({
+    ...role,
+    permissions: resolveRolePermissions(role),
+  });
 
 export const adminHandlers = {
   'admin.hub.findResources': () =>
@@ -438,6 +450,7 @@ export const adminHandlers = {
                   id: roles.id,
                   name: roles.name,
                   permissions: roles.permissions,
+                  sectionAdminRole: roles.sectionAdminRole,
                   sortOrder: roles.sortOrder,
                 });
             }),
@@ -463,6 +476,7 @@ export const adminHandlers = {
               .select({
                 defaultUserRole: roles.defaultUserRole,
                 id: roles.id,
+                sectionAdminRole: roles.sectionAdminRole,
               })
               .from(roles)
               .where(and(eq(roles.id, id), eq(roles.tenantId, tenant.id)))
@@ -474,6 +488,7 @@ export const adminHandlers = {
                 message: 'This role no longer exists. Return to the role list.',
               });
             }
+            yield* ensureRoleIsNotSectionAdminRole(lockedRole);
             if (lockedRole.defaultUserRole) {
               yield* ensureTenantRetainsAnotherDefaultUserRole(
                 transaction,
@@ -547,6 +562,7 @@ export const adminHandlers = {
             id: true,
             name: true,
             permissions: true,
+            sectionAdminRole: true,
             sortOrder: true,
           },
           orderBy: { name: 'asc' },
@@ -578,6 +594,7 @@ export const adminHandlers = {
             id: true,
             name: true,
             permissions: true,
+            sectionAdminRole: true,
             sortOrder: true,
           },
           where: { id, tenantId: tenant.id },
@@ -608,6 +625,7 @@ export const adminHandlers = {
                 .select({
                   defaultUserRole: roles.defaultUserRole,
                   id: roles.id,
+                  sectionAdminRole: roles.sectionAdminRole,
                 })
                 .from(roles)
                 .where(and(eq(roles.id, id), eq(roles.tenantId, tenant.id)))
@@ -620,6 +638,7 @@ export const adminHandlers = {
                     'This role no longer exists. Return to the role list.',
                 });
               }
+              yield* ensureRoleIsNotSectionAdminRole(lockedRole);
               if (lockedRole.defaultUserRole && !normalized.defaultUserRole) {
                 yield* ensureTenantRetainsAnotherDefaultUserRole(
                   transaction,
@@ -640,6 +659,7 @@ export const adminHandlers = {
                   id: roles.id,
                   name: roles.name,
                   permissions: roles.permissions,
+                  sectionAdminRole: roles.sectionAdminRole,
                   sortOrder: roles.sortOrder,
                 });
             }),

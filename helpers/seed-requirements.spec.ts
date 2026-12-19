@@ -15,19 +15,22 @@ const roles = [
     defaultOrganizerRole: false,
     defaultUserRole: false,
     id: 'admin-role',
-    name: 'Admin',
+    name: 'Section Admin',
+    sectionAdminRole: true,
   },
   {
     defaultOrganizerRole: true,
     defaultUserRole: false,
     id: 'organizer-role',
     name: 'Section member',
+    sectionAdminRole: false,
   },
   {
     defaultOrganizerRole: false,
     defaultUserRole: true,
     id: 'user-role',
     name: 'Regular user',
+    sectionAdminRole: false,
   },
 ];
 
@@ -58,7 +61,7 @@ describe('seed requirements', () => {
   it.each([
     {
       missingRoleId: 'admin-role',
-      message: 'Missing required Admin seed role',
+      message: 'Missing required Section Admin seed role',
     },
     {
       missingRoleId: 'organizer-role',

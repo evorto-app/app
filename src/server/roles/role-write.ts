@@ -65,10 +65,17 @@ export const normalizeRoleWrite = Effect.fn('RoleWrite.normalize')(function* (
   const partitionedPermissions = partitionTenantRolePermissions(
     input.permissions,
   );
-  if (partitionedPermissions.rejected.length > 0) {
+  if (partitionedPermissions.platformOnly.length > 0) {
     return yield* validationError(
       'permissions',
       'Permissions reserved for Evorto administrators cannot be added to an organization role.',
+    );
+  }
+
+  if (partitionedPermissions.sectionAdminOnly.length > 0) {
+    return yield* validationError(
+      'permissions',
+      'Only the Section Admin role can manage roles and role assignments. Remove those permissions from this role.',
     );
   }
 

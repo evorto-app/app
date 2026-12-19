@@ -214,10 +214,8 @@ test.describe('Members Hub seed', () => {
     ).toBeVisible();
     const hub = page.locator('app-members-hub');
     await expect(
-      hub
-        .getByRole('region', { name: 'Admin', exact: true })
-        .getByRole('listitem'),
-    ).toHaveCount(2);
+      hub.getByRole('region', { name: 'Section Admin', exact: true }),
+    ).toHaveCount(0);
     await expect(
       hub
         .getByRole('region', { name: 'Event manager', exact: true })

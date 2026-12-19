@@ -22,7 +22,7 @@ import * as RpcGroup from 'effect/rpc/RpcGroup';
 
 import { Tenant } from '../../../types/custom/tenant';
 import { GoogleLocation } from '../../../types/location';
-import { TenantRolePermissionSchema } from '../../permissions/permissions';
+import { TenantPermissionSchema } from '../../permissions/permissions';
 import {
   AdminRoleRpcError,
   AdminRoleWriteRpcError,
@@ -75,7 +75,9 @@ export const AdminRoleRecord = Schema.Struct({
   displayInHub: Schema.Boolean,
   id: Schema.NonEmptyString,
   name: Schema.NonEmptyString,
-  permissions: Schema.mutable(Schema.Array(TenantRolePermissionSchema)),
+  // Effective grants: the built-in role lists every tenant permission.
+  permissions: Schema.mutable(Schema.Array(TenantPermissionSchema)),
+  sectionAdminRole: Schema.Boolean,
   sortOrder: Schema.Number,
 });
 

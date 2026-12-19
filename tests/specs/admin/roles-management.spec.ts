@@ -175,11 +175,13 @@ test('preserves wildcard grants through a rename and revokes only the selected c
   await expect(
     roleDetails.getByText('Change organization settings', { exact: true }),
   ).toBeVisible();
+  // Section Admin only capabilities are not part of a custom role's wildcard.
   await expect(
-    roleDetails.getByText('Assign all member roles (organization admin)', {
-      exact: true,
-    }),
-  ).toBeVisible();
+    roleDetails.getByText('Manage roles', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    roleDetails.getByText('Assign member roles', { exact: true }),
+  ).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Edit role' }).click();
   const roleForm = page.locator('app-role-form');
@@ -193,12 +195,11 @@ test('preserves wildcard grants through a rename and revokes only the selected c
       name: 'Change organization settings',
     }),
   ).toBeChecked();
-  await expect(
-    roleForm.getByRole('checkbox', {
-      exact: true,
-      name: 'Assign all member roles (organization admin)',
-    }),
-  ).toBeChecked();
+  for (const name of ['Manage roles', 'Assign member roles']) {
+    await expect(
+      roleForm.getByRole('checkbox', { exact: true, name }),
+    ).toHaveCount(0);
+  }
   await roleForm
     .getByRole('textbox', { exact: true, name: 'Name' })
     .fill(renamedRole);
@@ -239,7 +240,6 @@ test('preserves wildcard grants through a rename and revokes only the selected c
   expect(revokedRows).toHaveLength(1);
   expect(revokedRows[0]?.permissions.toSorted()).toEqual([
     'admin:managePayments',
-    'admin:manageRoles',
     'admin:tax',
     'users:*',
   ]);
@@ -250,11 +250,12 @@ test('preserves wildcard grants through a rename and revokes only the selected c
     roleDetails.getByText('Change organization settings', { exact: true }),
   ).toHaveCount(0);
   await expect(
-    roleDetails.getByText('Manage roles', { exact: true }),
+    roleDetails.getByText('Manage payments', { exact: true }),
   ).toBeVisible();
   await expect(
-    roleDetails.getByText('Assign all member roles (organization admin)', {
-      exact: true,
-    }),
-  ).toBeVisible();
+    roleDetails.getByText('Manage roles', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    roleDetails.getByText('Assign member roles', { exact: true }),
+  ).toHaveCount(0);
 });

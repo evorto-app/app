@@ -23,6 +23,9 @@ export const roles = pgTable(
     displayInHub: boolean().notNull().default(false),
     name: text().notNull(),
     permissions: jsonb().$type<TenantRolePermission[]>().notNull().default([]),
+    // The built-in role of a tenant. It stores no permissions; request
+    // resolution grants its holders every tenant permission.
+    sectionAdminRole: boolean().notNull().default(false),
     sortOrder: integer().notNull().default(2_147_483_647),
   },
   (table) => [

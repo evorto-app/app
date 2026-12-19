@@ -1,9 +1,9 @@
 import { maxLength, readonly, required, schema } from '@angular/forms/signals';
 
 import {
-  ALL_PERMISSIONS,
   includesPermission,
   PERMISSION_DEPENDENCIES,
+  ROLE_GRANTABLE_PERMISSIONS,
   TenantRolePermission,
 } from '../../../../shared/permissions/permissions';
 import {
@@ -39,7 +39,7 @@ export interface RoleFormOverrides extends Partial<
 }
 
 const emptyPermissions = Object.fromEntries(
-  ALL_PERMISSIONS.map((permission) => [permission, false]),
+  ROLE_GRANTABLE_PERMISSIONS.map((permission) => [permission, false]),
 ) as Record<TenantRolePermission, boolean>;
 
 const buildPermissions = (
@@ -48,13 +48,13 @@ const buildPermissions = (
 ): Record<TenantRolePermission, boolean> => {
   const next = { ...emptyPermissions };
   if (Array.isArray(selected)) {
-    for (const permission of ALL_PERMISSIONS) {
+    for (const permission of ROLE_GRANTABLE_PERMISSIONS) {
       next[permission] = includesPermission(permission, selected);
     }
     return next;
   }
   if (selected) {
-    for (const permission of ALL_PERMISSIONS) {
+    for (const permission of ROLE_GRANTABLE_PERMISSIONS) {
       if (selected[permission] !== undefined) {
         next[permission] = Boolean(selected[permission]);
       }
@@ -98,14 +98,14 @@ export const roleFormPermissionsToSubmit = ({
   'originalPermissions' | 'permissions'
 >): TenantRolePermission[] => {
   const retainedGrants = originalPermissions.filter((grant) =>
-    ALL_PERMISSIONS.every(
+    ROLE_GRANTABLE_PERMISSIONS.every(
       (permission) =>
         !includesPermission(permission, [grant]) || permissions[permission],
     ),
   );
   return [
     ...retainedGrants,
-    ...ALL_PERMISSIONS.filter(
+    ...ROLE_GRANTABLE_PERMISSIONS.filter(
       (permission) =>
         permissions[permission] &&
         !includesPermission(permission, retainedGrants),
@@ -114,17 +114,15 @@ export const roleFormPermissionsToSubmit = ({
 };
 
 export const DEPENDENT_PERMISSION_PARENTS = Object.fromEntries(
-  ALL_PERMISSIONS.map((permission) => [
+  ROLE_GRANTABLE_PERMISSIONS.map((permission) => [
     permission,
     [] as TenantRolePermission[],
   ]),
 ) as Record<TenantRolePermission, TenantRolePermission[]>;
 
-for (const [permission, dependencies] of Object.entries(
-  PERMISSION_DEPENDENCIES,
-) as [TenantRolePermission, TenantRolePermission[]][]) {
-  for (const dependent of dependencies) {
-    DEPENDENT_PERMISSION_PARENTS[dependent].push(permission);
+for (const parent of ROLE_GRANTABLE_PERMISSIONS) {
+  for (const dependent of PERMISSION_DEPENDENCIES[parent] ?? []) {
+    DEPENDENT_PERMISSION_PARENTS[dependent].push(parent);
   }
 }
 
@@ -137,7 +135,7 @@ export const roleFormSchema = schema<RoleFormModel>((form) => {
     message: `Description must be ${ROLE_DESCRIPTION_MAX_LENGTH} characters or fewer.`,
   });
 
-  for (const permission of ALL_PERMISSIONS) {
+  for (const permission of ROLE_GRANTABLE_PERMISSIONS) {
     const parents = DEPENDENT_PERMISSION_PARENTS[permission];
     if (parents.length === 0) continue;
     readonly(form.permissions[permission], ({ valueOf }) =>

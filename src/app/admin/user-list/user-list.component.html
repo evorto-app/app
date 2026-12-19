@@ -100,7 +100,9 @@
                   roleOptionsQuery.isError() ||
                   assignRolesMutation.isPending()
                 "
-                (selectionChange)="updateUserRoles(element.id, $event.value)"
+                (selectionChange)="
+                  updateUserRoles(element, $event.value, $event.source)
+                "
               >
                 @if (roleOptionsQuery.isSuccess()) {
                   @for (role of roleOptionsQuery.data(); track role.id) {

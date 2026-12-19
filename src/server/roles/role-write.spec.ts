@@ -12,7 +12,7 @@ const roleInput = {
   description: '  Default tenant member  ',
   displayInHub: true,
   name: '  Member  ',
-  permissions: ['users:viewAll', 'admin:manageRoles', 'users:viewAll'] as const,
+  permissions: ['users:viewAll', 'admin:tax', 'users:viewAll'] as const,
 };
 
 const uniqueViolation = (constraint: string) =>
@@ -36,7 +36,7 @@ describe('role write normalization', () => {
         description: 'Default tenant member',
         displayInHub: true,
         name: 'Member',
-        permissions: ['admin:manageRoles', 'users:viewAll'],
+        permissions: ['admin:tax', 'users:viewAll'],
       });
     }),
   );
@@ -69,7 +69,25 @@ describe('role write normalization', () => {
       expect(platformPermission).toMatchObject({
         _tag: 'RoleWriteValidationError',
         field: 'permissions',
+        message:
+          'Permissions reserved for Evorto administrators cannot be added to an organization role.',
       });
+
+      for (const permission of [
+        'admin:manageRoles',
+        'users:assignRoles',
+      ] as const) {
+        const sectionAdminOnly = yield* normalizeRoleWrite({
+          ...roleInput,
+          permissions: ['users:viewAll', permission],
+        }).pipe(Effect.flip);
+        expect(sectionAdminOnly).toMatchObject({
+          _tag: 'RoleWriteValidationError',
+          field: 'permissions',
+          message:
+            'Only the Section Admin role can manage roles and role assignments. Remove those permissions from this role.',
+        });
+      }
     }),
   );
 });

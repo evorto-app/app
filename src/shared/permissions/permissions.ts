@@ -86,13 +86,24 @@ export interface PermissionGroup {
 
 export interface PermissionMeta {
   description?: string;
-  key: TenantRolePermission;
+  key: TenantPermission;
   label: string;
 }
 
-// Tenant roles may grant tenant-scoped capabilities and tenant-group
-// wildcards. Platform globals are resolved outside tenant role persistence.
-export type TenantRolePermission = Exclude<Permission, GlobalAdminPermissions>;
+// Capabilities that can hand out any other tenant capability. Only the
+// built-in Section Admin role and platform authority grant them, so they are
+// not part of what a custom role can store.
+export type SectionAdminPermission = 'admin:manageRoles' | 'users:assignRoles';
+
+// Every tenant-scoped capability a request can hold, plus group wildcards.
+// Platform globals are resolved outside tenant roles.
+export type TenantPermission = Exclude<Permission, GlobalAdminPermissions>;
+
+// What a custom tenant role can store and grant.
+export type TenantRolePermission = Exclude<
+  TenantPermission,
+  SectionAdminPermission
+>;
 
 // Type definitions using the const groups
 
@@ -135,7 +146,7 @@ const PERMISSION_METADATA = {
   },
   'admin:manageRoles': {
     description:
-      'Create, change, and delete organization roles, and choose what each role can do.',
+      'Create, change, and delete organization roles, and choose what each role can do. Only Section Admins have this.',
     label: 'Manage roles',
   },
   'admin:tax': {
@@ -246,8 +257,8 @@ const PERMISSION_METADATA = {
   },
   'users:assignRoles': {
     description:
-      'Assign any organization role to any member, including yourself. This gives full organization-administrator access because roles can allow every organization action.',
-    label: 'Assign all member roles (organization admin)',
+      'Give organization roles to members and take them away. Only Section Admins have this.',
+    label: 'Assign member roles',
   },
   'users:viewAll': {
     description:
@@ -255,11 +266,11 @@ const PERMISSION_METADATA = {
     label: 'View all members',
   },
 } satisfies Record<
-  Exclude<TenantRolePermission, `${string}:*`>,
+  Exclude<TenantPermission, `${string}:*`>,
   Omit<PermissionMeta, 'key'>
 >;
 
-const permissionMeta = (key: TenantRolePermission): PermissionMeta => ({
+const permissionMeta = (key: TenantPermission): PermissionMeta => ({
   key,
   ...PERMISSION_METADATA[key as keyof typeof PERMISSION_METADATA],
 });
@@ -274,7 +285,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: ADMIN_GROUP.key,
     label: 'Admin',
     permissions: ADMIN_GROUP.permissions.map((perm) =>
-      permissionMeta(`${ADMIN_GROUP.key}:${perm}` as TenantRolePermission),
+      permissionMeta(`${ADMIN_GROUP.key}:${perm}` as TenantPermission),
     ),
   },
   {
@@ -282,7 +293,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: INTERNAL_GROUP.key,
     label: 'Members Hub',
     permissions: INTERNAL_GROUP.permissions.map((perm) =>
-      permissionMeta(`${INTERNAL_GROUP.key}:${perm}` as TenantRolePermission),
+      permissionMeta(`${INTERNAL_GROUP.key}:${perm}` as TenantPermission),
     ),
   },
   {
@@ -290,7 +301,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: EVENTS_GROUP.key,
     label: 'Events',
     permissions: EVENTS_GROUP.permissions.map((perm) =>
-      permissionMeta(`${EVENTS_GROUP.key}:${perm}` as TenantRolePermission),
+      permissionMeta(`${EVENTS_GROUP.key}:${perm}` as TenantPermission),
     ),
   },
   {
@@ -298,7 +309,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: TEMPLATES_GROUP.key,
     label: 'Templates',
     permissions: TEMPLATES_GROUP.permissions.map((perm) =>
-      permissionMeta(`${TEMPLATES_GROUP.key}:${perm}` as TenantRolePermission),
+      permissionMeta(`${TEMPLATES_GROUP.key}:${perm}` as TenantPermission),
     ),
   },
   {
@@ -306,7 +317,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: USERS_GROUP.key,
     label: 'Members',
     permissions: USERS_GROUP.permissions.map((perm) =>
-      permissionMeta(`${USERS_GROUP.key}:${perm}` as TenantRolePermission),
+      permissionMeta(`${USERS_GROUP.key}:${perm}` as TenantPermission),
     ),
   },
   {
@@ -314,7 +325,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: FINANCE_GROUP.key,
     label: 'Finance',
     permissions: FINANCE_GROUP.permissions.map((perm) =>
-      permissionMeta(`${FINANCE_GROUP.key}:${perm}` as TenantRolePermission),
+      permissionMeta(`${FINANCE_GROUP.key}:${perm}` as TenantPermission),
     ),
   },
   {
@@ -328,23 +339,85 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 // Get all permission keys as a flat array with proper typing
 export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((group) =>
   group.permissions.map((perm) => perm.key),
-) satisfies TenantRolePermission[];
+) satisfies TenantPermission[];
 
-const TENANT_ROLE_PERMISSION_LITERALS = [
+const isSectionAdminPermission = (
+  permission: Permission,
+): permission is SectionAdminPermission =>
+  permission === 'admin:manageRoles' || permission === 'users:assignRoles';
+
+const isRoleGrantablePermission = (
+  permission: TenantPermission,
+): permission is TenantRolePermission => !isSectionAdminPermission(permission);
+
+// The concrete permissions a custom role can grant.
+export const ROLE_GRANTABLE_PERMISSIONS = ALL_PERMISSIONS.filter((permission) =>
+  isRoleGrantablePermission(permission),
+);
+
+export interface RolePermissionGroup extends Omit<
+  PermissionGroup,
+  'permissions'
+> {
+  permissions: (Omit<PermissionMeta, 'key'> & { key: TenantRolePermission })[];
+}
+
+export const ROLE_GRANTABLE_PERMISSION_GROUPS: RolePermissionGroup[] =
+  PERMISSION_GROUPS.map((group) => ({
+    ...group,
+    permissions: group.permissions.flatMap((permission) =>
+      isRoleGrantablePermission(permission.key)
+        ? [{ ...permission, key: permission.key }]
+        : [],
+    ),
+  })).filter((group) => group.permissions.length > 0);
+
+const PERMISSION_GROUP_WILDCARDS = [
   'admin:*',
   'events:*',
   'finance:*',
   'internal:*',
   'templates:*',
   'users:*',
-  ...ALL_PERMISSIONS,
 ] as const satisfies readonly TenantRolePermission[];
+
+const TENANT_ROLE_PERMISSION_LITERALS = [
+  ...PERMISSION_GROUP_WILDCARDS,
+  ...ROLE_GRANTABLE_PERMISSIONS,
+] as const satisfies readonly TenantRolePermission[];
+
+const TENANT_PERMISSION_LITERALS = [
+  ...PERMISSION_GROUP_WILDCARDS,
+  ...ALL_PERMISSIONS,
+] as const satisfies readonly TenantPermission[];
 
 export const TenantRolePermissionSchema = Schema.Union(
   TENANT_ROLE_PERMISSION_LITERALS.map((permission) =>
     Schema.Literal(permission),
   ),
 );
+
+export const TenantPermissionSchema = Schema.Union(
+  TENANT_PERMISSION_LITERALS.map((permission) => Schema.Literal(permission)),
+);
+
+const decodePersistedRoleGrants = Schema.decodeUnknownSync(
+  Schema.Array(TenantRolePermissionSchema),
+);
+
+/**
+ * The capabilities one persisted role grants. The built-in Section Admin role
+ * stores no grants: it resolves to the current permission list, so a permission
+ * added later applies without touching stored roles. Every other role must
+ * store only grants a custom role can hold; anything else fails loudly.
+ */
+export const resolveRolePermissions = (role: {
+  readonly permissions: unknown;
+  readonly sectionAdminRole: boolean;
+}): readonly TenantPermission[] =>
+  role.sectionAdminRole
+    ? ALL_PERMISSIONS
+    : decodePersistedRoleGrants(role.permissions);
 
 const isPlatformGlobalPermission = (
   permission: Permission,
@@ -355,24 +428,28 @@ export const partitionTenantRolePermissions = (
   permissions: readonly Permission[],
 ): {
   accepted: TenantRolePermission[];
-  rejected: GlobalAdminPermissions[];
+  platformOnly: GlobalAdminPermissions[];
+  sectionAdminOnly: SectionAdminPermission[];
 } => {
   const accepted: TenantRolePermission[] = [];
-  const rejected: GlobalAdminPermissions[] = [];
+  const platformOnly: GlobalAdminPermissions[] = [];
+  const sectionAdminOnly: SectionAdminPermission[] = [];
 
   for (const permission of permissions) {
     if (isPlatformGlobalPermission(permission)) {
-      rejected.push(permission);
+      platformOnly.push(permission);
+    } else if (isSectionAdminPermission(permission)) {
+      sectionAdminOnly.push(permission);
     } else {
       accepted.push(permission);
     }
   }
 
-  return { accepted, rejected };
+  return { accepted, platformOnly, sectionAdminOnly };
 };
 
 const PERMISSION_LITERALS = [
-  ...TENANT_ROLE_PERMISSION_LITERALS,
+  ...TENANT_PERMISSION_LITERALS,
   'globalAdmin:*',
   'globalAdmin:manageTenants',
 ] as const satisfies readonly Permission[];
@@ -382,7 +459,7 @@ export const PermissionSchema = Schema.Union(
 );
 
 export const PERMISSION_DEPENDENCIES: Partial<
-  Record<TenantRolePermission, TenantRolePermission[]>
+  Record<TenantPermission, TenantRolePermission[]>
 > = Object.fromEntries(
   PERMISSION_GROUPS.flatMap((group) =>
     group.permissions.map((perm) => {
@@ -405,7 +482,7 @@ export const PERMISSION_DEPENDENCIES: Partial<
       }
     }),
   ),
-) as Partial<Record<TenantRolePermission, TenantRolePermission[]>>;
+) as Partial<Record<TenantPermission, TenantRolePermission[]>>;
 
 export const includesPermission = (
   permission: Permission,
@@ -428,7 +505,7 @@ export const includesPermission = (
 
     const impliedPermissions = [
       ...(granted.endsWith(':*')
-        ? ALL_PERMISSIONS.filter((concretePermission) =>
+        ? ROLE_GRANTABLE_PERMISSIONS.filter((concretePermission) =>
             concretePermission.startsWith(granted.slice(0, -1)),
           )
         : []),

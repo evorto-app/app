@@ -11,6 +11,7 @@ export const RoleLookupRecord = Schema.Struct({
   defaultUserRole: Schema.Boolean,
   id: Schema.NonEmptyString,
   name: Schema.NonEmptyString,
+  sectionAdminRole: Schema.Boolean,
 });
 
 export type RoleLookupRecord = Schema.Schema.Type<typeof RoleLookupRecord>;

@@ -18,6 +18,7 @@ const role = {
   defaultUserRole: false,
   id: 'role-organizer',
   name: 'Organizer',
+  sectionAdminRole: false,
 };
 
 const saveButton = (root: HTMLElement): HTMLButtonElement => {

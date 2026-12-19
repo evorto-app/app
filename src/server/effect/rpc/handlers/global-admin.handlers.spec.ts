@@ -11,6 +11,7 @@ import Stripe from 'stripe';
 import { Database, type DatabaseClient } from '../../../../db';
 import {
   platformAuditEntries,
+  roles as rolesTable,
   tenantPrivacyPolicyVersions,
   tenants as tenantsTable,
 } from '../../../../db/schema';
@@ -21,6 +22,7 @@ import {
   type RpcRequestContextShape,
 } from '../../../../shared/rpc-contracts/app-rpcs';
 import * as GlobalAdminRpcs from '../../../../shared/rpc-contracts/app-rpcs/global-admin.rpcs';
+import { SECTION_ADMIN_ROLE } from '../../../../shared/rpc-contracts/app-rpcs/role-write.shared';
 import { PlatformAdministratorAuthority } from '../../../../types/custom/platform-authority';
 import { Tenant } from '../../../../types/custom/tenant';
 import { StripeClient } from '../../../stripe-client';
@@ -1022,6 +1024,7 @@ describe('globalAdminHandlers', () => {
       let capturedAudit: Record<string, unknown> | undefined;
       let capturedInsert: Record<string, unknown> | undefined;
       let capturedPrivacyPolicy: Record<string, unknown> | undefined;
+      const capturedRoles: Record<string, unknown>[] = [];
       const insertQuery = {
         returning: () =>
           Effect.succeed([
@@ -1044,6 +1047,14 @@ describe('globalAdminHandlers', () => {
         insert: (table: unknown) => {
           if (table === tenantsTable) {
             return insertQuery;
+          }
+          if (table === rolesTable) {
+            return {
+              values: (value: Record<string, unknown>) => {
+                capturedRoles.push(value);
+                return Effect.void;
+              },
+            };
           }
           if (table === tenantPrivacyPolicyVersions) {
             return {
@@ -1110,6 +1121,16 @@ describe('globalAdminHandlers', () => {
         stripeAccountId: null,
         theme: 'esn',
         timezone: 'Europe/Prague',
+      });
+      expect(capturedRoles).toEqual([
+        {
+          ...SECTION_ADMIN_ROLE,
+          tenantId: 'tenant-1',
+        },
+      ]);
+      expect(capturedRoles[0]).toMatchObject({
+        name: 'Section Admin',
+        sectionAdminRole: true,
       });
       expect(capturedInsert).not.toHaveProperty('privacyPolicyText');
       expect(capturedInsert).not.toHaveProperty('privacyPolicyUrl');

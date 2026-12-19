@@ -33,6 +33,7 @@ import {
   UsersFindMany,
   UsersUpdateProfile,
 } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
+import { PlatformAdministratorAuthority } from '../../../../types/custom/platform-authority';
 import { Tenant } from '../../../../types/custom/tenant';
 import { User } from '../../../../types/custom/user';
 import { registrationEligibilityCompensationRefundOperationKey } from '../../../registrations/registration-eligibility';
@@ -86,15 +87,23 @@ const createUser = () =>
     roleIds: [],
   });
 
+const platformAuthority = PlatformAdministratorAuthority.make({
+  actorEmail: 'platform@example.com',
+  actorId: 'auth0|platform',
+  kind: 'platformAdministrator',
+});
+
 const createUserHandlerContext = ({
   authenticated = true,
   permissions = [],
+  platformAuthority = null,
   tenant = createTenant(),
   user = createUser(),
   userAssigned = user !== null,
 }: {
   authenticated?: boolean;
   permissions?: readonly Permission[];
+  platformAuthority?: RpcRequestContextShape['platformAuthority'];
   tenant?: Tenant;
   user?: null | User;
   userAssigned?: boolean;
@@ -102,7 +111,7 @@ const createUserHandlerContext = ({
   authData: {},
   authenticated,
   permissions,
-  platformAuthority: null,
+  platformAuthority,
   tenant,
   user:
     user === null
@@ -130,15 +139,23 @@ const userHandlerOptions = <R extends Rpc.Any>(rpc: R) => ({
 });
 
 const createUserDatabaseFixture = ({
+  actorIsSectionAdmin = true,
   allowRoleChanges = false,
+  holdsSectionAdminRole = false,
   membershipId,
+  otherSectionAdmins = 0,
   roleIds,
   scannerRegistrationIds,
+  sectionAdminRoleIds = [],
 }: {
+  actorIsSectionAdmin?: boolean;
   allowRoleChanges?: boolean;
+  holdsSectionAdminRole?: boolean;
   membershipId?: null | string;
+  otherSectionAdmins?: number;
   roleIds?: readonly string[];
   scannerRegistrationIds?: readonly string[];
+  sectionAdminRoleIds?: readonly string[];
 } = {}) => {
   const unexpectedDatabaseAccess = Effect.die(
     new Error('Unexpected database operation in user handler fixture'),
@@ -161,9 +178,24 @@ const createUserDatabaseFixture = ({
           expect(parameters).toContain('tenant-1');
           return membershipId === null ? [] : [[membershipId]];
         }
+        if (statement.includes('from "roles_to_tenant_users"')) {
+          expect(statement).toContain('inner join "roles"');
+          expect(statement).toContain('"roles"."sectionAdminRole" = $');
+          expect(parameters).toContain('tenant-1');
+          if (statement.includes('inner join "users_to_tenants"')) {
+            expect(parameters).toContain('user-1');
+            return actorIsSectionAdmin ? [['role-section-admin']] : [];
+          }
+          expect(parameters).toContain('membership-2');
+          return statement.includes('count(')
+            ? [[otherSectionAdmins]]
+            : holdsSectionAdminRole
+              ? [['role-section-admin']]
+              : [];
+        }
         if (roleIds !== undefined && statement.includes('from "roles"')) {
           expect(parameters).toContain('tenant-1');
-          return roleIds.map((id) => [id]);
+          return roleIds.map((id) => [id, sectionAdminRoleIds.includes(id)]);
         }
         if (
           scannerRegistrationIds !== undefined &&
@@ -653,6 +685,174 @@ describe('userHandlers', () => {
         expect(fixture.transactionCommands).toEqual(['BEGIN', 'COMMIT']);
       }),
   );
+
+  describe('assignRoles Section Admin protection', () => {
+    const assign = (
+      fixture: ReturnType<typeof createUserDatabaseFixture>,
+      roleIds: readonly string[],
+      context?: Parameters<typeof createUserHandlerContext>[0],
+    ) =>
+      userHandlers['users.assignRoles'](
+        { roleIds: [...roleIds], userId: 'user-2' },
+        userHandlerOptions(
+          UsersAssignRoles.middleware(RpcRequestContextMiddleware),
+        ),
+      ).pipe(
+        provideUserHandlerContext(
+          createUserHandlerContext({
+            permissions: ['users:assignRoles'],
+            ...context,
+          }),
+        ),
+        Effect.provide(fixture.databaseLayer),
+      );
+
+    it.effect(
+      'refuses an actor who lost the role after the request began',
+      () =>
+        Effect.gen(function* () {
+          const fixture = createUserDatabaseFixture({
+            actorIsSectionAdmin: false,
+            allowRoleChanges: true,
+            membershipId: 'membership-2',
+            roleIds: ['role-section-admin'],
+            sectionAdminRoleIds: ['role-section-admin'],
+          });
+
+          const error = yield* assign(fixture, ['role-section-admin']).pipe(
+            Effect.flip,
+          );
+
+          expect(error).toMatchObject({
+            _tag: 'RpcForbiddenError',
+            permission: 'users:assignRoles',
+          });
+          expect(fixture.insertValues).not.toHaveBeenCalled();
+          expect(fixture.transactionCommands).toEqual(['BEGIN', 'ROLLBACK']);
+        }),
+    );
+
+    it.effect('refuses to remove the last Section Admin', () =>
+      Effect.gen(function* () {
+        const fixture = createUserDatabaseFixture({
+          allowRoleChanges: true,
+          holdsSectionAdminRole: true,
+          membershipId: 'membership-2',
+          otherSectionAdmins: 0,
+          roleIds: ['role-1'],
+        });
+
+        const error = yield* assign(fixture, ['role-1']).pipe(Effect.flip);
+
+        expect(error).toMatchObject({
+          _tag: 'UserLastSectionAdminError',
+          message:
+            'Every organization needs at least one Section Admin. Give someone else the Section Admin role first.',
+        });
+        expect(fixture.deleteWhere).not.toHaveBeenCalled();
+        expect(fixture.transactionCommands).toEqual(['BEGIN', 'ROLLBACK']);
+      }),
+    );
+
+    it.effect('refuses it for a platform administrator as well', () =>
+      Effect.gen(function* () {
+        const fixture = createUserDatabaseFixture({
+          actorIsSectionAdmin: false,
+          allowRoleChanges: true,
+          holdsSectionAdminRole: true,
+          membershipId: 'membership-2',
+          roleIds: ['role-1'],
+        });
+
+        const error = yield* assign(fixture, ['role-1'], {
+          permissions: ['globalAdmin:manageTenants', 'users:assignRoles'],
+          platformAuthority,
+        }).pipe(Effect.flip);
+
+        expect(error).toMatchObject({ _tag: 'UserLastSectionAdminError' });
+      }),
+    );
+
+    it.effect('allows removal while another Section Admin remains', () =>
+      Effect.gen(function* () {
+        const fixture = createUserDatabaseFixture({
+          allowRoleChanges: true,
+          holdsSectionAdminRole: true,
+          membershipId: 'membership-2',
+          otherSectionAdmins: 1,
+          roleIds: ['role-1'],
+        });
+
+        yield* assign(fixture, ['role-1']);
+
+        expect(fixture.deleteWhere).toHaveBeenCalledOnce();
+        expect(fixture.transactionCommands).toEqual(['BEGIN', 'COMMIT']);
+      }),
+    );
+
+    it.effect('does not count other holders when the role is kept', () =>
+      Effect.gen(function* () {
+        const fixture = createUserDatabaseFixture({
+          allowRoleChanges: true,
+          holdsSectionAdminRole: true,
+          membershipId: 'membership-2',
+          otherSectionAdmins: 0,
+          roleIds: ['role-section-admin', 'role-1'],
+          sectionAdminRoleIds: ['role-section-admin'],
+        });
+
+        yield* assign(fixture, ['role-section-admin', 'role-1']);
+
+        expect(fixture.transactionCommands).toEqual(['BEGIN', 'COMMIT']);
+      }),
+    );
+
+    it.effect('assigns the first Section Admin of a tenant without one', () =>
+      Effect.gen(function* () {
+        const fixture = createUserDatabaseFixture({
+          allowRoleChanges: true,
+          holdsSectionAdminRole: false,
+          membershipId: 'membership-2',
+          roleIds: ['role-section-admin'],
+          sectionAdminRoleIds: ['role-section-admin'],
+        });
+
+        yield* assign(fixture, ['role-section-admin']);
+
+        expect(fixture.insertValues).toHaveBeenCalledOnce();
+        expect(fixture.transactionCommands).toEqual(['BEGIN', 'COMMIT']);
+      }),
+    );
+
+    it.effect('still rejects anonymous and permissionless callers', () =>
+      Effect.gen(function* () {
+        for (const [context, tag] of [
+          [
+            createUserHandlerContext({
+              authenticated: false,
+              permissions: ['users:assignRoles'],
+              user: null,
+              userAssigned: false,
+            }),
+            'RpcUnauthorizedError',
+          ],
+          [createUserHandlerContext({ permissions: [] }), 'RpcForbiddenError'],
+        ] as const) {
+          const error = yield* userHandlers['users.assignRoles'](
+            { roleIds: ['role-1'], userId: 'user-2' },
+            userHandlerOptions(
+              UsersAssignRoles.middleware(RpcRequestContextMiddleware),
+            ),
+          ).pipe(
+            provideUserHandlerContext(context),
+            Effect.provide(noDatabaseAccessLayer),
+            Effect.flip,
+          );
+          expect(error['_tag']).toBe(tag);
+        }
+      }),
+    );
+  });
 
   it.effect('canUseScanner returns false for anonymous users', () =>
     Effect.gen(function* () {

@@ -14,10 +14,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 
 import {
-  ALL_PERMISSIONS,
   PERMISSION_DEPENDENCIES,
-  PERMISSION_GROUPS,
   permissionLabel,
+  ROLE_GRANTABLE_PERMISSION_GROUPS,
+  ROLE_GRANTABLE_PERMISSIONS,
   TenantRolePermission,
 } from '../../../../shared/permissions/permissions';
 import {
@@ -55,7 +55,7 @@ export class RoleFormComponent {
   public readonly roleForm = input.required<FieldTree<RoleFormModel>>();
   public readonly submitLabel = input('Save role');
   protected formSubmit = output<RoleFormData>();
-  protected readonly permissionGroups = PERMISSION_GROUPS;
+  protected readonly permissionGroups = ROLE_GRANTABLE_PERMISSION_GROUPS;
 
   protected readonly groupStates = computed(() => {
     const form = this.roleForm();
@@ -78,7 +78,7 @@ export class RoleFormComponent {
 
   private readonly syncDependentPermissions = effect(() => {
     const form = this.roleForm();
-    for (const permission of ALL_PERMISSIONS) {
+    for (const permission of ROLE_GRANTABLE_PERMISSIONS) {
       const parents = DEPENDENT_PERMISSION_PARENTS[permission];
       if (parents.length === 0) continue;
       const hasParent = parents.some((perm) =>
