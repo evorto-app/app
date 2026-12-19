@@ -99,6 +99,7 @@ const userIds = [
 const createRpcOptions = <R extends Rpc.Any>(rpc: R) => ({
   client: new Rpc.ServerClient(1),
   headers: Headers.empty,
+  remoteParentSpan: undefined,
   requestId: RpcMessage.RequestId(1),
   rpc,
 });
