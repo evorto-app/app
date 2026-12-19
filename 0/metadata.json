@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA7D5DF34H9A0QA5SYNPJZ73",
+  "session_id": "01a28ebf-54c5-7912-9172-5229070a84cf",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T15:01:44.262117Z",
+  "branch": "heddendorp/d-20-stale-save-fix",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/server/effect/rpc/handlers/events/event-contacts.handlers.postgres.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "9e603975e4ad",
+  "checkpoint_transcript_start": 497,
+  "transcript_lines_at_start": 497,
+  "compact_transcript_start": 110,
+  "token_usage": {
+    "input_tokens": 32053,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 3000679,
+    "output_tokens": 4337,
+    "api_call_count": 28,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 4412,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 4408,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
