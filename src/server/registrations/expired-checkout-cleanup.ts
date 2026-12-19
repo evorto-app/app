@@ -1109,14 +1109,12 @@ const selectExpiredUnboundAddonPurchaseCheckoutCandidates = Effect.fn(
 
   return rows.flatMap((row) =>
     row.expiresAt && row.stripeAccountId
-      ? [
-          {
-            ...row,
-            expiresAt: row.expiresAt,
-            stripeAccountId: row.stripeAccountId,
-            stripeCheckoutSessionId: null,
-          } satisfies AddonPurchaseCheckoutCandidate,
-        ]
+      ? ({
+          ...row,
+          expiresAt: row.expiresAt,
+          stripeAccountId: row.stripeAccountId,
+          stripeCheckoutSessionId: null,
+        } satisfies AddonPurchaseCheckoutCandidate)
       : [],
   );
 });

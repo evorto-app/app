@@ -220,15 +220,13 @@ const resolveProfileRefunds = (
         );
       }
 
-      return [
-        {
-          amount: Math.abs(transaction.amount),
-          currency: transaction.currency,
-          source,
-          state: resolveProfileRefundState(transaction),
-          updatedAt: transaction.updatedAt.toISOString(),
-        } satisfies ProfileRefundRecord,
-      ];
+      return {
+        amount: Math.abs(transaction.amount),
+        currency: transaction.currency,
+        source,
+        state: resolveProfileRefundState(transaction),
+        updatedAt: transaction.updatedAt.toISOString(),
+      } satisfies ProfileRefundRecord;
     })
     .toSorted(
       (left, right) =>
@@ -511,15 +509,13 @@ export const userHandlers = {
         mappedRegistrations.push({
           addonPurchases: registration.addonPurchases.flatMap((purchase) =>
             purchase.addOn
-              ? [
-                  {
-                    currency: tenant.currency,
-                    purchasedQuantity: purchase.purchasedQuantity,
-                    quantity: purchase.quantity,
-                    title: purchase.addOn.title,
-                    unitPrice: purchase.unitPrice,
-                  },
-                ]
+              ? {
+                  currency: tenant.currency,
+                  purchasedQuantity: purchase.purchasedQuantity,
+                  quantity: purchase.quantity,
+                  title: purchase.addOn.title,
+                  unitPrice: purchase.unitPrice,
+                }
               : [],
           ),
           cancellationReason:

@@ -1763,13 +1763,11 @@ export const eventQueryHandlers = {
                 addonPurchases: registration.addonPurchases.flatMap(
                   (purchase) =>
                     purchase.addOn
-                      ? [
-                          {
-                            quantity: purchase.quantity,
-                            title: purchase.addOn.title,
-                            unitPrice: purchase.unitPrice,
-                          },
-                        ]
+                      ? {
+                          quantity: purchase.quantity,
+                          title: purchase.addOn.title,
+                          unitPrice: purchase.unitPrice,
+                        }
                       : [],
                 ),
                 ...priceSnapshot,
