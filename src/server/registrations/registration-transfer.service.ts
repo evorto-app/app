@@ -3485,20 +3485,18 @@ const claim = Effect.fn('RegistrationTransferService.claim')(function* ({
                 ({ sourcePurchaseId }) => sourcePurchaseId === lot.purchaseId,
               );
               return addOn
-                ? [
-                    {
-                      allocationKey: `addon-lot:${lot.id}`,
-                      baseAmount: 0,
-                      id: `addon-lot:${lot.id}`,
-                      kind: 'addon_lot' as const,
-                      purchaseId: lot.purchaseId,
-                      purchaseLotId: lot.id,
-                      quantity: lot.quantity,
-                      taxRateDisplayName: addOn.taxRateDisplayName,
-                      taxRateInclusive: addOn.taxRateInclusive,
-                      taxRatePercentage: addOn.taxRatePercentage,
-                    },
-                  ]
+                ? {
+                    allocationKey: `addon-lot:${lot.id}`,
+                    baseAmount: 0,
+                    id: `addon-lot:${lot.id}`,
+                    kind: 'addon_lot' as const,
+                    purchaseId: lot.purchaseId,
+                    purchaseLotId: lot.id,
+                    quantity: lot.quantity,
+                    taxRateDisplayName: addOn.taxRateDisplayName,
+                    taxRateInclusive: addOn.taxRateInclusive,
+                    taxRatePercentage: addOn.taxRatePercentage,
+                  }
                 : [];
             }),
           ];

@@ -3246,7 +3246,7 @@ export const eventRegistrationHandlers = {
           case 'completed':
           case 'refund_failed':
           case 'refund_pending': {
-            return [{ ...transfer, ownershipTransferredAt }];
+            return { ...transfer, ownershipTransferredAt };
           }
           default: {
             return [];
@@ -3543,52 +3543,50 @@ export const eventRegistrationHandlers = {
             const cancelledQuantity = purchase?.cancelledQuantity ?? 0;
             const totalQuantity = purchase?.quantity ?? 0;
 
-            return [
-              {
-                addOnId: addOnOption.addOnId,
-                allowMultiple: addOnOption.allowMultiple,
-                allowPurchaseBeforeEvent: addOnOption.allowPurchaseBeforeEvent,
-                allowPurchaseDuringEvent: addOnOption.allowPurchaseDuringEvent,
-                cancelledQuantity,
-                currency: tenant.currency,
-                description: addOnOption.description,
-                includedQuantity: purchase?.includedQuantity ?? 0,
-                isPaid: addOnOption.isPaid,
-                maxQuantityPerUser: addOnOption.maxQuantityPerUser,
-                nextPurchaseTaxRateDisplayName:
-                  addOnOption.nextPurchaseTaxRateDisplayName,
-                nextPurchaseTaxRateInclusive:
-                  addOnOption.nextPurchaseTaxRateInclusive,
-                nextPurchaseTaxRatePercentage:
-                  addOnOption.nextPurchaseTaxRatePercentage,
-                nextPurchaseUnitGrossAmount:
-                  nextPurchaseUnitAmounts?.expectedGrossAmount ?? null,
-                nextPurchaseUnitPrice: addOnOption.nextPurchaseUnitPrice,
-                nextPurchaseUnitTaxAmount:
-                  nextPurchaseUnitAmounts?.taxAmount ?? null,
-                optionalPurchaseQuantity: addOnOption.optionalPurchaseQuantity,
-                pendingCheckoutExpired: registrationAddonCheckoutExpired(
-                  matchingPendingOrder?.expiresAt,
-                  paymentDeadlineNow,
-                ),
-                pendingCheckoutExpiresAt:
-                  matchingPendingOrder?.expiresAt?.toISOString() ?? null,
-                pendingCheckoutUrl:
-                  matchingPendingOrder?.transaction?.stripeCheckoutUrl ?? null,
-                pendingOperationKey: matchingPendingOrder?.operationKey ?? null,
-                pendingQuantity,
-                redeemedQuantity,
-                remainingQuantity: Math.max(
-                  0,
-                  totalQuantity - redeemedQuantity - cancelledQuantity,
-                ),
-                settledPurchasedQuantity,
-                title: addOnOption.title,
-                totalAvailableQuantity: addOnOption.stockAvailableQuantity,
-                totalQuantity,
-                ...availability,
-              },
-            ];
+            return {
+              addOnId: addOnOption.addOnId,
+              allowMultiple: addOnOption.allowMultiple,
+              allowPurchaseBeforeEvent: addOnOption.allowPurchaseBeforeEvent,
+              allowPurchaseDuringEvent: addOnOption.allowPurchaseDuringEvent,
+              cancelledQuantity,
+              currency: tenant.currency,
+              description: addOnOption.description,
+              includedQuantity: purchase?.includedQuantity ?? 0,
+              isPaid: addOnOption.isPaid,
+              maxQuantityPerUser: addOnOption.maxQuantityPerUser,
+              nextPurchaseTaxRateDisplayName:
+                addOnOption.nextPurchaseTaxRateDisplayName,
+              nextPurchaseTaxRateInclusive:
+                addOnOption.nextPurchaseTaxRateInclusive,
+              nextPurchaseTaxRatePercentage:
+                addOnOption.nextPurchaseTaxRatePercentage,
+              nextPurchaseUnitGrossAmount:
+                nextPurchaseUnitAmounts?.expectedGrossAmount ?? null,
+              nextPurchaseUnitPrice: addOnOption.nextPurchaseUnitPrice,
+              nextPurchaseUnitTaxAmount:
+                nextPurchaseUnitAmounts?.taxAmount ?? null,
+              optionalPurchaseQuantity: addOnOption.optionalPurchaseQuantity,
+              pendingCheckoutExpired: registrationAddonCheckoutExpired(
+                matchingPendingOrder?.expiresAt,
+                paymentDeadlineNow,
+              ),
+              pendingCheckoutExpiresAt:
+                matchingPendingOrder?.expiresAt?.toISOString() ?? null,
+              pendingCheckoutUrl:
+                matchingPendingOrder?.transaction?.stripeCheckoutUrl ?? null,
+              pendingOperationKey: matchingPendingOrder?.operationKey ?? null,
+              pendingQuantity,
+              redeemedQuantity,
+              remainingQuantity: Math.max(
+                0,
+                totalQuantity - redeemedQuantity - cancelledQuantity,
+              ),
+              settledPurchasedQuantity,
+              title: addOnOption.title,
+              totalAvailableQuantity: addOnOption.stockAvailableQuantity,
+              totalQuantity,
+              ...availability,
+            };
           });
           const transferBlockedReason = registrationTransferBlockedReason({
             activeTransfer: activeTransfer !== null,
@@ -3621,13 +3619,11 @@ export const eventRegistrationHandlers = {
             activeTransfer,
             addonPurchases: registration.addonPurchases.flatMap((purchase) =>
               purchase.addOn
-                ? [
-                    {
-                      quantity: purchase.quantity,
-                      title: purchase.addOn.title,
-                      unitPrice: purchase.unitPrice,
-                    },
-                  ]
+                ? {
+                    quantity: purchase.quantity,
+                    title: purchase.addOn.title,
+                    unitPrice: purchase.unitPrice,
+                  }
                 : [],
             ),
             ...priceSnapshot,
