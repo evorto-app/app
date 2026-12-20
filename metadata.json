@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA9DDQ0EGMD551CCX9F44FAD",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/d43-ui-fixes",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/events/event-organize/event-organize-contacts.spec.ts",
+    "src/app/events/event-organize/event-registration-answers.component.spec.ts",
+    "src/server/effect/rpc/handlers/events/event-registration-answers.handlers.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 4346,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1187775,
+    "output_tokens": 1270,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 11950,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 6,
+      "entropy": 11932,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
