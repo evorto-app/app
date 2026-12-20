@@ -1,0 +1,21 @@
+Release received. Leave the slot free. Include the guide commit SHA, generated wording and focused test result in your report. No additional runs or publication.
+
+---
+
+Guide review passed, but the last saved format log predates the final edit and records a failure. Please confirm clean HEAD af51e78717d482442601b5c4eba625676e2ebcda and rerun just the repository's read-only formatting check on tests/docs/events/event-discovery.doc.ts. Save SHA, output and exit status together and report. No edits, heavy checks, slot or publication.
+
+---
+
+Lukas approved D-48. Recheck https://github.com/evorto-app/app/pull/287 open ready, auto-merge off, published 279d0f3ef735baa090a3cb330c54a69857e10171 and exact clean local af51e78717d482442601b5c4eba625676e2ebcda directly on it. Verify main and flag drift. Fast-forward only that independently reviewed one-file guide correction to the existing branch, preserving history and description. Stop on unexpected branch changes. Confirm remote SHA, request Copilot re-review and monitor fresh full CI and reviews through completion. Report exact head, links, actionable findings, remaining threads and mergeability. No additional edits, comments, thread changes, merge, deployment or shared runs.
+
+---
+
+Focused read-only verification of published af51e787 for https://github.com/evorto-app/app/pull/287. Exclusive slot assigned now after D-45 release, use repo lock. Reuse existing tests or disposable harness for one bounded WebKit smoke check of participant details hydration across a DST mismatch and organizer section-local time, using synthetic data only. Distinguish WebKit from actual Safari. No broad older-browser matrix or new infrastructure. Confirm from source whether participant personal check-in timestamps follow viewer time while operational check-in history stays section-local per D-35. Report precise guidance/inventory wording discrepancy if any. No permanent edits, posts, review actions or merge. Clean up and explicitly release slot back to Dog.
+
+---
+
+Release received. Leave the slot free. Include the WebKit smoke scope and check-in guidance assessment in your existing report. No further runs or edits.
+
+---
+
+D-53 approved verify and merge for https://github.com/evorto-app/app/pull/287. Start local phase now. Verify clean af51e78717d482442601b5c4eba625676e2ebcda matches open ready PR and direct destination, auto-merge off. Integrate direct main 0c16074f148f5732e51bc110b68697f92ca946f5 or ordinary forward descendant with history intact. Preserve animation removal and event editor fixture. Clarify guidance in src/app/events/AGENTS.md and relevant shared guidance that operational check-in history stays section-local and personal profile/transfer timestamps follow D-35 viewer rules. Correct tests/test-inventory.md viewer-day grouping and labeled section fallback. No runtime or infrastructure changes. Stop for unexpected drift, policy conflict or new blocker. Commit locally and report candidate SHA, parents, diff and lightweight checks promptly for independent review. Deletion then Answers own exclusive slot. No heavy checks, DB, Docker or browser until explicit handoff. Prepare focused New York process tests including native Date DST gap and offset evidence, combined editor behavior, viewer/organizer and guide checks. After slot handoff respect repo lock, verify, clean and release directly to Dog. Hold push for independent clearance. D-53 later allows publication, fresh CI and reviews, factual replies and resolution only of supported four threads 4990291554, 4990141603, 4990019977, 4988332421 and protected expected-head squash once current green and clear. Wait for Dog's clearance before external changes. No bypass, auto-merge or separate deployment.
