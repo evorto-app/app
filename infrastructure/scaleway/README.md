@@ -55,8 +55,8 @@ is restricted to the configured allowlist.
   protected branches. Routine staging rollouts include a destructive data
   reset without a separate reviewer step.
 - `scaleway-staging-reset` protects the separate
-  [manual reset](../../.github/workflows/scaleway-staging-reset.yml) of the
-  deployed revision.
+  [manual reset](../../.github/workflows/scaleway-staging-reset.yml).
+  Verify the running images before confirming the reset.
 - `esncard-release-certification`: the separate live-provider certification
   workflow and its existing credential approval boundary.
 
@@ -246,8 +246,19 @@ ship a corrected forward revision, then rerun the deployment.
 
 The staging application can be temporarily unavailable during the rebuild
 and rollout. A retry that reaches step 5 resets the data again, including
-when reusing an existing image. The separate manual reset uses the same
-operation against the deployed revision without promoting a new image.
+when reusing an existing image.
+
+**Before a manual reset**, verify that the running `ops`, `worker` and
+`web` images all match the digest in the latest successful staging manifest.
+A rollout can fail after updating `ops` and leave `web` on the previous
+image. If the digests differ, complete forward recovery and verify the
+new deployment before resetting data.
+
+The manual workflow checks out the manifest revision for its tools and
+calls the running `ops` container for the schema and seed. It deploys no
+image and does not check the `ops` digest. It checks the `web` version only
+after replacing the data and records the manifest revision and digest as
+reset evidence.
 
 Staging delivery never authorizes [production promotion](../../.github/workflows/scaleway-production.yml).
 Production uses the accepted image and checks a schema plan against the
