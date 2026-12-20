@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA9D1J0W853P3W773GTPJXAB",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/tenant-timezone-display",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "src/app/AGENTS.md",
+    "src/app/events/AGENTS.md",
+    "tests/test-inventory.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2109,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 383487,
+    "output_tokens": 471,
+    "api_call_count": 2
+  },
+  "redaction": {
+    "replacements": 35654,
+    "layers": {
+      "betterleaks": 16,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 12,
+      "entropy": 37423,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
