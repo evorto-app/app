@@ -660,11 +660,18 @@ Evorto uses the fixed `de-DE` formatting locale for all tenants. This affects
 date, number, and money formatting only; the interface, emails, generated
 documentation, and tenant-authored content remain English-only.
 
+Participants see website times and event days in their device’s IANA zone.
+When it differs from the section zone, label the device zone inline and show
+the section equivalent on event details. Matching zones (including aliases)
+need only one time. SSR, disabled JavaScript and unknown zones show explicitly
+labeled section time until the device zone is known. Organizers always enter
+and edit event times, sign-up windows and deadlines in the labeled section zone.
+
 Supported tenant currencies are `EUR`, `CZK`, and `AUD`. The business timezone
 is an IANA timezone name and defaults to `Europe/Berlin`. Currency is the
 default for newly configured event/finance flows, while recorded monetary
 amounts keep their recorded currency. Timezone governs event scheduling,
-registration and check-in windows, and tenant-facing date/time display. Both
+registration and check-in windows, and section-local displays. Both
 must be applied consistently in SSR and browser rendering. A tenant
 administrator cannot change either after event or payment data exists; a
 platform-administrator override must be explicit and auditable. Because event

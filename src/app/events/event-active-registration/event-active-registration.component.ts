@@ -38,8 +38,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
 import { EventOrganizerContactsComponent } from '../event-organizer-contacts/event-organizer-contacts.component';
 import {
   type RegistrationCancellationConfirmationData,
@@ -488,8 +488,8 @@ export const registrationTransferActionDisabled = (input: {
   imports: [
     NumberStepperComponent,
     CurrencyPipe,
+    EventDetailTimeComponent,
     EventOrganizerContactsComponent,
-    TenantDatePipe,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
