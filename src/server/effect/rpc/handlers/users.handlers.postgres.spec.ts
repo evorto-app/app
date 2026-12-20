@@ -107,6 +107,7 @@ const changeHomeTenant = () =>
     userHandlers['users.setHomeTenant'](undefined, {
       client: new Rpc.ServerClient(1),
       headers: Headers.empty,
+      remoteParentSpan: undefined,
       requestId: RpcMessage.RequestId(1),
       rpc: UsersSetHomeTenant.middleware(RpcRequestContextMiddleware),
     }).pipe(Effect.result, Effect.provide(handlerLayer)),
@@ -267,11 +268,6 @@ describe('Section Admin role assignment', () => {
     otherAdmin: createId(),
   };
   type Person = keyof typeof people;
-  const platformAuthority = PlatformAdministratorAuthority.make({
-    actorEmail: 'platform@example.com',
-    actorId: 'auth0|platform',
-    kind: 'platformAdministrator',
-  });
 
   const makeTenant = (id: string) =>
     Schema.decodeUnknownSync(Tenant)({
@@ -305,11 +301,16 @@ describe('Section Admin role assignment', () => {
   );
 
   const assign = (
-    actor: 'platform' | Person,
+    actor: 'externalPlatform' | 'platform' | Person,
     target: Person,
     roleIds: string[],
   ) => {
-    const actorId = people[actor === 'platform' ? 'member' : actor];
+    const actorId = {
+      ...people,
+      externalPlatform: people.otherAdmin,
+      platform: people.member,
+    }[actor];
+    const userAssigned = actorId !== people.otherAdmin;
     const actingUser = Schema.decodeUnknownSync(User)({
       auth0Id: `section-admin|${actorId}`,
       communicationEmail: `${actorId}@example.com`,
@@ -317,7 +318,7 @@ describe('Section Admin role assignment', () => {
       firstName: 'Acting',
       id: actorId,
       lastName: 'User',
-      permissions: ['users:assignRoles'],
+      permissions: userAssigned ? ['users:assignRoles'] : [],
       roleIds: [],
     });
     return Effect.runPromise(
@@ -326,6 +327,7 @@ describe('Section Admin role assignment', () => {
         {
           client: new Rpc.ServerClient(1),
           headers: Headers.empty,
+          remoteParentSpan: undefined,
           requestId: RpcMessage.RequestId(1),
           rpc: UsersAssignRoles.middleware(RpcRequestContextMiddleware),
         },
@@ -340,10 +342,16 @@ describe('Section Admin role assignment', () => {
               authenticated: true,
               permissions: ['users:assignRoles'],
               platformAuthority:
-                actor === 'platform' ? platformAuthority : null,
+                actor === 'platform' || actor === 'externalPlatform'
+                  ? PlatformAdministratorAuthority.make({
+                      actorEmail: actingUser.email,
+                      actorId: actingUser.auth0Id,
+                      kind: 'platformAdministrator',
+                    })
+                  : null,
               tenant: sectionAdminTenant,
               user: actingUser,
-              userAssigned: true,
+              userAssigned,
             }),
           ),
         ),
@@ -527,6 +535,35 @@ describe('Section Admin role assignment', () => {
 
     expect(Result.isSuccess(result)).toBe(true);
     expect(await holders()).toEqual([memberships.member]);
+  });
+
+  it('lets a platform administrator from another organization appoint the first Section Admin without joining', async () => {
+    await setHolders();
+    const membershipsFor = (userId: string) =>
+      database
+        .select({ id: usersToTenants.id, tenantId: usersToTenants.tenantId })
+        .from(usersToTenants)
+        .where(eq(usersToTenants.userId, userId));
+    const operatorMemberships = [
+      { id: memberships.otherAdmin, tenantId: otherTenantId },
+    ];
+    expect(await membershipsFor(people.otherAdmin)).toEqual(
+      operatorMemberships,
+    );
+    expect(await membershipsFor(people.member)).toEqual([
+      { id: memberships.member, tenantId },
+    ]);
+    expect(await holders()).toEqual([]);
+
+    const result = await assign('externalPlatform', 'member', [
+      sectionAdminRoleId,
+    ]);
+
+    expect(Result.isSuccess(result)).toBe(true);
+    expect(await holders()).toEqual([memberships.member]);
+    expect(await membershipsFor(people.otherAdmin)).toEqual(
+      operatorMemberships,
+    );
   });
 
   it('allows keeping the Section Admin role while changing other roles', async () => {
