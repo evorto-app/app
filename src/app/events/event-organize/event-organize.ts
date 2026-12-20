@@ -108,7 +108,7 @@ interface EventOrganizeStateQueryKeys {
 interface ExactQueryInvalidator {
   invalidateQueries(
     filters: { exact: true; queryKey: readonly unknown[] },
-    options: { throwOnError: true },
+    options: { throwOnError: boolean },
   ): Promise<unknown>;
 }
 
@@ -116,22 +116,21 @@ export const invalidateEventOrganizeStateQueries = async (
   queryClient: ExactQueryInvalidator,
   queryKeys: EventOrganizeStateQueryKeys,
 ): Promise<void> => {
-  await Promise.all(
-    [
-      queryKeys.organizerOverview,
-      queryKeys.registrationAnswers,
-      queryKeys.eventDetails,
-      queryKeys.registrationStatus,
-      queryKeys.organizerAccess,
-      queryKeys.scannerAccess,
-      queryKeys.userEvents,
-    ].map((queryKey) =>
+  const { registrationAnswers, ...coreQueries } = queryKeys;
+  await Promise.all([
+    // The answers panel owns its error and retry. A failed read must not
+    // prevent phone numbers from refreshing after the overview settles.
+    queryClient.invalidateQueries(
+      { exact: true, queryKey: registrationAnswers },
+      { throwOnError: false },
+    ),
+    ...Object.values(coreQueries).map((queryKey) =>
       queryClient.invalidateQueries(
         { exact: true, queryKey },
         { throwOnError: true },
       ),
     ),
-  );
+  ]);
 };
 
 export const groupEventOrganizeRegistrationOptions = <

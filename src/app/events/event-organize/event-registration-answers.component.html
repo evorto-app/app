@@ -106,24 +106,32 @@
                   >
                 }
               </h3>
-              <dl class="grid gap-2">
-                @for (row of attendee.rows; track row.questionId) {
-                  <div>
-                    <dt class="body-small text-on-surface-variant break-words">
-                      {{ row.title }}
-                    </dt>
-                    <dd class="body-medium break-words whitespace-pre-line">
-                      @if (row.answer === null) {
-                        <span class="text-on-surface-variant"
-                          >Not answered</span
-                        >
-                      } @else {
-                        {{ row.answer }}
-                      }
-                    </dd>
-                  </div>
-                }
-              </dl>
+              @if (attendee.rows.length === 0) {
+                <p class="body-medium text-on-surface-variant">
+                  No questions for this sign-up choice
+                </p>
+              } @else {
+                <dl class="grid gap-2">
+                  @for (row of attendee.rows; track row.questionId) {
+                    <div>
+                      <dt
+                        class="body-small text-on-surface-variant break-words"
+                      >
+                        {{ row.title }}
+                      </dt>
+                      <dd class="body-medium break-words whitespace-pre-line">
+                        @if (row.answer === null) {
+                          <span class="text-on-surface-variant"
+                            >Not answered</span
+                          >
+                        } @else {
+                          {{ row.answer }}
+                        }
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              }
             </li>
           }
         </ul>

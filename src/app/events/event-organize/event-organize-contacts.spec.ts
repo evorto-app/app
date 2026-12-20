@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { DEFAULT_CURRENCY_CODE } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { createTestRpcQueryOptions } from '@app/testing/rpc-query-test-options';
 import { createRpcQueryKey } from '@heddendorp/effect-angular-query';
@@ -9,6 +10,7 @@ import {
   provideTanStackQuery,
   QueryClient,
 } from '@tanstack/angular-query-experimental';
+import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../core/config.service';
@@ -19,6 +21,9 @@ import { EventOrganize } from './event-organize';
 
 describe('EventOrganize contact links', () => {
   type Client = ReturnType<typeof AppRpc.injectClient>;
+  type Answers = Awaited<
+    ReturnType<Client['events']['getRegistrationAnswers']['call']>
+  >;
   type EventOptions = ReturnType<Client['events']['findOne']['queryOptions']>;
   type OverviewOptions = ReturnType<
     Client['events']['getOrganizeOverview']['queryOptions']
@@ -121,7 +126,12 @@ describe('EventOrganize contact links', () => {
   const render = async (
     canApproveRegistrations: boolean,
     findPhones: ReturnType<typeof vi.fn<PhoneQuery>>,
-    approval?: { adaConfirmed: () => boolean; approve: () => Promise<unknown> },
+    actions: {
+      approve?: () => Promise<unknown>;
+      cancel?: () => Promise<unknown>;
+      findOverview?: () => Promise<Overview>;
+      findAnswers?: () => Promise<Answers>;
+    } = {},
   ) => {
     const client = new QueryClient({
       defaultOptions: {
@@ -141,6 +151,10 @@ describe('EventOrganize contact links', () => {
       providers: [
         provideRouter([]),
         provideTanStackQuery(client),
+        {
+          provide: MatDialog,
+          useValue: { open: () => ({ afterClosed: () => of(true) }) },
+        },
         { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         {
@@ -173,15 +187,21 @@ describe('EventOrganize contact links', () => {
             events: {
               approveRegistration: {
                 mutationOptions: () =>
-                  approval
+                  actions.approve
                     ? {
-                        mutationFn: approval.approve,
+                        mutationFn: actions.approve,
                         mutationKey: ['approve-registration'],
                       }
                     : unused('approval'),
               },
               cancelEventRegistration: {
-                mutationOptions: () => unused('cancellation'),
+                mutationOptions: () =>
+                  actions.cancel
+                    ? {
+                        mutationFn: actions.cancel,
+                        mutationKey: ['cancel-registration'],
+                      }
+                    : unused('cancellation'),
               },
               canOrganize: { queryKey: () => ['can-organize'] },
               findOne: {
@@ -211,19 +231,17 @@ describe('EventOrganize contact links', () => {
                     input,
                     keyPrefix: 'rpc',
                     pathSegments: ['events', 'getOrganizeOverview'],
-                    queryFn: async () =>
-                      overview(
-                        canApproveRegistrations,
-                        approval && !approval.adaConfirmed()
-                          ? 'PENDING'
-                          : 'CONFIRMED',
-                      ),
+                    queryFn:
+                      actions.findOverview ??
+                      (async () => overview(canApproveRegistrations)),
                   }),
               },
               getRegistrationAnswers: {
                 queryKey: () => ['registration-answers'],
                 queryOptions: () => ({
-                  queryFn: async () => ({ questions: [], registrations: [] }),
+                  queryFn:
+                    actions.findAnswers ??
+                    (async () => ({ questions: [], registrations: [] })),
                   queryKey: ['registration-answers'],
                 }),
               },
@@ -364,7 +382,8 @@ describe('EventOrganize contact links', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValue(phones);
     const root = await render(true, findPhones, {
-      adaConfirmed: () => adaConfirmed,
+      findOverview: async () =>
+        overview(true, adaConfirmed ? 'CONFIRMED' : 'PENDING'),
       approve,
     });
     await vi.waitFor(() => {
@@ -384,4 +403,87 @@ describe('EventOrganize contact links', () => {
     });
     expect(findPhones).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    { action: 'Approve application', enabled: true },
+    { action: 'Approve application', enabled: false },
+    { action: 'Cancel ticket', enabled: true },
+    { action: 'Cancel ticket', enabled: false },
+  ])(
+    'uses updated phone access after $action when answers fail (enabled: $enabled)',
+    async ({ action, enabled }) => {
+      const approving = action === 'Approve application';
+      const initial = overview(true, approving ? 'PENDING' : 'CONFIRMED');
+      const refreshed = overview(enabled);
+      const findOverview = vi
+        .fn<() => Promise<Overview>>()
+        .mockResolvedValueOnce({
+          ...initial,
+          registrationOptions: initial.registrationOptions.map((option) => ({
+            ...option,
+            canCancelRegistrations: !approving,
+          })),
+        })
+        .mockResolvedValue({
+          ...refreshed,
+          registrationOptions: refreshed.registrationOptions.map((option) => ({
+            ...option,
+            users: approving ? option.users : option.users.slice(1),
+          })),
+        });
+      const empty = { questions: [], registrations: [] };
+      const findAnswers = vi
+        .fn<() => Promise<Answers>>()
+        .mockResolvedValueOnce(empty)
+        .mockRejectedValueOnce(new Error('Answers offline'))
+        .mockResolvedValue(empty);
+      const mutate = vi.fn(async () =>
+        approving ? { status: 'confirmed' } : undefined,
+      );
+      const findPhones = vi
+        .fn<PhoneQuery>()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue(
+          approving
+            ? phones
+            : [
+                {
+                  phoneNumber: '+447700900124',
+                  registrationId: 'registration-2',
+                },
+              ],
+        );
+      const root = await render(true, findPhones, {
+        ...(approving ? { approve: mutate } : { cancel: mutate }),
+        findOverview,
+        findAnswers,
+      });
+      await vi.waitFor(() => {
+        fixture?.detectChanges();
+        expect(findPhones).toHaveBeenCalledOnce();
+        expect(findAnswers).toHaveBeenCalledOnce();
+      });
+      const button = [...root.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent.trim() === action,
+      );
+      if (!button) throw new Error('Missing organizer action');
+      button.click();
+      await vi.waitFor(() => {
+        fixture?.detectChanges();
+        expect(mutate).toHaveBeenCalledOnce();
+        expect(findOverview).toHaveBeenCalledTimes(2);
+        expect(root.textContent).toContain(
+          'Registration answers could not be loaded',
+        );
+        expect(rowLabels(root)[0]).toHaveLength(enabled ? 3 : 1);
+      });
+      retryButton(root)?.click();
+      await vi.waitFor(() => {
+        fixture?.detectChanges();
+        expect(findAnswers).toHaveBeenCalledTimes(3);
+        expect(root.querySelector('[role="alert"]')).toBeNull();
+      });
+      expect(findPhones).toHaveBeenCalledTimes(enabled ? 2 : 1);
+    },
+  );
 });

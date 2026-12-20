@@ -177,6 +177,15 @@ describe('EventRegistrationAnswersComponent', () => {
     });
   const text = () => root().textContent?.replaceAll(/\s+/g, ' ') ?? '';
 
+  const selectAttendees = () => {
+    const attendeeToggle = [
+      ...root().querySelectorAll<HTMLButtonElement>(
+        ':scope mat-button-toggle button',
+      ),
+    ].find((button) => button.textContent?.includes('By attendee'));
+    attendeeToggle?.click();
+  };
+
   beforeEach(() => {
     onlineManager.setOnline(true);
     fetchAnswers.mockReset();
@@ -230,6 +239,37 @@ describe('EventRegistrationAnswersComponent', () => {
     expect(text()).toBe('');
   });
 
+  it.each([
+    { mixed: false, count: '0 of 0 answered' },
+    { mixed: true, count: '3 of 4 answered' },
+  ])(
+    'includes attendees whose choice asks no questions (mixed: $mixed)',
+    async ({ mixed, count }) => {
+      const visitor = {
+        answers: [],
+        firstName: 'Walt',
+        lastName: 'Walker',
+        registrationId: 'r-6',
+        registrationOptionId: 'visit',
+        status: 'CONFIRMED',
+      } as const;
+      fetchAnswers.mockResolvedValue({
+        questions: sampleData.questions.slice(0, 1),
+        registrations: mixed
+          ? [...sampleData.registrations.slice(0, 4), visitor]
+          : [visitor],
+      });
+      await render();
+      await settle(() => expect(text()).toContain(count));
+      selectAttendees();
+      await settle(() => expect(text()).toContain('Walt Walker'));
+      expect(text()).toContain('No questions for this sign-up choice');
+      expect(text()).not.toContain('No sign-ups yet.');
+      expect(root().querySelectorAll('h3')).toHaveLength(mixed ? 5 : 1);
+      expect(text().includes('Not answered')).toBe(mixed);
+    },
+  );
+
   it('summarizes answers by question first, then lists attendees', async () => {
     fetchAnswers.mockResolvedValue(sampleData);
     await render();
@@ -245,12 +285,7 @@ describe('EventRegistrationAnswersComponent', () => {
     expect(text()).toContain('Participant');
     expect(text()).toContain('2 people: Alice Able, Ben Baker');
 
-    const attendeeToggle = [
-      ...root().querySelectorAll<HTMLButtonElement>(
-        ':scope mat-button-toggle button',
-      ),
-    ].find((button) => button.textContent?.includes('By attendee'));
-    attendeeToggle?.click();
+    selectAttendees();
 
     await settle(() => {
       expect(text()).toContain('Pending');

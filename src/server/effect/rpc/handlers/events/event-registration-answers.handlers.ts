@@ -82,6 +82,10 @@ export const eventRegistrationAnswerHandlers = {
           where: { eventId: event.id },
         }),
       );
+      if (questionRecords.length === 0) {
+        return { questions: [], registrations: [] };
+      }
+
       const registrationRecords = yield* databaseEffect((database) =>
         database.query.eventRegistrations.findMany({
           columns: { id: true, registrationOptionId: true, status: true },
@@ -119,18 +123,11 @@ export const eventRegistrationAnswerHandlers = {
           required: question.required,
           title: question.title,
         }));
-      const optionIdsWithQuestions = new Set(
-        questions.map((question) => question.registrationOptionId),
-      );
 
       const registrations = registrationRecords
         .flatMap((record) => {
           const option = optionsById.get(record.registrationOptionId);
-          if (
-            !option ||
-            !record.user ||
-            !optionIdsWithQuestions.has(record.registrationOptionId)
-          ) {
+          if (!option || !record.user) {
             return [];
           }
           const status =

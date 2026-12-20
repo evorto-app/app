@@ -95,7 +95,8 @@ const createContextLayer = ({
 
 const createFixtureDatabase = ({
   organizerRegistration = false,
-}: { organizerRegistration?: boolean } = {}) => {
+  hasQuestions = true,
+}: { organizerRegistration?: boolean; hasQuestions?: boolean } = {}) => {
   const organizerLookup = vi.fn<(parameters: readonly unknown[]) => void>();
   const eventLookup = vi.fn<(parameters: readonly unknown[]) => void>();
   const dataQuery = vi.fn<(statement: string) => void>();
@@ -121,6 +122,7 @@ const createFixtureDatabase = ({
           ];
         }
         if (statement.includes('from "event_registration_questions"')) {
+          if (!hasQuestions) return [];
           return [
             ['question-1', 'option-1', true, 0, 'Dietary needs'],
             ['question-2', 'option-2', false, 0, 'Shirt size'],
@@ -224,6 +226,22 @@ describe('registration answers authorization', () => {
         ]);
         expect(JSON.stringify(result)).not.toContain('@');
       }),
+  );
+
+  it.effect('returns no roster when the entire event has no questions', () =>
+    Effect.gen(function* () {
+      const { databaseLayer, dataQuery } = createFixtureDatabase({
+        hasQuestions: false,
+        organizerRegistration: true,
+      });
+      const result = yield* runHandler(
+        createContextLayer({ databaseLayer, user: createUser() }),
+      );
+      expect(result).toEqual({ questions: [], registrations: [] });
+      expect(dataQuery).not.toHaveBeenCalledWith(
+        expect.stringContaining('from "event_registrations"'),
+      );
+    }),
   );
 
   it.effect.each([

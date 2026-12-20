@@ -435,12 +435,12 @@ describe('registration answers against PostgreSQL', () => {
       required: false,
       title: 'Shirt size',
     });
-    // Sorted by first name; cancelled, non-application pending and
-    // question-free options are left out.
+    // Include the walk-in choice even though it asks no questions.
     expect(result.value.registrations.map((entry) => entry.firstName)).toEqual([
       'Alice',
       'Ben',
       'Olga',
+      'Walt',
       'Zoe',
     ]);
     expect(JSON.stringify(result.value)).not.toContain('@example.com');
@@ -469,7 +469,11 @@ describe('registration answers against PostgreSQL', () => {
     expect(byName.get('Alice')?.answers).toEqual([]);
     expect(byName.has('Carl')).toBe(false);
     expect(byName.has('Pia')).toBe(false);
-    expect(byName.has('Walt')).toBe(false);
+    expect(byName.get('Walt')).toMatchObject({
+      answers: [],
+      registrationOptionId: walkInOptionId,
+      status: 'CONFIRMED',
+    });
   });
 
   it.each([
@@ -498,7 +502,7 @@ describe('registration answers against PostgreSQL', () => {
 
     expect(result.status).toBe('success');
     if (result.status !== 'success') return;
-    expect(result.value.registrations).toHaveLength(4);
+    expect(result.value.registrations).toHaveLength(5);
   });
 
   it('lets finance:manageReceipts read the event of its own tenant', async () => {
@@ -512,7 +516,7 @@ describe('registration answers against PostgreSQL', () => {
 
     expect(result.status).toBe('success');
     if (result.status !== 'success') return;
-    expect(result.value.registrations).toHaveLength(4);
+    expect(result.value.registrations).toHaveLength(5);
   });
 
   it('returns nothing to an organizeAll user of another tenant', async () => {
