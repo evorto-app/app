@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA9CYRV8QH0H56KHNS5667QD",
+  "session_id": "01a29051-8151-7603-9acf-325d613d5f25",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T09:36:35.643878Z",
+  "branch": "heddendorp/d43-ui-fixes",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/events/event-organize/event-organize-contacts.spec.ts",
+    "src/app/events/event-organize/event-organize.ts",
+    "src/app/events/event-organize/event-registration-answers.component.html",
+    "src/app/events/event-organize/event-registration-answers.component.spec.ts",
+    "src/server/effect/rpc/handlers/events/event-registration-answers.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/events/event-registration-answers.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/events/event-registration-answers.handlers.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "b892eb0b8981",
+  "checkpoint_transcript_start": 1085,
+  "transcript_lines_at_start": 1085,
+  "compact_transcript_start": 221,
+  "token_usage": {
+    "input_tokens": 357711,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 5413241,
+    "output_tokens": 11651,
+    "api_call_count": 32,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 11949,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 6,
+      "entropy": 11931,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
