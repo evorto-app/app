@@ -12,7 +12,6 @@ import {
   MatDialogModule,
   MatDialogState,
 } from '@angular/material/dialog';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   createRpcMutationOptions,
   createRpcQueryFilter,
@@ -490,7 +489,6 @@ describe('receipt reimbursement component mutation outcomes', () => {
     await TestBed.configureTestingModule({
       imports: [ReceiptRefundListComponent, MatDialogModule],
       providers: [
-        provideNoopAnimations(),
         provideTanStackQuery(queryClient),
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         { provide: NotificationService, useValue: notifications },

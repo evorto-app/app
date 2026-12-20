@@ -1,7 +1,6 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { createTestRpcQueryOptions } from '@app/testing/rpc-query-test-options';
 import { RoleLookupNotFoundError } from '@shared/rpc-contracts/app-rpcs/roles.errors';
 import {
@@ -55,7 +54,6 @@ describe('UpdateAnnouncementDiscoveryDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [UpdateAnnouncementDiscoveryDialogComponent],
       providers: [
-        provideNoopAnimations(),
         provideTanStackQuery(queryClient),
         {
           provide: MAT_DIALOG_DATA,
