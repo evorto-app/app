@@ -6,6 +6,7 @@ import { adminStateFile } from '../../../helpers/user-data';
 import { relations } from '../../../src/db/relations';
 import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/permissions-test';
+import { confirmDeleteWithKeyboard } from '../../support/utils/delete-dialog';
 
 type TestDatabase = NodePgDatabase<typeof relations>;
 
@@ -134,12 +135,11 @@ test('deleting a template that events were created from is refused with a visibl
   if (!usedTemplate) throw new Error('Expected a seeded template');
 
   await page.goto(`/templates/${usedTemplate.id}`);
-  await (await waitForHydratedClick(page, 'Delete template')).click();
+  const trigger = await waitForHydratedClick(page, 'Delete template');
   const dialog = page.getByRole('dialog', {
     name: `Delete template "${usedTemplate.title}"?`,
   });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Delete template' }).click();
+  await confirmDeleteWithKeyboard(trigger, dialog, 'Delete template');
 
   const reason = dialog.getByRole('alert');
   await expect(reason).toBeVisible({ timeout: 20_000 });
@@ -150,8 +150,9 @@ test('deleting a template that events were created from is refused with a visibl
   await expect(
     dialog.getByRole('button', { name: 'Delete template' }),
   ).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).press('Enter');
   await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 
   await expect(page).toHaveURL(new RegExp(`/templates/${usedTemplate.id}$`));
   const remaining = await database.query.eventTemplates.findFirst({

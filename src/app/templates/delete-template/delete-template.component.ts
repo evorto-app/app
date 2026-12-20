@@ -42,7 +42,7 @@ const logger = consola.withTag('app/templates/delete');
       matButton
       type="button"
       class="enabled:text-error!"
-      [disabled]="!templateTitle() || dialogOpen()"
+      [disabled]="!templateTitle()"
       (click)="open()"
     >
       Delete template

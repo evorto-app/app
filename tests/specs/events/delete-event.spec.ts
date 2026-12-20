@@ -10,6 +10,7 @@ import {
 } from '../../../helpers/user-data';
 import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
+import { confirmDeleteWithKeyboard } from '../../support/utils/delete-dialog';
 import { seedFreeAddonRegistrationEvent } from '../../support/utils/seed-registration-addons';
 import { futureServerEventWindow } from '../../support/utils/server-test-clock';
 
@@ -20,7 +21,7 @@ test.use({ storageState: adminStateFile });
 const deleteEventButton = (page: Page) =>
   page.getByRole('button', { exact: true, name: 'Delete event' });
 
-const openDeleteDialog = async (page: Page, title: string) => {
+const waitForDeleteButton = async (page: Page) => {
   const trigger = deleteEventButton(page);
   await expect(trigger).toBeVisible({ timeout: 20_000 });
   // The control only works once Angular replaced the server-rendered markup.
@@ -28,7 +29,11 @@ const openDeleteDialog = async (page: Page, title: string) => {
     timeout: 15_000,
   });
   await expect(trigger).toBeEnabled();
-  await trigger.click();
+  return trigger;
+};
+
+const openDeleteDialog = async (page: Page, title: string) => {
+  await (await waitForDeleteButton(page)).click();
   const dialog = page.getByRole('dialog', {
     name: `Delete event "${title}"?`,
   });
@@ -183,8 +188,9 @@ test('deleting an event with a cancelled sign-up is refused with a visible reaso
   });
 
   await page.goto(`/events/${event.eventId}`);
-  const dialog = await openDeleteDialog(page, title);
-  await dialog.getByRole('button', { name: 'Delete event' }).click();
+  const trigger = await waitForDeleteButton(page);
+  const dialog = page.getByRole('dialog', { name: `Delete event "${title}"?` });
+  await confirmDeleteWithKeyboard(trigger, dialog, 'Delete event');
 
   const reason = dialog.getByRole('alert');
   await expect(reason).toBeVisible({ timeout: 20_000 });
@@ -195,8 +201,9 @@ test('deleting an event with a cancelled sign-up is refused with a visible reaso
   await expect(
     dialog.getByRole('button', { name: 'Delete event' }),
   ).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).press('Enter');
   await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 
   await expect(page).toHaveURL(new RegExp(`/events/${event.eventId}$`));
   await expect(

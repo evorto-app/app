@@ -35,7 +35,7 @@ const logger = consola.withTag('app/events/delete');
       matButton
       type="button"
       class="enabled:text-error!"
-      [disabled]="disabled() || dialogOpen()"
+      [disabled]="disabled()"
       (click)="confirmDelete()"
     >
       Delete event
