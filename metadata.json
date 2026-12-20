@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA9GM5AF0J6RWTFY8TYZ3932",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/d49-share-delete",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "src/app/shared/components/delete-confirmation-dialog/delete-confirmation-dialog.component.ts",
+    "src/app/templates/categories/category-list/category-list.component.html",
+    "src/app/templates/categories/category-list/category-list.component.ts",
+    "tests/specs/events/delete-event.spec.ts",
+    "tests/specs/templates/delete-template.spec.ts",
+    "tests/test-inventory.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 58945,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 17941058,
+    "output_tokens": 18945,
+    "api_call_count": 169,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 22155,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 3,
+      "entropy": 22147,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

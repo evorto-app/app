@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA9GM5AF0J6RWTFY8TYZ3932",
+  "session_id": "01a292ca-ac6f-73d1-9d34-f56a5ee3d51e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T10:40:42.703196Z",
+  "branch": "heddendorp/d49-share-delete",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "src/app/shared/components/delete-confirmation-dialog/delete-confirmation-dialog.component.ts",
+    "src/app/templates/categories/category-list/category-list.component.html",
+    "src/app/templates/categories/category-list/category-list.component.ts",
+    "tests/specs/events/delete-event.spec.ts",
+    "tests/specs/templates/delete-template.spec.ts",
+    "tests/test-inventory.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "a13272ec901e",
+  "checkpoint_transcript_start": 954,
+  "transcript_lines_at_start": 954,
+  "compact_transcript_start": 187,
+  "token_usage": {
+    "input_tokens": 58945,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 17941058,
+    "output_tokens": 18945,
+    "api_call_count": 169,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 22155,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 3,
+      "entropy": 22147,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 4
+  }
+}
