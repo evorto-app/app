@@ -177,7 +177,8 @@ component regressions retain retry recovery for temporary failures.
     events, proves an event with a cancelled sign-up is refused, and proves
     members and admins without edit-all access get no delete control
   - Both deletion specs check keyboard focus on Cancel and its return to the
-    trigger after Cancel, Escape, and closing a refusal.
+    trigger after Cancel, Escape, and closing a refusal. On phones the template
+    dialog returns focus to the actions menu button.
   - template permission coverage proves view-only users get neutral category
     navigation, a deliberate read-only category table, and no create, edit, or
     create-event actions

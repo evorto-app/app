@@ -63,7 +63,7 @@ export class DeleteTemplateComponent {
   private readonly router = inject(Router);
   private readonly rpc = AppRpc.injectClient();
 
-  public async open(): Promise<void> {
+  public async open(menuTrigger?: HTMLButtonElement): Promise<void> {
     const title = this.templateTitle();
     if (title === undefined || this.dialogOpen()) return;
     const templateId = this.templateId();
@@ -81,6 +81,8 @@ export class DeleteTemplateComponent {
           name: title,
           remove: () => this.deleteTemplate(templateId, title),
         },
+        // The mobile menu item disappears as the dialog opens.
+        restoreFocus: menuTrigger ?? true,
       });
       await firstValueFrom(dialogReference.afterClosed());
     } finally {

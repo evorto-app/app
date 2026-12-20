@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   viewChild,
 } from '@angular/core';
@@ -82,6 +83,8 @@ export const templateDetailsErrorMessage = (error: unknown): string => {
   templateUrl: './template-details.component.html',
 })
 export class TemplateDetailsComponent {
+  protected readonly actionsButton =
+    viewChild<ElementRef<HTMLButtonElement>>('actionsButton');
   protected readonly deleteTemplate = viewChild(DeleteTemplateComponent);
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly faClock = faClock;

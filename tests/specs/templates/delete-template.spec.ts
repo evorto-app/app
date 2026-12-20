@@ -125,41 +125,55 @@ test('admin deletes a template from the actions menu on a phone @templates', asy
   expect(remaining).toBeUndefined();
 });
 
-test('deleting a template that events were created from is refused with a visible reason @templates', async ({
-  database,
-  page,
-  templates,
-  tenant,
-}) => {
-  const usedTemplate = templates[0];
-  if (!usedTemplate) throw new Error('Expected a seeded template');
+for (const device of ['desktop', 'phone']) {
+  test(`deleting a used template on ${device} explains the refusal and restores focus @templates`, async ({
+    database,
+    page,
+    templates,
+    tenant,
+  }) => {
+    const usedTemplate = templates[0];
+    if (!usedTemplate) throw new Error('Expected a seeded template');
 
-  await page.goto(`/templates/${usedTemplate.id}`);
-  const trigger = await waitForHydratedClick(page, 'Delete template');
-  const dialog = page.getByRole('dialog', {
-    name: `Delete template "${usedTemplate.title}"?`,
+    const phone = device === 'phone';
+    if (phone) await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(`/templates/${usedTemplate.id}`);
+    const trigger = await waitForHydratedClick(
+      page,
+      phone ? 'Open template actions' : 'Delete template',
+    );
+    const dialog = page.getByRole('dialog', {
+      name: `Delete template "${usedTemplate.title}"?`,
+    });
+    await confirmDeleteWithKeyboard(
+      trigger,
+      dialog,
+      'Delete template',
+      phone
+        ? page.getByRole('menuitem', { name: 'Delete template' })
+        : undefined,
+    );
+
+    const reason = dialog.getByRole('alert');
+    await expect(reason).toBeVisible({ timeout: 20_000 });
+    await expect(reason).toContainText(
+      "This template can't be deleted because events were created from it.",
+    );
+    // A definitive refusal offers no second attempt.
+    await expect(
+      dialog.getByRole('button', { name: 'Delete template' }),
+    ).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close' }).press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await expect(page).toHaveURL(new RegExp(`/templates/${usedTemplate.id}$`));
+    const remaining = await database.query.eventTemplates.findFirst({
+      where: { id: usedTemplate.id, tenantId: tenant.id },
+    });
+    expect(remaining).toBeDefined();
   });
-  await confirmDeleteWithKeyboard(trigger, dialog, 'Delete template');
-
-  const reason = dialog.getByRole('alert');
-  await expect(reason).toBeVisible({ timeout: 20_000 });
-  await expect(reason).toContainText(
-    "This template can't be deleted because events were created from it.",
-  );
-  // A definitive refusal offers no second attempt.
-  await expect(
-    dialog.getByRole('button', { name: 'Delete template' }),
-  ).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close' }).press('Enter');
-  await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
-
-  await expect(page).toHaveURL(new RegExp(`/templates/${usedTemplate.id}$`));
-  const remaining = await database.query.eventTemplates.findFirst({
-    where: { id: usedTemplate.id, tenantId: tenant.id },
-  });
-  expect(remaining).toBeDefined();
-});
+}
 
 test('an admin without the delete permission can still edit but not delete @permissions', async ({
   page,
