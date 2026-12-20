@@ -665,6 +665,41 @@ export const EventsGetOrganizeOverview = asRpcQuery(
   }),
 );
 
+export const EventsGetRegistrationAnswersQuestion = Schema.Struct({
+  id: Schema.NonEmptyString,
+  registrationOptionId: Schema.NonEmptyString,
+  registrationOptionTitle: Schema.String,
+  required: Schema.Boolean,
+  title: Schema.String,
+});
+
+export const EventsGetRegistrationAnswersRegistration = Schema.Struct({
+  answers: Schema.Array(
+    Schema.Struct({
+      answer: Schema.String,
+      questionId: Schema.NonEmptyString,
+    }),
+  ),
+  firstName: Schema.String,
+  lastName: Schema.String,
+  registrationId: Schema.NonEmptyString,
+  registrationOptionId: Schema.NonEmptyString,
+  status: Schema.Literals(['CONFIRMED', 'PENDING']),
+});
+
+export const EventsGetRegistrationAnswers = asRpcQuery(
+  Rpc.make('events.getRegistrationAnswers', {
+    error: EventsOrganizeRpcError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+    }),
+    success: Schema.Struct({
+      questions: Schema.Array(EventsGetRegistrationAnswersQuestion),
+      registrations: Schema.Array(EventsGetRegistrationAnswersRegistration),
+    }),
+  }),
+);
+
 export const EventsRegistrationAddonRecord = Schema.Struct({
   addOnId: Schema.NonEmptyString,
   allowMultiple: Schema.Boolean,
@@ -1216,6 +1251,7 @@ export class EventsRpcs extends RpcGroup.make(
   EventsFindGraphForEdit,
   EventsGetOrganizeOverview,
   EventsGetPendingReviews,
+  EventsGetRegistrationAnswers,
   EventsGetRegistrationStatus,
   EventsJoinWaitlist,
   EventsPurchaseRegistrationAddon,

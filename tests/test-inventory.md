@@ -78,6 +78,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/admin/general-settings.spec.ts [admin]
   - specs/admin/google-maps-location.spec.ts [admin, @needs-google-maps]
   - specs/admin/global-admin-tenants.spec.ts [admin, globalAdmin]
+  - specs/admin/member-onboarding-answers.spec.ts [admin, permissions]
   - specs/admin/platform-tenant-operations.spec.ts [admin, globalAdmin]
   - specs/admin/roles-management.spec.ts [admin, permissions]
   - specs/admin/user-role-assignment.spec.ts [admin, permissions]
@@ -93,6 +94,7 @@ component regressions retain retry recovery for temporary failures.
   - specs/events/organizer-registration-export.spec.ts
   - specs/events/organizer-signup.spec.ts
   - specs/events/registration-addons.test.ts
+  - specs/events/registration-answers.spec.ts
   - specs/events/registration-page-readiness.test.ts [offline helper]
   - specs/events/registration-transfer.spec.ts
   - specs/events/share-event.spec.ts
@@ -293,10 +295,16 @@ component regressions retain retry recovery for temporary failures.
 - `specs/events/free-registration.test.ts` covers the seeded free-registration
   happy path, confirms the persisted registration and confirmed counter, then
   restores the touched registration rows and registration-option counters.
+- `specs/events/registration-answers.spec.ts` compares an application awaiting
+  approval with a synthetic unpaid checkout. Both remain pending in the answers
+  list while the roster distinguishes them.
+- `specs/admin/member-onboarding-answers.spec.ts` checks that the member name
+  and answers action fit together at 375px and the desktop column remains available.
 - `specs/events/manual-approval.spec.ts` uses the seeded free and paid scenario
   handles with a deterministic application-mode override. It proves participant
   application without capacity or payment, authorized organizer approval, free
-  confirmation, one paid Checkout claim/session, Stripe-backed confirmation,
+  confirmation with a live answers refresh, one paid Checkout claim/session,
+  Stripe-backed confirmation,
   participant refresh, sequential duplicate-action safety, interrupted payment
   setup retry, and pending-payment cancellation with capacity release. The
   shared scenario helper restores registrations, event timing, option mode and

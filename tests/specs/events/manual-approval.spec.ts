@@ -1,7 +1,10 @@
 import type { Browser, Page } from '@playwright/test';
 import type { DateTime } from 'luxon';
 
+import { eq } from 'drizzle-orm';
+
 import { adminStateFile, userStateFile } from '../../../helpers/user-data';
+import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/parallel-test';
 import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
 import {
@@ -164,6 +167,21 @@ test.describe('Manual approval registrations', () => {
       }),
     ).toEqual({ confirmedSpots: 0, reservedSpots: 0 });
 
+    const [question] = await database
+      .insert(schema.eventRegistrationQuestions)
+      .values({
+        eventId: scenario.eventId,
+        registrationOptionId: scenario.optionId,
+        required: false,
+        title: 'Dietary requirements',
+      })
+      .returning();
+    registerDatabaseCleanup(async (db) => {
+      await db
+        .delete(schema.eventRegistrationQuestions)
+        .where(eq(schema.eventRegistrationQuestions.id, question.id));
+    });
+
     const organizer = await openOrganizerView({
       registerDatabaseCleanup,
       browser,
@@ -178,6 +196,12 @@ test.describe('Manual approval registrations', () => {
       ),
     ).toBeVisible();
     await expect(organizer.page.getByText('Awaiting approval')).toBeVisible();
+    const answers = organizer.page.getByTestId('event-registration-answers');
+    await answers.getByRole('radio', { name: 'By attendee' }).click();
+    const attendee = answers.getByRole('heading', {
+      name: `${scenario.participant.firstName} ${scenario.participant.lastName}`,
+    });
+    await expect(attendee).toContainText('Pending');
     const approveButton = organizer.page.getByRole('button', {
       name: 'Approve application',
     });
@@ -190,6 +214,9 @@ test.describe('Manual approval registrations', () => {
       timeout: 20_000,
     });
     await expect(approveButton).toHaveCount(0);
+    await expect(attendee).toHaveText(
+      `${scenario.participant.firstName} ${scenario.participant.lastName}`,
+    );
 
     await expect
       .poll(async () => {

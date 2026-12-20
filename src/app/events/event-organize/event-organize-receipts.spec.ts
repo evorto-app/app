@@ -199,6 +199,14 @@ describe('EventOrganize actions', () => {
                   queryKey: ['organizers', 'event-1'],
                 }),
               },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: { questions: [], registrations: [] },
+                  queryKey: ['registration-answers'],
+                }),
+              },
               getRegistrationStatus: {
                 queryKey: () => ['registration-status', 'event-1'],
               },

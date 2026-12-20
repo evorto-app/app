@@ -6,6 +6,8 @@ import { RpcBadRequestError } from '../../errors/rpc-errors';
 import {
   UsersEventSummaryRecord,
   UsersFindManyInput,
+  UsersGetOnboardingAnswers,
+  UsersGetOnboardingAnswersResult,
   UsersUpdateProfile,
   UsersUpdateProfileInput,
 } from './users.rpcs';
@@ -322,5 +324,35 @@ describe('profile payout input prerequisite', () => {
         Schema.decodeUnknownSync(UsersUpdateProfile.errorSchema)(error),
       ).toEqual(error);
     }
+  });
+});
+
+describe('users.getOnboardingAnswers contract', () => {
+  it('requires a member id and decodes answered and unanswered questions', () => {
+    expect(() =>
+      Schema.decodeUnknownSync(UsersGetOnboardingAnswers.payloadSchema)({
+        userId: '',
+      }),
+    ).toThrow();
+    expect(
+      Schema.decodeUnknownSync(UsersGetOnboardingAnswersResult)({
+        questions: [
+          {
+            answer: 'TUM',
+            answeredAt: '2026-12-01T10:00:00.000Z',
+            id: 'question-1',
+            prompt: 'Home university',
+            retired: false,
+          },
+          {
+            answer: null,
+            answeredAt: null,
+            id: 'question-2',
+            prompt: 'Buddy',
+            retired: true,
+          },
+        ],
+      }).questions,
+    ).toHaveLength(2);
   });
 });

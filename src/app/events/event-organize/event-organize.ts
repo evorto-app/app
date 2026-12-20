@@ -1,5 +1,6 @@
 import type {
   EventsCancellableRegistrationStatus,
+  EventsGetOrganizeOverview,
   EventsRegistrationStatus,
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
@@ -61,6 +62,7 @@ import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
 } from '../registration-cancellation-confirmation-dialog.component';
+import { EventRegistrationAnswersComponent } from './event-registration-answers.component';
 import {
   ManualCheckInDialogComponent,
   type ManualCheckInDialogData,
@@ -94,10 +96,18 @@ export const computeEventOrganizeStats = (
   };
 };
 
+type OrganizerOverview = typeof EventsGetOrganizeOverview.successSchema.Type;
+
+const canReadPhones = (overview: OrganizerOverview | undefined) =>
+  overview?.registrationOptions.some(
+    (option) => option.canApproveRegistrations,
+  ) ?? false;
+
 interface EventOrganizeStateQueryKeys {
   eventDetails: readonly unknown[];
   organizerAccess: readonly unknown[];
   organizerOverview: readonly unknown[];
+  registrationAnswers: readonly unknown[];
   registrationStatus: readonly unknown[];
   scannerAccess: readonly unknown[];
   userEvents: readonly unknown[];
@@ -106,7 +116,7 @@ interface EventOrganizeStateQueryKeys {
 interface ExactQueryInvalidator {
   invalidateQueries(
     filters: { exact: true; queryKey: readonly unknown[] },
-    options: { throwOnError: true },
+    options: { throwOnError: boolean },
   ): Promise<unknown>;
 }
 
@@ -114,21 +124,21 @@ export const invalidateEventOrganizeStateQueries = async (
   queryClient: ExactQueryInvalidator,
   queryKeys: EventOrganizeStateQueryKeys,
 ): Promise<void> => {
-  await Promise.all(
-    [
-      queryKeys.organizerOverview,
-      queryKeys.eventDetails,
-      queryKeys.registrationStatus,
-      queryKeys.organizerAccess,
-      queryKeys.scannerAccess,
-      queryKeys.userEvents,
-    ].map((queryKey) =>
+  const { registrationAnswers, ...coreQueries } = queryKeys;
+  await Promise.all([
+    // The answers panel owns its error and retry. A failed read must not
+    // prevent phone numbers from refreshing after the overview settles.
+    queryClient.invalidateQueries(
+      { exact: true, queryKey: registrationAnswers },
+      { throwOnError: false },
+    ),
+    ...Object.values(coreQueries).map((queryKey) =>
       queryClient.invalidateQueries(
         { exact: true, queryKey },
         { throwOnError: true },
       ),
     ),
-  );
+  ]);
 };
 
 export const groupEventOrganizeRegistrationOptions = <
@@ -354,6 +364,7 @@ export const receiptSubmissionActionDisabled = ({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ContactLinksComponent,
+    EventRegistrationAnswersComponent,
     TenantDatePipe,
     FontAwesomeModule,
     MatButtonModule,
@@ -402,9 +413,7 @@ export class EventOrganize {
   protected readonly phoneNumbersEnabled = computed(
     () =>
       this.organizerOverviewQuery.isSuccess() &&
-      this.organizerOverviewQuery
-        .data()
-        .registrationOptions.some((option) => option.canApproveRegistrations),
+      canReadPhones(this.organizerOverviewQuery.data()),
   );
   protected readonly phoneNumbersQuery = injectQuery(() => ({
     ...this.rpc.eventContacts.attendeePhoneNumbers.queryOptions({
@@ -918,10 +927,14 @@ export class EventOrganize {
 
   private async invalidateOrganizerState(): Promise<void> {
     const eventId = this.eventId();
+    const organizerOverview = this.rpc.events.getOrganizeOverview.queryKey({
+      eventId,
+    });
     await invalidateEventOrganizeStateQueries(this.queryClient, {
       eventDetails: this.rpc.events.findOne.queryKey({ id: eventId }),
       organizerAccess: this.rpc.events.canOrganize.queryKey({ eventId }),
-      organizerOverview: this.rpc.events.getOrganizeOverview.queryKey({
+      organizerOverview,
+      registrationAnswers: this.rpc.events.getRegistrationAnswers.queryKey({
         eventId,
       }),
       registrationStatus: this.rpc.events.getRegistrationStatus.queryKey({
@@ -930,8 +943,12 @@ export class EventOrganize {
       scannerAccess: this.rpc.users.canUseScanner.queryKey(),
       userEvents: this.rpc.users.events.queryKey(),
     });
-    // Approving or cancelling changes whose shared number may be shown.
-    if (this.phoneNumbersEnabled()) await this.phoneNumbersQuery.refetch();
+    // The observer signal may still reflect access before the overview refetch.
+    const updated =
+      this.queryClient.getQueryData<OrganizerOverview>(organizerOverview);
+    if (this.eventId() === eventId && canReadPhones(updated)) {
+      await this.phoneNumbersQuery.refetch();
+    }
   }
 
   private async prepareAttachment(

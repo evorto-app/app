@@ -19,6 +19,7 @@ import {
   UserRpcError,
   UsersAssignRolesError,
   UsersFindManyError,
+  UsersGetOnboardingAnswersError,
   UsersUpdateProfileError,
 } from './users.errors';
 
@@ -81,6 +82,34 @@ export const UsersFindMany = asRpcQuery(
     error: UsersFindManyError,
     payload: UsersFindManyInput,
     success: UsersFindManyResult,
+  }),
+);
+
+export const UsersOnboardingAnswer = Schema.Struct({
+  answer: Schema.NullOr(Schema.String),
+  answeredAt: Schema.NullOr(Schema.String),
+  id: Schema.NonEmptyString,
+  prompt: Schema.String,
+  retired: Schema.Boolean,
+});
+
+export type UsersOnboardingAnswer = Schema.Schema.Type<
+  typeof UsersOnboardingAnswer
+>;
+
+export const UsersGetOnboardingAnswersResult = Schema.Struct({
+  questions: Schema.Array(UsersOnboardingAnswer),
+});
+
+export type UsersGetOnboardingAnswersResult = Schema.Schema.Type<
+  typeof UsersGetOnboardingAnswersResult
+>;
+
+export const UsersGetOnboardingAnswers = asRpcQuery(
+  Rpc.make('users.getOnboardingAnswers', {
+    error: UsersGetOnboardingAnswersError,
+    payload: Schema.Struct({ userId: Schema.NonEmptyString }),
+    success: UsersGetOnboardingAnswersResult,
   }),
 );
 
@@ -212,6 +241,7 @@ export class UsersRpcs extends RpcGroup.make(
   UsersAuthDataFind,
   UsersCanUseScanner,
   UsersFindMany,
+  UsersGetOnboardingAnswers,
   UsersEventsFindMany,
   UsersMaybeSelf,
   UsersSetHomeTenant,

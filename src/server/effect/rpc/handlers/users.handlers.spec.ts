@@ -31,6 +31,7 @@ import {
   UsersCanUseScanner,
   UsersEventsFindMany,
   UsersFindMany,
+  UsersGetOnboardingAnswers,
   UsersUpdateProfile,
   type UsersUpdateProfileInput,
 } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
@@ -1671,6 +1672,130 @@ describe('profile payout writer guards', () => {
       expect(error._tag).toBe('RpcUnauthorizedError');
       expect(fixture.executeValues).not.toHaveBeenCalled();
       expect(fixture.transactionCommands).toEqual([]);
+    }),
+  );
+});
+
+describe('users.getOnboardingAnswers', () => {
+  const readAnswers = () =>
+    userHandlers['users.getOnboardingAnswers'](
+      { userId: 'user-2' },
+      userHandlerOptions(
+        UsersGetOnboardingAnswers.middleware(RpcRequestContextMiddleware),
+      ),
+    );
+
+  it.effect('refuses anonymous callers before any query runs', () =>
+    Effect.gen(function* () {
+      const select = vi.fn();
+      const error = yield* readAnswers().pipe(
+        Effect.flip,
+        provideUserHandlerContext(
+          createUserHandlerContext({ authenticated: false }),
+        ),
+        Effect.provide(Layer.succeed(Database, { select } as never)),
+      );
+
+      expect(error._tag).toBe('RpcUnauthorizedError');
+      expect(select).not.toHaveBeenCalled();
+    }),
+  );
+
+  it.effect('refuses members without users:viewAll before any query runs', () =>
+    Effect.gen(function* () {
+      const select = vi.fn();
+      const error = yield* readAnswers().pipe(
+        Effect.flip,
+        provideUserHandlerContext(
+          createUserHandlerContext({ permissions: ['events:create'] }),
+        ),
+        Effect.provide(Layer.succeed(Database, { select } as never)),
+      );
+
+      expect(error._tag).toBe('RpcForbiddenError');
+      expect(select).not.toHaveBeenCalled();
+    }),
+  );
+
+  it.effect('answers members with users:viewAll', () =>
+    Effect.gen(function* () {
+      const select = vi
+        .fn()
+        .mockImplementationOnce(() => ({
+          from: () => ({
+            where: () => ({
+              limit: () => Effect.succeed([{ id: 'membership-1' }]),
+            }),
+          }),
+        }))
+        .mockImplementationOnce(() => ({
+          from: () => ({
+            where: () => ({
+              orderBy: () =>
+                Effect.succeed([
+                  {
+                    id: 'question-1',
+                    prompt: 'Home university',
+                    retiredAt: null,
+                  },
+                ]),
+            }),
+          }),
+        }))
+        .mockImplementationOnce(() => ({
+          from: () => ({
+            where: () => ({
+              orderBy: () =>
+                Effect.succeed([
+                  {
+                    answer: 'TUM',
+                    answeredAt: new Date('2026-12-01T10:00:00.000Z'),
+                    questionId: 'question-1',
+                  },
+                ]),
+            }),
+          }),
+        }));
+
+      const result = yield* readAnswers().pipe(
+        provideUserHandlerContext(
+          createUserHandlerContext({ permissions: ['users:viewAll'] }),
+        ),
+        Effect.provide(Layer.succeed(Database, { select } as never)),
+      );
+
+      expect(result).toEqual({
+        questions: [
+          {
+            answer: 'TUM',
+            answeredAt: '2026-12-01T10:00:00.000Z',
+            id: 'question-1',
+            prompt: 'Home university',
+            retired: false,
+          },
+        ],
+      });
+    }),
+  );
+
+  it.effect('reports a user outside the tenant as not found', () =>
+    Effect.gen(function* () {
+      const select = vi.fn().mockImplementationOnce(() => ({
+        from: () => ({
+          where: () => ({ limit: () => Effect.succeed([]) }),
+        }),
+      }));
+
+      const error = yield* readAnswers().pipe(
+        Effect.flip,
+        provideUserHandlerContext(
+          createUserHandlerContext({ permissions: ['users:viewAll'] }),
+        ),
+        Effect.provide(Layer.succeed(Database, { select } as never)),
+      );
+
+      expect(error._tag).toBe('UserOnboardingAnswersNotFoundError');
+      expect(select).toHaveBeenCalledTimes(1);
     }),
   );
 });
