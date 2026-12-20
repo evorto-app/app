@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MA9G2R39AGH0D4Z766SJAN55",
+  "session_id": "01a29018-a49c-7c11-afb7-fa06d2315082",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T10:31:11.486122Z",
+  "branch": "heddendorp/section-admin-rules",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/server/effect/rpc/handlers/users.handlers.postgres.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "2ea43b1c43ae",
+  "checkpoint_transcript_start": 2079,
+  "transcript_lines_at_start": 2079,
+  "compact_transcript_start": 421,
+  "token_usage": {
+    "input_tokens": 8885,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1864781,
+    "output_tokens": 2833,
+    "api_call_count": 18,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 3912,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 6,
+      "entropy": 3904,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 11
+  }
+}
