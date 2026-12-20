@@ -3,7 +3,6 @@ import { Component, signal } from '@angular/core';
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import {
   includesPermission,
@@ -80,7 +79,6 @@ describe('NavigationComponent accessibility', () => {
     await TestBed.configureTestingModule({
       imports: [NavigationComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([{ component: TestRouteComponent, path: 'events' }]),
         provideTanStackQuery(queryClient),
         {
