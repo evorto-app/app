@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { Router } from '@angular/router';
 import {
   injectMutation,
@@ -63,7 +64,7 @@ export class DeleteTemplateComponent {
   private readonly router = inject(Router);
   private readonly rpc = AppRpc.injectClient();
 
-  public async open(menuTrigger?: HTMLButtonElement): Promise<void> {
+  public async open(menuTrigger?: MatMenuTrigger): Promise<void> {
     const title = this.templateTitle();
     if (title === undefined || this.dialogOpen()) return;
     const templateId = this.templateId();
@@ -82,9 +83,10 @@ export class DeleteTemplateComponent {
           remove: () => this.deleteTemplate(templateId, title),
         },
         // The mobile menu item disappears as the dialog opens.
-        restoreFocus: menuTrigger ?? true,
+        restoreFocus: !menuTrigger,
       });
-      await firstValueFrom(dialogReference.afterClosed());
+      const deleted = await firstValueFrom(dialogReference.afterClosed());
+      if (!deleted) menuTrigger?.focus();
     } finally {
       this.dialogOpen.set(false);
     }

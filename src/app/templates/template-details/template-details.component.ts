@@ -5,13 +5,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   input,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { RouterLink, RouterModule } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import {
@@ -83,8 +82,7 @@ export const templateDetailsErrorMessage = (error: unknown): string => {
   templateUrl: './template-details.component.html',
 })
 export class TemplateDetailsComponent {
-  protected readonly actionsButton =
-    viewChild<ElementRef<HTMLButtonElement>>('actionsButton');
+  protected readonly actionsMenu = viewChild(MatMenuTrigger);
   protected readonly deleteTemplate = viewChild(DeleteTemplateComponent);
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly faClock = faClock;

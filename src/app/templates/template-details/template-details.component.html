@@ -23,7 +23,6 @@
   <div class="grow"></div>
   <button
     *appIfAnyPermission="['templates:editAll', 'templates:delete']"
-    #actionsButton
     aria-label="Open template actions"
     mat-icon-button
     [matMenuTriggerFor]="menu"
@@ -40,7 +39,7 @@
       type="button"
       *appIfPermission="'templates:delete'"
       [disabled]="!templateQuery.data()"
-      (click)="deleteTemplate()?.open(actionsButton()?.nativeElement)"
+      (click)="deleteTemplate()?.open(actionsMenu())"
     >
       Delete template
     </button>
