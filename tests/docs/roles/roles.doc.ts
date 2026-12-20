@@ -311,7 +311,9 @@ Only Section Admins can create roles, change roles and give roles to members. Ot
       body: `
 ### Choose the first Section Admin
 
-A new organization starts with no one in the built-in **Section Admin** role. Once the first person you want to appoint has joined, an Evorto platform administrator opens **Members**, finds that person and selects **Section Admin** under **Assigned roles**. From then on, no one can remove the last Section Admin.
+A new organization starts with no one in the built-in **Section Admin** role. The platform administrator making the first appointment must already have a user account saved in Evorto. They don't need to join the organization, but the person they appoint must have joined it.
+
+The platform administrator opens **Members**, finds that person and selects **Section Admin** under **Assigned roles**. From then on, no one can remove the last Section Admin.
 
 ### Hand over the Section Admin role
 
