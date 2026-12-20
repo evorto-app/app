@@ -186,6 +186,9 @@ management from receipt access.
   participants the target should show zero participants and one organizer.
   Confirm real option names, arrivals, contact groups and deliberate reveal
   of payment holds.
+- **Planned** — compare expected and actual income and costs in the
+  [organizer budget](#check-the-event-budget). A confirmed organizer can see
+  those totals without being able to open the detailed Finance summary.
 - **Current** — the roster has separate XLSX downloads with and without
   answers. Check-in times in the [workbook](../../src/server/exports/event-registrations-spreadsheet.ts)
   use section time in `YYYY-MM-DD HH:mm` format. The column heading omits
@@ -224,15 +227,37 @@ and rejection, including the extra grant for self-approval. In Receipt
 reimbursements, group approved expenses by recipient and currency. Recording
 payment must not issue an attendee refund. Compare with Transactions.
 
-**Planned** — open the event summary in Finance via a checked link in
-Organize. Reconcile fees, refunds and provisional totals against transaction
-history. In Outstanding receipts, clear the final receipt of one of two ended
-events. Only that event leaves the queue. Today's lists group review and
-reimbursement work separately.
+**Planned** — in Outstanding receipts, clear the final receipt of one of two
+ended events. Only that event leaves the queue. Today's lists group review
+and reimbursement work separately.
 
 [Expense rules](../../PRODUCT.md#receipts-and-reimbursements) ·
 [Finance routes](../../src/app/finance/finance.routes.ts) ·
 [Receipt tests](../../tests/specs/finance/receipts-flows.spec.ts)
+
+### Check the event budget
+
+**Planned** — open Organize as a confirmed organizer. Compare the four
+[budget amounts](../../PRODUCT.md#event-budget-and-financial-summary)
+using an event with 30 participant places at €10, 10 at €20 and five
+free helper places.
+
+| What to check   | Example                                                                                             | Expected result                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Expected income | All participant places sell at the listed prices.                                                   | €500 at full capacity. The free helpers add no income.                                                                           |
+| Expected costs  | The last three runs cost €260, €300 and €340 for 20, 30 and 40 confirmed people across all options. | €300 × 45 ÷ 30 = €450. All 45 places count, including helpers.                                                                   |
+| Actual income   | Eight €10 places and two €20 places have been paid. Another checkout is pending.                    | €120 received. The pending checkout contributes nothing.                                                                         |
+| Actual costs    | €120 approved, €60 reimbursed, €40 awaiting review and €15 rejected.                                | €220 including €40 awaiting review. Approval or reimbursement of that €40 keeps the total at €220. Rejection reduces it to €180. |
+
+Repeat with no history, one previous run and no confirmed people. Check
+that a guest counts as a person and that another section's runs cannot
+affect the estimate. A new signup changes paid income only once payment
+succeeds. It leaves the capacity-based estimates unchanged.
+
+With [the required Finance access](permissions.md#finance), follow the link
+to the same event in Finance. Reconcile collections, fees, refunds and
+provisional amounts with transaction history. Verify the denied direct
+link separately as an organizer without View transactions.
 
 ## After the event
 

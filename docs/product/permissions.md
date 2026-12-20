@@ -28,10 +28,12 @@ describes. [EVO-114](https://linear.app/evorto/issue/EVO-114)
    Recheck at the server on each request. Losing a relationship ends its
    rights even if a page is still open. Separate role grants still apply.
 5. **Platform authority.** The [request resolver](../../src/server/context/request-context-resolver.ts)
-   grants a verified operator all section capabilities and the platform
-   grant `globalAdmin:manageTenants`. The platform group is `globalAdmin:*`.
-   Reject both in section roles. The operator keeps real role IDs, never
-   synthetic eligibility or a ticket. [Platform pages](../../src/app/global-admin/global-admin.routes.ts)
+   gives a verified operator every section capability on the app user.
+   The [request](../../src/server/context/http-request-context.ts) also carries
+   `globalAdmin:manageTenants`. That key stays off the app user. Section
+   roles cannot grant it or `globalAdmin:*`. The operator keeps real role
+   IDs. Authority alone creates no eligibility or ticket.
+   [Platform pages](../../src/app/global-admin/global-admin.routes.ts)
    use [dedicated handlers](../../src/server/effect/rpc/handlers/global-admin.handlers.ts)
    for cross-section setup, audit and delivery outcomes.
 
@@ -98,8 +100,19 @@ and [review](../../src/server/effect/rpc/handlers/events/events-review.handlers.
 
 **Gaps.** Edit all events does not imply template viewing. An editor may
 open a draft yet fail to load the rates needed to save. The current editor
-locks after submission. A platform operator's section permissions do not
-guarantee listing a published event hidden by that operator's actual roles.
+locks after submission.
+
+**Finding an event and running it are separate checks.** The
+[event queries](../../src/server/effect/rpc/handlers/events/events-query.handlers.ts)
+look for platform inspection authority on the app user. The
+[RPC context](../../src/server/effect/rpc/app-rpcs.request-handler.ts) keeps
+request and user permissions separate. As a result, a published event with
+only restricted choices can disappear from the list for a platform operator
+without a matching role. Organize all events alone also leaves the list
+filtered. Both users can still open that published event through a direct
+organizer link. Organize all events alone does not grant access to someone
+else's draft or supply the extra permissions for manual admission and
+cancellation. A verified platform operator has those permissions.
 
 **Target** — preserve review state for authorized edits. Restrict removal to
 unused records. Keep ordinary creators limited to their own unused drafts.
@@ -180,9 +193,22 @@ Receipt management alone can open the Finance area without qualifying for
 any of its three links. The event page remains the submission path.
 Finance permissions cannot substitute for registration-answer access in the
 [agreed event workflow](../../PRODUCT.md#running-an-event).
-For the [planned event summary](../../PRODUCT.md#receipts-and-reimbursements),
-both the link in Organize and the destination in Finance require event
-overview access and View transactions. Test each permission in isolation.
+
+**Planned event budget.** Check [the four totals and the detailed summary](../../PRODUCT.md#event-budget-and-financial-summary)
+separately. Each row assumes only the named access in the current section.
+
+| Who is viewing the event                    | Budget in Organize | Finance link and detailed summary |
+| ------------------------------------------- | ------------------ | --------------------------------- |
+| Confirmed organizer of this event           | Yes                | No                                |
+| Organize all events                         | Yes                | No                                |
+| Manage receipts only                        | No                 | No                                |
+| View transactions only                      | No                 | No                                |
+| Event overview access and View transactions | Yes                | Yes                               |
+
+Verify the same rules on direct requests. Removing a confirmed organizer
+must remove their access unless another grant still qualifies them. Return
+only the budget figures and their basis to the organizer. Never send
+individual historical receipts or transaction rows with those totals.
 
 ## Checking a change
 
@@ -190,6 +216,10 @@ Exercise both the UI and the underlying request with a permitted user,
 a user missing just one required grant and the same user in another section.
 Recheck an open view after revocation. Include platform authority without
 membership, and distinguish personal eligibility from administrative access.
+Compare a [resolved operator](../../src/server/context/request-context-resolver.spec.ts)
+with a user holding only Organize all events. Test a role-restricted
+event before and after publication. Supplying the
+platform key on both the request and its user would hide the discovery gap.
 
 Start with [dependency tests](../../src/shared/permissions/permissions.spec.ts),
 [tenant and platform cases](../../tests/specs/permissions/),

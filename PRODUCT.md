@@ -443,6 +443,9 @@ defaults pending that decision. [EVO-114](https://linear.app/evorto/issue/EVO-11
 - Show participant places and organizer staffing separately, using real
   option names and attendance. Put contact actions and the roster next.
   Reveal pending payments on request. [EVO-117](https://linear.app/evorto/issue/EVO-117)
+- **Planned** — compare expected and actual income and costs in the
+  [event budget](#event-budget-and-financial-summary). Keep the roster
+  and attendance controls easy to reach.
 - For registration answers on screen and in the separate opt-in XLSX export,
   require a confirmed organizing registration for this event or **Organize
   all events**. Neither creation nor receipt access alone qualifies. Check
@@ -494,13 +497,41 @@ currency, using current payout details. [EVO-45](https://linear.app/evorto/issue
   clears. Show it again if another receipt needs attention. No formal
   closeout or subsidy setup is required. Off-app work can remain open.
   [EVO-163](https://linear.app/evorto/issue/EVO-163#comment-85aea871-c46f-404a-ba22-ea83bdae57a2)
-- **Planned summary.** Put event financials in Finance. Show a link on the
-  organizer page only to authorized users. Require access to the event's
-  organizer page and transaction-view authority. Recheck both on direct
-  navigation.
-  Reconcile collections, fees, refunds and net before expenses. Label pending
-  totals provisional. Separate receipt status and reimbursements from
-  attendee refunds. [EVO-76](https://linear.app/evorto/issue/EVO-76#comment-e5d8dcae-8945-46a1-ac01-aa9a77803b8e)
+
+### Event budget and financial summary
+
+**Planned in Organize.** Give organizers a compact [budget overview](https://linear.app/evorto/issue/EVO-76#comment-6b04edc2-393a-4e80-9c8a-6326ec7e28c3)
+for this event. Show the four amounts together so the team can compare
+the plan with what has happened so far.
+
+| Budget | Expected                                                                                                                | Actual so far                                                                                                                     |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Income | Multiply each participant option's price by its place limit and add the results. Label this as income at full capacity. | Use amounts paid for registrations after discounts. Exclude unpaid places and pending checkouts.                                  |
+| Costs  | Scale the average cost of the last three runs to the size of this event.                                                | Count submitted, approved and reimbursed receipts once each. Show how much of the total awaits review. Exclude rejected receipts. |
+
+For the [cost estimate](https://linear.app/evorto/issue/EVO-76#comment-52510ceb-14a7-4b51-bd55-6c6bfff49256),
+use the last three completed runs of the same template in this section.
+Multiply their average cost by the new event's total capacity and divide
+by their average confirmed headcount. Include **all options** in both
+headcounts and count guests as people. Use the same runs for both averages.
+For example, €300 per run for 30 confirmed people scales to €450 for 45
+places, even before anyone registers.
+
+Show how many runs informed the estimate. If only one or two exist, use
+those. With no comparable history or a zero denominator, mark the estimate
+unavailable. Never present missing history as a zero cost.
+
+Show this overview to confirmed organizers of the event, people with
+**Organize all events** and authorized viewers of the detailed Finance
+summary. These totals grant no access to individual transactions, previous
+events' receipts or registration answers.
+
+**Planned in Finance.** Reconcile collections, fees, refunds and net before
+expenses. Label pending totals provisional. Separate receipt status and
+reimbursements from attendee refunds. Require event overview access and
+**View transactions** for both the link from Organize and the detailed
+summary. Recheck both on direct navigation and on the server.
+[EVO-76](https://linear.app/evorto/issue/EVO-76#comment-e5d8dcae-8945-46a1-ac01-aa9a77803b8e)
 
 ## Reporting, ratings and photos
 
@@ -619,8 +650,8 @@ the live guide independently before claiming a release is available there.
   waitlist reservation queues.
 - One-step event cancellation, configurable implicit organizer grants and
   routine card disputes. Keep decisions on future exceptions in Linear.
-- Push notifications, sophisticated budgeting, automatic archival and any
-  undocumented personal-data retention schedule.
+- Push notifications, budgeting beyond the [four organizer totals](#event-budget-and-financial-summary),
+  automatic archival and any undocumented personal-data retention schedule.
 - Hard-coded ESN-only assumptions and rigid requirements-to-test matrices.
 
 ## Design Watchpoints
