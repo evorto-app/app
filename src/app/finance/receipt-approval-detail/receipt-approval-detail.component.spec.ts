@@ -8,7 +8,6 @@ import type { MutationFunctionContext } from '@tanstack/angular-query-experiment
 import type { Schema } from 'effect';
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -394,7 +393,6 @@ describe('receipt review component mutation outcomes', () => {
       imports: [ReceiptApprovalDetailComponent],
       providers: [
         provideRouter([]),
-        provideNoopAnimations(),
         provideTanStackQuery(queryClient),
         {
           provide: ActivatedRoute,
