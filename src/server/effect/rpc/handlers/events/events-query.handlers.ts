@@ -6,6 +6,7 @@ import type {
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
 import { RpcForbiddenError } from '@shared/errors/rpc-errors';
+import { registrationOptionMatchesRoles } from '@shared/event-discovery';
 import {
   includesPermission,
   type Permission,
@@ -35,6 +36,7 @@ import { Effect, Option } from 'effect';
 import { groupBy } from 'effect/Array';
 import { DateTime } from 'luxon';
 
+import type { RpcRequestContextShape } from '../../../../../shared/rpc-contracts/app-rpcs';
 import type { AppRpcHandlers } from '../shared/handler-types';
 
 import {
@@ -53,6 +55,7 @@ import { serverClockConfig } from '../../../../config/server-config';
 import { resolveRegistrationDiscount } from '../../../../discounts/registration-discount';
 import { verifiedDiscountCardCoversEvent } from '../../../../discounts/verified-discount-card';
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
+import { tenantOutboundUrl } from '../../../../tenant-outbound-url';
 import { RpcAccess } from '../shared/rpc-access.service';
 import { loadEventGraphDetail } from './event-graph.loader';
 import {
@@ -245,6 +248,23 @@ export const eventRegistrationOptionRoleEligibilityFilter = ({
         ]
       : []),
   ) ?? sql<boolean>`false`;
+
+const eventLinkPreview = Effect.fn('eventLinkPreview')(function* (
+  tenant: RpcRequestContextShape['tenant'],
+  eventId: string,
+) {
+  const url = yield* tenantOutboundUrl(
+    tenant,
+    `/events/${encodeURIComponent(eventId)}`,
+  );
+  const { logoUrl } = tenant;
+  const imageUrl = logoUrl
+    ? URL.canParse(logoUrl)
+      ? logoUrl
+      : yield* tenantOutboundUrl(tenant, logoUrl)
+    : null;
+  return { imageUrl, url };
+}, Effect.orDie);
 
 export const eventReviewMetadata = <Reviewer>({
   canEdit,
@@ -912,9 +932,6 @@ export const eventQueryHandlers = {
                 Effect.map((roleRecords) => roleRecords.map((role) => role.id)),
               ),
           )));
-      const allowUnrestrictedOptions =
-        user !== null || rolesToFilterBy.length > 0;
-
       const event = yield* databaseEffect((database) =>
         database.query.eventInstances.findFirst({
           columns: {
@@ -1023,13 +1040,12 @@ export const eventQueryHandlers = {
       const roleIdsToFilterBy = new Set(rolesToFilterBy);
       const visibleRegistrationOptions = bypassRegistrationOptionEligibility
         ? event.registrationOptions
-        : event.registrationOptions.filter(
-            (registrationOption) =>
-              (allowUnrestrictedOptions &&
-                registrationOption.roleIds.length === 0) ||
-              registrationOption.roleIds.some((roleId) =>
-                roleIdsToFilterBy.has(roleId),
-              ),
+        : event.registrationOptions.filter((registrationOption) =>
+            registrationOptionMatchesRoles({
+              roleIds: registrationOption.roleIds,
+              signedIn: user !== null,
+              viewerRoleIds: roleIdsToFilterBy,
+            }),
           );
       const hasAnyRegistrationOption = event.registrationOptions.length > 0;
       const isRegistrationOptionsHiddenByEligibility =
@@ -1306,6 +1322,14 @@ export const eventQueryHandlers = {
         hasRegistrationOptions: hasAnyRegistrationOption,
         icon: event.icon,
         id: event.id,
+        // For a signed-out caller the options left here are the ones that list
+        // the event publicly. Link-only and role-restricted events have none.
+        linkPreview:
+          user === null &&
+          event.status === 'APPROVED' &&
+          visibleRegistrationOptions.length > 0
+            ? yield* eventLinkPreview(tenant, event.id)
+            : null,
         location: null,
         registrationOptions: visibleRegistrationOptions.map(
           (registrationOption) => {
@@ -1563,13 +1587,11 @@ export const eventQueryHandlers = {
                 addonPurchases: registration.addonPurchases.flatMap(
                   (purchase) =>
                     purchase.addOn
-                      ? [
-                          {
-                            quantity: purchase.quantity,
-                            title: purchase.addOn.title,
-                            unitPrice: purchase.unitPrice,
-                          },
-                        ]
+                      ? {
+                          quantity: purchase.quantity,
+                          title: purchase.addOn.title,
+                          unitPrice: purchase.unitPrice,
+                        }
                       : [],
                 ),
                 ...priceSnapshot,

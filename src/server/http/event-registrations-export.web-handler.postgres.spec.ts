@@ -48,6 +48,9 @@ const otherOptionId = createId();
 const taskQuestionId = createId();
 const shirtQuestionId = createId();
 
+const sharedPhoneNumber = (index: number) =>
+  `+447700900${String(index).padStart(3, '0')}`;
+
 const userId = Object.fromEntries(
   ['member', 'organizer', 'anna', 'bert', 'pia', 'wanda', 'carl', 'fred'].map(
     (name) => [name, createId()],
@@ -216,13 +219,15 @@ describe('event registration workbook export', () => {
       },
     ]);
     await database.insert(users).values(
-      Object.entries(userId).map(([name, id]) => ({
+      Object.entries(userId).map(([name, id], index) => ({
         auth0Id: `auth0|${id}`,
         communicationEmail: `${name}.contact@example.com`,
         email: `${name}@example.com`,
         firstName: name,
         id,
         lastName: 'Viewer',
+        phoneNumber: sharedPhoneNumber(index),
+        phoneNumberSharedAt: new Date('2026-09-01T00:00:00.000Z'),
       })),
     );
     await database.insert(eventTemplateCategories).values([
@@ -526,6 +531,22 @@ describe('event registration workbook export', () => {
       `attachment; filename="spring-hike-registrations.xlsx"; filename*=UTF-8''Spring%20Hike-registrations.xlsx`,
     );
     expect(await readBody(response)).toEqual(roster);
+  });
+
+  it('never exports the shared phone numbers of registrants', async () => {
+    for (const includeAnswers of [false, true]) {
+      const response = await download(
+        eventId,
+        createContext({ permissions: ['events:organizeAll'] }),
+        includeAnswers,
+      );
+      expect(response.status).toBe(200);
+      const exported = JSON.stringify(await readBody(response));
+      for (let index = 0; index < Object.keys(userId).length; index += 1) {
+        expect(exported).not.toContain(sharedPhoneNumber(index));
+        expect(exported).not.toContain(sharedPhoneNumber(index).slice(1));
+      }
+    }
   });
 
   it('includes question headers and answers when the organizer opts in', async () => {

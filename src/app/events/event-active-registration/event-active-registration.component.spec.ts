@@ -4,6 +4,7 @@ import type {
   EventsRegistrationStatusRecord,
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -26,6 +27,7 @@ import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
+import { EventOrganizerContactsComponent } from '../event-organizer-contacts/event-organizer-contacts.component';
 import {
   clampRegistrationAddonQuantity,
   reconcileRegistrationAddonPurchaseAttempts,
@@ -47,6 +49,15 @@ import {
   registrationTransferCancellationErrorCopy,
   registrationTransferOfferErrorCopy,
 } from './event-active-registration.component';
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-event-organizer-contacts',
+  template: '<p>Organizer contacts for {{ eventId() }}</p>',
+})
+class EventOrganizerContactsStubComponent {
+  readonly eventId = input.required<string>();
+}
 
 const registrationAddon = (
   overrides: Partial<EventsRegistrationAddonRecord> = {},
@@ -672,6 +683,10 @@ describe('EventActiveRegistrationComponent add-on purchase', () => {
     vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
     vi.spyOn(queryClient, 'resetQueries');
 
+    TestBed.overrideComponent(EventActiveRegistrationComponent, {
+      add: { imports: [EventOrganizerContactsStubComponent] },
+      remove: { imports: [EventOrganizerContactsComponent] },
+    });
     await TestBed.configureTestingModule({
       imports: [EventActiveRegistrationComponent],
       providers: [
@@ -764,6 +779,34 @@ describe('EventActiveRegistrationComponent add-on purchase', () => {
       );
     },
   );
+
+  it.each(['CONFIRMED', 'PENDING', 'WAITLIST'] as const)(
+    'lists the event organizers only with a confirmed ticket: %s',
+    (status) => {
+      const root: HTMLElement = render(
+        registrationStatus({ status }),
+      ).nativeElement;
+      expect(
+        root.querySelectorAll('app-event-organizer-contacts'),
+      ).toHaveLength(status === 'CONFIRMED' ? 1 : 0);
+    },
+  );
+
+  it('lists the event organizers once for several registrations', () => {
+    const fixture = TestBed.createComponent(EventActiveRegistrationComponent);
+    fixture.componentRef.setInput('eventId', 'event-1');
+    fixture.componentRef.setInput('registrations', [
+      registrationStatus({ id: 'registration-a', status: 'PENDING' }),
+      registrationStatus({ id: 'registration-b' }),
+      registrationStatus({ id: 'registration-c' }),
+    ]);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelectorAll('app-event-organizer-contacts')).toHaveLength(
+      1,
+    );
+    expect(root.textContent).toContain('Organizer contacts for event-1');
+  });
 
   it('puts the online joining link and instructions alongside the confirmed ticket', () => {
     const fixture = render(

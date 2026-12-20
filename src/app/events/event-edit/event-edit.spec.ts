@@ -325,6 +325,7 @@ const eventDetailFromGraph = (
   hasRegistrationOptions: graph.registrationOptions.length > 0,
   icon: graph.icon,
   id: graph.id,
+  linkPreview: null,
   location: graph.location,
   registrationOptions: graph.registrationOptions.map((option) => ({
     appliedDiscountType: null,

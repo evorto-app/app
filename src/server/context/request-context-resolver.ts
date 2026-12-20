@@ -303,6 +303,7 @@ const resolveUserContextEffect = (
       ...user,
       homeTenantName: user.homeTenant?.name,
       permissions: normalizePermissions(permissions),
+      phoneNumberShared: user.phoneNumberSharedAt !== null,
       roleIds,
     };
   });

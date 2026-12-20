@@ -9,6 +9,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injectable,
@@ -33,7 +34,6 @@ import {
   QueryClient,
 } from '@tanstack/angular-query-experimental';
 import consola from 'consola/browser';
-import { convert } from 'html-to-text';
 import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
 
@@ -56,6 +56,8 @@ import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-l
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { DeleteEventComponent } from '../delete-event/delete-event.component';
 import { EventActiveRegistrationComponent } from '../event-active-registration/event-active-registration.component';
+import { eventDocumentTitle } from '../event-document-title';
+import { eventLinkPreview } from '../event-link-preview';
 import { EventRegistrationOptionComponent } from '../event-registration-option/event-registration-option.component';
 import {
   EventReviewDialogComponent,
@@ -65,6 +67,7 @@ import {
   eventLoadErrorTitle,
   eventReviewActionErrorRequiresRefresh,
 } from '../event-rpc-error';
+import { EventShareButtonComponent } from '../event-share-button/event-share-button.component';
 import { SubmitEventDialogComponent } from '../submit-event-dialog/submit-event-dialog.component';
 import {
   UpdateAnnouncementDiscoveryDialogComponent,
@@ -335,6 +338,7 @@ export class EventDetailsOperations {
     FontAwesomeModule,
     EventRegistrationOptionComponent,
     EventActiveRegistrationComponent,
+    EventShareButtonComponent,
     EventStatusComponent,
     DeleteEventComponent,
     IfAnyPermissionDirective,
@@ -546,12 +550,18 @@ export class EventDetailsComponent {
     effect(() => {
       if (this.eventQuery.isSuccess()) {
         const event = this.eventQuery.data();
-        this.config.updateTitle(event.title);
-        this.config.updateDescription(convert(event.description));
+        this.config.updateTitle(
+          eventDocumentTitle(event, this.config.signedOutServerRender),
+        );
+        this.config.updateLinkPreview(
+          eventLinkPreview(event, this.eventTimezone),
+        );
       } else if (this.eventQuery.isError()) {
         this.config.updateTitle(eventLoadErrorTitle(this.eventQuery.error()));
+        this.config.updateLinkPreview(null);
       }
     });
+    inject(DestroyRef).onDestroy(() => this.config.updateLinkPreview(null));
   }
 
   protected eventAddonTaxRate(addOn: {
