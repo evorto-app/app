@@ -5,7 +5,7 @@ PostgreSQL request path. Cold starts are measured separately and are not allowed
 to hide steady-state regressions.
 
 The operational counterpart is
-[infrastructure/scaleway/LATENCY_MONITORING.md](infrastructure/scaleway/LATENCY_MONITORING.md).
+[the Scaleway latency monitoring runbook](LATENCY_MONITORING.md).
 
 ## Incident baseline
 
@@ -210,19 +210,17 @@ ROLLBACK;
 Store the redacted JSON plan with the performance evidence. Never include
 personal data or credentials.
 
-The current schema makes these measured candidates worth checking:
+Start with the existing indexes and current visibility predicates.
 
-- `event_instances` has no dedicated tenant/start listing index;
-- `event_registration_options` already has an index led by `event_id`;
-- the active registration lookup already has a partial
-  `(event_id, user_id)` index for non-cancelled rows.
-
-Evaluate, but do not blindly add:
-
-- an `event_instances` index led by `tenant_id` and `start`, with status and
-  listed-state ordering chosen from the real plan;
-- whether the existing `event_registration_options(event_id)` index is used;
-- a partial public-list index if approved, listed events dominate the hot path.
+- [Event instances](../../src/db/schema/event-instances.ts) have a measured
+  tenant/end index for the list window. Compare a tenant/start candidate
+  only if the actual sort and time filter justify it.
+- [Registration options](../../src/db/schema/event-registration-options.ts)
+  have an index led by `event_id`. Check its use when filtering by eligible
+  roles. [Announcements](../../ARCHITECTURE.md#event-discovery) have separate
+  audience rules. Neither query can assume a generic listed flag.
+- [Active registrations](../../src/db/schema/event-registrations.ts) have a
+  partial `(event_id, user_id)` index for non-cancelled rows.
 
 For each proposed index:
 

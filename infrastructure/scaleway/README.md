@@ -1,11 +1,22 @@
 # Scaleway Hosting
 
-## Current staging-only operation
+## Staging availability
 
-`main` runs PR Quality and E2E Baseline automatically. When both pass for the
-current commit, `Deploy Scaleway staging` builds or reuses one image and deploys
-ops, worker and web at that digest. Routine tests and staging releases require
-no approval click. Production is not provisioned.
+Check the [dated staging record in EVO-90](https://linear.app/evorto/issue/EVO-90#comment-358d4a2f-0497-43d4-aaf9-dd6c22440996)
+and [workflow state](https://github.com/evorto-app/app/actions/workflows/scaleway-staging.yml)
+before relying on staging. The release operator records who checked, when,
+what was verified and how to resume on EVO-90. Keep launch dates there.
+Passing CI alone does not establish that an environment is available.
+
+After a pause, reconcile actual resources against the reviewed plan. If the
+database was removed, recreate it from seed, publish a new configuration
+snapshot with its new identity and CA, and restore the staging binding and
+worker schedules. Verify readiness, test-mode isolation, alerts and the email
+allowlist before re-enabling automatic delivery under the release plan.
+Use the [acceptance checklist](STAGING_ACCEPTANCE.md). Production requires
+a separate decision.
+
+## Staging configuration
 
 Application deployments do not run Terraform, edit DNS, or read Terraform state.
 They load an immutable, private configuration snapshot from the staging metadata
@@ -160,7 +171,7 @@ option to restore the Terraform-owned 10% value.
 Use [LATENCY_MONITORING.md](LATENCY_MONITORING.md) for warm-path objectives,
 external synthetic checks, trace dashboards, alert thresholds, and latency
 incident response. Application-side improvement work is ordered in
-[../../LATENCY_IMPROVEMENT.md](../../LATENCY_IMPROVEMENT.md).
+[the latency improvement playbook](LATENCY_IMPROVEMENT.md).
 The temporary `Monitor staging latency` workflow has a manual trigger only.
 Successful staging deployments retain a separate
 10-sample report-only baseline in their deployment evidence.
@@ -192,9 +203,10 @@ creates only the Scaleway CNAME; export and inspect the live zone again before
 cutover, and never use a bulk zone replacement.
 
 After the email records have propagated and Scaleway reports the email domain
-healthy, set `validate_tem_dns = true`. The application always sends as
-`Evorto <no-reply@notifications.evorto.app>` and retains tenant-specific
-Reply-To headers.
+healthy, set `validate_tem_dns = true`. The current sender is
+`Evorto <no-reply@notifications.evorto.app>` with a section-specific Reply-To
+when configured. The [planned display name](../../PRODUCT.md#notifications)
+keeps that sending address.
 
 Serverless Containers currently support at most 50 custom domains per
 container. The one-host-per-environment design is below that limit, but any
@@ -203,8 +215,9 @@ before the limit is approached.
 
 ## Deployment and recovery
 
-`scaleway-staging.yml` runs after PR Quality or E2E Baseline completes, or a
-manual dispatch. It waits until both checks pass for the current main revision. It never cancels an active deployment. It:
+When enabled, [Deploy Scaleway staging](../../.github/workflows/scaleway-staging.yml)
+runs after PR Quality or E2E Baseline completes, or on manual dispatch. The
+workflow lets an active deployment finish and then follows these steps.
 
 1. proves that the exact main SHA passed both release gates;
 2. builds Linux/amd64 once as `sha-<full-sha>` or reuses its immutable manifest;
