@@ -128,9 +128,9 @@ export class CategoryListComponent {
     return getErrorMessage(error, 'Template categories could not be loaded.');
   });
   private readonly categoryDialogOpen = signal(false);
-  private readonly createCategoryButton = viewChild<
-    ElementRef<HTMLButtonElement>
-  >('createCategoryButton');
+  private readonly createCategoryButton = viewChild('createCategoryButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
   private readonly injector = inject(Injector);
   private createCategoryMutation = injectMutation(() =>
     this.appRpc.templateCategories.create.mutationOptions(),

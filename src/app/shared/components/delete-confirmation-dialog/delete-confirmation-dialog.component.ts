@@ -138,8 +138,9 @@ export class DeleteConfirmationDialogComponent {
   protected readonly closeLabel = computed(() =>
     this.settled() || this.message() ? 'Close' : 'Cancel',
   );
-  private readonly closeButton =
-    viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly closeButton = viewChild.required('closeButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
   private readonly dialogRef =
     inject<MatDialogRef<DeleteConfirmationDialogComponent, boolean>>(
       MatDialogRef,
