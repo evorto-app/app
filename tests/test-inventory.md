@@ -918,7 +918,8 @@ ESNcard provider credential path.
     a shared link still opens the announcement. Cleanup owns restoration before writes.
   - `docs/events/event-discovery.doc.ts` is the first source in the published
     **Find an event** guide. It uses three disposable approved events to
-    explain role eligibility, main navigation, tenant-timezone date groups,
+    explain role eligibility, main navigation, grouping by viewer day,
+    labeled section time until the device zone is known,
     account sign-up state, desktop and compact navigation, empty results, and
     failed-read recovery. Signed-out checks preserve direct-link access while
     requiring sign-in for choices. Cleanup deletes its registration, options,
