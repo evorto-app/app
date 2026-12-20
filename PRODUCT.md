@@ -663,14 +663,27 @@ documentation, and tenant-authored content remain English-only.
 Supported tenant currencies are `EUR`, `CZK`, and `AUD`. The business timezone
 is an IANA timezone name and defaults to `Europe/Berlin`. Currency is the
 default for newly configured event/finance flows, while recorded monetary
-amounts keep their recorded currency. Timezone governs event scheduling,
-registration and check-in windows, and tenant-facing date/time display. Both
-must be applied consistently in SSR and browser rendering. A tenant
-administrator cannot change either after event or payment data exists; a
-platform-administrator override must be explicit and auditable. Because event
+amounts keep their recorded currency. A tenant administrator cannot change either
+after event or payment data exists; a platform-administrator override must be
+explicit and auditable. Because event
 and template prices are stored as minor units under the tenant currency, an
 in-place platform currency override is rejected once template, event, receipt,
 or transaction data exists.
+
+### Website date and time
+
+- **Organizer editing:** Interpret event schedules, signup windows and deadlines
+  in the section's configured time zone, even when the organizer is traveling.
+  Show that zone in the editor. The device's zone does not change the meaning of
+  an entered time or an existing schedule.
+- **Participant display:** Show timestamps in the viewer's device time zone when
+  known. If it differs from the section's, label the displayed zone inline. On
+  event details, also show the corresponding section-local time. When the
+  viewer's zone is unknown, including during server rendering or without
+  JavaScript, show labeled section-local time.
+- Display conversion never changes a stored instant, an opening or closing rule,
+  or a date-only value. Emails, exports, calendars and static sharing previews
+  are outside this website display rule.
 
 Stripe branding is handled in Stripe where possible.
 
