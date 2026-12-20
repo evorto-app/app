@@ -14,6 +14,8 @@ import * as Headers from 'effect/http/Headers';
 import { Rpc, RpcMessage } from 'effect/rpc';
 import { Pool } from 'pg';
 
+import type { RpcRequestContextShape } from '../../../../shared/rpc-contracts/app-rpcs/rpc-request-context.middleware';
+
 import { databaseLayer } from '../../../../db';
 import { createId } from '../../../../db/create-id';
 import { createNodePgPoolConfig } from '../../../../db/pg-connection-config';
@@ -26,6 +28,7 @@ import {
   usersToTenants,
 } from '../../../../db/schema';
 import { RpcUnauthorizedError } from '../../../../shared/errors/rpc-errors';
+import { ALL_PERMISSIONS } from '../../../../shared/permissions/permissions';
 import {
   RpcRequestContext,
   RpcRequestContextMiddleware,
@@ -35,9 +38,15 @@ import {
   UsersAssignRoles,
   UsersSetHomeTenant,
 } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
-import { PlatformAdministratorAuthority } from '../../../../types/custom/platform-authority';
+import { Context as RequestContext } from '../../../../types/custom/context';
 import { Tenant } from '../../../../types/custom/tenant';
 import { User } from '../../../../types/custom/user';
+import {
+  resolvePlatformAuthority,
+  resolveRequestPermissions,
+  resolveUserContext,
+} from '../../../context/request-context-resolver';
+import { toRpcRequestContext } from '../app-rpcs.request-handler';
 import { RpcAccess } from './shared/rpc-access.service';
 import { userHandlers } from './users.handlers';
 
@@ -300,27 +309,59 @@ describe('Section Admin role assignment', () => {
     ),
   );
 
-  const assign = (
-    actor: 'externalPlatform' | 'platform' | Person,
-    target: Person,
-    roleIds: string[],
-  ) => {
-    const actorId = {
-      ...people,
-      externalPlatform: people.otherAdmin,
-      platform: people.member,
-    }[actor];
-    const userAssigned = actorId !== people.otherAdmin;
-    const actingUser = Schema.decodeUnknownSync(User)({
+  const platformContext = async (actorId: string) => {
+    const authData = {
+      email: `${actorId}@example.com`,
+      'evorto.app/app_metadata': { platformAdministrator: true },
+      sub: `section-admin|${actorId}`,
+    };
+    const platformAuthority = resolvePlatformAuthority(authData);
+    const operator = await Effect.runPromise(
+      resolveUserContext({
+        isAuthenticated: true,
+        oidcUser: authData,
+        tenantId,
+      }).pipe(Effect.provide(sectionAdminDatabaseLayer)),
+    );
+    const context = Schema.decodeUnknownSync(RequestContext)({
+      authentication: { isAuthenticated: true },
+      permissions: resolveRequestPermissions({
+        platformAuthority,
+        user: operator,
+      }),
+      platformAuthority,
+      tenant: sectionAdminTenant,
+      user: operator,
+    });
+    return Effect.runPromise(toRpcRequestContext(context, authData));
+  };
+
+  const memberContext = (actorId: string): RpcRequestContextShape => ({
+    authData: {},
+    authenticated: true,
+    permissions: ['users:assignRoles'],
+    platformAuthority: null,
+    tenant: sectionAdminTenant,
+    user: Schema.decodeUnknownSync(User)({
       auth0Id: `section-admin|${actorId}`,
       communicationEmail: `${actorId}@example.com`,
       email: `${actorId}@example.com`,
       firstName: 'Acting',
       id: actorId,
       lastName: 'User',
-      permissions: userAssigned ? ['users:assignRoles'] : [],
+      permissions: ['users:assignRoles'],
       roleIds: [],
-    });
+    }),
+    userAssigned: true,
+  });
+
+  const assign = (
+    actor: Person | RpcRequestContextShape,
+    target: Person,
+    roleIds: string[],
+  ) => {
+    const context =
+      typeof actor === 'string' ? memberContext(people[actor]) : actor;
     return Effect.runPromise(
       userHandlers['users.assignRoles'](
         { roleIds, userId: people[target] },
@@ -337,22 +378,7 @@ describe('Section Admin role assignment', () => {
           Layer.mergeAll(
             sectionAdminDatabaseLayer,
             RpcAccess.Default,
-            Layer.succeed(RpcRequestContext, {
-              authData: {},
-              authenticated: true,
-              permissions: ['users:assignRoles'],
-              platformAuthority:
-                actor === 'platform' || actor === 'externalPlatform'
-                  ? PlatformAdministratorAuthority.make({
-                      actorEmail: actingUser.email,
-                      actorId: actingUser.auth0Id,
-                      kind: 'platformAdministrator',
-                    })
-                  : null,
-              tenant: sectionAdminTenant,
-              user: actingUser,
-              userAssigned,
-            }),
+            Layer.succeed(RpcRequestContext, context),
           ),
         ),
       ),
@@ -515,7 +541,8 @@ describe('Section Admin role assignment', () => {
   it('keeps the last Section Admin and leaves assignments unchanged', async () => {
     await setHolders('admin1');
 
-    expectLastSectionAdmin(await assign('platform', 'admin1', [memberRoleId]));
+    const operator = await platformContext(people.member);
+    expectLastSectionAdmin(await assign(operator, 'admin1', [memberRoleId]));
     expectLastSectionAdmin(await assign('admin1', 'admin1', [memberRoleId]));
 
     expect(await holders()).toEqual([memberships.admin1]);
@@ -524,14 +551,16 @@ describe('Section Admin role assignment', () => {
   it('does not count a Section Admin of another organization', async () => {
     await setHolders('admin1');
 
-    expectLastSectionAdmin(await assign('platform', 'admin1', []));
+    const operator = await platformContext(people.member);
+    expectLastSectionAdmin(await assign(operator, 'admin1', []));
     expect(await holders()).toEqual([memberships.admin1]);
   });
 
   it('assigns the first Section Admin of an organization without one', async () => {
     await setHolders();
 
-    const result = await assign('platform', 'member', [sectionAdminRoleId]);
+    const operator = await platformContext(people.member);
+    const result = await assign(operator, 'member', [sectionAdminRoleId]);
 
     expect(Result.isSuccess(result)).toBe(true);
     expect(await holders()).toEqual([memberships.member]);
@@ -555,9 +584,17 @@ describe('Section Admin role assignment', () => {
     ]);
     expect(await holders()).toEqual([]);
 
-    const result = await assign('externalPlatform', 'member', [
-      sectionAdminRoleId,
+    const operator = await platformContext(people.otherAdmin);
+    expect(operator.userAssigned).toBe(true);
+    expect(operator.user?.id).toBe(people.otherAdmin);
+    expect(operator.user?.roleIds).toEqual([]);
+    expect(operator.user?.permissions).toEqual(ALL_PERMISSIONS);
+    expect(operator.permissions).toEqual([
+      'globalAdmin:manageTenants',
+      ...ALL_PERMISSIONS,
     ]);
+
+    const result = await assign(operator, 'member', [sectionAdminRoleId]);
 
     expect(Result.isSuccess(result)).toBe(true);
     expect(await holders()).toEqual([memberships.member]);
