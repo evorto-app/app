@@ -1,0 +1,24 @@
+D-32 independent PASS. Cleared to publish exact e1a504d3f178757488ad7bd28564d42070dae7d7 for https://github.com/evorto-app/app/pull/279. Verify clean head, open draft d88674915315046cb5e982e7d34c2dced1c4070f, auto-merge off and main 8af4150528eefa1003f70583ff67fe63bf24c4a3 before push. Stop on unexpected drift. Fast-forward only to evo-44-section-admin-role preserving Franz's history, author and description. Verify remote SHA, mark ready, request Copilot review and monitor fresh full CI and reviews through completion. Report exact head, links, checks and remaining material blockers. No additional edits, comments, thread actions, merge to main, deployment or shared verification.
+
+---
+
+<system_instruction>
+Your chat's context was compacted, so these are your Conductor instructions again. They replace all earlier ones.
+
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+D-53 merged. Start D-54 approved Section Admin integration for https://github.com/evorto-app/app/pull/279 now. Verify clean published e1a504d3f178757488ad7bd28564d42070dae7d7, destination and pull refs, open ready auto-merge off. Merge direct main 82cf46fd8bd86d9f410a829dbb3b154fec6cae5c locally preserving history, animation removal/dialog role fixture, audit zone, event details time assertions and both docs. Document launch prerequisite: persisted Evorto platform operator account, no target membership required for operator, recipient already joined. Preserve self-clear and existing permissions. No product expansion. Commit and report exact SHA, parents and overlap for independent review. Lightweight checks now only. Deletion has shared verification slot until explicit handoff. After handoff respect repo lock, verify affected dialog/event/global-admin and role tests, both handoffs including first appointment and successor removing sole role, browser and guide with disposable data only. Capture desktop/mobile evidence, clean up, release to Dog. Stop for material drift or new blocker. Hold publication for Dog clearance. Later D-54 permits publication, fresh CI, factual replies and supported resolution of seven reviewed threads and protected squash once green and clear. No external changes yet.
