@@ -140,9 +140,10 @@ after cancellation and on a second event.
   location after publication. This does not grant general editing.
   [EVO-116](https://linear.app/evorto/issue/EVO-116)
 - Direct team management combines Organize all events, View all members
-  and a distinct Modify organizers permission. The picker and write must
-  agree. Test an otherwise role-ineligible user of the same section and
-  reject a user from another section. [EVO-68](https://linear.app/evorto/issue/EVO-68)
+  and a distinct Modify organizers permission. Both the picker and the
+  write allow a section user regardless of signup role or personal limit.
+  Retain the [option and capacity checks](../../PRODUCT.md#running-an-event)
+  and reject a user from another section. [EVO-68](https://linear.app/evorto/issue/EVO-68)
 - Keep the cancellation check. Add separate authority for no refund and
   overriding the promised minimum. Retire standalone add-on cancellation.
   [EVO-72](https://linear.app/evorto/issue/EVO-72) · [EVO-148](https://linear.app/evorto/issue/EVO-148)
@@ -179,6 +180,9 @@ Receipt management alone can open the Finance area without qualifying for
 any of its three links. The event page remains the submission path.
 Finance permissions cannot substitute for registration-answer access in the
 [agreed event workflow](../../PRODUCT.md#running-an-event).
+For the [planned event summary](../../PRODUCT.md#receipts-and-reimbursements),
+both the link in Organize and the destination in Finance require event
+overview access and View transactions. Test each permission in isolation.
 
 ## Checking a change
 

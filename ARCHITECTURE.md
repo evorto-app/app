@@ -258,9 +258,11 @@ Attaching the first account is an explicitly confirmed private operation;
 changing or disconnecting it is unsupported. The same external payment account
 may be attached to more than one organization, but that does not join their
 members, events, settings, or records. Every payment action remains scoped to
-the organization where it started. Evorto adds only its application fee;
-organization payment and cancellation settings remain organization-owned, with
-narrower sign-up-option overrides where configured.
+the organization where it started. Evorto's [application fee](src/server/payments/application-fee.ts)
+is rounded in minor currency units on the whole payment. The
+[reduced rate](infrastructure/scaleway/README.md#provisioning-the-prague-application-fee-exception)
+requires explicit provisioning. Organizations control their other payment
+and cancellation settings, with narrower sign-up-option overrides where configured.
 
 Each persisted payment and tax-rate binding retains its owning account. Every
 customer, payment-page, payment, expiry, or refund call uses that account. Do

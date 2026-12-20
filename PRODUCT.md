@@ -18,7 +18,8 @@ what works today and what remains. The
 - **Planned** changes have an agreed direction. A planned improvement does
   not by itself set a launch deadline. [Deferred work](#out-of-scope-for-now)
   and open decisions stay separate.
-- Record changes with the owning Linear issue. When implementation catches
+- Record changes with the owning Linear issue. Where the original proposal
+  differs, follow the linked decision comment. When implementation catches
   up, verify both allowed and denied paths, update the maps and publish guides
   for the delivered flow. See the [product review](https://linear.app/evorto/issue/EVO-112)
   and [verification guidance](QUALITY.md#lightweight-behavior-and-verification-model).
@@ -49,8 +50,8 @@ registration establish different relationships. [EVO-30](https://linear.app/evor
 The first section joined becomes the home organization. Joining another never
 changes it silently. Profile identifies when the current site differs from home
 and lets the user explicitly choose another joined organization as home.
-Communication email belongs to the user across sections and may differ from
-the Auth0 login email.
+Send notifications across sections to the user's chosen communication email.
+It may differ from the Auth0 login email.
 
 Ordinary users finish setup with a verified sign-in identity, name, contact
 email, acceptance of the section’s current privacy policy and answers to all
@@ -70,7 +71,8 @@ retired answers in that section.
 Do not touch other users, other sections or policy acceptances.
 [EVO-70](https://linear.app/evorto/issue/EVO-70#comment-5a11b652-918e-4f31-bdd7-c5fd349a1f15)
 
-A phone number is optional and private until its owner opts in. To share it,
+A phone number belongs to the user across sections. It is optional and
+private until its owner opts in. To share it,
 the owner must have a confirmed registration. Confirmed attendees can see
 organizer names and shared organizer numbers for that event. Confirmed
 organizers and users with **Organize all events** can see shared numbers of
@@ -208,8 +210,9 @@ grants no access, assigns no role and sends no message.
 A registration option describes who may join, the signup window, available
 places, price, discounts, questions, add-ons and whether the person organizes
 the event. Use roles for eligibility, including restrictions for special
-programs. A user has at most one active registration per event, so they cannot
-be both participant and organizer.
+programs. Group organizer and helper opportunities separately from participant
+tickets and describe each duty. A user has at most one active registration
+per event, so they cannot be both participant and organizer.
 
 - **First come, first served.** A free registration confirms when accepted.
   For paid options, hold places and stock until Stripe confirms the outcome.
@@ -230,8 +233,9 @@ be both participant and organizer.
   in that section in the preceding X days. Allow the next one only below N.
   Exempt events neither count nor get blocked. Exclude waitlists and organizer
   registrations. Rescheduling an event does not move a signup between windows.
-  Concurrent attempts cannot exceed the limit. The existing cap counts active
-  registrations independently of their creation dates. [EVO-75](https://linear.app/evorto/issue/EVO-75#comment-cb16e05d-1111-405b-9f33-53f1d7cc99ea)
+  Concurrent attempts cannot exceed the limit. Explain why a signup was
+  blocked. See the [current cap](docs/product/features.md#register-pay-or-withdraw)
+  and [EVO-75](https://linear.app/evorto/issue/EVO-75#comment-cb16e05d-1111-405b-9f33-53f1d7cc99ea).
 
 ### Simple and advanced registration configuration
 
@@ -303,10 +307,13 @@ expired-card state, for production release.
 
 ## Waitlists
 
-Joining a waitlist for a full option is an explicit action. Never add someone
-after a failed signup without their consent. Show organizers demand separately
-from registrations. A waitlist holds no place, stock or signup quota. People
-may leave at any time, including after the confirmed-attendee cutoff.
+Offer a waitlist to eligible participants when a first-come option is full
+and signup is still open. Organizer and application options have no waitlist.
+Joining is an explicit action. Never add someone after a failed signup
+without their consent. A waitlist entry occupies the user's one active choice
+for that event but holds no place, stock or signup quota. Show organizers
+demand separately. People may leave at any time, including after the
+confirmed-attendee cutoff.
 
 Notify eligible waitlisted users once per genuine opening, including when a
 verified checkout expiry is handled by cleanup. A notice guarantees no place.
@@ -576,9 +583,10 @@ Use the same participant-day rule in the website list and calendar. Do not
 carry this display rule into email, exports, static previews, calendar feeds
 or business deadlines. [EVO-164](https://linear.app/evorto/issue/EVO-164)
 
-Use English for the interface, generated guides and platform email copy.
-Section-authored text is free text. Use `de-DE` for date, number and amount
-formatting. The section uses an IANA zone, initially `Europe/Berlin`, and
+Use English for the interface, generated guides, emails and section-authored
+content. For free-text fields this is an editorial expectation. The editor
+does not check the language. Use `de-DE` for date, number and amount formatting.
+The section uses an IANA zone, initially `Europe/Berlin`, and
 one of `EUR`, `CZK` or `AUD`. Keep recorded amounts in their original currency.
 Any template, event, receipt or transaction locks currency, including for
 platform administrators. Events or transactions lock section time-zone

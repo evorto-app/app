@@ -90,16 +90,21 @@ server-confirmed ticket. Never infer payment from a redirect.
   approval, and ending an unapproved application can restore add-on stock
   it never reserved. Check both withdrawal and decline against the original
   capacity and stock. [EVO-140](https://linear.app/evorto/issue/EVO-140)
-- **Waitlist** is an explicit choice on a full option. **Gaps** — leaving is
-  subject to the cancellation cutoff, organizer demand is missing and expiry
-  cleanup can free a place without alerting the list. Compare ordinary
-  cancellation, webhook expiry and [cleanup](../../src/server/registrations/expired-checkout-cleanup.ts).
+- **Waitlist** — compare a full first-come participant option during signup
+  with an application, a helper option and a closed window. Only the first
+  offers a [waitlist](../../src/server/effect/rpc/handlers/events/event-registration.service.ts).
+  **Gaps** — leaving is subject to the cancellation cutoff, organizer demand
+  is missing and expiry cleanup can free a place without alerting the list.
+  Compare ordinary cancellation, webhook expiry and
+  [cleanup](../../src/server/registrations/expired-checkout-cleanup.ts).
   A notification must never create a reservation.
-- **Gap** — Admin Tools → Sign-up rules caps active registrations, including
-  future organizer bookings. For the [rolling quota](https://linear.app/evorto/issue/EVO-75),
-  book two events on the same day for different months. Both count by
-  booking time. An exempt event, organizer signup and cancellation must
-  leave no counted place. Race the final slot.
+- **Gap** — the current limit under Admin Tools → Sign-up rules counts
+  pending and confirmed registrations for events that have yet to start,
+  including organizer bookings. To test the [rolling quota](../../PRODUCT.md#registration-model),
+  book two participant tickets on the same day for events in different
+  months. Both count by booking time. Cancel one and verify that one remains.
+  An exempt event and an organizer signup leave the count unchanged. With
+  one slot left, two simultaneous requests must yield just one new signup.
 - **Cancel** on the attendee's ticket uses ticket terms. Staff can cancel
   from Organize with the additional permission. **Gap** — today's whole-ticket
   dialog uses configured fee terms with no staff amount selector. Test a
@@ -140,8 +145,14 @@ the new QR works, the place count is unchanged and retries cannot admit twice.
 **Current** — Templates → category → template → Create event. Template
 administrators also maintain categories, reusable options, questions and
 add-ons here. Verify the event keeps its snapshot after a template edit.
-Create event starts from a template, even for an announcement.
+Create event starts from a template, even for an announcement. The
+[permission description](../../src/shared/permissions/permissions.ts)
+also mentions a blank event, but that path is unavailable.
 
+- **Current** — count copied questions across all options. A template or
+  event can contain up to [25 questions](../../src/shared/registration-question-limits.ts)
+  and [20 add-on types](../../src/shared/registration-quantity-limits.ts).
+  These limits apply to the whole setup, even in Advanced.
 - **Gaps** — first save needs dates, description and the inherited choice
   list. A participant add-on can be shown at creation and hidden on reopening
   in Simple. Try changing the options before saving, reopening an incomplete
@@ -176,12 +187,14 @@ management from receipt access.
   Confirm real option names, arrivals, contact groups and deliberate reveal
   of payment holds.
 - **Current** — the roster has separate XLSX downloads with and without
-  answers. **Gap** — receipt managers alone can still get the answer workbook.
+  answers. Check-in times in the [workbook](../../src/server/exports/event-registrations-spreadsheet.ts)
+  use section time in `YYYY-MM-DD HH:mm` format. The column heading omits
+  the zone. **Gap** — receipt managers alone can still get the answer workbook.
   The planned screen and answer export must both reject that user.
-- **Planned** — for direct assignment find an existing section user who is
-  ineligible for self-signup. Use a free organizer option without questions.
-  Check authority, notification, capacity and duplicate prevention. Verify
-  that one optional question makes the option unavailable.
+- **Planned** — assign a section user who lacks an eligible signup role and
+  has reached their personal limit. The manager can still add them to a free
+  organizer option with no questions. Verify the notification. A full option,
+  a duplicate registration or even one optional question must block assignment.
 - **Current** — Scanner → personal QR, or manual entry from Organize with
   the extra grant. Admission runs from one hour before start to two hours
   after end. The first action includes the buyer. Admit remaining guests
@@ -255,6 +268,9 @@ Check each with the appropriate [section permissions](permissions.md#section-adm
   pages should accept an eleventh slug, reject a duplicate within one
   section and appear in the footer and sitemap.
 - **New member setup and Legal pages** configure questions, text or links.
+  **Planned** — retire a question, verify that its answers disappear from
+  view immediately, then save onboarding answers as one user. Only that
+  user's retired answers in the current section should be deleted.
   **Gap** — the current public pages use the section's link or text. Check
   that the required platform notice remains reachable with either choice.
 - **Payments and Tax rates** show readiness and configure paid options.
@@ -264,6 +280,9 @@ Check each with the appropriate [section permissions](permissions.md#section-adm
   delivery. Test an operator without membership, an explicit write reason
   and an audit entry. Changing a domain record alone cannot provision DNS
   or sign-in. Routine operations use the section site.
+- **Time zones** — setup offers [Berlin, Prague and Brisbane](../../src/app/core/geography-labels.ts).
+  [Section settings](../../src/app/admin/settings/organization-settings.component.ts)
+  also retain a valid stored zone outside that list.
 - **Email** — trigger registration, approval, cancellation, transfer and
   receipt notifications. Inspect the recipient and delivery outcome.
   **Gap** — From still uses Evorto while the reply identity can reflect the
