@@ -3,7 +3,7 @@
   "checkpoint_id": "01MA9G2R39AGH0D4Z766SJAN55",
   "session_id": "01a29018-a49c-7c11-afb7-fa06d2315082",
   "strategy": "manual-commit",
-  "created_at": "2026-12-20T10:31:11.486122Z",
+  "created_at": "2026-12-20T10:31:31.33931Z",
   "branch": "heddendorp/section-admin-rules",
   "checkpoints_count": 1,
   "files_touched": [
@@ -12,16 +12,15 @@
   "agent": "Codex",
   "model": "gpt-6.3-astra",
   "turn_id": "2ea43b1c43ae",
-  "checkpoint_transcript_start": 2079,
-  "transcript_lines_at_start": 2079,
-  "compact_transcript_start": 421,
+  "checkpoint_transcript_start": 2142,
+  "transcript_lines_at_start": 2142,
+  "compact_transcript_start": 431,
   "token_usage": {
-    "input_tokens": 8885,
+    "input_tokens": 1545,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 1864781,
-    "output_tokens": 2833,
-    "api_call_count": 18,
-    "subagent_tokens_complete": true
+    "cache_read_tokens": 351650,
+    "output_tokens": 1474,
+    "api_call_count": 2
   },
   "redaction": {
     "replacements": 3912,
