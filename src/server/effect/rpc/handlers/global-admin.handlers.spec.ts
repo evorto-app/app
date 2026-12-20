@@ -82,7 +82,11 @@ const createRpcOptions = <R extends Rpc.Any>(rpc: R) => ({
 type AuditFixtureRow = Pick<
   typeof platformAuditEntries.$inferSelect,
   'action' | 'actorEmail' | 'after' | 'before' | 'createdAt' | 'id' | 'reason'
-> & { cursorCreatedAt?: string; targetTenantName: null | string };
+> & {
+  cursorCreatedAt?: string;
+  targetTenantName: null | string;
+  targetTenantTimezone: null | string;
+};
 
 const auditFixtureRow = (
   overrides: Partial<AuditFixtureRow> = {},
@@ -99,6 +103,7 @@ const auditFixtureRow = (
   id: 'audit-001',
   reason: 'Provision requested by section board',
   targetTenantName: 'Section',
+  targetTenantTimezone: 'Australia/Brisbane',
   ...overrides,
 });
 
@@ -134,6 +139,7 @@ const readAuditPage = (
               row.id,
               row.reason,
               row.targetTenantName,
+              row.targetTenantTimezone,
             ]);
           }),
       }),
@@ -652,6 +658,7 @@ describe('globalAdminHandlers', () => {
           id: 'audit-1',
           reason: 'Provision requested by section board',
           targetTenantName: 'Section',
+          targetTenantTimezone: 'Australia/Brisbane',
         },
         {
           action: 'taxRates.import' as const,
@@ -721,6 +728,7 @@ describe('globalAdminHandlers', () => {
           id: 'audit-2',
           reason: 'Refresh tax rates',
           targetTenantName: 'Section',
+          targetTenantTimezone: 'Australia/Brisbane',
         },
       ];
 
@@ -732,6 +740,7 @@ describe('globalAdminHandlers', () => {
           createdAt: '2026-07-10T09:15:00.000Z',
           reason: 'Provision requested by section board',
           targetTenantName: 'Section',
+          targetTenantTimezone: 'Australia/Brisbane',
         }),
         expect.objectContaining({
           action: 'taxRates.import',

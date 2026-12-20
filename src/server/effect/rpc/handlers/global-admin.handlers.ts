@@ -380,6 +380,7 @@ const toGlobalAdminPlatformAuditRecord = (entry: {
   id: string;
   reason: string;
   targetTenantName: null | string;
+  targetTenantTimezone: null | string;
 }) => {
   let changeSummary: PlatformAuditChangeSummary = {};
   if (entry.action === 'taxRates.import') {
@@ -413,6 +414,7 @@ const toGlobalAdminPlatformAuditRecord = (entry: {
     id: entry.id,
     reason: entry.reason,
     targetTenantName: entry.targetTenantName,
+    targetTenantTimezone: entry.targetTenantTimezone,
   });
 };
 
@@ -593,6 +595,7 @@ export const readGlobalAdminPlatformAuditPage = (
           id: platformAuditEntries.id,
           reason: platformAuditEntries.reason,
           targetTenantName: tenants.name,
+          targetTenantTimezone: tenants.timezone,
         })
         .from(platformAuditEntries)
         .leftJoin(tenants, eq(platformAuditEntries.targetTenantId, tenants.id))

@@ -187,6 +187,7 @@ export const GlobalAdminPlatformAuditRecord = Schema.Struct({
   id: Schema.NonEmptyString,
   reason: Schema.NonEmptyString,
   targetTenantName: Schema.NullOr(Schema.NonEmptyString),
+  targetTenantTimezone: Schema.NullOr(Tenant.fields.timezone),
 });
 
 export type GlobalAdminPlatformAuditRecord = Schema.Schema.Type<
