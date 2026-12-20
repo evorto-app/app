@@ -201,7 +201,10 @@ test('deleting an event with a cancelled sign-up is refused with a visible reaso
   await expect(
     dialog.getByRole('button', { name: 'Delete event' }),
   ).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close' }).press('Enter');
+  const close = dialog.getByRole('button', { name: 'Close' });
+  await expect(close).toBeEnabled();
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 

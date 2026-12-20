@@ -1,9 +1,12 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -99,6 +102,7 @@ export const deleteFailureOutcome = (
     </mat-dialog-content>
     <mat-dialog-actions align="end" class="gap-2">
       <button
+        #closeButton
         matButton
         type="button"
         cdkFocusInitial
@@ -134,6 +138,8 @@ export class DeleteConfirmationDialogComponent {
   protected readonly closeLabel = computed(() =>
     this.settled() || this.message() ? 'Close' : 'Cancel',
   );
+  private readonly closeButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
   private readonly dialogRef =
     inject<MatDialogRef<DeleteConfirmationDialogComponent, boolean>>(
       MatDialogRef,
@@ -141,6 +147,11 @@ export class DeleteConfirmationDialogComponent {
 
   constructor() {
     this.confirmLabel = deleteConfirmLabel(this.data.kind);
+    afterRenderEffect(() => {
+      if (this.settled() && !this.pending()) {
+        this.closeButton().nativeElement.focus();
+      }
+    });
   }
 
   protected async confirm(): Promise<void> {

@@ -163,7 +163,10 @@ for (const device of ['desktop', 'phone']) {
     await expect(
       dialog.getByRole('button', { name: 'Delete template' }),
     ).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Close' }).press('Enter');
+    const close = dialog.getByRole('button', { name: 'Close' });
+    await expect(close).toBeEnabled();
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
 
@@ -244,14 +247,15 @@ test('admin deletes an empty category @templates', async ({
     timeout: 15_000,
   });
   await expect(deleteButton).toBeEnabled();
-  await deleteButton.click();
   const dialog = page.getByRole('dialog', {
     name: `Delete template category "${title}"?`,
   });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Delete category' }).click();
+  await confirmDeleteWithKeyboard(deleteButton, dialog, 'Delete category');
 
   await expect(dialog).toBeHidden({ timeout: 20_000 });
+  const create = page.getByRole('button', { name: 'Create category' });
+  await expect(create).toBeEnabled();
+  await expect(create).toBeFocused();
   await expect(table.getByRole('row').filter({ hasText: title })).toHaveCount(
     0,
   );

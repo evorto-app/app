@@ -179,7 +179,8 @@ component regressions retain retry recovery for temporary failures.
     members and admins without edit-all access get no delete control
   - Both deletion specs check keyboard focus on Cancel and its return to the
     trigger after Cancel, Escape, and closing a refusal. On phones the template
-    dialog returns focus to the actions menu button.
+    dialog returns focus to the actions menu button. A refusal focuses Close
+    before keyboard dismissal. Deleting a category focuses Create category.
   - template permission coverage proves view-only users get neutral category
     navigation, a deliberate read-only category table, and no create, edit, or
     create-event actions

@@ -1,11 +1,15 @@
 import type { IconValue } from '@shared/types/icon';
 
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -124,6 +128,10 @@ export class CategoryListComponent {
     return getErrorMessage(error, 'Template categories could not be loaded.');
   });
   private readonly categoryDialogOpen = signal(false);
+  private readonly createCategoryButton = viewChild<
+    ElementRef<HTMLButtonElement>
+  >('createCategoryButton');
+  private readonly injector = inject(Injector);
   private createCategoryMutation = injectMutation(() =>
     this.appRpc.templateCategories.create.mutationOptions(),
   );
@@ -199,6 +207,7 @@ export class CategoryListComponent {
       return;
     }
 
+    let deleted: boolean | undefined;
     this.categoryDialogOpen.set(true);
     try {
       const dialogReference = this.dialog.open<
@@ -213,9 +222,17 @@ export class CategoryListComponent {
           remove: () => this.deleteCategory(category),
         },
       });
-      await firstValueFrom(dialogReference.afterClosed());
+      deleted = await firstValueFrom(dialogReference.afterClosed());
     } finally {
       this.categoryDialogOpen.set(false);
+    }
+
+    // The deleted row can no longer receive Material's restored focus.
+    if (deleted) {
+      afterNextRender(
+        { write: () => this.createCategoryButton()?.nativeElement.focus() },
+        { injector: this.injector },
+      );
     }
   }
 
