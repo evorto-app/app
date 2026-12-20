@@ -392,16 +392,19 @@ Linux/amd64 image starts as exactly one role:
 - `worker` runs private, bounded, idempotent email, checkout, refund and
   receipt-orphan jobs on a schedule. Its HTTP mode also handles the separately authorized
   [first payment account setup](ops/scaleway/payment-setup.md).
-- `ops` is private and exposes only schema explain/apply and confirmed staging
-  reset-and-seed operations. It does not expose arbitrary commands.
+- `ops` is private. It can explain and apply a schema plan. In staging it
+  can also initialize an empty database or perform a confirmed reset and
+  reseed. The [staging deployment](.github/workflows/scaleway-staging.yml)
+  selects the [reset path](src/server/ops/schema-operations.ts).
 
 All roles reach PostgreSQL 17 over a private network with verified TLS and
 bounded pools. Static infrastructure is Terraform-owned; protected GitHub
 deployment workflows own immutable image revisions and synchronized
-role-scoped secret values. When enabled, staging at `staging.evorto.app`
-resets and reseeds application data on rollout. Production at
-`alpha.evorto.app` requires schema compatibility, staging acceptance and a
-separate enablement decision. Check the [runbook and dated status](infrastructure/scaleway/README.md#staging-availability)
+role-scoped secret values. A rollout at `staging.evorto.app` replaces
+application records with seed data. [Production promotion](.github/workflows/scaleway-production.yml)
+at `alpha.evorto.app` checks the schema plan against existing data. It requires
+staging acceptance and a separate enablement decision. Check the
+[runbook and dated status](infrastructure/scaleway/README.md#staging-availability)
 before relying on an environment.
 
 The server resolves tenants from the real `Host` header, does not accept

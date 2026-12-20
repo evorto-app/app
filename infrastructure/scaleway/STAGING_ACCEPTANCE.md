@@ -1,5 +1,7 @@
 # Scaleway Staging Acceptance
 
+Check [staging availability](README.md#staging-availability) first. A rollout
+or retry that reaches the reset step discards previous test records.
 Use this checklist only against `https://staging.evorto.app` with seeded/test
 data, Stripe test mode, the protected email allowlist, and the exact successful
 deployment manifest under review. Keep browser screenshots, console/network
@@ -13,8 +15,10 @@ operational data.
       SBOM key, and timestamp.
 - [ ] `/version` is `no-store` and exactly matches the manifest environment,
       revision, and digest.
-- [ ] web and worker use the same digest; ops used that digest for the schema
-      plan.
+- [ ] Web, worker and private ops used the same image digest. The
+      [staging deployment](README.md#deployment-and-recovery) verified the
+      packaged schema hash and confirmed both reset and seed before
+      releasing worker and web.
 - [ ] `/healthz` is DB-free and healthy.
 - [ ] `/readyz` proves behavioral SSR against `staging.evorto.app`, independent
       of the generated container hostname.
@@ -91,9 +95,11 @@ and the result transition either way.
 
 - [ ] A backup restored into a separate temporary private PostgreSQL instance;
       restoration duration and data/schema verification were recorded.
-- [ ] A controlled harmless drift made the deployment stop on its read-only
-      Terraform plan; the reviewed root was applied explicitly and the
-      following plan was clean apart from ignored deployment-owned fields.
+- [ ] The separate [drift drill](README.md#drift-detection) detected a
+      controlled, harmless change in an operator-run Terraform plan. The
+      reviewed correction was applied and the next plan was clean apart
+      from ignored deployment fields. Record the plans, accepted configuration
+      and deployed version. A staging rollout alone cannot demonstrate this.
 - [ ] A failed forward release stayed visibly failed; a corrected revision was
       deployed through the normal gates and health/readiness/version/SSR/RPC
       passed afterward.

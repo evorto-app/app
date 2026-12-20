@@ -223,10 +223,14 @@ standalone inspection. Child commands preserve process environment values over
 
 ## Deployment and Schema
 
-- Production explains and applies the Drizzle schema through private `ops`
-  before releasing worker and web at the same digest. When enabled,
-  [staging](infrastructure/scaleway/README.md#staging-availability) resets
-  and reseeds application data during deployment.
+- Check [staging availability](infrastructure/scaleway/README.md#staging-availability)
+  before relying on it. Every [staging rollout](infrastructure/scaleway/README.md#deployment-and-recovery)
+  that reaches the reset step replaces application data, including on retry.
+  Private `ops` reapplies the packaged schema and seeds the database before
+  worker and web deploy at the same digest.
+- Production promotion uses private `ops` to explain a Drizzle plan against
+  the existing database and apply only the verified safe plan before releasing
+  worker and web. A successful staging reset cannot prove compatibility.
 - Review schema changes for compatibility with the currently deployed app. Use
   expand/contract steps for destructive or otherwise backward-incompatible
   changes unless the release is explicitly coordinated as a maintenance window.
