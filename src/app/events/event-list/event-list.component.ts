@@ -20,7 +20,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faClock, faUsersGear } from '@fortawesome/duotone-regular-svg-icons';
 
 import {
-  TENANT_DATE_PIPE_TIMEZONE,
+  injectParticipantTime,
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
 import { eventStatusLabel } from '../../shared/components/event-status/event-status.component';
@@ -90,6 +90,7 @@ export const eventListSignUpStateLabel = (
   templateUrl: './event-list.component.html',
 })
 export class EventListComponent {
+  protected readonly participantTime = injectParticipantTime();
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly eventListService = inject(EventListService);
@@ -130,7 +131,6 @@ export class EventListComponent {
   );
   protected readonly previewPaused = signal(false);
   protected readonly previews = inject(EventPreviewService);
-  private readonly timezone = inject(TENANT_DATE_PIPE_TIMEZONE);
   protected readonly previewEvent = computed(() => {
     const events = this.previews.events();
     return events[this.previewIndex() % events.length];
@@ -149,7 +149,7 @@ export class EventListComponent {
       ? eventPreviewRelativeDate(
           event.start,
           new Date().toISOString(),
-          this.timezone,
+          this.participantTime().zone,
         )
       : null;
   });

@@ -284,6 +284,9 @@ test('create event form template', async ({ database, page, templates }) => {
     timeout: 20_000,
   });
 
+  await expect(
+    page.getByText('Enter dates and times in Europe/Berlin.'),
+  ).toHaveCount(2);
   const eventForm = page.locator('app-event-general-form');
   const futureStart = DateTime.now().plus({ months: 2 });
   await eventForm
@@ -341,6 +344,44 @@ test('create event form template', async ({ database, page, templates }) => {
   expect(createdEvent.end.toISOString()).toBe(
     tenantStart.plus({ hours: 4 }).toJSDate().toISOString(),
   );
+
+  const windows = () =>
+    database.query.eventRegistrationOptions.findMany({
+      where: { eventId: createdEventId },
+      columns: {
+        id: true,
+        openRegistrationTime: true,
+        closeRegistrationTime: true,
+        cancellationDeadlineHoursBeforeStart: true,
+        transferDeadlineHoursBeforeStart: true,
+      },
+      orderBy: { id: 'asc' },
+    });
+  const originalWindows = await windows();
+  expect(originalWindows.length).toBeGreaterThan(0);
+  await page.goto(`/events/${createdEventId}/edit`);
+  await expect(page.getByTestId('event-mode-simple')).toBeEnabled();
+  await expect(
+    page.getByText('Enter dates and times in Europe/Berlin.'),
+  ).toHaveCount(2);
+  await expect(page.getByRole('combobox', { name: 'Start time' })).toHaveValue(
+    '13:00',
+  );
+  const endTime = page.getByRole('combobox', { name: 'End time' });
+  await expect(endTime).toHaveValue('17:00');
+  await endTime.fill('17:30');
+  await endTime.press('Tab');
+  await expect(endTime).toHaveValue('17:30');
+  await page.getByTestId('save-event-graph').click();
+  await expect(page).toHaveURL(`/events/${createdEventId}`);
+  const edited = await database.query.eventInstances.findFirst({
+    where: { id: createdEventId, tenantId: createdEvent.tenantId },
+  });
+  expect(edited?.start).toEqual(createdEvent.start);
+  expect(edited?.end).toEqual(
+    tenantStart.plus({ hours: 4, minutes: 30 }).toJSDate(),
+  );
+  expect(await windows()).toEqual(originalWindows);
 });
 
 test('event edit form hides selected roles in autocomplete', async ({

@@ -53,7 +53,10 @@ import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 import { ReceiptAmountPipe } from '../../finance/shared/receipt-amount.pipe';
 import { receiptStatusLabel } from '../../finance/shared/receipt-status-label';
 import { ContactLinksComponent } from '../contact-links/contact-links.component';
@@ -366,6 +369,7 @@ export const receiptSubmissionActionDisabled = ({
   templateUrl: './event-organize.html',
 })
 export class EventOrganize {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   eventId = input.required<string>();
 
   private readonly rpc = AppRpc.injectClient();
