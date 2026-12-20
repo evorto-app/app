@@ -129,8 +129,8 @@ describe('EventOrganize contact links', () => {
     actions: {
       approve?: () => Promise<unknown>;
       cancel?: () => Promise<unknown>;
-      findOverview?: () => Promise<Overview>;
       findAnswers?: () => Promise<Answers>;
+      findOverview?: () => Promise<Overview>;
     } = {},
   ) => {
     const client = new QueryClient({
@@ -382,9 +382,9 @@ describe('EventOrganize contact links', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValue(phones);
     const root = await render(true, findPhones, {
+      approve,
       findOverview: async () =>
         overview(true, adaConfirmed ? 'CONFIRMED' : 'PENDING'),
-      approve,
     });
     await vi.waitFor(() => {
       fixture?.detectChanges();
@@ -455,8 +455,8 @@ describe('EventOrganize contact links', () => {
         );
       const root = await render(true, findPhones, {
         ...(approving ? { approve: mutate } : { cancel: mutate }),
-        findOverview,
         findAnswers,
+        findOverview,
       });
       await vi.waitFor(() => {
         fixture?.detectChanges();

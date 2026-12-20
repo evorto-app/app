@@ -94,9 +94,9 @@ const createContextLayer = ({
 };
 
 const createFixtureDatabase = ({
-  organizerRegistration = false,
   hasQuestions = true,
-}: { organizerRegistration?: boolean; hasQuestions?: boolean } = {}) => {
+  organizerRegistration = false,
+}: { hasQuestions?: boolean; organizerRegistration?: boolean } = {}) => {
   const organizerLookup = vi.fn<(parameters: readonly unknown[]) => void>();
   const eventLookup = vi.fn<(parameters: readonly unknown[]) => void>();
   const dataQuery = vi.fn<(statement: string) => void>();

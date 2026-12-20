@@ -240,11 +240,11 @@ describe('EventRegistrationAnswersComponent', () => {
   });
 
   it.each([
-    { mixed: false, count: '0 of 0 answered' },
-    { mixed: true, count: '3 of 4 answered' },
+    { count: '0 of 0 answered', mixed: false },
+    { count: '3 of 4 answered', mixed: true },
   ])(
     'includes attendees whose choice asks no questions (mixed: $mixed)',
-    async ({ mixed, count }) => {
+    async ({ count, mixed }) => {
       const visitor = {
         answers: [],
         firstName: 'Walt',
