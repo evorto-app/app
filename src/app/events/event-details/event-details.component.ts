@@ -38,16 +38,13 @@ import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
 
 import { ConfigService } from '../../core/config.service';
-import {
-  DeviceTimezoneService,
-  shouldShowTimezone,
-} from '../../core/device-timezone.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { holdServerRenderWhile } from '../../core/server-render-pending';
 import {
+  injectParticipantTime,
   TENANT_DATE_PIPE_TIMEZONE,
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
@@ -56,6 +53,7 @@ import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-l
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { DeleteEventComponent } from '../delete-event/delete-event.component';
 import { EventActiveRegistrationComponent } from '../event-active-registration/event-active-registration.component';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
 import { eventDocumentTitle } from '../event-document-title';
 import { eventLinkPreview } from '../event-link-preview';
 import { EventRegistrationOptionComponent } from '../event-registration-option/event-registration-option.component';
@@ -333,6 +331,7 @@ export class EventDetailsOperations {
     CurrencyPipe,
     NgTemplateOutlet,
     TenantDatePipe,
+    EventDetailTimeComponent,
     MatButtonModule,
     RouterLink,
     FontAwesomeModule,
@@ -366,6 +365,8 @@ export class EventDetailsOperations {
   templateUrl: './event-details.component.html',
 })
 export class EventDetailsComponent {
+  private readonly eventTimezone = inject(TENANT_DATE_PIPE_TIMEZONE);
+  protected readonly participantTime = injectParticipantTime();
   public eventId = input.required<string>();
   private readonly config = inject(ConfigService);
   protected readonly discountCardsRequired = computed(
@@ -473,19 +474,17 @@ export class EventDetailsComponent {
   protected readonly eventReviewActionDisabled = eventReviewActionDisabled;
   protected readonly eventSubmitForReviewActionDisabled =
     eventSubmitForReviewActionDisabled;
-  private readonly deviceTimezone = inject(DeviceTimezoneService);
-  protected readonly eventTimezone = inject(TENANT_DATE_PIPE_TIMEZONE);
-  protected readonly showEventTimezone = computed(() =>
-    shouldShowTimezone(this.eventTimezone, this.deviceTimezone.timezone()),
-  );
-  protected readonly eventIsSameDay = computed(() => {
+  protected readonly schedules = computed(() => {
     const event = this.eventQuery.data();
-    return event
-      ? DateTime.fromISO(event.start, { zone: this.eventTimezone }).hasSame(
-          DateTime.fromISO(event.end, { zone: this.eventTimezone }),
-          'day',
-        )
-      : false;
+    if (!event) return [];
+    return this.participantTime().details.map(({ suffix, zone }) => ({
+      label: suffix ? zone : '',
+      sameDay: DateTime.fromISO(event.start, { zone }).hasSame(
+        DateTime.fromISO(event.end, { zone }),
+        'day',
+      ),
+      timezone: zone,
+    }));
   });
 
   protected readonly faArrowLeft = faArrowLeft;

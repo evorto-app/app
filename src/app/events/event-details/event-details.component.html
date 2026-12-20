@@ -42,46 +42,76 @@
             <h1 class="headline-medium break-words">
               {{ eventQuery.data().title }}
             </h1>
-            <dl class="body-large mt-2 flex flex-wrap gap-x-8 gap-y-3">
-              @if (eventIsSameDay()) {
-                <div>
-                  <dt class="sr-only">Date and time</dt>
-                  <dd>
-                    <time [attr.datetime]="eventQuery.data().start"
-                      >{{ eventQuery.data().start | date: "mediumDate" }} ·
-                      {{ eventQuery.data().start | date: "shortTime" }}</time
-                    >
-                    –
-                    <time [attr.datetime]="eventQuery.data().end">{{
-                      eventQuery.data().end | date: "shortTime"
-                    }}</time>
-                  </dd>
-                </div>
-              } @else {
-                <div>
-                  <dt class="label-large">Starts</dt>
-                  <dd>
-                    <time [attr.datetime]="eventQuery.data().start">
-                      {{ eventQuery.data().start | date: "mediumDate" }} ·
-                      {{ eventQuery.data().start | date: "shortTime" }}
-                    </time>
-                  </dd>
-                </div>
-                <div>
-                  <dt class="label-large">Ends</dt>
-                  <dd>
-                    <time [attr.datetime]="eventQuery.data().end">
-                      {{ eventQuery.data().end | date: "mediumDate" }} ·
-                      {{ eventQuery.data().end | date: "shortTime" }}
-                    </time>
-                  </dd>
-                </div>
-              }
-            </dl>
-            @if (showEventTimezone()) {
-              <p class="body-small text-on-surface-variant mt-1">
-                Times shown in {{ eventTimezone }}.
-              </p>
+            @for (schedule of schedules(); track $index) {
+              <div
+                class="wrap-anywhere"
+                [class.text-on-surface-variant]="!$first"
+              >
+                @if (schedule.label) {
+                  <p class="label-large mt-2">
+                    {{ $first ? "Times shown in" : "Section time in" }}
+                    {{ schedule.label }}.
+                  </p>
+                }
+                <dl class="body-large mt-2 flex flex-wrap gap-x-8 gap-y-3">
+                  @if (schedule.sameDay) {
+                    <div>
+                      <dt class="sr-only">Date and time</dt>
+                      <dd>
+                        <time [attr.datetime]="eventQuery.data().start"
+                          >{{
+                            eventQuery.data().start
+                              | date: "mediumDate" : schedule.timezone
+                          }}
+                          ·
+                          {{
+                            eventQuery.data().start
+                              | date: "shortTime" : schedule.timezone
+                          }}</time
+                        >
+                        –
+                        <time [attr.datetime]="eventQuery.data().end">{{
+                          eventQuery.data().end
+                            | date: "shortTime" : schedule.timezone
+                        }}</time>
+                      </dd>
+                    </div>
+                  } @else {
+                    <div>
+                      <dt class="label-large">Starts</dt>
+                      <dd>
+                        <time [attr.datetime]="eventQuery.data().start">
+                          {{
+                            eventQuery.data().start
+                              | date: "mediumDate" : schedule.timezone
+                          }}
+                          ·
+                          {{
+                            eventQuery.data().start
+                              | date: "shortTime" : schedule.timezone
+                          }}
+                        </time>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="label-large">Ends</dt>
+                      <dd>
+                        <time [attr.datetime]="eventQuery.data().end">
+                          {{
+                            eventQuery.data().end
+                              | date: "mediumDate" : schedule.timezone
+                          }}
+                          ·
+                          {{
+                            eventQuery.data().end
+                              | date: "shortTime" : schedule.timezone
+                          }}
+                        </time>
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              </div>
             }
             @if (eventQuery.data().status === "APPROVED") {
               <app-event-share-button [event]="eventQuery.data()" />
@@ -494,7 +524,9 @@
                         [attr.datetime]="transfer.transferredAt"
                       >
                         Transferred
-                        {{ transfer.transferredAt | date: "medium" }}
+                        <app-event-detail-time
+                          [instant]="transfer.transferredAt"
+                        />
                       </time>
                     </div>
                     <p class="body-medium">{{ statusCopy.summary }}</p>

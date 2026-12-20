@@ -1,5 +1,19 @@
 # App Guidelines
 
+## Website times
+
+Use `injectParticipantTime` and pass its zone to the pure `TenantDatePipe`
+for participant timestamps, including personal check-ins in profiles and transfer
+claims. Group events by viewer day. Show the device zone inline on canonical
+mismatch and both equivalents on event details. Until a device zone is known
+(including SSR and no JavaScript), label section time.
+Matching aliases need one time. Never compare offsets.
+
+Always label section time for organizer date, sign-up window and deadline
+inputs. Keep operational displays, including organizer check-in history,
+section-local. Use `injectTimezoneSuffix` for confirmed mismatches.
+Preserve date-only values, relative durations and explicit time zone settings.
+
 ## Angular Baseline
 
 - Use standalone components (no NgModules) and do not add `standalone: true`.

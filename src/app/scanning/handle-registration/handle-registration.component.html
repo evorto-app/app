@@ -106,7 +106,8 @@
             @if (ticket.registration.checkInTimingIssue === "notOpen") {
               <p>
                 The event starts at
-                {{ ticket.registration.event.start | date: "medium" }}.
+                {{ ticket.registration.event.start | date: "medium"
+                }}{{ timezoneSuffix() }}.
               </p>
             }
           </div>

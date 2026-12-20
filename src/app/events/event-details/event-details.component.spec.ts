@@ -30,6 +30,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppRpc } from '../../core/effect-rpc-angular-client';
 
 import { ConfigService } from '../../core/config.service';
+import { DeviceTimezoneService } from '../../core/device-timezone.service';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
@@ -653,6 +654,9 @@ describe('EventDetailsComponent load recovery', () => {
     async (signedIn) => {
       registerLocaleData(localeDe);
       TestBed.overrideProvider(LOCALE_ID, { useValue: 'de-DE' });
+      TestBed.overrideProvider(DeviceTimezoneService, {
+        useValue: { timezone: () => 'Europe/Berlin' },
+      });
       findAuthentication.mockResolvedValue(signedIn);
       findEvent.mockResolvedValue({
         ...eventDetails,
@@ -698,7 +702,10 @@ describe('EventDetailsComponent load recovery', () => {
     },
   );
 
-  it('keeps both dates when the event spans different local days', async () => {
+  it('evaluates date boundaries separately for the viewer and section', async () => {
+    TestBed.overrideProvider(DeviceTimezoneService, {
+      useValue: { timezone: () => 'America/New_York' },
+    });
     registerLocaleData(localeDe);
     TestBed.overrideProvider(LOCALE_ID, { useValue: 'de-DE' });
     findAuthentication.mockResolvedValue(false);
@@ -718,7 +725,12 @@ describe('EventDetailsComponent load recovery', () => {
       [...root.querySelectorAll('time')].map((time) =>
         time.textContent?.trim(),
       ),
-    ).toEqual(['02.01.2030 · 23:30', '03.01.2030 · 03:00']);
+    ).toEqual([
+      '02.01.2030 · 17:30',
+      '21:00',
+      '02.01.2030 · 23:30',
+      '03.01.2030 · 03:00',
+    ]);
   });
 
   it('describes a publicly listed event to link previews and clears it on leaving', async () => {
