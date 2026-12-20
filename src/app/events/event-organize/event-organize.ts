@@ -1,5 +1,6 @@
 import type {
   EventsCancellableRegistrationStatus,
+  EventsGetOrganizeOverview,
   EventsRegistrationStatus,
 } from '@shared/rpc-contracts/app-rpcs/events.rpcs';
 
@@ -94,6 +95,13 @@ export const computeEventOrganizeStats = (
     registered,
   };
 };
+
+type OrganizerOverview = typeof EventsGetOrganizeOverview.successSchema.Type;
+
+const canReadPhones = (overview: OrganizerOverview | undefined) =>
+  overview?.registrationOptions.some(
+    (option) => option.canApproveRegistrations,
+  ) ?? false;
 
 interface EventOrganizeStateQueryKeys {
   eventDetails: readonly unknown[];
@@ -405,9 +413,7 @@ export class EventOrganize {
   protected readonly phoneNumbersEnabled = computed(
     () =>
       this.organizerOverviewQuery.isSuccess() &&
-      this.organizerOverviewQuery
-        .data()
-        .registrationOptions.some((option) => option.canApproveRegistrations),
+      canReadPhones(this.organizerOverviewQuery.data()),
   );
   protected readonly phoneNumbersQuery = injectQuery(() => ({
     ...this.rpc.eventContacts.attendeePhoneNumbers.queryOptions({
@@ -921,12 +927,13 @@ export class EventOrganize {
 
   private async invalidateOrganizerState(): Promise<void> {
     const eventId = this.eventId();
+    const organizerOverview = this.rpc.events.getOrganizeOverview.queryKey({
+      eventId,
+    });
     await invalidateEventOrganizeStateQueries(this.queryClient, {
       eventDetails: this.rpc.events.findOne.queryKey({ id: eventId }),
       organizerAccess: this.rpc.events.canOrganize.queryKey({ eventId }),
-      organizerOverview: this.rpc.events.getOrganizeOverview.queryKey({
-        eventId,
-      }),
+      organizerOverview,
       registrationAnswers: this.rpc.events.getRegistrationAnswers.queryKey({
         eventId,
       }),
@@ -936,8 +943,12 @@ export class EventOrganize {
       scannerAccess: this.rpc.users.canUseScanner.queryKey(),
       userEvents: this.rpc.users.events.queryKey(),
     });
-    // Approving or cancelling changes whose shared number may be shown.
-    if (this.phoneNumbersEnabled()) await this.phoneNumbersQuery.refetch();
+    // The observer signal may still reflect access before the overview refetch.
+    const updated =
+      this.queryClient.getQueryData<OrganizerOverview>(organizerOverview);
+    if (this.eventId() === eventId && canReadPhones(updated)) {
+      await this.phoneNumbersQuery.refetch();
+    }
   }
 
   private async prepareAttachment(
