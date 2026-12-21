@@ -46,13 +46,18 @@ export const registrationCancellationEmailTitle = (
 
 export const organizerRemovalEmailTitle = 'Removed from the organizer team';
 
+export interface OrganizerRemovalEmail {
+  /** The sign-up held a payment, e.g. a paid add-on on a free choice. */
+  readonly hadPayment: boolean;
+}
+
 export interface RegistrationCancelledEmailProps {
   readonly cancellationKind: RegistrationCancellationKind;
   readonly cancelledBy: RegistrationCancellationActor;
   readonly eventTitle: string;
   readonly eventUrl: string;
   /** A confirmed organizer sign-up that someone else ended. */
-  readonly organizerRemoval?: boolean;
+  readonly organizerRemoval?: OrganizerRemovalEmail;
   readonly refundOutcome: 'notStarted' | 'pending';
   readonly tenantName: string;
 }
@@ -361,7 +366,7 @@ export const RegistrationCancelledEmail = ({
   cancelledBy,
   eventTitle,
   eventUrl,
-  organizerRemoval = false,
+  organizerRemoval,
   refundOutcome,
   tenantName,
 }: RegistrationCancelledEmailProps): ReactElement => {
@@ -414,8 +419,11 @@ export const RegistrationCancelledEmail = ({
     })();
     return {
       body,
+      // A wholly free organizer sign-up needs no refund copy.
       nextStep:
-        organizerRemoval && refundOutcome !== 'pending'
+        organizerRemoval &&
+        !organizerRemoval.hadPayment &&
+        refundOutcome !== 'pending'
           ? 'Open the event to see the latest details.'
           : `${refundCopy} Open the event to see the latest details.`,
       preview: body,

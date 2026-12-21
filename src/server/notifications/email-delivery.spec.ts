@@ -615,7 +615,7 @@ describe('email delivery', () => {
           cancelledBy: 'organizer',
           eventTitle: 'City tour',
           eventUrl,
-          organizerRemoval: true,
+          organizerRemoval: { hadPayment: false },
           refundOutcome: 'notStarted',
           registrationId: 'registration-1',
           tenant,

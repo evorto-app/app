@@ -918,16 +918,16 @@ describe('organizer assignment against PostgreSQL', () => {
       expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(0);
     });
 
-    it('refuses a person whose roles do not allow the choice', async () => {
+    it('adds a member whose roles do not include the choice', async () => {
       const world = await seedWorld();
       const member = await seedMember(world, { roleIds: [] });
 
-      const outcome = await addOrganizer(world, member.id);
+      expect(await added(world, member.id)).toBe('success');
 
-      expect(
-        expectFailure(outcome, 'EventRegistrationConflictError').message,
-      ).toContain("This person's roles do not allow this organizer choice.");
-      expect(await registrationsOf(world, member.id)).toHaveLength(0);
+      const [registration] = await registrationsOf(world, member.id);
+      expect(registration).toMatchObject({ status: 'CONFIRMED' });
+      expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(1);
+      expect(await mailsOf(world)).toHaveLength(1);
     });
 
     it('refuses a user of another organization and an option of another organization', async () => {
@@ -1107,9 +1107,10 @@ describe('organizer assignment against PostgreSQL', () => {
       });
     });
 
-    it('applies the organization limit for current sign-ups', async () => {
+    it('finds and adds a member without a sign-up role who reached the personal limit, once', async () => {
       const world = await seedWorld();
-      const member = await seedMember(world);
+      const token = `Lim${world.suffix}`;
+      const member = await seedMember(world, { firstName: token, roleIds: [] });
       // Another event of the same organization with a current sign-up.
       const otherEventId = createId();
       const otherOptionId = createId();
@@ -1153,12 +1154,26 @@ describe('organizer assignment against PostgreSQL', () => {
         .set({ maxActiveRegistrationsPerUser: 1 })
         .where(eq(tenants.id, world.tenantId));
 
-      const outcome = await addOrganizer(world, member.id);
-
+      const search = await findCandidates(world, token);
       expect(
-        expectFailure(outcome, 'EventRegistrationConflictError').message,
-      ).toContain('organization limit');
-      expect(await registrationsOf(world, member.id)).toHaveLength(0);
+        search.status === 'success' &&
+          search.value.map(({ alreadySignedUp, id }) => [id, alreadySignedUp]),
+      ).toEqual([[member.id, false]]);
+
+      expect(await added(world, member.id)).toBe('success');
+      const registrations = await registrationsOf(world, member.id);
+      expect(registrations).toHaveLength(1);
+      expect(registrations[0]).toMatchObject({ status: 'CONFIRMED' });
+      expect(await mailsOf(world)).toHaveLength(1);
+
+      // A second assignment is a duplicate and changes nothing.
+      const duplicate = await addOrganizer(world, member.id);
+      expect(
+        expectFailure(duplicate, 'EventRegistrationConflictError').message,
+      ).toContain('already has a sign-up');
+      expect(await registrationsOf(world, member.id)).toHaveLength(1);
+      expect(await confirmedSpotsOf(world.organizerOptionId)).toBe(1);
+      expect(await mailsOf(world)).toHaveLength(1);
     });
 
     it('rejects anonymous callers and does not grant assignment through a confirmed sign-up', async () => {
@@ -1386,13 +1401,16 @@ describe('organizer assignment against PostgreSQL', () => {
       expect(oldName.status === 'success' && oldName.value).toEqual([]);
     });
 
-    it('searches only this organization, filters by role, escapes wildcards and marks sign-ups', async () => {
+    it('searches only this organization without a role filter, escapes wildcards and marks sign-ups', async () => {
       const world = await seedWorld();
       const other = await seedWorld();
       const token = `Zq${world.suffix}`;
       const eligible = await seedMember(world, { firstName: `${token}a` });
       const signedUp = await seedMember(world, { firstName: `${token}b` });
-      await seedMember(world, { firstName: `${token}c`, roleIds: [] });
+      const roleless = await seedMember(world, {
+        firstName: `${token}c`,
+        roleIds: [],
+      });
       await seedMember(other, {
         firstName: `${token}d`,
         memberOfTenant: other,
@@ -1408,6 +1426,7 @@ describe('organizer assignment against PostgreSQL', () => {
       ).toEqual([
         [eligible.id, false],
         [signedUp.id, true],
+        [roleless.id, false],
       ]);
       expect(outcome.value[0]).toMatchObject({
         email: eligible.communicationEmail,
@@ -1426,7 +1445,7 @@ describe('organizer assignment against PostgreSQL', () => {
       ).toEqual([percent.id]);
     });
 
-    it('lists a person once when several of their roles match, and applies no role filter to an open choice', async () => {
+    it('lists a person once whatever roles they and the choice have', async () => {
       const world = await seedWorld();
       const secondRoleId = createId();
       await database.insert(roles).values({
@@ -1443,23 +1462,15 @@ describe('organizer assignment against PostgreSQL', () => {
         firstName: token,
         roleIds: [world.roleId, secondRoleId],
       });
-
-      const outcome = await findCandidates(world, token);
-      expect(
-        outcome.status === 'success' && outcome.value.map(({ id }) => id),
-      ).toEqual([both.id]);
-
-      await database
-        .update(eventRegistrationOptions)
-        .set({ roleIds: [] })
-        .where(eq(eventRegistrationOptions.id, world.organizerOptionId));
       const roleless = await seedMember(world, {
         firstName: `${token}x`,
         roleIds: [],
       });
-      const open = await findCandidates(world, token);
+
+      const outcome = await findCandidates(world, token);
       expect(
-        open.status === 'success' && open.value.map(({ id }) => id).toSorted(),
+        outcome.status === 'success' &&
+          outcome.value.map(({ id }) => id).toSorted(),
       ).toEqual([both.id, roleless.id].toSorted());
     });
 

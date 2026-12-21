@@ -832,7 +832,7 @@ export class EventOrganize {
           data: {
             eventId: this.eventId(),
             hasEnded: this.hasEnded,
-            options: assignment.options,
+            options: () => this.organizerAssignment()?.options ?? [],
           },
           width: 'min(32rem, calc(100vw - 2rem))',
         })
@@ -1101,14 +1101,22 @@ export class EventOrganize {
   ): Promise<void> {
     try {
       await this.invalidateOrganizerState();
-    } finally {
-      this.notifications.showError(
-        getErrorMessage(error, fallback, [
-          'EventRegistrationConflictError',
-          'EventRegistrationNotFoundError',
-        ]),
-      );
+    } catch (refreshError) {
+      // Callers do not await this, so a failed refresh must not escape as an
+      // unhandled rejection; the write error below is what the person needs.
+      consola
+        .withTag('app/event-organize')
+        .error(
+          'Organizer change failed and the organizer view could not refresh',
+          refreshError,
+        );
     }
+    this.notifications.showError(
+      getErrorMessage(error, fallback, [
+        'EventRegistrationConflictError',
+        'EventRegistrationNotFoundError',
+      ]),
+    );
   }
 
   private async reportOrganizerWriteSuccess(

@@ -712,7 +712,7 @@ export type EventsOrganizerCandidate = Schema.Schema.Type<
   typeof EventsOrganizerCandidate
 >;
 
-/** Members of this organization whose roles allow the organizer choice. */
+/** Members of this organization, whatever their sign-up roles (EVO-68). */
 export const EventsFindOrganizerCandidates = asRpcQuery(
   Rpc.make('events.findOrganizerCandidates', {
     error: EventsManageOrganizersError,

@@ -29,6 +29,7 @@ import {
 } from './email-outbox-lease';
 import {
   ManualApprovalEmail,
+  type OrganizerRemovalEmail,
   organizerRemovalEmailTitle,
   ReceiptReviewedEmail,
   registrationCancellationEmailTitle,
@@ -64,7 +65,7 @@ export interface EnqueueRegistrationCancelledEmailInput {
   eventTitle: string;
   eventUrl: string;
   /** A confirmed organizer sign-up that someone else ended. */
-  organizerRemoval?: boolean;
+  organizerRemoval?: OrganizerRemovalEmail;
   refundOutcome: 'notStarted' | 'pending';
   registrationId: string;
   tenant: TenantEmailContext;
@@ -359,7 +360,9 @@ export const enqueueRegistrationCancelledEmail = (
       cancelledBy: input.cancelledBy,
       eventTitle: input.eventTitle,
       eventUrl: input.eventUrl,
-      ...(input.organizerRemoval && { organizerRemoval: true }),
+      ...(input.organizerRemoval && {
+        organizerRemoval: input.organizerRemoval,
+      }),
       refundOutcome: input.refundOutcome,
       tenantName: input.tenant.name,
     }),

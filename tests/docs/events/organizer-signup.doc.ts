@@ -795,7 +795,7 @@ Sign up for your own place on the event page. With **Cancel tickets and add-ons*
 4. Type at least two letters of the member's name or email and select the person.
 5. Select **Add organizer**.
 
-Search works with or without accents and shows the full contact address of members whose roles allow this choice. Someone who already has a sign-up for the event, also as an attendee, has to end it first.
+Search works with or without accents and shows the full contact address of every member of this organization. You can add someone even if their roles do not include this choice or they have reached their personal sign-up limit. Someone who already has a sign-up for the event, also as an attendee, has to end it first.
 `,
     });
 
@@ -850,7 +850,7 @@ The person is confirmed right away and gets an email. They can use the organizer
 1. Under **Organizer/helper team**, find the person and select **Remove organizer**.
 2. Read the confirmation and select **Remove organizer** again.
 
-Their place is free again, they lose the organizer tools that came with this sign-up, and they get an email. Removing works until the event starts and only for people who are not checked in. If the sign-up includes a payment, you also need **Cancel tickets and add-ons**. **Cancel ticket** is a separate action with its own permissions.
+Their place is free again, they lose the organizer tools that came with this sign-up, and they get an email. Removing works until the event starts and only for people who are not checked in. **Remove organizer** appears for free organizer choices. If such a sign-up includes a paid add-on, you also need **Cancel tickets and add-ons**. For a paid organizer choice, use **Cancel ticket** instead, which also needs **Cancel tickets and add-ons**.
 `,
     });
 

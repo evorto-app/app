@@ -194,7 +194,7 @@ management from receipt access.
   use section time in `YYYY-MM-DD HH:mm` format. The column heading omits
   the zone. **Gap** — receipt managers alone can still get the answer workbook.
   The planned screen and answer export must both reject that user.
-- **Planned** — assign a section user who lacks an eligible signup role and
+- **Current** — assign a section user who lacks an eligible signup role and
   has reached their personal limit. The manager can still add them to a free
   organizer option with no questions. Verify the notification. A full option,
   a duplicate registration or even one optional question must block assignment.

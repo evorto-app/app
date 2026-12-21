@@ -51,7 +51,6 @@ import {
   eventRegistrationOptions,
   eventRegistrationQuestions,
   eventRegistrations,
-  rolesToTenantUsers,
   tenantStripeTaxRates,
   transactions,
   users,
@@ -1507,9 +1506,7 @@ export const eventQueryHandlers = {
 
       const [option] = yield* databaseEffect((database) =>
         database
-          .select({
-            roleIds: eventRegistrationOptions.roleIds,
-          })
+          .select({ id: eventRegistrationOptions.id })
           .from(eventRegistrationOptions)
           .innerJoin(
             eventInstances,
@@ -1565,25 +1562,9 @@ export const eventQueryHandlers = {
             and(
               eq(usersToTenants.tenantId, tenant.id),
               ne(users.id, user.id),
+              // Any member of this section can be assigned; the option's
+              // self-service roles do not apply to a manager (EVO-68).
               searchFilter,
-              // An option without roles is open to every member.
-              option.roleIds.length === 0
-                ? undefined
-                : exists(
-                    database
-                      .select({ roleId: rolesToTenantUsers.roleId })
-                      .from(rolesToTenantUsers)
-                      .where(
-                        and(
-                          eq(rolesToTenantUsers.tenantId, tenant.id),
-                          eq(
-                            rolesToTenantUsers.userTenantId,
-                            usersToTenants.id,
-                          ),
-                          inArray(rolesToTenantUsers.roleId, option.roleIds),
-                        ),
-                      ),
-                  ),
             ),
           )
           .orderBy(users.lastName, users.firstName, users.id)

@@ -164,14 +164,17 @@ describe('organizer assignment emails', () => {
     expect(text).not.toContain('organizer');
   });
 
-  it('says the person was removed from the team and mentions a refund only when one is pending', async () => {
-    const render_ = (refundOutcome: 'notStarted' | 'pending') => {
+  it('says the person was removed from the team and mentions refunds only for a sign-up with a payment', async () => {
+    const render_ = (
+      refundOutcome: 'notStarted' | 'pending',
+      hadPayment = false,
+    ) => {
       const email = RegistrationCancelledEmail({
         cancellationKind: 'ticket',
         cancelledBy: 'organizer',
         eventTitle: 'City tour',
         eventUrl: 'https://example.org/events/event-1',
-        organizerRemoval: true,
+        organizerRemoval: { hadPayment },
         refundOutcome,
         tenantName: 'Example Section',
       });
@@ -187,17 +190,21 @@ describe('organizer assignment emails', () => {
       expect(output).not.toContain('refund');
       expect(output).not.toContain('ticket');
     }
-    const [, pendingText] = await render_('pending');
+    const [, pendingText] = await render_('pending', true);
     expect(pendingText).toContain('A refund to your original payment method');
+    const [, paidText] = await render_('notStarted', true);
+    expect(paidText).toContain('No refund was started for this cancellation.');
+    expect(paidText).toContain(
+      'You were removed from the organizer team for City tour.',
+    );
   });
 
-  it('leaves every other cancellation byte-identical when the flag is off', async () => {
+  it('leaves every other cancellation byte-identical without the removal flag', async () => {
     const withFlagOff = RegistrationCancelledEmail({
       cancellationKind: 'ticket',
       cancelledBy: 'organizer',
       eventTitle: 'City tour',
       eventUrl: 'https://example.org/events/event-1',
-      organizerRemoval: false,
       refundOutcome: 'notStarted',
       tenantName: 'Example Section',
     });

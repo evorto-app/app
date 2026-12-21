@@ -111,7 +111,7 @@ describe('registrationCancellationConfirmationCopy', () => {
       cancelLabel: 'Go back',
       confirmLabel: 'Remove organizer',
       impact:
-        'This ends their organizer sign-up and frees their place. They get an email. You can add them again later.',
+        'This ends their organizer sign-up and frees their place. They get an email.',
       title: 'Remove Alex Able from the organizer team?',
     });
   });
@@ -127,7 +127,7 @@ describe('registrationCancellationConfirmationCopy', () => {
     });
 
     expect(copy.impact).toBe(
-      'This ends their organizer sign-up and frees their place. They get an email. You can add them again later. If a refund applies, it will be requested and may take time to appear.',
+      'This ends their organizer sign-up and frees their place. They get an email. If a refund applies, it will be requested and may take time to appear.',
     );
   });
 });

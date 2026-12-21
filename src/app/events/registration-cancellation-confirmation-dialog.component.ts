@@ -41,7 +41,7 @@ export const registrationCancellationConfirmationCopy = ({
       return {
         cancelLabel: 'Go back',
         confirmLabel: 'Remove organizer',
-        impact: `This ends their organizer sign-up and frees their place. They get an email. You can add them again later.${
+        impact: `This ends their organizer sign-up and frees their place. They get an email.${
           removalRefundMayApply
             ? ' If a refund applies, it will be requested and may take time to appear.'
             : ''

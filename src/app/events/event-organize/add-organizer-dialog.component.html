@@ -4,11 +4,11 @@
     @if (ended()) {
       <p role="status">{{ endedMessage }}</p>
     } @else {
-      @if (data.options.length === 1) {
+      @if (options().length === 1) {
         <div>
           <p class="body-small text-on-surface-variant">Organizer choice</p>
           <p data-testid="add-organizer-choice">
-            {{ optionLabel(data.options[0]) }}
+            {{ optionLabel(options()[0]) }}
           </p>
         </div>
       } @else {
@@ -19,7 +19,7 @@
             [value]="selectedOptionId()"
             (selectionChange)="chooseOption($event.value)"
           >
-            @for (option of data.options; track option.registrationOptionId) {
+            @for (option of options(); track option.registrationOptionId) {
               <mat-option
                 [disabled]="option.availableSpots === 0"
                 [value]="option.registrationOptionId"
@@ -52,8 +52,8 @@
             <mat-hint class="wrap-anywhere">{{ member.email }}</mat-hint>
           } @else if (optionHasPlaces()) {
             <mat-hint
-              >Enter at least {{ searchMinLength }} characters. Only members
-              whose roles allow this choice are listed.</mat-hint
+              >Enter at least {{ searchMinLength }} characters. Any member of
+              this organization can be added.</mat-hint
             >
           }
         </mat-form-field>
@@ -89,8 +89,8 @@
             <p>Searching members…</p>
           } @else if (noMatch()) {
             <p>
-              No other eligible member matches “{{ typedText() }}”. To join
-              yourself, sign up on the event page.
+              No other member matches “{{ typedText() }}”. To join yourself,
+              sign up on the event page.
             </p>
           }
         </div>

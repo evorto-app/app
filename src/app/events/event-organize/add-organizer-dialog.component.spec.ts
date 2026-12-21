@@ -122,7 +122,8 @@ describe('AddOrganizerDialogComponent', () => {
   });
 
   const openDialog = async (
-    options: AddOrganizerDialogData['options'] = [helper],
+    options: ReturnType<AddOrganizerDialogData['options']> = [helper],
+    liveOptions = signal(options),
   ) => {
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const closedResults: (AddOrganizerDialogResult | undefined)[] = [];
@@ -131,7 +132,7 @@ describe('AddOrganizerDialogComponent', () => {
       AddOrganizerDialogData,
       AddOrganizerDialogResult
     >(AddOrganizerDialogComponent, {
-      data: { eventId: 'event-1', hasEnded: ended, options },
+      data: { eventId: 'event-1', hasEnded: ended, options: liveOptions },
     });
     dialogRef.afterClosed().subscribe((result) => {
       closedResults.push(result);
@@ -211,9 +212,7 @@ describe('AddOrganizerDialogComponent', () => {
     expect(overlay.querySelector('mat-select')).toBeNull();
     expect(text()).toContain('Organizer choice');
     expect(text()).toContain('Helper · 3 places left');
-    expect(text()).toContain(
-      'Only members whose roles allow this choice are listed.',
-    );
+    expect(text()).toContain('Any member of this organization can be added.');
     expect(text()).toContain('The person is confirmed right away');
     expect(text()).not.toContain('sign-up questions');
   });
@@ -330,7 +329,7 @@ describe('AddOrganizerDialogComponent', () => {
     type('nobody');
 
     await settle(() => {
-      expect(text()).toContain('No other eligible member matches “nobody”.');
+      expect(text()).toContain('No other member matches “nobody”.');
     });
   });
 
@@ -479,6 +478,24 @@ describe('AddOrganizerDialogComponent', () => {
 
     expect(text()).toContain('Crew · Full');
     expect(text()).not.toContain('confirmed right away');
+    expect(input().disabled).toBe(true);
+    expect(submitButton(overlay)?.disabled).toBe(true);
+  });
+
+  it('shows a choice that filled while the dialog was open', async () => {
+    const liveOptions = signal([helper]);
+    const { input, overlay, settle, text } = await openDialog(
+      [helper],
+      liveOptions,
+    );
+    expect(input().disabled).toBe(false);
+
+    liveOptions.set([{ ...helper, availableSpots: 0 }]);
+
+    await settle(() => {
+      expect(text()).toContain('Helper · Full');
+    });
+    expect(text()).toContain('This choice is full, so nobody can be added');
     expect(input().disabled).toBe(true);
     expect(submitButton(overlay)?.disabled).toBe(true);
   });

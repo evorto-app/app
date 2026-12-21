@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import {
   eventInstances,
+  eventRegistrationOptions,
   eventRegistrationQuestions,
 } from '../../../src/db/schema';
 
@@ -300,7 +301,10 @@ test('a manager uses ordinary event sign-up and cancellation for their own organ
   await add.click();
   const dialog = page.getByRole('dialog', { name: 'Add organizer' });
   await dialog.getByLabel('Member name or email').fill(reviewer.email);
-  await expect(dialog).toContainText('No other eligible member matches');
+  // Other members may match the text too; the manager is never offered.
+  await expect(
+    page.getByRole('listbox').or(dialog.getByText('No other member matches')),
+  ).toBeVisible();
   await expect(page.getByRole('option', { name })).toHaveCount(0);
 
   await page.goto(url);
@@ -368,7 +372,9 @@ test.describe('Organizer actions at event start', () => {
       const { event, applicant } = scenario;
       const name = `${applicant.firstName} ${applicant.lastName}`;
       const team = organizerTeam(page);
-      const start = testClock.plus({ minutes: 1 });
+      // The browser clock runs in real time after install, so leave setup
+      // minutes of margin before the cutoff that fastForward then crosses.
+      const start = testClock.plus({ minutes: 10 });
       await database
         .update(eventInstances)
         .set({
@@ -408,7 +414,7 @@ test.describe('Organizer actions at event start', () => {
       }
       const checkIn = team.getByRole('button', { name: `Check in ${name}` });
       await expect(checkIn).toBeEnabled();
-      await page.clock.fastForward(61_000);
+      await page.clock.fastForward(10 * 60_000 + 1000);
       await expect(remove).toHaveCount(0);
       await expect(cancel).toHaveCount(0);
       await expect(checkIn).toBeEnabled();
@@ -437,8 +443,9 @@ test.describe('Organizer assignment at event end', () => {
     await database
       .update(eventInstances)
       .set({
-        start: testClock.plus({ seconds: 30 }).toJSDate(),
-        end: testClock.plus({ minutes: 1 }).toJSDate(),
+        // Minutes of margin: the browser clock also runs in real time.
+        start: testClock.plus({ minutes: 5 }).toJSDate(),
+        end: testClock.plus({ minutes: 10 }).toJSDate(),
       })
       .where(eq(eventInstances.id, event.id));
     await page.goto(`/events/${event.id}/organize`);
@@ -449,7 +456,7 @@ test.describe('Organizer assignment at event end', () => {
     });
     await expect(add).toBeVisible({ timeout: 20000 });
     await expect(page.locator('[ngh]')).toHaveCount(0);
-    await page.clock.fastForward(31000);
+    await page.clock.fastForward(5 * 60_000 + 1000);
     await add.click();
     const dialog = page.getByRole('dialog', { name: 'Add organizer' });
     const member = dialog.getByLabel('Member name or email');
@@ -460,7 +467,7 @@ test.describe('Organizer assignment at event end', () => {
       exact: true,
     });
     await expect(submit).toBeEnabled();
-    await page.clock.fastForward(31000);
+    await page.clock.fastForward(5 * 60_000);
     const notice =
       'This event has ended, so organizers can no longer be added.';
     await expect(dialog).toContainText(notice);
@@ -471,6 +478,62 @@ test.describe('Organizer assignment at event end', () => {
     await expect(team).toContainText(notice);
     await expect(add).toHaveCount(0);
   });
+});
+
+test('adds a member whose roles do not include the organizer choice through search', async ({
+  database,
+  page,
+  registerDatabaseCleanup,
+  seeded,
+}) => {
+  const scenario = await seedOrganizerSignupScenario({
+    database,
+    mode: 'simple',
+    seeded,
+  });
+  registerDatabaseCleanup(() => scenario.cleanup());
+  const { applicant, event, organizerOption, tenant } = scenario;
+  // The applicant lacks Helper, so they could not sign up for this choice.
+  const helperRole = seeded.roles.find((role) => role.name === 'Helper');
+  if (!helperRole) throw new Error('Expected the seeded Helper role');
+  await database
+    .update(eventRegistrationOptions)
+    .set({ roleIds: [helperRole.id] })
+    .where(eq(eventRegistrationOptions.id, organizerOption.id));
+  const name = `${applicant.firstName} ${applicant.lastName}`;
+  const team = organizerTeam(page);
+
+  await page.goto(`/events/${event.id}/organize`);
+  const add = team.getByRole('button', { exact: true, name: 'Add organizer' });
+  await expect(add).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[ngh]')).toHaveCount(0);
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Add organizer' });
+  await expect(dialog).toContainText(
+    'Any member of this organization can be added.',
+  );
+  await dialog.getByLabel('Member name or email').fill(applicant.email);
+  await page.getByRole('option', { name }).click();
+  await dialog
+    .getByRole('button', { exact: true, name: 'Add organizer' })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    team.getByRole('button', { exact: true, name: `Remove organizer ${name}` }),
+  ).toBeVisible();
+
+  const registrations = await database.query.eventRegistrations.findMany({
+    where: { eventId: event.id, tenantId: tenant.id, userId: applicant.id },
+  });
+  expect(registrations.map(({ status }) => status)).toEqual(['CONFIRMED']);
+  expect(
+    await database.query.emailOutbox.findMany({
+      where: {
+        idempotencyKey: `registration-confirmed/${tenant.id}/${registrations[0]?.id}`,
+        tenantId: tenant.id,
+      },
+    }),
+  ).toHaveLength(1);
 });
 
 test('offers only question-free organizer choices and explains when none remain', async ({

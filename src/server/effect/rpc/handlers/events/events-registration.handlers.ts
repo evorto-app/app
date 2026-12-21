@@ -1349,14 +1349,15 @@ export const cancelRegistrationForTenant = Effect.fn(
               registrationCancellationStateChangedConflict(),
             );
           }
+          const registrationHasPayment = lockedRegistrationTransactions.some(
+            (currentTransaction) =>
+              currentTransaction.amount > 0 &&
+              currentTransaction.status !== 'cancelled',
+          );
           if (
             organizerRemoval &&
             !organizerRemoval.paymentsAllowed &&
-            lockedRegistrationTransactions.some(
-              (currentTransaction) =>
-                currentTransaction.amount > 0 &&
-                currentTransaction.status !== 'cancelled',
-            )
+            registrationHasPayment
           ) {
             return yield* Effect.fail(
               new EventRegistrationConflictError({
@@ -2287,7 +2288,9 @@ export const cancelRegistrationForTenant = Effect.fn(
             cancelledBy,
             eventTitle: registration.event.title,
             eventUrl: notificationEventUrl,
-            ...(organizerRemoval && { organizerRemoval: true }),
+            ...(organizerRemoval && {
+              organizerRemoval: { hadPayment: registrationHasPayment },
+            }),
             refundOutcome: refundTransactionId ? 'pending' : 'notStarted',
             registrationId: lockedRegistration.id,
             tenant,

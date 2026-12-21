@@ -1269,10 +1269,7 @@ interface RegistrationCreationMessages {
   capacityFull: string;
   changedWhileSigningUp: string;
   eventNotOpen: string;
-  notEligible: string;
-  notEligibleAfterLock: string;
   notMember: string;
-  tenantLimitReached: string;
 }
 
 type RegistrationCreationMode = 'organizerAssignment' | 'selfSignUp';
@@ -1290,13 +1287,7 @@ const registrationCreationMessages: Record<
       'This organizer choice changed while the person was being added. Review it and try again.',
     eventNotOpen:
       'Organizers can only be added to published events. Publish the event first.',
-    notEligible:
-      "This person's roles do not allow this organizer choice. Nobody was added.",
-    notEligibleAfterLock:
-      "This person's roles no longer allow this organizer choice. Nobody was added.",
     notMember: 'This person is not a member of this organization.',
-    tenantLimitReached:
-      'This person has reached the organization limit for current sign-ups. Nobody was added.',
   },
   selfSignUp: {
     alreadySignedUp: 'You are already signed up for this event.',
@@ -1304,14 +1295,21 @@ const registrationCreationMessages: Record<
     changedWhileSigningUp:
       'This sign-up choice changed while you were signing up. Review it and try again.',
     eventNotOpen: 'This event is not open for sign-ups.',
-    notEligible:
-      'Your access in this organization does not include this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
-    notEligibleAfterLock:
-      'Your access in this organization no longer includes this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
     notMember: 'You are no longer a member of this organization.',
-    tenantLimitReached:
-      'This organization has reached its limit for current sign-ups. Contact an administrator.',
   },
+};
+
+/**
+ * Self-service only: a manager assigning an organizer is not bound by the
+ * person's sign-up roles or personal sign-up limit (EVO-68).
+ */
+const selfSignUpEligibilityMessages = {
+  notEligible:
+    'Your access in this organization does not include this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
+  notEligibleAfterLock:
+    'Your access in this organization no longer includes this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
+  tenantLimitReached:
+    'This organization has reached its limit for current sign-ups. Contact an administrator.',
 };
 
 interface RegistrationAddonInput {
@@ -3228,6 +3226,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           );
         }
         if (
+          !organizerAssignment &&
           !isUserEligibleForRegistrationOption({
             optionRoleIds: registrationOption.roleIds,
             userRoleIds: user.roleIds,
@@ -3235,7 +3234,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         ) {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message: messages.notEligible,
+              message: selfSignUpEligibilityMessages.notEligible,
             }),
           );
         }
@@ -3663,6 +3662,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   );
                 }
                 if (
+                  !organizerAssignment &&
                   !isUserEligibleForRegistrationOption({
                     optionRoleIds: lockedEligibility.roleIds,
                     userRoleIds: lockedEligibility.userRoleIds,
@@ -3670,7 +3670,8 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 ) {
                   return yield* Effect.fail(
                     new EventRegistrationConflictError({
-                      message: messages.notEligibleAfterLock,
+                      message:
+                        selfSignUpEligibilityMessages.notEligibleAfterLock,
                     }),
                   );
                 }
@@ -3718,8 +3719,8 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 }
                 yield* ensureCurrentRegistrationSnapshot(tx, {
                   addOns: selectedAddOns,
-                  // Role, mode and organizer choice were checked under the lock
-                  // above; the sign-up window does not apply to an assignment.
+                  // Mode and organizer choice were checked under the lock above;
+                  // roles and the sign-up window do not apply to an assignment.
                   ...(!organizerAssignment && {
                     admission: {
                       closeRegistrationTime:
@@ -3822,7 +3823,8 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   return { _tag: 'AlreadyRegistered' } as const;
                 }
 
-                if (activeRegistrationLimit > 0) {
+                // A manager assignment ignores the person's limit.
+                if (!organizerAssignment && activeRegistrationLimit > 0) {
                   const activeFutureRegistrations = yield* tx
                     .select({
                       id: eventRegistrations.id,
@@ -4232,7 +4234,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         if (reservationResult._tag === 'TenantLimitReached') {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message: messages.tenantLimitReached,
+              message: selfSignUpEligibilityMessages.tenantLimitReached,
             }),
           );
         }

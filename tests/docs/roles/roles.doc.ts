@@ -301,7 +301,7 @@ You can also add permissions to the role. The permissions are grouped by categor
 
 Some permissions automatically include others. The role editor lists those grants under **Includes**.
 
-**Modify organizers** is separate from **Events**. It lets someone search eligible members, see full contact addresses and add or remove organizers only if they also have **Organize all events** and **View all members** in this organization. These permissions can come from different roles. Selecting **Modify organizers** does not grant either one.
+**Modify organizers** is separate from **Events**. It lets someone search members, see full contact addresses and add or remove organizers only if they also have **Organize all events** and **View all members** in this organization. These permissions can come from different roles. Selecting **Modify organizers** does not grant either one.
 
 Selecting **Assign all member roles (organization admin)** displays a clear warning: this permission can assign any existing organization role to any member, including the current administrator, and can therefore receive every permission present in those roles.
 `,

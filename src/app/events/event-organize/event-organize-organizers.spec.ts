@@ -22,7 +22,10 @@ import {
 } from '../../core/effect-rpc-angular-client';
 import { NotificationService } from '../../core/notification.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
-import { AddOrganizerDialogComponent } from './add-organizer-dialog.component';
+import {
+  AddOrganizerDialogComponent,
+  type AddOrganizerDialogData,
+} from './add-organizer-dialog.component';
 import { EventOrganize } from './event-organize';
 
 type Client = ReturnType<typeof AppRpc.injectClient>;
@@ -122,6 +125,14 @@ describe('EventOrganize organizer management', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: {
+              attendeePhoneNumbers: {
+                queryOptions: () => ({
+                  queryFn: () => Promise.resolve([]),
+                  queryKey: ['phone-numbers'],
+                }),
+              },
+            },
             events: {
               approveRegistration: {
                 mutationOptions: () => ({ mutationKey: ['approve'] }),
@@ -310,14 +321,16 @@ describe('EventOrganize organizer management', () => {
       });
       const [component, config] = openDialog.mock.calls[0] as [
         unknown,
-        MatDialogConfig,
+        MatDialogConfig<AddOrganizerDialogData>,
       ];
       expect(component).toBe(AddOrganizerDialogComponent);
       expect(config.data).toEqual({
         eventId: 'event-1',
         hasEnded: expect.any(Function),
-        options: [assignmentOption],
+        options: expect.any(Function),
       });
+      // The dialog reads the live choices, not a copy from opening time.
+      expect(config.data?.options()).toEqual([assignmentOption]);
       expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
         { exact: true, queryKey: ['organizer-overview'] },
         { throwOnError: true },

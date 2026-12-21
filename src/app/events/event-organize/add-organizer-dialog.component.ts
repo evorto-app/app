@@ -47,7 +47,8 @@ export const organizerEventEndedMessage =
 export interface AddOrganizerDialogData {
   readonly eventId: string;
   readonly hasEnded: () => boolean;
-  readonly options: readonly EventsOrganizerAssignmentOption[];
+  /** Live, so places taken meanwhile show once the overview refreshes. */
+  readonly options: () => readonly EventsOrganizerAssignmentOption[];
 }
 
 export interface AddOrganizerDialogResult {
@@ -108,6 +109,7 @@ export class AddOrganizerDialogComponent {
   }
 
   protected readonly ended = computed(this.data.hasEnded);
+  protected readonly options = computed(this.data.options);
   protected readonly endedMessage = organizerEventEndedMessage;
   protected readonly optionLabel = organizerOptionLabel;
   protected readonly candidateName = organizerCandidateName;
@@ -115,14 +117,15 @@ export class AddOrganizerDialogComponent {
   protected readonly searchMinLength = ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH;
 
   protected readonly selectedOptionId = signal<null | string>(
-    (this.data.options.length === 1
-      ? this.data.options[0]
-      : this.data.options.find((option) => option.availableSpots > 0)
+    (this.options().length === 1
+      ? this.options()[0]
+      : this.options().find((option) => option.availableSpots > 0)
     )?.registrationOptionId ?? null,
   );
+  /** Null once the choice is gone; a choice that fills disables the search. */
   protected readonly selectedOption = computed(
     () =>
-      this.data.options.find(
+      this.options().find(
         (option) => option.registrationOptionId === this.selectedOptionId(),
       ) ?? null,
   );
