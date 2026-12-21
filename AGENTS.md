@@ -91,7 +91,9 @@ should link here, not maintain a separate copy of the workflow.
 
 ## Root Context Files
 
-- `PRODUCT.md` - product goals, personas, core workflows, domain concepts, and product invariants.
+- [Product](PRODUCT.md) defines agreed behavior. Use the [feature map](docs/product/features.md)
+  for current paths and gaps, and the [permission map](docs/product/permissions.md)
+  for access checks. Keep the affected map current when behavior changes.
 - `ARCHITECTURE.md` - high-level system shape, architectural boundaries, and where to look first for common changes.
 - `QUALITY.md` - behavior-focused verification guidance, Browser/Playwright expectations, and done criteria.
 
@@ -137,9 +139,9 @@ More specific guidance may exist deeper in some subtrees.
 - `bun run docker:start` / `bun run docker:stop` - start/stop local services;
   `docker:start` may reset local data and should leave enough seeded data to
   get going from zero.
-- `bun run docker:resume` - bring back the existing `db`, `minio`, `stripe`,
-  and `evorto` containers without recreating them or rerunning the one-shot
-  setup services; it refuses incomplete or unsuccessfully initialized stacks.
+- `bun run docker:resume` - bring back the existing `db`, `minio`, `mailpit`,
+  `stripe`, `worker` and `evorto` containers without recreating them. It requires
+  successful `db-setup` and `minio-init` containers and never reruns them.
 - `bun run db:push`, `bun run db:reset` - database commands.
 
 ## Local Environment
@@ -221,8 +223,14 @@ standalone inspection. Child commands preserve process environment values over
 
 ## Deployment and Schema
 
-- Scaleway deployments explain and apply the Drizzle schema through the private
-  `ops` role before releasing the worker and web roles at the same digest.
+- Check [staging availability](infrastructure/scaleway/README.md#staging-availability)
+  before relying on it. Every [staging rollout](infrastructure/scaleway/README.md#deployment-and-recovery)
+  that reaches the reset step replaces application data, including on retry.
+  Private `ops` reapplies the packaged schema and seeds the database before
+  worker and web deploy at the same digest.
+- Production promotion uses private `ops` to explain a Drizzle plan against
+  the existing database and apply only the verified safe plan before releasing
+  worker and web. A successful staging reset cannot prove compatibility.
 - Review schema changes for compatibility with the currently deployed app. Use
   expand/contract steps for destructive or otherwise backward-incompatible
   changes unless the release is explicitly coordinated as a maintenance window.
