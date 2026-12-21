@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { and, eq } from 'drizzle-orm';
+
 import { getId } from '../../../helpers/get-id';
 import { adminStateFile } from '../../../helpers/user-data';
 import { relations } from '../../../src/db/relations';
@@ -31,10 +33,14 @@ const waitForHydratedClick = async (page: Page, name: string) => {
 // A template no event was created from, in the same category as a seeded one.
 const insertUnusedTemplate = async ({
   database,
+  registerDatabaseCleanup,
   seededTemplateId,
   tenantId,
 }: {
   database: TestDatabase;
+  registerDatabaseCleanup: (
+    cleanup: (database: TestDatabase) => Promise<void>,
+  ) => void;
   seededTemplateId: string;
   tenantId: string;
 }) => {
@@ -42,12 +48,25 @@ const insertUnusedTemplate = async ({
     where: { id: seededTemplateId, tenantId },
   });
   if (!seededTemplate) throw new Error('Expected a seeded template');
+  const id = getId();
+  // Removes the template if the test fails before deleting it.
+  registerDatabaseCleanup(async (cleanupDatabase) => {
+    await cleanupDatabase
+      .delete(schema.eventTemplates)
+      .where(
+        and(
+          eq(schema.eventTemplates.id, id),
+          eq(schema.eventTemplates.tenantId, tenantId),
+        ),
+      );
+  });
   const [created] = await database
     .insert(schema.eventTemplates)
     .values({
       categoryId: seededTemplate.categoryId,
       description: '<p>Template without events.</p>',
       icon: seededTemplate.icon,
+      id,
       tenantId,
       title: `Unused template ${getId().slice(0, 6)}`,
     })
@@ -59,6 +78,7 @@ const insertUnusedTemplate = async ({
 test('admin deletes a template that no event was created from @templates', async ({
   database,
   page,
+  registerDatabaseCleanup,
   templates,
   tenant,
 }) => {
@@ -66,6 +86,7 @@ test('admin deletes a template that no event was created from @templates', async
   if (!seededTemplate) throw new Error('Expected a seeded template');
   const unused = await insertUnusedTemplate({
     database,
+    registerDatabaseCleanup,
     seededTemplateId: seededTemplate.id,
     tenantId: tenant.id,
   });
@@ -96,6 +117,7 @@ test('admin deletes a template that no event was created from @templates', async
 test('admin deletes a template from the actions menu on a phone @templates', async ({
   database,
   page,
+  registerDatabaseCleanup,
   templates,
   tenant,
 }) => {
@@ -103,6 +125,7 @@ test('admin deletes a template from the actions menu on a phone @templates', asy
   if (!seededTemplate) throw new Error('Expected a seeded template');
   const unused = await insertUnusedTemplate({
     database,
+    registerDatabaseCleanup,
     seededTemplateId: seededTemplate.id,
     tenantId: tenant.id,
   });
@@ -218,6 +241,7 @@ test('an admin without the delete permission can still edit but not delete @perm
 test('admin deletes an empty category @templates', async ({
   database,
   page,
+  registerDatabaseCleanup,
   tenant,
 }) => {
   const icon = await database.query.icons.findFirst({
@@ -225,10 +249,23 @@ test('admin deletes an empty category @templates', async ({
   });
   if (!icon) throw new Error('Expected seeded icons for the category');
   const title = `Empty category ${getId().slice(0, 6)}`;
+  const categoryId = getId();
+  // Removes the category if the test fails before deleting it.
+  registerDatabaseCleanup(async (cleanupDatabase) => {
+    await cleanupDatabase
+      .delete(schema.eventTemplateCategories)
+      .where(
+        and(
+          eq(schema.eventTemplateCategories.id, categoryId),
+          eq(schema.eventTemplateCategories.tenantId, tenant.id),
+        ),
+      );
+  });
   const [category] = await database
     .insert(schema.eventTemplateCategories)
     .values({
       icon: { iconColor: icon.sourceColor ?? 0, iconName: icon.commonName },
+      id: categoryId,
       tenantId: tenant.id,
       title,
     })

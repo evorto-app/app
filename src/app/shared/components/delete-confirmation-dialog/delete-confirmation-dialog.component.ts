@@ -68,6 +68,12 @@ export const deleteFailureOutcome = (
       message: `You can't delete this ${kind}. Nothing was deleted. Ask an administrator if you need this access.`,
     };
   }
+  if (tag === 'RpcUnauthorizedError') {
+    return {
+      deleted: false,
+      message: `Nothing was deleted. Sign in with an account of this organization to delete this ${kind}.`,
+    };
+  }
   const fallback = `The outcome could not be confirmed. Check the ${listName[kind]} before trying again.`;
   const message = getErrorMessage(error, fallback, definitiveRefusalTags);
   return message === fallback

@@ -116,15 +116,21 @@ export const eventDeletionHandlers = {
                 );
               }
               const receiptUploads = yield* transaction
-                .select({ id: financeReceiptUploads.id })
+                .select({ status: financeReceiptUploads.status })
                 .from(financeReceiptUploads)
                 .where(eq(financeReceiptUploads.eventId, eventId))
                 .limit(1);
-              if (receiptUploads.length > 0) {
+              const upload = receiptUploads[0];
+              if (upload) {
+                // Rejected and abandoned uploads stay until the scheduled
+                // cleanup removes them; their foreign key still blocks.
+                const uploading =
+                  upload.status === 'pending' || upload.status === 'finalizing';
                 return yield* Effect.fail(
                   new EventConflictError({
-                    message:
-                      "This event can't be deleted because a receipt is still being uploaded for it. Try again later.",
+                    message: uploading
+                      ? "This event can't be deleted because a receipt is still being uploaded for it. Try again later."
+                      : "This event can't be deleted yet because an unused receipt upload is still stored for it. It is removed automatically; try again later.",
                   }),
                 );
               }

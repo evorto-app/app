@@ -774,6 +774,27 @@ describe('CategoryListComponent save outcomes', () => {
       expect(findGroups).toHaveBeenCalledOnce();
     });
 
+    it('moves focus to Create category when a deleted category dialog is dismissed with Escape', async () => {
+      // The refresh fails, so the dialog stays open with only Close.
+      findGroups.mockRejectedValue(new Error('List read failed'));
+      deleteButton(category.title).click();
+      await confirmDelete();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(overlay.querySelector('[role="alert"]')?.textContent).toContain(
+          'The category was deleted',
+        );
+      });
+      // Escape and backdrop clicks close the dialog without a result.
+      dialog.closeAll();
+      const create = root.querySelector<HTMLButtonElement>('button.fab-fixed');
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(dialog.openDialogs).toHaveLength(0);
+        expect(document.activeElement).toBe(create);
+      });
+    });
+
     it('does not offer delete after management permission is removed', () => {
       permissions.set([]);
       fixture.detectChanges();

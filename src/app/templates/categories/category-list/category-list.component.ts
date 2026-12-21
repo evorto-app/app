@@ -207,7 +207,9 @@ export class CategoryListComponent {
       return;
     }
 
-    let deleted: boolean | undefined;
+    // Escape or a backdrop click closes without a result, even after the
+    // category was deleted, so track the deletion itself.
+    let deleted = false;
     this.categoryDialogOpen.set(true);
     try {
       const dialogReference = this.dialog.open<
@@ -219,10 +221,14 @@ export class CategoryListComponent {
           consequence: 'Only the category is removed.',
           kind: 'template category',
           name: category.title,
-          remove: () => this.deleteCategory(category),
+          remove: async () => {
+            const outcome = await this.deleteCategory(category);
+            deleted ||= outcome.deleted;
+            return outcome;
+          },
         },
       });
-      deleted = await firstValueFrom(dialogReference.afterClosed());
+      await firstValueFrom(dialogReference.afterClosed());
     } finally {
       this.categoryDialogOpen.set(false);
     }

@@ -77,6 +77,8 @@ const messages = {
     "This event can't be deleted because receipts were submitted for it.",
   registrations:
     "This event can't be deleted because people have signed up for it. Cancelled sign-ups count too.",
+  storedUpload:
+    "This event can't be deleted yet because an unused receipt upload is still stored for it. It is removed automatically; try again later.",
   transactions:
     "This event can't be deleted because payments are recorded for it.",
   upload:
@@ -402,7 +404,7 @@ const insertTransaction = (database: TestDatabase, fixture: Fixture) =>
 const insertReceiptUpload = async (
   database: TestDatabase,
   fixture: Fixture,
-  status: 'consumed' | 'pending',
+  status: 'consumed' | 'pending' | 'rejected',
 ) => {
   const uploadId = createId();
   await database.insert(financeReceiptUploads).values({
@@ -657,6 +659,12 @@ describe('event deletion against PostgreSQL', () => {
         insertReceiptUpload(database, fixture, 'pending'),
       message: messages.upload,
       name: 'a pending receipt upload',
+    },
+    {
+      block: (database: TestDatabase, fixture: Fixture) =>
+        insertReceiptUpload(database, fixture, 'rejected'),
+      message: messages.storedUpload,
+      name: 'a rejected receipt upload',
     },
   ] as const;
 

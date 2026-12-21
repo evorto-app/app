@@ -74,6 +74,18 @@ describe('deleteFailureOutcome', () => {
     expect(outcome.message).toContain("You can't delete this template");
     expect(outcome).not.toHaveProperty('unconfirmed');
   });
+
+  it('explains a missing sign-in as final', () => {
+    const outcome = deleteFailureOutcome(
+      { _tag: 'RpcUnauthorizedError', message: 'Unauthorized' },
+      'event',
+    );
+    expect(outcome).toEqual({
+      deleted: false,
+      message:
+        'Nothing was deleted. Sign in with an account of this organization to delete this event.',
+    });
+  });
 });
 
 describe('deleteConfirmLabel', () => {
