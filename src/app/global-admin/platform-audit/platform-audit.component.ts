@@ -1,5 +1,9 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -19,6 +23,11 @@ import {
 } from '../../../shared/rpc-contracts/app-rpcs/global-admin.rpcs';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { tenantTimezoneLabel } from '../../core/geography-labels';
+import {
+  injectRowTimezoneSuffix,
+  TENANT_DATE_PIPE_TIMEZONE,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 
 export interface PlatformAuditChangedRow {
   readonly after: string;
@@ -175,13 +184,11 @@ export const platformAuditChangedRows = (
     if (!beforeDisplay || !afterDisplay) return [];
     if (beforeDisplay === 'Not set' && afterDisplay === 'Not set') return [];
     if (beforeDisplay === afterDisplay) return [];
-    return [
-      {
-        after: afterDisplay,
-        before: beforeDisplay,
-        label,
-      },
-    ];
+    return {
+      after: afterDisplay,
+      before: beforeDisplay,
+      label,
+    };
   });
   if (entry.action === 'registration.recoverCheckout') {
     return [
@@ -264,11 +271,13 @@ export const platformAuditTargetLabel = (
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FontAwesomeModule, MatButtonModule, RouterLink],
+  imports: [TenantDatePipe, FontAwesomeModule, MatButtonModule, RouterLink],
   selector: 'app-platform-audit',
   templateUrl: './platform-audit.component.html',
 })
 export class PlatformAuditComponent {
+  protected readonly siteTimezone = inject(TENANT_DATE_PIPE_TIMEZONE);
+  protected readonly timezoneSuffix = injectRowTimezoneSuffix();
   protected readonly actionLabel = platformAuditActionLabel;
   private readonly rpc = AppRpc.injectClient();
   private readonly findAuditEntries =

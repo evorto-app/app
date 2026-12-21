@@ -11,7 +11,8 @@ import { waitForRegistrationPage } from '../../support/utils/event-registration-
 import { clearCookiesExceptLocalTenant } from '../../support/utils/local-tenant-cookie';
 import { futureServerEventWindow } from '../../support/utils/server-test-clock';
 
-test.use({ storageState: userStateFile, timezoneId: 'America/Los_Angeles' });
+const viewerZone = 'America/Los_Angeles';
+test.use({ storageState: userStateFile, timezoneId: viewerZone });
 test.setTimeout(180_000);
 
 const eventCard = (page: Page, eventId: string): Locator =>
@@ -247,7 +248,7 @@ Check the organization name and address before choosing an event. Each organizat
 ## Open Events
 
 1. Use the main navigation and select **Events**.
-2. Read the date headings from top to bottom. Evorto groups upcoming cards by the event date in the organization's time zone and shows each start time in the top-right corner of its card.
+2. Read the date headings from top to bottom. Evorto groups events by date in your device’s time zone and shows the start time in the top-right corner of each card. If your time zone differs from the section’s, the heading names your time zone. Until Evorto knows your time zone, it shows the section’s dates and times and names the section’s time zone.
 3. Read the title and sign-up status before selecting a card. While any of your choices are open, the card shows **Many free spots**, **Some spots left**, **Few spots left**, or **Full**. Full choices may still accept applications. Otherwise it counts down to the next opening or shows **Sign-up closed** if there are no more openings. The card also shows the price (**Free**, a price, or **From** the lowest price). If you can help organize, the card shows the exact number of places left (for example **8 of 20 spots left**) and, on its own line, the organizer places. **Place confirmed**, **Waiting for approval**, **Finish payment**, and **On waitlist** show exactly where you stand. Open the event when you need details or an action.
 
 On desktop, **What will you do next?** fills the detail area until you select an event. It previews distinct icons from upcoming events, filling gaps from recent events, with each event's title and relative date. Upcoming previews offer **View event**; past previews have no link. You can also select a list card to open an upcoming event. The preview stays still when reduced motion is enabled; recent events are not added to the upcoming list.
@@ -321,6 +322,19 @@ Select the event card. When there is enough space, the event list stays on the l
     page,
     'Event list beside the selected event details',
   );
+
+  const shareEvent = page.getByRole('button', { exact: true, name: 'Share' });
+  await expect(shareEvent).toBeEnabled();
+  await testInfo.attach('markdown', {
+    body: `
+## Share an event
+
+Select **Share** below the event date to send the event link to someone. On phones and in some desktop browsers this opens the device's share menu. Everywhere else Evorto copies the link and shows **Link copied**, so you can paste it into a message.
+
+When you paste the link into a messenger, its preview shows the title, date, beginning of the description and organization logo if the event is open to new members. For every other event the preview shows only your organization, not the event.
+`,
+  });
+  await takeScreenshot(testInfo, shareEvent, page, 'Share an event');
 
   await testInfo.attach('markdown', {
     body: `
@@ -479,28 +493,42 @@ The same **Events** list is used on a small screen. Selecting a card opens the e
     body: `
 ## Browse before signing in
 
-Before signing in, visitors may see published events that are open to new members. Open an event to read its schedule above the description. Same-day events show one date and a time range; events spanning several days show both dates. Dates and times follow the organization’s timezone, which is named beside the schedule when it differs from the device timezone or the device timezone is not known. Meeting points and online joining details appear with a confirmed ticket after sign-up, not in the public event details. The page may show sign-up choices open to everyone or to new members. These choices ask visitors to sign in before signing up. Choices restricted to other roles remain hidden. A shared link to another published event still opens its public details and explains when signing in is needed to see more choices. Announcements do not appear before sign-in, but their public details still open from a shared link.
+Before signing in, visitors may see published events that are open to new members. Open an event to read its schedule above the description. Same-day events show one date and a time range; events spanning several days show both dates. If your device and section use the same time zone, you see one schedule. If they differ, you see your local schedule first and the section’s equivalent below it, each labeled with its time zone. Until Evorto detects your time zone, or if JavaScript is disabled, you see only the labeled section schedule. Meeting points and online joining details appear with a confirmed ticket after sign-up, not in the public event details. The page may show sign-up choices open to everyone or to new members. These choices ask visitors to sign in before signing up. Choices restricted to other roles remain hidden. A shared link to another published event still opens its public details and explains when signing in is needed to see more choices. Announcements do not appear before sign-in, but their public details still open from a shared link.
 `,
   });
   await page.goto(`/events/${ineligibleEventId}`);
   const publicDetails = page.getByRole('region', { name: 'Event details' });
   await expect(publicDetails).toBeVisible();
-  await expect(
-    page
-      .locator('header')
-      .getByText(`Times shown in ${tenantSettings.timezone}.`, {
-        exact: true,
-      }),
-  ).toBeVisible();
-  await expect(page.locator('header time')).toHaveCount(2);
-  await expect(page.locator('header time').first()).toHaveAttribute(
-    'datetime',
-    ineligibleWindow.start.toISOString(),
-  );
-  await expect(page.locator('header time').last()).toHaveAttribute(
-    'datetime',
-    ineligibleWindow.end.toISOString(),
-  );
+  const header = page.locator('header').filter({ hasText: ineligibleTitle });
+  const { start, end } = ineligibleWindow;
+  for (const [label, timeZone] of [
+    ['Times shown in', viewerZone],
+    ['Section time in', tenantSettings.timezone],
+  ] as const) {
+    const notice = header.getByText(`${label} ${timeZone}.`, { exact: true });
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    const times = notice.locator('..').locator('time');
+    const date = new Intl.DateTimeFormat('de-DE', {
+      dateStyle: 'medium',
+      timeZone,
+    });
+    const time = new Intl.DateTimeFormat('de-DE', {
+      timeStyle: 'short',
+      timeZone,
+    });
+    await expect(times).toHaveText([
+      `${date.format(start)} · ${time.format(start)}`,
+      date.format(start) === date.format(end)
+        ? time.format(end)
+        : `${date.format(end)} · ${time.format(end)}`,
+    ]);
+    await expect(times.first()).toHaveAttribute(
+      'datetime',
+      start.toISOString(),
+    );
+    await expect(times.last()).toHaveAttribute('datetime', end.toISOString());
+  }
+  await expect(header.locator('time')).toHaveCount(4);
   await expect(
     page.getByRole('heading', {
       exact: true,

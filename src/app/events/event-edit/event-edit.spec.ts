@@ -7,7 +7,6 @@ import { Component, inject, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideLuxonDateAdapter } from '@angular/material-luxon-adapter';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   provideRouter,
   Router,
@@ -325,6 +324,7 @@ const eventDetailFromGraph = (
   hasRegistrationOptions: graph.registrationOptions.length > 0,
   icon: graph.icon,
   id: graph.id,
+  linkPreview: null,
   location: graph.location,
   registrationOptions: graph.registrationOptions.map((option) => ({
     appliedDiscountType: null,
@@ -402,7 +402,6 @@ describe('EventEdit save outcomes', () => {
       providers: [
         provideRouter([]),
         provideLuxonDateAdapter(),
-        provideNoopAnimations(),
         provideTanStackQuery(queryClient),
         {
           provide: ConfigService,
@@ -1044,17 +1043,33 @@ describe('EventEdit save outcomes', () => {
     const component = fixture.componentInstance;
     const attendee = component['eventModel']().registrationOptions[0];
     if (!attendee) throw new Error('Missing attendee choice');
+    // Copy explicit fields instead of spreading `attendee`, which would copy
+    // Angular Signal Forms' internal enumerable tracking symbol onto both rows.
+    const organizer = {
+      cancellationDeadlineHoursBeforeStart:
+        attendee.cancellationDeadlineHoursBeforeStart,
+      closeRegistrationTime: attendee.closeRegistrationTime,
+      description: attendee.description,
+      esnCardDiscountedPrice: attendee.esnCardDiscountedPrice,
+      id: 'organizer',
+      isPaid: attendee.isPaid,
+      key: 'organizer',
+      openRegistrationTime: attendee.openRegistrationTime,
+      organizingRegistration: true,
+      price: attendee.price,
+      refundFeesOnCancellation: attendee.refundFeesOnCancellation,
+      registeredDescription: attendee.registeredDescription,
+      registrationMode: attendee.registrationMode,
+      roleIds: attendee.roleIds,
+      spots: attendee.spots,
+      stripeTaxRateId: attendee.stripeTaxRateId,
+      title: attendee.title,
+      transferDeadlineHoursBeforeStart:
+        attendee.transferDeadlineHoursBeforeStart,
+    } satisfies typeof attendee;
     component['eventModel'].update((model) => ({
       ...model,
-      registrationOptions: [
-        {
-          ...attendee,
-          id: 'organizer',
-          key: 'organizer',
-          organizingRegistration: true,
-        },
-        attendee,
-      ],
+      registrationOptions: [organizer, attendee],
     }));
     fixture.detectChanges();
     const snapshot = JSON.stringify(component['eventModel']());
@@ -1395,7 +1410,6 @@ describe('EventEdit return to an inactive detail query', () => {
           withComponentInputBinding(),
         ),
         provideLuxonDateAdapter(),
-        provideNoopAnimations(),
         provideTanStackQuery(queryClient),
         {
           provide: ConfigService,

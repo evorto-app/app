@@ -1,18 +1,28 @@
 # Scaleway Hosting
 
-## Current staging-only operation
+## Staging availability
 
-`main` runs PR Quality and E2E Baseline automatically. When both pass for the
-current commit, `Deploy Scaleway staging` builds or reuses one image and deploys
-ops, worker and web at that digest. Routine tests and staging releases require
-no approval click. Production is not provisioned.
+Check the [dated staging record in EVO-90](https://linear.app/evorto/issue/EVO-90#comment-358d4a2f-0497-43d4-aaf9-dd6c22440996)
+and [workflow state](https://github.com/evorto-app/app/actions/workflows/scaleway-staging.yml)
+before relying on staging. The release operator records who checked, when,
+what was verified and how to resume on EVO-90. Keep launch dates there.
+Passing CI alone does not establish that an environment is available.
 
-Application deployments do not run Terraform, edit DNS, or read Terraform state.
-They load an immutable, private configuration snapshot from the staging metadata
-bucket. Infrastructure changes remain a separate operator task: review the
-plan, apply it explicitly, verify it, then publish an updated configuration
-snapshot. App deployments therefore do not detect unrelated Terraform drift.
-Keep drift inspection in the infrastructure maintenance process.
+After a pause, reconcile actual resources against the reviewed plan. If the
+database was removed, recreate it from seed, publish a new configuration
+snapshot with its new identity and CA, and restore the staging binding and
+worker schedules. Verify readiness, test-mode isolation, alerts and the email
+allowlist before re-enabling automatic delivery under the release plan.
+Use the [acceptance checklist](STAGING_ACCEPTANCE.md). Production requires
+a separate decision.
+
+## Staging configuration
+
+The staging deployment loads an immutable, private configuration snapshot
+from the staging metadata bucket. It does not run Terraform, edit DNS or
+read Terraform state. Operators check [infrastructure drift](#drift-detection)
+separately. Review the infrastructure plan, apply it explicitly, verify it
+and publish an updated configuration snapshot when values change.
 
 Bootstrap and staging use separate private state buckets and credentials.
 Use each root's `backend.hcl.example` for its backend key and credentials.
@@ -41,9 +51,12 @@ is restricted to the configured allowlist.
 - `e2e-baseline`: routine browser-test credentials, restricted to `main`, without
   required reviewers or a wait timer. The workflow also checks protected-main
   provenance before starting the credential-backed job.
-- `scaleway-staging`: staging deployment credentials and configuration, restricted
-  to protected branches and without a required reviewer.
-- `scaleway-staging-reset`: approval for destructive reset and reseed.
+- `scaleway-staging` supplies deployment credentials and configuration on
+  protected branches. Routine staging rollouts include a destructive data
+  reset without a separate reviewer step.
+- `scaleway-staging-reset` protects the separate
+  [manual reset](../../.github/workflows/scaleway-staging-reset.yml).
+  Verify the running images before confirming the reset.
 - `esncard-release-certification`: the separate live-provider certification
   workflow and its existing credential approval boundary.
 
@@ -160,7 +173,7 @@ option to restore the Terraform-owned 10% value.
 Use [LATENCY_MONITORING.md](LATENCY_MONITORING.md) for warm-path objectives,
 external synthetic checks, trace dashboards, alert thresholds, and latency
 incident response. Application-side improvement work is ordered in
-[../../LATENCY_IMPROVEMENT.md](../../LATENCY_IMPROVEMENT.md).
+[the latency improvement playbook](LATENCY_IMPROVEMENT.md).
 The temporary `Monitor staging latency` workflow has a manual trigger only.
 Successful staging deployments retain a separate
 10-sample report-only baseline in their deployment evidence.
@@ -192,9 +205,10 @@ creates only the Scaleway CNAME; export and inspect the live zone again before
 cutover, and never use a bulk zone replacement.
 
 After the email records have propagated and Scaleway reports the email domain
-healthy, set `validate_tem_dns = true`. The application always sends as
-`Evorto <no-reply@notifications.evorto.app>` and retains tenant-specific
-Reply-To headers.
+healthy, set `validate_tem_dns = true`. The current sender is
+`Evorto <no-reply@notifications.evorto.app>` with a section-specific Reply-To
+when configured. The [planned display name](../../PRODUCT.md#notifications)
+keeps that sending address.
 
 Serverless Containers currently support at most 50 custom domains per
 container. The one-host-per-environment design is below that limit, but any
@@ -203,22 +217,26 @@ before the limit is approached.
 
 ## Deployment and recovery
 
-`scaleway-staging.yml` runs after PR Quality or E2E Baseline completes, or a
-manual dispatch. It waits until both checks pass for the current main revision. It never cancels an active deployment. It:
+When enabled, [Deploy Scaleway staging](../../.github/workflows/scaleway-staging.yml)
+runs after PR Quality or E2E Baseline completes, or on manual dispatch. The
+workflow lets an active deployment finish and then follows these steps.
 
-1. proves that the exact main SHA passed both release gates;
-2. builds Linux/amd64 once as `sha-<full-sha>` or reuses its immutable manifest;
-3. verifies the runtime image, schema hash, SBOM, vulnerabilities, and size;
-4. validates the accepted immutable staging configuration, then reconciles
-   role-scoped secrets;
-5. deploys private ops, rechecks the current main SHA, and uses the private
-   staging reset operation to rebuild the application objects in the managed
-   `public` schema and load the release's seed, discarding records created since
-   the previous rollout;
-6. deploys worker and web at the same digest;
-7. verifies health, readiness, version identity, tenant resolution, Auth0/RPC,
-   and staging `noindex` behavior;
-8. writes an immutable deployment manifest and updates the versioned latest
+1. Verify both release gates for the exact main commit.
+2. Load and validate the accepted staging configuration.
+3. Build the Linux/amd64 image once as `sha-<full-sha>` or reuse the
+   recorded image. Check the runtime, schema hash and image size.
+4. Generate an SBOM for a new build, scan the image digest for
+   vulnerabilities and reconcile role-scoped secrets.
+5. Deploy private ops, recheck the current main SHA and request a confirmed
+   staging reset. The [reset operation](../../src/server/ops/schema-operations.ts)
+   checks the seed prerequisites, removes application objects in the managed
+   `public` schema, restores prerequisites, applies the packaged schema and
+   loads the release seed. This discards records created since the previous
+   rollout.
+6. Deploy worker and web at the same digest.
+7. Verify health, readiness, version identity, tenant resolution, Auth0/RPC
+   and staging `noindex` behavior, then record a latency baseline.
+8. Write an immutable deployment manifest and update the versioned latest
    pointer only after success.
 
 If any forward-deploy check fails, the workflow remains visibly failed and does
@@ -226,12 +244,27 @@ not update the successful manifest pointer. It never redeploys an older image
 after a schema release. Apply a reviewed infrastructure change explicitly or
 ship a corrected forward revision, then rerun the deployment.
 
-The staging application can be temporarily unavailable while its database is
-rebuilt and the matching worker and web revisions are deployed. A retry
-rebuilds and seeds the database again.
+The staging application can be temporarily unavailable during the rebuild
+and rollout. A retry that reaches step 5 resets the data again, including
+when reusing an existing image.
 
-The production workflow and Terraform roots remain dormant future configuration.
-Do not dispatch production or enable it as part of staging delivery.
+**Before a manual reset**, verify that the running `ops`, `worker` and
+`web` images all match the digest in the latest successful staging manifest.
+A rollout can fail after updating `ops` and leave `web` on the previous
+image. If the digests differ, complete forward recovery and verify the
+new deployment before resetting data.
+
+The manual workflow checks out the manifest revision for its tools and
+calls the running `ops` container for the schema and seed. It deploys no
+image and does not check the `ops` digest. It checks the `web` version only
+after replacing the data and records the manifest revision and digest as
+reset evidence.
+
+Staging delivery never authorizes [production promotion](../../.github/workflows/scaleway-production.yml).
+Production uses the accepted image and checks a schema plan against the
+existing database. The plan must be safe and match the packaged schema hash.
+The apply step must confirm the same plan digest before worker and web
+deploy. Production has no staging reset step.
 
 The production schema plan allows new non-unique indexes on existing tables.
 Standard PostgreSQL index creation allows reads and blocks writes to the affected
@@ -241,9 +274,9 @@ schedule a maintenance window that accounts for the write pause.
 Both the managed database instance and the application database declare
 `prevent_destroy`. This blocks Terraform destruction or replacement while their
 resource blocks remain in the configuration; removing a resource block also
-removes its protection and requires explicit data-retention review. The protected
-staging reset workflow resets and seeds through its private ops endpoint without
-removing either Terraform database resource.
+removes its protection and requires explicit data-retention review. Both
+staging reset paths replace application data while leaving the Terraform
+database resources in place.
 
 ## Operational drills
 
@@ -273,8 +306,10 @@ root declares daily backups retained 30 days and a 24-hour RPO.
 2. Run an operator-side read-only Terraform plan using the staging backend
    and confirm it reports the drift.
 3. Review and apply the infrastructure correction explicitly.
-4. Regenerate the accepted deployment configuration if its values changed, then
-   rerun deployment and retain the plan and `/version` evidence.
+4. Confirm the follow-up plan is clean apart from ignored deployment fields.
+   Regenerate the accepted configuration if its values changed. A staging
+   redeployment replaces test records. Preserve the drill evidence before
+   redeploying, then retain the plans and `/version` result.
 
 ### Forward recovery
 

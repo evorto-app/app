@@ -73,6 +73,16 @@ import {
   ReceiptSubmitFormValue,
 } from './receipt-submit-dialog.component';
 
+const noAttendeePhoneNumbers = {
+  attendeePhoneNumbers: {
+    queryKey: () => ['attendee-phone-numbers'],
+    queryOptions: () => ({
+      queryFn: () => Promise.resolve([]),
+      queryKey: ['attendee-phone-numbers'],
+    }),
+  },
+};
+
 describe('event organizer error notifications', () => {
   const approveRegistration = vi.fn();
   const cancelRegistration = vi.fn();
@@ -141,6 +151,7 @@ describe('event organizer error notifications', () => {
     await TestBed.configureTestingModule({
       imports: [EventOrganize],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideTanStackQuery(queryClient),
         {
           provide: ConfigService,
@@ -163,6 +174,7 @@ describe('event organizer error notifications', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: noAttendeePhoneNumbers,
             events: {
               approveRegistration: {
                 mutationOptions: () => ({ mutationFn: approveRegistration }),
@@ -849,6 +861,7 @@ describe('organizer cancellation outcome feedback', () => {
     await TestBed.configureTestingModule({
       imports: [OrganizerCancellationTestComponent],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideTanStackQuery(queryClient),
         {
           provide: ConfigService,
@@ -868,6 +881,7 @@ describe('organizer cancellation outcome feedback', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: noAttendeePhoneNumbers,
             events: {
               approveRegistration: {
                 mutationOptions: () => ({ mutationKey: ['approve'] }),
@@ -1141,6 +1155,7 @@ describe('EventOrganize receipt submission outcomes', () => {
     hasRegistrationOptions: false,
     icon: { iconColor: 2, iconName: 'calendar:fas' },
     id: 'event-1',
+    linkPreview: null,
     location: null,
     registrationOptions: [],
     registrationOptionsHiddenByEligibility: false,
@@ -1388,6 +1403,7 @@ describe('EventOrganize receipt submission outcomes', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: noAttendeePhoneNumbers,
             events: {
               approveRegistration: {
                 mutationOptions: (): ReturnType<
@@ -2815,6 +2831,7 @@ describe('EventOrganize email list copying', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: noAttendeePhoneNumbers,
             events: {
               approveRegistration: {
                 mutationOptions: () => ({ mutationKey: ['approve'] }),
@@ -3033,6 +3050,7 @@ describe('EventOrganize registration workbook downloads', () => {
     hasRegistrationOptions: false,
     icon: { iconColor: 2, iconName: 'calendar:fas' },
     id: 'event-1',
+    linkPreview: null,
     location: null,
     registrationOptions: [],
     registrationOptionsHiddenByEligibility: false,
@@ -3116,6 +3134,7 @@ describe('EventOrganize registration workbook downloads', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: noAttendeePhoneNumbers,
             events: {
               approveRegistration: {
                 mutationOptions: () => unused('approval'),

@@ -53,10 +53,14 @@ import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 import { ReceiptAmountPipe } from '../../finance/shared/receipt-amount.pipe';
 import { receiptStatusLabel } from '../../finance/shared/receipt-status-label';
 import { IfPermissionDirective } from '../../shared/directives/if-permission.directive';
+import { ContactLinksComponent } from '../contact-links/contact-links.component';
 import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
@@ -354,6 +358,7 @@ export const receiptSubmissionActionDisabled = ({
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ContactLinksComponent,
     TenantDatePipe,
     EventMoneySummaryComponent,
     FontAwesomeModule,
@@ -368,6 +373,7 @@ export const receiptSubmissionActionDisabled = ({
   templateUrl: './event-organize.html',
 })
 export class EventOrganize {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   eventId = input.required<string>();
 
   private readonly rpc = AppRpc.injectClient();
@@ -400,6 +406,31 @@ export class EventOrganize {
     this.rpc.events.getOrganizeOverview.queryOptions({
       eventId: this.eventId(),
     }),
+  );
+  protected readonly phoneNumbersEnabled = computed(
+    () =>
+      this.organizerOverviewQuery.isSuccess() &&
+      this.organizerOverviewQuery
+        .data()
+        .registrationOptions.some((option) => option.canApproveRegistrations),
+  );
+  protected readonly phoneNumbersQuery = injectQuery(() => ({
+    ...this.rpc.eventContacts.attendeePhoneNumbers.queryOptions({
+      eventId: this.eventId(),
+    }),
+    // Shared numbers must not stay cached once the page is left.
+    enabled: this.phoneNumbersEnabled(),
+    gcTime: 0,
+  }));
+  protected readonly phoneNumbersByRegistrationId = computed(
+    (): ReadonlyMap<string, string> =>
+      this.phoneNumbersEnabled() && this.phoneNumbersQuery.isSuccess()
+        ? new Map(
+            this.phoneNumbersQuery
+              .data()
+              .map((entry) => [entry.registrationId, entry.phoneNumber]),
+          )
+        : new Map(),
   );
   protected readonly organizerRegistrationActionDisabled =
     organizerRegistrationActionDisabled;
@@ -893,10 +924,10 @@ export class EventOrganize {
     row: { type?: string },
   ) => row?.type === 'Registration Option';
 
-  private invalidateOrganizerState(): Promise<void> {
+  private async invalidateOrganizerState(): Promise<void> {
     const eventId = this.eventId();
     void this.refreshMoneySummary(eventId);
-    return invalidateEventOrganizeStateQueries(this.queryClient, {
+    await invalidateEventOrganizeStateQueries(this.queryClient, {
       eventDetails: this.rpc.events.findOne.queryKey({ id: eventId }),
       organizerAccess: this.rpc.events.canOrganize.queryKey({ eventId }),
       organizerOverview: this.rpc.events.getOrganizeOverview.queryKey({
@@ -908,6 +939,8 @@ export class EventOrganize {
       scannerAccess: this.rpc.users.canUseScanner.queryKey(),
       userEvents: this.rpc.users.events.queryKey(),
     });
+    // Approving or cancelling changes whose shared number may be shown.
+    if (this.phoneNumbersEnabled()) await this.phoneNumbersQuery.refetch();
   }
 
   private async prepareAttachment(

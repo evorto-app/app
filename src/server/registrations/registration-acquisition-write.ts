@@ -120,7 +120,7 @@ export const settleAcquisitionComponentTerms = (input: {
 
   const expected = input.terms.flatMap((term) => {
     const amounts = resolveAddonTaxAmounts(term);
-    return amounts ? [{ ...term, ...amounts }] : [];
+    return amounts ? { ...term, ...amounts } : [];
   });
   if (expected.length !== input.terms.length) return;
 

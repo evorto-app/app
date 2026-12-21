@@ -1906,13 +1906,11 @@ export const validateRegistrationAddons = ({
         });
       }
 
-      return [
-        {
-          ...availableAddOn,
-          fulfilledQuantity,
-          selectedQuantity,
-        },
-      ];
+      return {
+        ...availableAddOn,
+        fulfilledQuantity,
+        selectedQuantity,
+      };
     });
 };
 
@@ -3919,35 +3917,33 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                       ...addOnPurchasePlans.flatMap(
                         ({ addOn, baseAmount, purchaseId, purchaseLotId }) =>
                           purchaseLotId
-                            ? [
-                                {
-                                  allocationKey: `addon-lot:${purchaseLotId}`,
-                                  baseAmount,
-                                  id: `addon-lot:${purchaseLotId}`,
-                                  kind: 'addon_lot' as const,
-                                  purchaseId,
-                                  purchaseLotId,
-                                  quantity: addOn.selectedQuantity,
-                                  taxRateDisplayName:
-                                    (addOn.stripeTaxRateId
-                                      ? lockedTaxRateById.get(
-                                          addOn.stripeTaxRateId,
-                                        )?.displayName
-                                      : null) ?? null,
-                                  taxRateInclusive:
-                                    (addOn.stripeTaxRateId
-                                      ? lockedTaxRateById.get(
-                                          addOn.stripeTaxRateId,
-                                        )?.inclusive
-                                      : null) ?? null,
-                                  taxRatePercentage:
-                                    (addOn.stripeTaxRateId
-                                      ? lockedTaxRateById.get(
-                                          addOn.stripeTaxRateId,
-                                        )?.percentage
-                                      : null) ?? null,
-                                },
-                              ]
+                            ? {
+                                allocationKey: `addon-lot:${purchaseLotId}`,
+                                baseAmount,
+                                id: `addon-lot:${purchaseLotId}`,
+                                kind: 'addon_lot' as const,
+                                purchaseId,
+                                purchaseLotId,
+                                quantity: addOn.selectedQuantity,
+                                taxRateDisplayName:
+                                  (addOn.stripeTaxRateId
+                                    ? lockedTaxRateById.get(
+                                        addOn.stripeTaxRateId,
+                                      )?.displayName
+                                    : null) ?? null,
+                                taxRateInclusive:
+                                  (addOn.stripeTaxRateId
+                                    ? lockedTaxRateById.get(
+                                        addOn.stripeTaxRateId,
+                                      )?.inclusive
+                                    : null) ?? null,
+                                taxRatePercentage:
+                                  (addOn.stripeTaxRateId
+                                    ? lockedTaxRateById.get(
+                                        addOn.stripeTaxRateId,
+                                      )?.percentage
+                                    : null) ?? null,
+                              }
                             : [],
                       ),
                     ],

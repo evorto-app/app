@@ -89,6 +89,8 @@ describe('users RPC input schemas', () => {
       lastName: 'Doe',
       paypalEmail: 'payout@example.com',
       permissions: [],
+      phoneNumber: '+447700900123',
+      phoneNumberShared: true,
       roleIds: [],
     };
 
@@ -114,6 +116,29 @@ describe('users RPC input schemas', () => {
         paypalEmail: 'Payout@Example.COM',
       }),
     ).toThrow();
+  });
+
+  it('does not check a stored phone number again, so no error can log it', () => {
+    const storedUser = {
+      auth0Id: 'auth0|user-1',
+      communicationEmail: 'finance@example.com',
+      email: 'login@example.com',
+      firstName: 'Alice',
+      homeTenantId: null,
+      homeTenantName: null,
+      iban: null,
+      id: 'user-1',
+      lastName: 'Doe',
+      paypalEmail: null,
+      permissions: [],
+      phoneNumber: '+44 7700 900123',
+      phoneNumberShared: true,
+      roleIds: [],
+    };
+
+    expect(Schema.decodeUnknownSync(User)(storedUser).phoneNumber).toBe(
+      '+44 7700 900123',
+    );
   });
 
   it('carries purchased add-ons on profile event summaries', () => {
@@ -239,6 +264,49 @@ describe('profile payout input prerequisite', () => {
           firstName: 'Alice',
           lastName: 'Doe',
           ...payout,
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('canonicalizes the phone number and keeps the sharing choice', () => {
+    const required = {
+      communicationEmail: 'events@example.com',
+      firstName: 'Alice',
+      lastName: 'Doe',
+    };
+    expect(
+      Schema.decodeUnknownSync(UsersUpdateProfileInput)({
+        ...required,
+        expectedPhone: { number: '+44 7700 900122', shared: false },
+        phoneNumber: ' +44 7700 900 123 ',
+        sharePhoneNumber: true,
+      }),
+    ).toEqual({
+      ...required,
+      expectedPhone: { number: '+44 7700 900122', shared: false },
+      phoneNumber: '+447700900123',
+      sharePhoneNumber: true,
+    });
+    expect(
+      Schema.decodeUnknownSync(UsersUpdateProfileInput)({
+        ...required,
+        phoneNumber: null,
+      }),
+    ).toEqual({ ...required, phoneNumber: null });
+    expect(Schema.decodeUnknownSync(UsersUpdateProfileInput)(required)).toEqual(
+      required,
+    );
+  });
+
+  it('rejects phone numbers without a country code', () => {
+    for (const phoneNumber of ['07700 900123', '', 'call me']) {
+      expect(() =>
+        Schema.decodeUnknownSync(UsersUpdateProfileInput)({
+          communicationEmail: 'events@example.com',
+          firstName: 'Alice',
+          lastName: 'Doe',
+          phoneNumber,
         }),
       ).toThrow();
     }

@@ -18,6 +18,7 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../core/config.service';
+import { DeviceTimezoneService } from '../../core/device-timezone.service';
 import { APP_RPC_CLIENT, AppRpc } from '../../core/effect-rpc-angular-client';
 import { PermissionsService } from '../../core/permissions.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
@@ -133,6 +134,10 @@ describe('EventListComponent load recovery', () => {
         },
         provideRouter([]),
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
+        {
+          provide: DeviceTimezoneService,
+          useValue: { timezone: () => 'America/New_York' },
+        },
         {
           provide: ConfigService,
           useValue: { updateTitle: vi.fn() },
@@ -284,7 +289,10 @@ describe('EventListComponent load recovery', () => {
         ?.textContent?.replaceAll(/\s+/g, ' ');
 
     expect(cardText('full-event')).toContain('Full');
-    expect(cardText('later-event')).toContain('Dec 1, 2098, 10:00 GMT+01:00');
+    expect(cardText('later-event')).toContain(
+      'Dec 1, 2098, 04:00 America/New_York',
+    );
+    expect(cardText('later-event')).not.toContain('GMT');
     expect(
       fixture.nativeElement
         .querySelector(':scope a[href="/later-event"] time')
@@ -646,7 +654,8 @@ describe('EventListComponent load recovery', () => {
       unsubscribe = observer.subscribe((value) => result.set(value));
       TestBed.overrideProvider(EventListService, {
         useValue: {
-          eventDays: () => mergeEventListPages(result().data?.pages ?? []),
+          eventDays: () =>
+            mergeEventListPages(result().data?.pages ?? [], 'Europe/Berlin'),
           eventQuery: {
             data: () => result().data,
             error: () => result().error,
@@ -1114,7 +1123,20 @@ describe('event list paging', () => {
     ).toBeUndefined();
   });
 
-  it('merges a tenant-local day split across page boundaries', () => {
+  it('splits one Berlin day at New York midnight after DST starts', () => {
+    const early = event('early', '2027-03-15T03:59:00Z');
+    const late = event('late', '2027-03-15T04:00:00Z');
+    const pages = [[{ day: '2027-03-14T23:00:00Z', events: [early, late] }]];
+    expect(mergeEventListPages(pages, 'America/New_York')).toEqual([
+      { day: '2027-03-14', events: [early] },
+      { day: '2027-03-15', events: [late] },
+    ]);
+    expect(mergeEventListPages(pages, 'Europe/Berlin')).toEqual([
+      { day: '2027-03-15', events: [early, late] },
+    ]);
+  });
+
+  it('merges a viewer day split across page boundaries', () => {
     const pages = [
       [
         {
@@ -1130,9 +1152,9 @@ describe('event list paging', () => {
       ],
     ];
 
-    expect(mergeEventListPages(pages)).toEqual([
+    expect(mergeEventListPages(pages, 'America/New_York')).toEqual([
       {
-        day: '2030-01-01T00:00:00.000Z',
+        day: '2030-01-01',
         events: [
           event('event-1', '2030-01-01T12:00:00.000Z'),
           event('event-2', '2030-01-01T13:00:00.000Z'),

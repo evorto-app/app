@@ -1,8 +1,8 @@
 # Application Review Queue (historical snapshot)
 
 This queue records an earlier review. Use Linear for active decisions and
-[PRODUCT.md](PRODUCT.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
-[QUALITY.md](QUALITY.md) for current rules.
+[PRODUCT.md](../../PRODUCT.md), [ARCHITECTURE.md](../../ARCHITECTURE.md) and
+[QUALITY.md](../../QUALITY.md) for current rules.
 
 ## Objective
 
