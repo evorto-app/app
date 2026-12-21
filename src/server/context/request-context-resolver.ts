@@ -5,8 +5,8 @@ import { getPreparedStatements } from '../../db/prepared-statements';
 import {
   ALL_PERMISSIONS,
   type Permission,
-  type TenantRolePermission,
-  TenantRolePermissionSchema,
+  resolveRolePermissions,
+  type TenantPermission,
 } from '../../shared/permissions/permissions';
 import { type Authentication } from '../../types/custom/authentication';
 import { PlatformAdministratorAuthority } from '../../types/custom/platform-authority';
@@ -16,8 +16,6 @@ import { hasCurrentTenantOnboarding } from '../onboarding/tenant-onboarding.serv
 const normalizePermissions = <P extends Permission>(
   permissions: readonly P[],
 ) => [...new Set(permissions)];
-
-const PersistedTenantRolePermissions = Schema.Array(TenantRolePermissionSchema);
 
 const normalizedRequestHost =
   /^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:]+\])(?::[0-9]{1,5})?$/u;
@@ -45,7 +43,7 @@ export const resolveRequestPermissions = (input: {
   user:
     | undefined
     | {
-        permissions: readonly TenantRolePermission[];
+        permissions: readonly TenantPermission[];
       };
 }) => {
   const tenantPermissions = input.user?.permissions ?? [];
@@ -288,11 +286,7 @@ const resolveUserContextEffect = (
     );
     const permissions = platformAdministrator
       ? ALL_PERMISSIONS
-      : assignedRoles.flatMap((role) =>
-          Schema.decodeUnknownSync(PersistedTenantRolePermissions)(
-            role.permissions,
-          ),
-        );
+      : assignedRoles.flatMap((role) => resolveRolePermissions(role));
 
     const roleIds = assignedRoles.map((role) => role.id);
 

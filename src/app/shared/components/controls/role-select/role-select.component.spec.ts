@@ -30,12 +30,14 @@ const role = {
   defaultUserRole: false,
   id: 'role-organizer',
   name: 'Organizer',
+  sectionAdminRole: false,
 };
 const financeRole = {
   defaultOrganizerRole: false,
   defaultUserRole: true,
   id: 'role-finance',
   name: 'Finance',
+  sectionAdminRole: false,
 };
 
 @Component({

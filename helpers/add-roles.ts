@@ -5,7 +5,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { relations } from '../src/db/relations';
 import * as schema from '../src/db/schema';
-import { ALL_PERMISSIONS } from '../src/shared/permissions/permissions';
+import { SECTION_ADMIN_ROLE } from '../src/shared/rpc-contracts/app-rpcs/role-write.shared';
 import { getId } from './get-id';
 
 export const addRoles = (
@@ -16,12 +16,10 @@ export const addRoles = (
     .insert(schema.roles)
     .values([
       {
-        description: 'Maintains section settings and member access.',
-        displayInHub: true,
-        sortOrder: 0,
+        ...SECTION_ADMIN_ROLE,
         id: getId(),
-        name: 'Admin',
-        permissions: ALL_PERMISSIONS,
+        permissions: [],
+        sortOrder: 0,
         tenantId: tenant.id,
       },
       {
@@ -176,7 +174,7 @@ export const addExampleUsers = async (
     throw new Error('Default user role not found');
   }
   const groupSizes: Record<string, number> = {
-    Admin: 1,
+    'Section Admin': 1,
     'Event manager': 2,
     Treasurer: 0,
     'First aid': 0,
@@ -223,7 +221,7 @@ export const addExampleUsers = async (
     const specialistRoleIds = new Set(
       roles
         .filter((role) =>
-          ['Admin', 'Event manager', 'Helper'].includes(role.name),
+          ['Section Admin', 'Event manager', 'Helper'].includes(role.name),
         )
         .map((role) => role.id),
     );

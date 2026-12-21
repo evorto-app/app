@@ -172,6 +172,19 @@ test('platform administrator reviews tenant list, detail, and forms @admin @glob
   });
   registerDatabaseCleanup(async (cleanupDatabase) => {
     await cleanupDatabase
+      .delete(schema.roles)
+      .where(
+        inArray(
+          schema.roles.tenantId,
+          cleanupDatabase
+            .select({ id: schema.tenants.id })
+            .from(schema.tenants)
+            .where(eq(schema.tenants.domain, createdTenantDomain)),
+        ),
+      );
+  });
+  registerDatabaseCleanup(async (cleanupDatabase) => {
+    await cleanupDatabase
       .delete(schema.tenantPrivacyPolicyVersions)
       .where(
         inArray(

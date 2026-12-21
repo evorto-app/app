@@ -40,7 +40,7 @@ for (const activeLink of financeLinks) {
       remove: financePermissions.filter(
         (permission) => permission !== activeLink.permission,
       ),
-      roleName: 'Admin',
+      roleName: 'Section Admin',
     });
 
     await page.goto('/finance');

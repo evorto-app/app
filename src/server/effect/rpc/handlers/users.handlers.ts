@@ -1,11 +1,13 @@
 import {
   RpcBadRequestError,
+  RpcForbiddenError,
   RpcUnauthorizedError,
 } from '@shared/errors/rpc-errors';
 import { isCanonicalIban } from '@shared/iban';
 import { isCanonicalEmailAddress } from '@shared/notification-email';
 import { isCanonicalPhoneNumber } from '@shared/phone-number';
 import {
+  UserLastSectionAdminError,
   UserRoleAssignmentNotFoundError,
   UserSelfRoleRemovalError,
 } from '@shared/rpc-contracts/app-rpcs/users.errors';
@@ -41,7 +43,11 @@ import { findSqlError } from '../../../../db/sql-error';
 import { includesPermission } from '../../../../shared/permissions/permissions';
 import { type UsersEventSummaryRecord } from '../../../../shared/rpc-contracts/app-rpcs/users.rpcs';
 import { isRegistrationEligibilityChangedAfterPaymentRefundOperationKey } from '../../../registrations/registration-eligibility';
-import { lockTenantRoleGraph } from '../../../roles/tenant-role-graph';
+import {
+  ensureActorIsStillSectionAdmin,
+  ensureTenantRetainsAnotherSectionAdmin,
+  lockTenantRoleGraph,
+} from '../../../roles/tenant-role-graph';
 import { RpcAccess } from './shared/rpc-access.service';
 
 const databaseEffect = <A>(
@@ -269,7 +275,7 @@ export const userHandlers = {
   'users.assignRoles': ({ roleIds, userId }, _options) =>
     Effect.gen(function* () {
       yield* RpcAccess.ensurePermission('users:assignRoles');
-      const { tenant } = yield* RpcAccess.current();
+      const { platformAuthority, tenant } = yield* RpcAccess.current();
       const currentUser = yield* RpcAccess.requireUser();
       const nextRoleIds = uniqueRoleIds(roleIds);
 
@@ -278,6 +284,13 @@ export const userHandlers = {
           .transaction((tx) =>
             Effect.gen(function* () {
               yield* lockTenantRoleGraph(tx, tenant.id);
+              if (!platformAuthority) {
+                yield* ensureActorIsStillSectionAdmin(
+                  tx,
+                  tenant.id,
+                  currentUser.id,
+                );
+              }
               const memberships = yield* tx
                 .select({ id: usersToTenants.id })
                 .from(usersToTenants)
@@ -305,10 +318,12 @@ export const userHandlers = {
                 );
               }
 
+              let nextRoles: { id: string; sectionAdminRole: boolean }[] = [];
               if (nextRoleIds.length > 0) {
                 const tenantRoles = yield* tx.query.roles.findMany({
                   columns: {
                     id: true,
+                    sectionAdminRole: true,
                   },
                   where: {
                     id: { in: nextRoleIds },
@@ -323,6 +338,30 @@ export const userHandlers = {
                     }),
                   );
                 }
+                nextRoles = tenantRoles;
+              }
+
+              const currentSectionAdminAssignments = yield* tx
+                .select({ roleId: rolesToTenantUsers.roleId })
+                .from(rolesToTenantUsers)
+                .innerJoin(roles, eq(roles.id, rolesToTenantUsers.roleId))
+                .where(
+                  and(
+                    eq(rolesToTenantUsers.tenantId, tenant.id),
+                    eq(rolesToTenantUsers.userTenantId, membership.id),
+                    eq(roles.sectionAdminRole, true),
+                  ),
+                )
+                .limit(1);
+              if (
+                currentSectionAdminAssignments.length > 0 &&
+                nextRoles.every((role) => !role.sectionAdminRole)
+              ) {
+                yield* ensureTenantRetainsAnotherSectionAdmin(
+                  tx,
+                  tenant.id,
+                  membership.id,
+                );
               }
 
               yield* tx
@@ -347,6 +386,8 @@ export const userHandlers = {
           )
           .pipe(
             Effect.catch((error) =>
+              error instanceof RpcForbiddenError ||
+              error instanceof UserLastSectionAdminError ||
               error instanceof UserRoleAssignmentNotFoundError ||
               error instanceof UserSelfRoleRemovalError
                 ? Effect.fail(error)

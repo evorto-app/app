@@ -163,6 +163,7 @@ type UserContextFixture = Partial<
       roles: (Pick<typeof roles.$inferSelect, 'id'> & {
         // The poisoned-role case deliberately returns malformed persisted JSON.
         permissions: readonly string[];
+        sectionAdminRole?: boolean;
       })[];
     }[];
   };
@@ -234,7 +235,10 @@ const createUserDatabaseLayer = ({
             user.tenantAssignments.map((assignment, index) => ({
               createdAt: createdAt.toISOString().replace('Z', ''),
               id: `membership-${index}`,
-              roles: assignment.roles.map((role) => ({ ...role })),
+              roles: assignment.roles.map((role) => ({
+                sectionAdminRole: false,
+                ...role,
+              })),
               tenantId,
               userId: user.id,
             })),
@@ -709,6 +713,8 @@ describe('request-context-resolver', () => {
           'globalAdmin:manageTenants',
           'admin:manageTaxes',
           'events:retiredPermission',
+          'admin:manageRoles',
+          'users:assignRoles',
         ]) {
           const onUserRead = vi.fn<(input: UserLookupInput) => void>();
           const database = createUserDatabaseLayer({
@@ -767,6 +773,57 @@ describe('request-context-resolver', () => {
             tenantId: 'tenant-1',
           });
         }
+      }),
+  );
+
+  it.effect(
+    'resolves the Section Admin role to every tenant permission without duplicates',
+    () =>
+      Effect.gen(function* () {
+        const database = createUserDatabaseLayer({
+          userExecute: () =>
+            Effect.succeed({
+              auth0Id: 'auth0|tenant-user',
+              communicationEmail: 'member@example.com',
+              email: 'member@example.com',
+              firstName: 'Tenant',
+              iban: null,
+              id: 'user-1',
+              lastName: 'Member',
+              paypalEmail: null,
+              tenantAssignments: [
+                {
+                  roles: [
+                    { id: 'role-author', permissions: ['events:create'] },
+                    {
+                      id: 'role-section-admin',
+                      permissions: [],
+                      sectionAdminRole: true,
+                    },
+                  ],
+                },
+              ],
+            }),
+        });
+
+        const user = yield* resolveUserContext(
+          {
+            isAuthenticated: true,
+            oidcUser: { sub: 'auth0|tenant-user' },
+            tenantId: 'tenant-1',
+          },
+          () => Effect.succeed(true),
+        ).pipe(Effect.provide(database));
+
+        expect(user?.permissions).toEqual(
+          expect.arrayContaining([...ALL_PERMISSIONS]),
+        );
+        expect(user?.permissions).toHaveLength(new Set(user?.permissions).size);
+        expect(user?.permissions).toContain('admin:manageRoles');
+        expect(user?.permissions).toContain('users:assignRoles');
+        expect(user?.permissions).toHaveLength(
+          new Set([...ALL_PERMISSIONS, 'events:create']).size,
+        );
       }),
   );
 

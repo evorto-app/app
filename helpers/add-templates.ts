@@ -131,6 +131,7 @@ export const addTemplates = async (
     defaultUserRole: boolean;
     id: string;
     name: string;
+    sectionAdminRole: boolean;
   }[],
 ) => {
   const tenantId = categories[0]?.tenantId;
