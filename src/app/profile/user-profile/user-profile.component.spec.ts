@@ -37,9 +37,11 @@ import {
 } from './edit-profile-dialog.component';
 import {
   isBrowsingOutsideHomeTenant,
+  profilePhoneNumberSummary,
   profileReimbursementReadiness,
   profileTransferClaimPath,
   profileUpdateErrorMessage,
+  profileUpdateInput,
   profileUserAfterEdit,
   UserProfileComponent,
 } from './user-profile.component';
@@ -70,6 +72,8 @@ describe('profile overview', () => {
           id: 'user-1',
           lastName: 'Name',
           paypalEmail: null,
+          phoneNumber: null,
+          phoneNumberShared: false,
         },
         {
           communicationEmail: 'new@example.com',
@@ -77,6 +81,8 @@ describe('profile overview', () => {
           iban: 'DE89370400440532013000',
           lastName: 'Person',
           paypalEmail: null,
+          phoneNumber: '+447700900123',
+          sharePhoneNumber: true,
         },
       ),
     ).toEqual({
@@ -87,7 +93,61 @@ describe('profile overview', () => {
       id: 'user-1',
       lastName: 'Person',
       paypalEmail: null,
+      phoneNumber: null,
+      phoneNumberShared: false,
     });
+  });
+
+  it('omits a reformatted number but guards intentional changes against the opening snapshot', () => {
+    const profileEdit = {
+      communicationEmail: 'updates@example.org',
+      firstName: 'Alice',
+      iban: null,
+      lastName: 'Changed',
+      paypalEmail: null,
+    };
+    const original = {
+      phoneNumber: '+44 7700 900123',
+      phoneNumberShared: true,
+    };
+    const result = {
+      ...profileEdit,
+      phoneNumber: '+447700900123',
+      sharePhoneNumber: true,
+    };
+    expect(profileUpdateInput(original, result)).toStrictEqual(profileEdit);
+    for (const edit of [
+      { ...result, sharePhoneNumber: false },
+      { ...result, phoneNumber: '+447700900124' },
+      { ...result, phoneNumber: null, sharePhoneNumber: false },
+    ]) {
+      expect(profileUpdateInput(original, edit)).toStrictEqual({
+        ...edit,
+        expectedPhone: { number: original.phoneNumber, shared: true },
+      });
+    }
+  });
+
+  it('describes the phone number and who sees it', () => {
+    expect(profilePhoneNumberSummary({})).toEqual({
+      number: null,
+      status: 'No phone number added.',
+    });
+    expect(
+      profilePhoneNumberSummary({
+        phoneNumber: null,
+        phoneNumberShared: true,
+      }),
+    ).toEqual({ number: null, status: 'No phone number added.' });
+    expect(profilePhoneNumberSummary({ phoneNumber: '+447700900123' })).toEqual(
+      { number: '+447700900123', status: 'Not shared' },
+    );
+    expect(
+      profilePhoneNumberSummary({
+        phoneNumber: '+447700900123',
+        phoneNumberShared: true,
+      }),
+    ).toEqual({ number: '+447700900123', status: 'Shared for events' });
   });
 
   it('summarizes reimbursement readiness without exposing bank details', () => {
@@ -179,14 +239,16 @@ describe('UserProfileComponent save outcomes', () => {
     lastName: ' Changed ',
     paypalEmail: 'Refunds@Example.ORG',
   };
-  const payload = {
+  const profileEdit = {
     communicationEmail: 'updates@example.org',
     firstName: 'Alice',
     iban: 'DE89370400440532013000',
     lastName: 'Changed',
     paypalEmail: 'refunds@example.org',
-  } satisfies UpdateInput;
-  const savedUser: ProfileUser = { ...originalUser, ...payload };
+  };
+  const payload = profileEdit satisfies UpdateInput;
+  const cachedEdit = profileEdit;
+  const savedUser: ProfileUser = { ...originalUser, ...cachedEdit };
   const unknownMessage =
     "We couldn't confirm whether your profile was saved. Open your profile in another tab to check before trying again. Your entries are still here.";
   const savedMessage =
@@ -659,6 +721,39 @@ describe('UserProfileComponent save outcomes', () => {
       );
   });
 
+  it('preserves a newer deletion in both caches while a stale profile save refreshes', async () => {
+    const shared = {
+      ...originalUser,
+      phoneNumber: '+447700900123',
+      phoneNumberShared: true,
+    };
+    queryClient.setQueryData(selfKey, shared);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Shared for events');
+    });
+    const editor = await openEditor();
+    const deleted = {
+      ...originalUser,
+      phoneNumber: null,
+      phoneNumberShared: false,
+    };
+    queryClient.setQueryData(selfKey, deleted);
+    queryClient.setQueryData(maybeSelfKey, deleted);
+    const latest = { ...deleted, ...profileEdit };
+    const refresh = gate<ProfileUser>(latest);
+    findSelf.mockImplementationOnce(() => refresh.promise);
+    findMaybeSelf.mockImplementationOnce(() => refresh.promise);
+    const operation = editor.submitForm();
+    await vi.waitFor(expectRefreshes);
+    expectSingleMutation();
+    expect(queryClient.getQueryData(selfKey)).toEqual(latest);
+    expect(queryClient.getQueryData(maybeSelfKey)).toEqual(latest);
+    refresh.release(latest);
+    await operation;
+    expect(root.textContent).not.toContain('Shared for events');
+  });
+
   it.each([
     ['unknown', new Error('Private response lost after a simulated commit')],
     [
@@ -1111,7 +1206,7 @@ describe('UserProfileComponent save outcomes', () => {
       } satisfies HomeResult;
       const expectedUser = {
         ...priorUser,
-        ...payload,
+        ...cachedEdit,
         ...homeResult,
       } satisfies ProfileUser;
       currentUser = priorUser;
@@ -1220,7 +1315,7 @@ describe('UserProfileComponent save outcomes', () => {
           editor.expectLocked();
         });
         if (first === 'profile') {
-          const intermediateUser = { ...priorUser, ...payload };
+          const intermediateUser = { ...priorUser, ...cachedEdit };
           expect(currentUser).toEqual(intermediateUser);
           expect(queryClient.getQueryData(selfKey)).toEqual(intermediateUser);
           expect(queryClient.getQueryData(maybeSelfKey)).toEqual(
@@ -1638,4 +1733,113 @@ describe('UserProfileComponent save outcomes', () => {
       }
     },
   );
+});
+
+describe('UserProfileComponent phone number row', () => {
+  type Client = ReturnType<typeof AppRpc.injectClient>;
+  type SelfOptions = ReturnType<Client['users']['self']['queryOptions']>;
+  type SelfQuery = Extract<
+    NonNullable<SelfOptions['queryFn']>,
+    (...args: never[]) => unknown
+  >;
+  type ProfileUser = Awaited<ReturnType<SelfQuery>>;
+  const baseUser: ProfileUser = {
+    auth0Id: 'auth0|phone-row',
+    communicationEmail: 'ada@example.org',
+    email: 'ada@example.org',
+    firstName: 'Ada',
+    homeTenantId: undefined,
+    homeTenantName: undefined,
+    iban: undefined,
+    id: 'phone-row-user',
+    lastName: 'Lovelace',
+    paypalEmail: undefined,
+    permissions: [],
+    roleIds: [],
+  };
+
+  const phoneRow = async (user: ProfileUser): Promise<null | string> => {
+    const findSelf = vi.fn<SelfQuery>().mockResolvedValue(user);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const mutationOptions = () => ({ mutationFn: () => Promise.resolve() });
+    await TestBed.configureTestingModule({
+      imports: [UserProfileComponent],
+      providers: [
+        provideRouter([]),
+        provideTanStackQuery(queryClient),
+        {
+          provide: ConfigService,
+          useValue: {
+            tenantSignal:
+              signal<ReturnType<ConfigService['tenantSignal']>>(null),
+          } satisfies Pick<ConfigService, 'tenantSignal'>,
+        },
+        {
+          provide: NotificationService,
+          useValue: { showError: vi.fn(), showSuccess: vi.fn() },
+        },
+        {
+          provide: APP_RPC_CLIENT,
+          useValue: {
+            users: {
+              self: {
+                queryOptions: (): SelfOptions =>
+                  createRpcQueryOptions({
+                    keyPrefix: 'rpc',
+                    pathSegments: ['users', 'self'],
+                    queryFn: findSelf,
+                    type: 'query',
+                  }),
+              },
+              setHomeTenant: { mutationOptions },
+              updateProfile: { mutationOptions },
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(UserProfileComponent);
+    try {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Account details');
+      });
+      const root: unknown = fixture.nativeElement;
+      if (!(root instanceof HTMLElement)) throw new Error('Expected DOM');
+      const rows = [...root.querySelectorAll(':scope dl > div')];
+      const row = rows.find(
+        (item) => item.querySelector('dt')?.textContent === 'Phone number',
+      );
+      return (
+        row?.querySelector('dd')?.textContent?.replaceAll(/\s+/g, ' ').trim() ??
+        null
+      );
+    } finally {
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      queryClient.clear();
+    }
+  };
+
+  it('shows that no number was added', async () => {
+    expect(await phoneRow(baseUser)).toBe('No phone number added.');
+  });
+
+  it('shows a saved number that is not shared', async () => {
+    expect(await phoneRow({ ...baseUser, phoneNumber: '+447700900123' })).toBe(
+      '+447700900123 · Not shared',
+    );
+  });
+
+  it('shows a saved number that is shared for events', async () => {
+    expect(
+      await phoneRow({
+        ...baseUser,
+        phoneNumber: '+447700900123',
+        phoneNumberShared: true,
+      }),
+    ).toBe('+447700900123 · Shared for events');
+  });
 });

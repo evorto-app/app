@@ -10,7 +10,10 @@ import { normalizeStripeCheckoutUrl } from '@shared/stripe-checkout-url';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectParticipantTime,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 
 type ProfileEventAction = Pick<
   UsersEventSummaryRecord,
@@ -266,6 +269,7 @@ export const registrationRefundSourceLabel = (
   templateUrl: './profile-events.component.html',
 })
 export class ProfileEventsComponent {
+  protected readonly participantTime = injectParticipantTime();
   protected readonly faCalendarDays = faCalendarDays;
   protected readonly profileEventActionNote = profileEventActionNote;
   protected readonly profileEventAddonIncludedLabel =

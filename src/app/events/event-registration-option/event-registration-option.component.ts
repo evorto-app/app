@@ -27,11 +27,8 @@ import { interval, map } from 'rxjs';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
-import {
-  TENANT_DATE_PIPE_TIMEZONE,
-  TenantDatePipe,
-} from '../../core/tenant-date.pipe';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
 import { openingCountdown } from '../opening-countdown';
 
 export interface EventRegistrationAddonView {
@@ -308,7 +305,7 @@ export const registrationOptionAvailability = (
     MatFormFieldModule,
     MatInputModule,
     CurrencyPipe,
-    TenantDatePipe,
+    EventDetailTimeComponent,
     PriceWithTaxComponent,
   ],
   selector: 'app-event-registration-option',
@@ -425,7 +422,6 @@ export class EventRegistrationOptionComponent {
     return registrationOptionCanJoinWaitlist(this.registrationOption());
   });
 
-  protected readonly timezone = inject(TENANT_DATE_PIPE_TIMEZONE);
   protected readonly openingCountdown = computed(() =>
     openingCountdown(
       new Date(this.registrationOption().openRegistrationTime).getTime() -

@@ -9,6 +9,7 @@ import { CurrencyPipe, DOCUMENT, NgOptimizedImage } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   Injectable,
@@ -37,8 +38,9 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
+import { EventOrganizerContactsComponent } from '../event-organizer-contacts/event-organizer-contacts.component';
 import {
   type RegistrationCancellationConfirmationData,
   RegistrationCancellationConfirmationDialogComponent,
@@ -486,7 +488,8 @@ export const registrationTransferActionDisabled = (input: {
   imports: [
     NumberStepperComponent,
     CurrencyPipe,
-    TenantDatePipe,
+    EventDetailTimeComponent,
+    EventOrganizerContactsComponent,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -511,6 +514,11 @@ export class EventActiveRegistrationComponent {
   public readonly eventId = input.required<string>();
   public readonly registrations =
     input.required<readonly EventsRegistrationStatusRecord[]>();
+  protected readonly hasConfirmedRegistration = computed(() =>
+    this.registrations().some(
+      (registration) => registration.status === 'CONFIRMED',
+    ),
+  );
 
   protected readonly activePurchaseKey = signal<null | string>(null);
 

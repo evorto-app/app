@@ -38,7 +38,10 @@ import {
   rpcTransportRetry,
   rpcTransportRetryDelay,
 } from '../../core/rpc-transport-retry';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 import {
   RegistrationAddonCancellationDialogComponent,
   RegistrationAddonCancellationDialogResult,
@@ -534,6 +537,7 @@ export const scannerRegistrationErrorMessage = (
   templateUrl: './handle-registration.component.html',
 })
 export class HandleRegistrationComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   public readonly registrationId = input.required<string>();
   protected readonly addonActionError = signal<undefined | unknown>(undefined);
   protected readonly addonActionMessage = signal('');

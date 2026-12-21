@@ -13,6 +13,7 @@ import {
   GlobalAdminPlatformAuditRecord,
 } from '../../../shared/rpc-contracts/app-rpcs/global-admin.rpcs';
 import { APP_RPC_CLIENT } from '../../core/effect-rpc-angular-client';
+import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import {
   platformAuditActionLabel,
   platformAuditChangedRows,
@@ -46,6 +47,7 @@ const makeAuditRecord = (options: {
   id: options.id,
   reason: options.reason,
   targetTenantName: 'Section',
+  targetTenantTimezone: 'Australia/Brisbane',
 });
 
 describe('platformAuditActionLabel', () => {
@@ -352,6 +354,7 @@ describe('PlatformAuditComponent pagination', () => {
     await TestBed.configureTestingModule({
       imports: [PlatformAuditComponent],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideRouter([]),
         provideTanStackQuery(queryClient),
         {
@@ -495,6 +498,7 @@ describe('PlatformAuditComponent pagination', () => {
       expect(text).toContain('Name');
       expect(text).toContain('Event helper');
       expect(text).toContain('Event coordinator');
+      expect(text).toContain('Jul 16, 2026, 12:30 AM');
       expect(text).toContain('Role permissions');
       expect(text).toContain('Create events, See draft events');
       expect(text).not.toContain('auth0|platform-admin');

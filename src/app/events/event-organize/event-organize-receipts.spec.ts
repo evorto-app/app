@@ -24,6 +24,16 @@ import {
   type ReceiptSubmitSaveOutcome,
 } from './receipt-submit-dialog.component';
 
+const noAttendeePhoneNumbers = {
+  attendeePhoneNumbers: {
+    queryKey: () => ['attendee-phone-numbers'],
+    queryOptions: () => ({
+      queryFn: () => Promise.resolve([]),
+      queryKey: ['attendee-phone-numbers'],
+    }),
+  },
+};
+
 const approveRegistration = vi.fn();
 const organizeOverview = vi.fn();
 const cancelRegistration = vi.fn();
@@ -163,6 +173,7 @@ describe('EventOrganize actions', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: noAttendeePhoneNumbers,
             events: {
               approveRegistration: {
                 mutationOptions: () => ({ mutationFn: approveRegistration }),

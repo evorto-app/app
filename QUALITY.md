@@ -3,7 +3,7 @@
 Evorto quality means the app preserves core product behavior, remains understandable to future agents, and can be verified without relying on chat history or human memory.
 
 For warm-path performance defects, use
-[LATENCY_IMPROVEMENT.md](LATENCY_IMPROVEMENT.md) and the
+[the latency improvement playbook](infrastructure/scaleway/LATENCY_IMPROVEMENT.md) and the
 [Scaleway latency monitoring runbook](infrastructure/scaleway/LATENCY_MONITORING.md).
 
 Avoid a heavy requirements/test matrix for now. Use a lightweight behavior and verification model:
@@ -41,6 +41,13 @@ A change is not done if:
 - it relies on unclear assumptions that should have been raised
 
 ## Lightweight Behavior and Verification Model
+
+Start with the [feature map](docs/product/features.md) for entry points and
+observable outcomes. Check the [permission map](docs/product/permissions.md)
+for who can act and who must be denied. [Product](PRODUCT.md) records agreed
+behavior, including work still to ship. Keep coverage of existing paths until
+their replacements land. Verify a new target before updating a user guide or
+removing a documented gap.
 
 For each meaningful change, agents should identify:
 

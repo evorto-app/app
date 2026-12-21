@@ -9,6 +9,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injectable,
@@ -33,21 +34,17 @@ import {
   QueryClient,
 } from '@tanstack/angular-query-experimental';
 import consola from 'consola/browser';
-import { convert } from 'html-to-text';
 import { DateTime } from 'luxon';
 import { firstValueFrom } from 'rxjs';
 
 import { ConfigService } from '../../core/config.service';
-import {
-  DeviceTimezoneService,
-  shouldShowTimezone,
-} from '../../core/device-timezone.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { holdServerRenderWhile } from '../../core/server-render-pending';
 import {
+  injectParticipantTime,
   TENANT_DATE_PIPE_TIMEZONE,
   TenantDatePipe,
 } from '../../core/tenant-date.pipe';
@@ -55,6 +52,9 @@ import { EventStatusComponent } from '../../shared/components/event-status/event
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
 import { EventActiveRegistrationComponent } from '../event-active-registration/event-active-registration.component';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
+import { eventDocumentTitle } from '../event-document-title';
+import { eventLinkPreview } from '../event-link-preview';
 import { EventRegistrationOptionComponent } from '../event-registration-option/event-registration-option.component';
 import {
   EventReviewDialogComponent,
@@ -64,6 +64,7 @@ import {
   eventLoadErrorTitle,
   eventReviewActionErrorRequiresRefresh,
 } from '../event-rpc-error';
+import { EventShareButtonComponent } from '../event-share-button/event-share-button.component';
 import { SubmitEventDialogComponent } from '../submit-event-dialog/submit-event-dialog.component';
 import {
   UpdateAnnouncementDiscoveryDialogComponent,
@@ -319,11 +320,13 @@ export class EventDetailsOperations {
     CurrencyPipe,
     NgTemplateOutlet,
     TenantDatePipe,
+    EventDetailTimeComponent,
     MatButtonModule,
     RouterLink,
     FontAwesomeModule,
     EventRegistrationOptionComponent,
     EventActiveRegistrationComponent,
+    EventShareButtonComponent,
     EventStatusComponent,
     IfAnyPermissionDirective,
     Shape,
@@ -350,6 +353,8 @@ export class EventDetailsOperations {
   templateUrl: './event-details.component.html',
 })
 export class EventDetailsComponent {
+  private readonly eventTimezone = inject(TENANT_DATE_PIPE_TIMEZONE);
+  protected readonly participantTime = injectParticipantTime();
   public eventId = input.required<string>();
   private readonly config = inject(ConfigService);
   protected readonly discountCardsRequired = computed(
@@ -447,19 +452,17 @@ export class EventDetailsComponent {
   protected readonly eventReviewActionDisabled = eventReviewActionDisabled;
   protected readonly eventSubmitForReviewActionDisabled =
     eventSubmitForReviewActionDisabled;
-  private readonly deviceTimezone = inject(DeviceTimezoneService);
-  protected readonly eventTimezone = inject(TENANT_DATE_PIPE_TIMEZONE);
-  protected readonly showEventTimezone = computed(() =>
-    shouldShowTimezone(this.eventTimezone, this.deviceTimezone.timezone()),
-  );
-  protected readonly eventIsSameDay = computed(() => {
+  protected readonly schedules = computed(() => {
     const event = this.eventQuery.data();
-    return event
-      ? DateTime.fromISO(event.start, { zone: this.eventTimezone }).hasSame(
-          DateTime.fromISO(event.end, { zone: this.eventTimezone }),
-          'day',
-        )
-      : false;
+    if (!event) return [];
+    return this.participantTime().details.map(({ suffix, zone }) => ({
+      label: suffix ? zone : '',
+      sameDay: DateTime.fromISO(event.start, { zone }).hasSame(
+        DateTime.fromISO(event.end, { zone }),
+        'day',
+      ),
+      timezone: zone,
+    }));
   });
 
   protected readonly faArrowLeft = faArrowLeft;
@@ -524,12 +527,18 @@ export class EventDetailsComponent {
     effect(() => {
       if (this.eventQuery.isSuccess()) {
         const event = this.eventQuery.data();
-        this.config.updateTitle(event.title);
-        this.config.updateDescription(convert(event.description));
+        this.config.updateTitle(
+          eventDocumentTitle(event, this.config.signedOutServerRender),
+        );
+        this.config.updateLinkPreview(
+          eventLinkPreview(event, this.eventTimezone),
+        );
       } else if (this.eventQuery.isError()) {
         this.config.updateTitle(eventLoadErrorTitle(this.eventQuery.error()));
+        this.config.updateLinkPreview(null);
       }
     });
+    inject(DestroyRef).onDestroy(() => this.config.updateLinkPreview(null));
   }
 
   protected eventAddonTaxRate(addOn: {

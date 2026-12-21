@@ -1,7 +1,6 @@
 import '@angular/compiler';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   createRpcMutationOptions,
   createRpcQueryOptions,
@@ -91,7 +90,6 @@ for (const scenario of cases) {
       await TestBed.configureTestingModule({
         imports: [scenario.component, MatDialogModule],
         providers: [
-          provideNoopAnimations(),
           provideTanStackQuery(queryClient),
           { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
           {
