@@ -785,8 +785,15 @@ describe('CategoryListComponent save outcomes', () => {
           'The category was deleted',
         );
       });
-      // Escape and backdrop clicks close the dialog without a result.
-      dialog.closeAll();
+      // Escape closes the dialog without a result.
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          code: 'Escape',
+          key: 'Escape',
+          keyCode: 27,
+        }),
+      );
       const create = root.querySelector<HTMLButtonElement>('button.fab-fixed');
       await vi.waitFor(() => {
         fixture.detectChanges();
