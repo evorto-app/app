@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from '@effect/vitest';
 import { SQL, TransactionRollbackError } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { Context, Effect, Exit, Layer } from 'effect';
+import { Context, Effect, Exit, Layer, Option } from 'effect';
 import { Headers } from 'effect/http';
 import { Rpc, RpcMessage } from 'effect/rpc';
 
 import { Database } from '../../../../../db';
 import {
+  eventInstances,
+  eventRegistrations,
   financeReceipts,
   financeReceiptUploads,
 } from '../../../../../db/schema';
@@ -133,6 +135,29 @@ const financeTransactionsOptions = {
   rpc: financeTransactionsRpc.middleware(RpcRequestContextMiddleware),
 };
 
+const financeSummaryRpc = [...AppRpcs.requests.values()].find(
+  (rpc) => rpc._tag === 'finance.transactions.summaryByEvent',
+);
+if (!financeSummaryRpc)
+  throw new Error('finance.transactions.summaryByEvent RPC is missing');
+const financeSummaryOptions = {
+  client: new Rpc.ServerClient(1),
+  headers: Headers.empty,
+  requestId: RpcMessage.RequestId(1),
+  rpc: financeSummaryRpc.middleware(RpcRequestContextMiddleware),
+};
+
+const financeBudgetRpc = [...AppRpcs.requests.values()].find(
+  (rpc) => rpc._tag === 'finance.events.budget',
+);
+if (!financeBudgetRpc) throw new Error('finance.events.budget RPC is missing');
+const financeBudgetOptions = {
+  client: new Rpc.ServerClient(1),
+  headers: Headers.empty,
+  requestId: RpcMessage.RequestId(1),
+  rpc: financeBudgetRpc.middleware(RpcRequestContextMiddleware),
+};
+
 const tenant = {
   cancellationDeadlineHoursBeforeStart: 120,
   currency: 'EUR' as const,
@@ -181,6 +206,7 @@ interface TestReceiptSettings {
 const createContextLayer = (
   permissions: readonly Permission[],
   options: {
+    authenticated?: boolean;
     database?: unknown;
     receiptMediaService?: Partial<
       Context.Service.Shape<typeof ReceiptMediaService>
@@ -190,7 +216,7 @@ const createContextLayer = (
 ) => {
   const requestContext = {
     authData: {},
-    authenticated: true,
+    authenticated: options.authenticated ?? true,
     permissions,
     tenant: options.receiptSettings
       ? { ...tenant, receiptSettings: options.receiptSettings }
@@ -956,6 +982,7 @@ const databaseWithApprovalReceipt = (submittedByUserId: string) => {
 describe('financeHandlers composition', () => {
   it('contains the full finance rpc handler set', () => {
     expect(Object.keys(financeHandlers).toSorted()).toEqual([
+      'finance.events.budget',
       'finance.receiptMedia.createUpload',
       'finance.receiptMedia.finalizeUpload',
       'finance.receipts.byEvent',
@@ -967,6 +994,7 @@ describe('financeHandlers composition', () => {
       'finance.receipts.review',
       'finance.receipts.submit',
       'finance.transactions.findMany',
+      'finance.transactions.summaryByEvent',
     ]);
   });
 });
@@ -1658,6 +1686,288 @@ describe('finance transaction permissions', () => {
         expect(error['_tag']).toBe('RpcForbiddenError');
         expect(error).toMatchObject({ permission: 'finance:viewTransactions' });
       }),
+  );
+});
+
+describe('finance event money summary permissions', () => {
+  const summarize = (
+    permissions: readonly Permission[],
+    options: { authenticated?: boolean } = {},
+  ) =>
+    financeHandlers['finance.transactions.summaryByEvent'](
+      { eventId: 'event-1' },
+      financeSummaryOptions,
+    ).pipe(
+      Effect.flip,
+      Effect.provide(createContextLayer(permissions, options)),
+    );
+
+  it.effect('rejects anonymous callers', () =>
+    Effect.gen(function* () {
+      const error = yield* summarize([], { authenticated: false });
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+    }),
+  );
+
+  it.effect('rejects members without finance transaction access', () =>
+    Effect.gen(function* () {
+      const error = yield* summarize(['events:organizeAll']);
+      expect(error['_tag']).toBe('RpcForbiddenError');
+      expect(error).toMatchObject({ permission: 'finance:viewTransactions' });
+    }),
+  );
+
+  it.effect('does not accept receipt permissions instead', () =>
+    Effect.gen(function* () {
+      const error = yield* summarize([
+        'finance:approveReceipts',
+        'finance:manageReceipts',
+        'finance:refundReceipts',
+      ]);
+      expect(error['_tag']).toBe('RpcForbiddenError');
+      expect(error).toMatchObject({ permission: 'finance:viewTransactions' });
+    }),
+  );
+});
+
+/**
+ * A database that knows one event of the tenant (`event-1`) and, optionally, a
+ * confirmed organizer registration of the current user. Every other read comes
+ * back empty, which is enough for the access checks and empty money views.
+ */
+const databaseWithMoneyEvent = (
+  options: { eventExists?: boolean; organizerRegistration?: boolean } = {},
+) => {
+  const { eventExists = true, organizerRegistration = false } = options;
+  const select = () => {
+    let table: unknown;
+    let limitValue: number | undefined;
+    const rows = () => {
+      if (table === eventInstances && limitValue === 1) {
+        return eventExists ? [{ id: 'event-1', templateId: 'template-1' }] : [];
+      }
+      if (table === eventRegistrations && organizerRegistration) {
+        return [{ id: 'registration-1' }];
+      }
+      return [];
+    };
+    const query: Record<string, unknown> = Object.assign(
+      Effect.suspend(() => Effect.succeed(rows())),
+      {
+        from: (value: unknown) => {
+          table = value;
+          return query;
+        },
+        groupBy: () => query,
+        innerJoin: () => query,
+        limit: (value: number) => {
+          limitValue = value;
+          return query;
+        },
+        orderBy: () => query,
+        where: () => query,
+      },
+    );
+    return query;
+  };
+  return { select };
+};
+
+describe('finance event money access', () => {
+  const run = <A, E>(
+    effect: Effect.Effect<A, E, Database | RpcAccess | RpcRequestContext>,
+    permissions: readonly Permission[],
+    options: Parameters<typeof databaseWithMoneyEvent>[0] & {
+      authenticated?: boolean;
+    } = {},
+  ) =>
+    effect.pipe(
+      Effect.exit,
+      Effect.provide(
+        createContextLayer(permissions, {
+          authenticated: options.authenticated,
+          database: databaseWithMoneyEvent(options),
+        }),
+      ),
+    );
+  const summarize = (
+    permissions: readonly Permission[],
+    options: Parameters<typeof run>[2] = {},
+  ) =>
+    run(
+      financeHandlers['finance.transactions.summaryByEvent'](
+        { eventId: 'event-1' },
+        financeSummaryOptions,
+      ),
+      permissions,
+      options,
+    );
+  const budget = (
+    permissions: readonly Permission[],
+    options: Parameters<typeof run>[2] = {},
+  ) =>
+    run(
+      financeHandlers['finance.events.budget'](
+        { eventId: 'event-1' },
+        financeBudgetOptions,
+      ),
+      permissions,
+      options,
+    );
+  const failureTag = (exit: Exit.Exit<unknown, { _tag: string }>) => {
+    if (!Exit.isFailure(exit)) return 'success';
+    return Option.match(Exit.findErrorOption(exit), {
+      onNone: () => 'defect',
+      onSome: (error) => error._tag,
+    });
+  };
+
+  it.effect('rejects anonymous callers on both queries', () =>
+    Effect.gen(function* () {
+      expect(failureTag(yield* summarize([], { authenticated: false }))).toBe(
+        'RpcUnauthorizedError',
+      );
+      expect(failureTag(yield* budget([], { authenticated: false }))).toBe(
+        'RpcUnauthorizedError',
+      );
+    }),
+  );
+
+  it.effect.each([
+    {
+      budget: 'success',
+      name: 'a confirmed organizer only',
+      options: { organizerRegistration: true },
+      permissions: [] as readonly Permission[],
+      summary: 'RpcForbiddenError',
+    },
+    {
+      budget: 'success',
+      name: 'Organize all events only',
+      options: {},
+      permissions: ['events:organizeAll'] as readonly Permission[],
+      summary: 'RpcForbiddenError',
+    },
+    {
+      budget: 'RpcForbiddenError',
+      name: 'receipt management only',
+      options: {},
+      permissions: ['finance:manageReceipts'] as readonly Permission[],
+      summary: 'RpcForbiddenError',
+    },
+    {
+      budget: 'RpcForbiddenError',
+      name: 'transaction viewing only',
+      options: {},
+      permissions: ['finance:viewTransactions'] as readonly Permission[],
+      summary: 'RpcForbiddenError',
+    },
+    {
+      budget: 'success',
+      name: 'receipt management and transaction viewing',
+      options: {},
+      permissions: [
+        'finance:manageReceipts',
+        'finance:viewTransactions',
+      ] as readonly Permission[],
+      summary: 'success',
+    },
+    {
+      budget: 'success',
+      name: 'Organize all events and transaction viewing',
+      options: {},
+      permissions: [
+        'events:organizeAll',
+        'finance:viewTransactions',
+      ] as readonly Permission[],
+      summary: 'success',
+    },
+    {
+      budget: 'success',
+      name: 'a confirmed organizer with transaction viewing',
+      options: { organizerRegistration: true },
+      permissions: ['finance:viewTransactions'] as readonly Permission[],
+      summary: 'success',
+    },
+    {
+      budget: 'success',
+      name: 'wildcard finance and event permissions',
+      options: {},
+      permissions: ['events:*', 'finance:*'] as readonly Permission[],
+      summary: 'success',
+    },
+  ])(
+    'decides the money views for $name',
+    ({ budget: expectedBudget, options, permissions, summary }) =>
+      Effect.gen(function* () {
+        expect(failureTag(yield* budget(permissions, options))).toBe(
+          expectedBudget,
+        );
+        expect(failureTag(yield* summarize(permissions, options))).toBe(
+          summary,
+        );
+      }),
+  );
+
+  it.effect('explains a refused finance summary in plain language', () =>
+    Effect.gen(function* () {
+      const error = yield* financeHandlers[
+        'finance.transactions.summaryByEvent'
+      ]({ eventId: 'event-1' }, financeSummaryOptions).pipe(
+        Effect.flip,
+        Effect.provide(
+          createContextLayer(['finance:viewTransactions'], {
+            database: databaseWithMoneyEvent(),
+          }),
+        ),
+      );
+      expect(error['_tag']).toBe('RpcForbiddenError');
+      expect(error).toMatchObject({ permission: 'events:organizeAll' });
+    }),
+  );
+
+  it.effect('does not reveal events of other tenants on either query', () =>
+    Effect.gen(function* () {
+      const permissions = [
+        'events:organizeAll',
+        'finance:viewTransactions',
+      ] as const;
+      expect(
+        failureTag(yield* summarize(permissions, { eventExists: false })),
+      ).toBe('FinanceResourceNotFoundError');
+      expect(
+        failureTag(yield* budget(permissions, { eventExists: false })),
+      ).toBe('FinanceResourceNotFoundError');
+    }),
+  );
+
+  it.effect('returns an empty budget for an event without data', () =>
+    Effect.gen(function* () {
+      const result = yield* financeHandlers['finance.events.budget'](
+        { eventId: 'event-1' },
+        financeBudgetOptions,
+      ).pipe(
+        Effect.provide(
+          createContextLayer(['events:organizeAll'], {
+            database: databaseWithMoneyEvent(),
+          }),
+        ),
+      );
+      expect(result).toEqual({
+        actualCosts: { awaitingReview: 0, total: 0 },
+        actualIncome: 0,
+        currency: 'EUR',
+        expectedCosts: {
+          amount: null,
+          averageCost: null,
+          averageHeadcount: null,
+          capacity: 0,
+          sampleSize: 0,
+          unavailableReason: 'noHistory',
+        },
+        expectedIncome: 0,
+      });
+    }),
   );
 });
 

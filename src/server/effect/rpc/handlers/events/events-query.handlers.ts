@@ -95,26 +95,40 @@ export const organizeOverviewAccessAllowed = (input: {
   permissions: readonly Permission[];
 }): boolean => eventOrganizeCapabilities(input).canViewOverview;
 
-const canOrganizeEvent = Effect.fn('Events.canOrganizeEvent')(function* ({
+/**
+ * Which money views of one event a viewer may open. The budget totals are for
+ * everyone who runs the event; the detailed finance summary additionally needs
+ * the right to see transactions, on top of access to the organize overview.
+ */
+export const eventMoneyAccess = (input: {
+  confirmedOrganizerRegistration: boolean;
+  permissions: readonly Permission[];
+}) => {
+  const canViewFinanceSummary =
+    eventOrganizeCapabilities(input).canViewOverview &&
+    includesPermission('finance:viewTransactions', input.permissions);
+
+  return {
+    canViewBudget:
+      includesPermission('events:organizeAll', input.permissions) ||
+      input.confirmedOrganizerRegistration ||
+      canViewFinanceSummary,
+    canViewFinanceSummary,
+  };
+};
+
+/** Whether the user holds a confirmed registration on an organizer option of the event. */
+export const hasConfirmedOrganizerRegistration = Effect.fn(
+  'Events.hasConfirmedOrganizerRegistration',
+)(function* ({
   eventId,
-  permissions,
   tenantId,
   userId,
 }: {
   eventId: string;
-  permissions: readonly Permission[];
   tenantId: string;
   userId: string;
 }) {
-  if (
-    organizeOverviewAccessAllowed({
-      confirmedOrganizerRegistration: false,
-      permissions,
-    })
-  ) {
-    return true;
-  }
-
   const registrations = yield* databaseEffect((database) =>
     database
       .select({
@@ -140,8 +154,35 @@ const canOrganizeEvent = Effect.fn('Events.canOrganizeEvent')(function* ({
       .limit(1),
   );
 
+  return registrations.length > 0;
+});
+
+const canOrganizeEvent = Effect.fn('Events.canOrganizeEvent')(function* ({
+  eventId,
+  permissions,
+  tenantId,
+  userId,
+}: {
+  eventId: string;
+  permissions: readonly Permission[];
+  tenantId: string;
+  userId: string;
+}) {
+  if (
+    organizeOverviewAccessAllowed({
+      confirmedOrganizerRegistration: false,
+      permissions,
+    })
+  ) {
+    return true;
+  }
+
   return organizeOverviewAccessAllowed({
-    confirmedOrganizerRegistration: registrations.length > 0,
+    confirmedOrganizerRegistration: yield* hasConfirmedOrganizerRegistration({
+      eventId,
+      tenantId,
+      userId,
+    }),
     permissions,
   });
 });
@@ -1511,13 +1552,14 @@ export const eventQueryHandlers = {
               registration.registrationOption.registrationMode ===
                 'application')),
       );
+      const confirmedOrganizerRegistration = registrationsWithRelations.some(
+        (registration) =>
+          registration.status === 'CONFIRMED' &&
+          registration.user.id === user.id &&
+          registration.registrationOption.organizingRegistration,
+      );
       const capabilities = eventOrganizeCapabilities({
-        confirmedOrganizerRegistration: registrationsWithRelations.some(
-          (registration) =>
-            registration.status === 'CONFIRMED' &&
-            registration.user.id === user.id &&
-            registration.registrationOption.organizingRegistration,
-        ),
+        confirmedOrganizerRegistration,
         permissions: user.permissions,
       });
 
@@ -1632,6 +1674,10 @@ export const eventQueryHandlers = {
       }
 
       return {
+        moneyAccess: eventMoneyAccess({
+          confirmedOrganizerRegistration,
+          permissions: user.permissions,
+        }),
         registrationOptions,
         stats,
       };

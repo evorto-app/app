@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { permissionGuard } from '../core/guards/permission.guard';
+import { eventOrganizerGuard } from '../events/guards/event-organizer.guard';
 import { FINANCE_ROUTES } from './finance.routes';
 
 describe('FINANCE_ROUTES', () => {
@@ -46,4 +47,19 @@ describe('FINANCE_ROUTES', () => {
       expect(childRoute?.data).toEqual({ permissions });
     },
   );
+
+  it('guards the event money summary by permission and organizer access', () => {
+    const childRoute = shellRoute?.children?.find(
+      (route) => route.path === 'events/:eventId',
+    );
+
+    expect(childRoute?.canActivate).toEqual([
+      permissionGuard,
+      eventOrganizerGuard,
+    ]);
+    expect(childRoute?.data).toEqual({
+      permissions: ['finance:viewTransactions'],
+    });
+    expect(childRoute?.title).toBe('Event money summary');
+  });
 });

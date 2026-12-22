@@ -364,6 +364,94 @@ export const FinanceTransactionsFindMany = asRpcQuery(
   }),
 );
 
+const FinanceMoneyTotal = Schema.Struct({
+  amount: Schema.Number,
+  count: Schema.Number,
+});
+
+/**
+ * Money movements of one event in minor currency units. Amounts are positive;
+ * only `netAmount` can be negative.
+ */
+export const FinanceEventMoneySummary = Schema.Struct({
+  applicationFees: Schema.Struct({
+    charged: Schema.Number,
+    returned: Schema.Number,
+  }),
+  collected: FinanceMoneyTotal,
+  currency: Tenant.fields.currency,
+  /** Collected minus fees and refunds that are already known. */
+  netAmount: Schema.Number,
+  /** Completed payments whose provider fees are not recorded yet. */
+  paymentsWithPendingFees: Schema.Number,
+  pendingPayments: FinanceMoneyTotal,
+  pendingRefunds: FinanceMoneyTotal,
+  receipts: Schema.Struct({
+    approved: FinanceMoneyTotal,
+    reimbursed: FinanceMoneyTotal,
+    submitted: FinanceMoneyTotal,
+  }),
+  refunds: FinanceMoneyTotal,
+  stripeFees: Schema.Number,
+});
+export type FinanceEventMoneySummary = Schema.Schema.Type<
+  typeof FinanceEventMoneySummary
+>;
+
+export const FinanceTransactionsSummaryByEvent = asRpcQuery(
+  Rpc.make('finance.transactions.summaryByEvent', {
+    error: FinanceRpcError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+    }),
+    success: FinanceEventMoneySummary,
+  }),
+);
+
+/**
+ * The four budget totals of one event for its organizers, in minor currency
+ * units. Aggregates only: no receipts, transactions or registration answers.
+ */
+export const FinanceEventBudget = Schema.Struct({
+  actualCosts: Schema.Struct({
+    /** Part of `total` that is still awaiting review. */
+    awaitingReview: Schema.Number,
+    /** Submitted, approved and reimbursed receipts, each counted once. */
+    total: Schema.Number,
+  }),
+  /** Completed payments for this event minus completed refunds to attendees. */
+  actualIncome: Schema.Number,
+  currency: Tenant.fields.currency,
+  expectedCosts: Schema.Struct({
+    /** Null when the estimate cannot be computed. */
+    amount: Schema.NullOr(Schema.Number),
+    /** Average receipt costs of the runs used. Null without history. */
+    averageCost: Schema.NullOr(Schema.Number),
+    /** Average confirmed people (guests included) of the runs used. */
+    averageHeadcount: Schema.NullOr(Schema.Number),
+    /** Places across all options of this event. */
+    capacity: Schema.Number,
+    /** Completed earlier runs of the same template used, at most three. */
+    sampleSize: Schema.Number,
+    unavailableReason: Schema.NullOr(
+      Schema.Literals(['noConfirmedPeople', 'noHistory']),
+    ),
+  }),
+  /** Participant places times their price; organizer places add nothing. */
+  expectedIncome: Schema.Number,
+});
+export type FinanceEventBudget = Schema.Schema.Type<typeof FinanceEventBudget>;
+
+export const FinanceEventsBudget = asRpcQuery(
+  Rpc.make('finance.events.budget', {
+    error: FinanceRpcError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+    }),
+    success: FinanceEventBudget,
+  }),
+);
+
 export class FinanceRpcs extends RpcGroup.make(
   FinanceReceiptMediaCreateUpload,
   FinanceReceiptMediaFinalizeUpload,
@@ -376,4 +464,6 @@ export class FinanceRpcs extends RpcGroup.make(
   FinanceReceiptsReview,
   FinanceReceiptsSubmit,
   FinanceTransactionsFindMany,
+  FinanceTransactionsSummaryByEvent,
+  FinanceEventsBudget,
 ) {}
