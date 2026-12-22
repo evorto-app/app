@@ -14,7 +14,6 @@ import {
   count,
   eq,
   gte,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -58,15 +57,15 @@ const profileSaveDefect = (error: unknown) =>
     `Saving the profile failed: ${findSqlError(error)?.reason._tag ?? 'unknown database error'}`,
   );
 
-export const normalizeUsersFindManySearch = (
-  search: string | undefined,
-): string | undefined => {
+export const userSearchFilter = (search: string | undefined) => {
   const trimmed = search?.trim();
-  const escaped = trimmed
-    ?.replaceAll('\\', '\\\\')
-    .replaceAll('%', String.raw`\%`)
-    .replaceAll('_', String.raw`\_`);
-  return escaped ? `%${escaped}%` : undefined;
+  if (!trimmed) return;
+
+  // Match the generated column without wrapping it, so PostgreSQL can use its
+  // trigram index. Escape LIKE characters after folding (e.g. ％ becomes %).
+  const folded = sql`nullif(public.immutable_unaccent(${trimmed}), '')`;
+  const literal = sql`replace(replace(replace(${folded}, '!', '!!'), '%', '!%'), '_', '!_')`;
+  return sql`${users.searchableInfo} ilike '%' || ${literal} || '%' escape '!'`;
 };
 
 const uniqueRoleIds = (roleIds: readonly string[]): string[] => [
@@ -594,13 +593,10 @@ export const userHandlers = {
     Effect.gen(function* () {
       yield* RpcAccess.ensurePermission('users:viewAll');
       const { tenant } = yield* RpcAccess.current();
-      const search = normalizeUsersFindManySearch(input.search);
-      const usersFilter = search
-        ? and(
-            eq(usersToTenants.tenantId, tenant.id),
-            ilike(users.searchableInfo, search),
-          )
-        : eq(usersToTenants.tenantId, tenant.id);
+      const usersFilter = and(
+        eq(usersToTenants.tenantId, tenant.id),
+        userSearchFilter(input.search),
+      );
 
       const usersCountResult = yield* databaseEffect((database) =>
         database

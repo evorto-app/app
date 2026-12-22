@@ -192,6 +192,9 @@ describe('event organizer error notifications', () => {
               },
               getOrganizeOverview: inactiveQuery('organizer-overview'),
               getRegistrationStatus: inactiveQuery('registration-status'),
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationKey: ['remove-organizer'] }),
+              },
             },
             finance: {
               receiptMedia: {
@@ -895,6 +898,9 @@ describe('organizer cancellation outcome feedback', () => {
               getRegistrationStatus: {
                 queryKey: () => ['registration-status'],
               },
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationKey: ['remove-organizer'] }),
+              },
               transferEventRegistration: {
                 mutationOptions: () => ({ mutationKey: ['transfer'] }),
               },
@@ -1431,10 +1437,14 @@ describe('EventOrganize receipt submission outcomes', () => {
                     keyPrefix: 'rpc',
                     pathSegments: ['events', 'getOrganizeOverview'],
                     queryFn: async () => ({
+                      organizerAssignment: null,
                       registrationOptions: [],
                       stats: { capacity: 0, checkedIn: 0, registered: 0 },
                     }),
                   }),
+              },
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationKey: ['remove-organizer'] }),
               },
             },
             finance: {
@@ -2779,6 +2789,7 @@ describe('EventOrganize email list copying', () => {
     canApproveRegistrations: false,
     canCancelRegistrations: false,
     canCheckInManually: false,
+    canRemoveOrganizers: false,
     organizingRegistration,
     registrationOptionId: id,
     registrationOptionTitle: id,
@@ -2789,6 +2800,7 @@ describe('EventOrganize email list copying', () => {
     registrationOptions: Overview['registrationOptions'],
   ) => {
     const overview: Overview = {
+      organizerAssignment: null,
       registrationOptions,
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     };
@@ -2831,6 +2843,9 @@ describe('EventOrganize email list copying', () => {
                   initialData: overview,
                   queryKey: ['organizer-overview'],
                 }),
+              },
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationKey: ['remove-organizer'] }),
               },
             },
             finance: {
@@ -3139,11 +3154,15 @@ describe('EventOrganize registration workbook downloads', () => {
                         });
                       }
                       return {
+                        organizerAssignment: null,
                         registrationOptions: [],
                         stats: { capacity: 0, checkedIn: 0, registered: 0 },
                       };
                     },
                   }),
+              },
+              removeOrganizer: {
+                mutationOptions: () => ({ mutationKey: ['remove-organizer'] }),
               },
             },
             finance: {

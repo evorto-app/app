@@ -56,6 +56,11 @@
               @for (permission of group.permissions; track permission.key) {
                 @if (hasPermission(permission.key)) {
                   <div>{{ permission.label }}</div>
+                  @if (permission.key === "organizers:modify") {
+                    <p class="body-small text-on-surface-variant">
+                      {{ permission.description }}
+                    </p>
+                  }
                 }
               }
             </div>

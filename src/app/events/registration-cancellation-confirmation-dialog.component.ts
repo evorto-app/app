@@ -14,6 +14,10 @@ export interface RegistrationCancellationConfirmationData {
   readonly actor: 'organizer' | 'participant';
   readonly participantName?: string;
   readonly paymentPending: boolean;
+  /** A paid add-on may be refunded when the sign-up ends. */
+  readonly removalRefundMayApply?: boolean;
+  /** Ends a confirmed organizer sign-up instead of cancelling a ticket. */
+  readonly removeOrganizer?: boolean;
   readonly status: EventsRegistrationStatus;
 }
 
@@ -21,6 +25,8 @@ export const registrationCancellationConfirmationCopy = ({
   actor,
   participantName,
   paymentPending,
+  removalRefundMayApply = false,
+  removeOrganizer = false,
   status,
 }: RegistrationCancellationConfirmationData): {
   readonly cancelLabel: string;
@@ -30,6 +36,19 @@ export const registrationCancellationConfirmationCopy = ({
 } => {
   if (actor === 'organizer') {
     const subject = participantName?.trim() || 'this participant';
+
+    if (removeOrganizer) {
+      return {
+        cancelLabel: 'Go back',
+        confirmLabel: 'Remove organizer',
+        impact: `This ends their organizer sign-up and frees their place. They get an email.${
+          removalRefundMayApply
+            ? ' If a refund applies, it will be requested and may take time to appear.'
+            : ''
+        }`,
+        title: `Remove ${subject} from the organizer team?`,
+      };
+    }
 
     if (status === 'WAITLIST') {
       return {

@@ -1,0 +1,144 @@
+<h2 mat-dialog-title>Add organizer</h2>
+<mat-dialog-content>
+  <div class="grid gap-4 pt-1">
+    @if (ended()) {
+      <p role="status">{{ endedMessage }}</p>
+    } @else {
+      @if (options().length === 1) {
+        <div>
+          <p class="body-small text-on-surface-variant">Organizer choice</p>
+          <p data-testid="add-organizer-choice">
+            {{ optionLabel(options()[0]) }}
+          </p>
+        </div>
+      } @else {
+        <mat-form-field class="w-full">
+          <mat-label>Organizer choice</mat-label>
+          <mat-select
+            [disabled]="addMutation.isPending()"
+            [value]="selectedOptionId()"
+            (selectionChange)="chooseOption($event.value)"
+          >
+            @for (option of options(); track option.registrationOptionId) {
+              <mat-option
+                [disabled]="option.availableSpots === 0"
+                [value]="option.registrationOptionId"
+              >
+                {{ optionLabel(option) }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+
+      @if (optionHasPlaces()) {
+        <p class="body-small text-on-surface-variant">
+          The person is confirmed right away and gets an email.
+        </p>
+      }
+
+      <div #memberField class="min-w-0">
+        <mat-form-field class="w-full" subscriptSizing="dynamic">
+          <mat-label>Member name or email</mat-label>
+          <input
+            autocomplete="off"
+            matInput
+            [attr.maxlength]="searchMaxLength"
+            [formField]="searchForm.query"
+            [matAutocomplete]="memberResults"
+            (input)="clearCandidate()"
+          />
+          @if (selectedCandidate(); as member) {
+            <mat-hint class="wrap-anywhere">{{ member.email }}</mat-hint>
+          } @else if (optionHasPlaces()) {
+            <mat-hint
+              >Enter at least {{ searchMinLength }} characters. Any member of
+              this organization can be added.</mat-hint
+            >
+          }
+        </mat-form-field>
+        <mat-autocomplete
+          #memberResults="matAutocomplete"
+          class="organizer-member-results"
+          [panelWidth]="dialogOpened() ? '' : memberField.offsetWidth"
+          (optionSelected)="pickCandidate($event.option.value)"
+        >
+          @for (candidate of candidates(); track candidate.id) {
+            <mat-option
+              [disabled]="candidate.alreadySignedUp"
+              [value]="candidate.id"
+            >
+              <span class="grid gap-0.5 py-2 wrap-anywhere">
+                <span class="title-small">{{ candidateName(candidate) }}</span>
+                <span class="body-small text-on-surface-variant">{{
+                  candidate.email
+                }}</span>
+                @if (candidate.alreadySignedUp) {
+                  <span class="body-small"
+                    >Already signed up for this event</span
+                  >
+                }
+              </span>
+            </mat-option>
+          }
+        </mat-autocomplete>
+        <div class="body-small text-on-surface-variant mt-2" aria-live="polite">
+          @if (!optionHasPlaces()) {
+            <p>This choice is full, so nobody can be added to it.</p>
+          } @else if (searchLoading()) {
+            <p>Searching members…</p>
+          } @else if (noMatch()) {
+            <p>
+              No other member matches “{{ typedText() }}”. To join yourself,
+              sign up on the event page.
+            </p>
+          }
+        </div>
+        @if (searchFailed()) {
+          <div
+            class="text-error mt-2 grid justify-items-start gap-2"
+            role="alert"
+          >
+            <p class="body-small">Members could not be loaded.</p>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="candidatesQuery.isFetching()"
+              (click)="candidatesQuery.refetch()"
+            >
+              {{ candidatesQuery.isFetching() ? "Trying again…" : "Try again" }}
+            </button>
+          </div>
+        }
+      </div>
+    }
+    @if (addMutation.isError()) {
+      <div
+        class="bg-error-container text-on-error-container rounded p-3"
+        role="alert"
+      >
+        <p>{{ errorMessage() }}</p>
+      </div>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    mat-button
+    type="button"
+    [disabled]="addMutation.isPending()"
+    [mat-dialog-close]="undefined"
+  >
+    {{ ended() ? "Close" : "Cancel" }}
+  </button>
+  @if (!ended() || addMutation.isPending()) {
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="!canSubmit()"
+      (click)="submit()"
+    >
+      {{ addMutation.isPending() ? "Adding…" : "Add organizer" }}
+    </button>
+  }
+</mat-dialog-actions>

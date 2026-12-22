@@ -16,6 +16,7 @@ import { MAX_REGISTRATION_QUESTIONS } from '@shared/registration-question-limits
 import {
   EventConflictError,
   EventNotFoundError,
+  EventRegistrationNotFoundError,
 } from '@shared/rpc-contracts/app-rpcs/events.errors';
 import { resolveTenantDiscountProviders } from '@shared/tenant-config';
 import {
@@ -28,7 +29,9 @@ import {
   gt,
   inArray,
   lte,
+  ne,
   not,
+  notExists,
   or,
   sql,
 } from 'drizzle-orm';
@@ -36,6 +39,7 @@ import { Effect, Option } from 'effect';
 import { groupBy } from 'effect/Array';
 import { DateTime } from 'luxon';
 
+import type { DatabaseClient } from '../../../../../db';
 import type { RpcRequestContextShape } from '../../../../../shared/rpc-contracts/app-rpcs';
 import type { AppRpcHandlers } from '../shared/handler-types';
 
@@ -49,6 +53,8 @@ import {
   eventRegistrations,
   tenantStripeTaxRates,
   transactions,
+  users,
+  usersToTenants,
 } from '../../../../../db/schema';
 import { getServerNow } from '../../../../clock';
 import { serverClockConfig } from '../../../../config/server-config';
@@ -57,12 +63,15 @@ import { verifiedDiscountCardCoversEvent } from '../../../../discounts/verified-
 import { readRegistrationPriceSnapshot } from '../../../../registrations/registration-price-snapshot';
 import { tenantOutboundUrl } from '../../../../tenant-outbound-url';
 import { RpcAccess } from '../shared/rpc-access.service';
+import { userSearchFilter } from '../users.handlers';
 import { loadEventGraphDetail } from './event-graph.loader';
 import {
   canEditEvent,
   databaseEffect,
   getEsnCardDiscountedPriceByOptionId,
   isEsnCardEnabled,
+  missingOrganizerPermission,
+  requireOrganizerManagement,
 } from './events.shared';
 
 export const eventOrganizeCapabilities = ({
@@ -84,6 +93,7 @@ export const eventOrganizeCapabilities = ({
     canCheckInManually:
       canManageRegistrations &&
       includesPermission('events:checkInManually', permissions),
+    canManageOrganizers: missingOrganizerPermission(permissions) === undefined,
     canViewOverview:
       canManageRegistrations ||
       includesPermission('finance:manageReceipts', permissions),
@@ -494,6 +504,94 @@ export const groupEventsByTenantDay = <EventRecord extends { start: string }>(
 
   return [...groupedEvents.values()];
 };
+
+const directOrganizerChoice = (database: DatabaseClient) =>
+  and(
+    eq(eventRegistrationOptions.organizingRegistration, true),
+    eq(eventRegistrationOptions.isPaid, false),
+    notExists(
+      database
+        .select({ id: eventRegistrationQuestions.id })
+        .from(eventRegistrationQuestions)
+        .where(
+          eq(
+            eventRegistrationQuestions.registrationOptionId,
+            eventRegistrationOptions.id,
+          ),
+        ),
+    ),
+  );
+
+const loadOrganizerAssignment = Effect.fn('Events.loadOrganizerAssignment')(
+  function* ({
+    eventId,
+    now,
+    tenantId,
+  }: {
+    eventId: string;
+    now: Date;
+    tenantId: string;
+  }) {
+    const [event] = yield* databaseEffect((database) =>
+      database
+        .select({ end: eventInstances.end, status: eventInstances.status })
+        .from(eventInstances)
+        .where(
+          and(
+            eq(eventInstances.id, eventId),
+            eq(eventInstances.tenantId, tenantId),
+          ),
+        ),
+    );
+    const options = yield* databaseEffect((database) =>
+      database
+        .select({
+          confirmedSpots: eventRegistrationOptions.confirmedSpots,
+          registrationOptionId: eventRegistrationOptions.id,
+          reservedSpots: eventRegistrationOptions.reservedSpots,
+          spots: eventRegistrationOptions.spots,
+          title: eventRegistrationOptions.title,
+        })
+        .from(eventRegistrationOptions)
+        .innerJoin(
+          eventInstances,
+          and(
+            eq(eventInstances.id, eventRegistrationOptions.eventId),
+            eq(eventInstances.tenantId, tenantId),
+          ),
+        )
+        .where(
+          and(
+            eq(eventRegistrationOptions.eventId, eventId),
+            directOrganizerChoice(database),
+          ),
+        ),
+    );
+    const assignableOptions = options
+      .map((option) => ({
+        availableSpots: Math.max(
+          0,
+          option.spots - option.confirmedSpots - option.reservedSpots,
+        ),
+        registrationOptionId: option.registrationOptionId,
+        title: option.title,
+      }))
+      .toSorted(
+        (left, right) =>
+          left.title.localeCompare(right.title) ||
+          left.registrationOptionId.localeCompare(right.registrationOptionId),
+      );
+    const issue =
+      event?.status === 'APPROVED'
+        ? event.end <= now
+          ? ('eventEnded' as const)
+          : assignableOptions.length === 0
+            ? ('noAssignableOrganizerOption' as const)
+            : null
+        : ('eventNotPublished' as const);
+    return { issue, options: assignableOptions };
+  },
+);
 
 export const eventQueryHandlers = {
   'events.canOrganize': ({ eventId }, _options) =>
@@ -1399,6 +1497,88 @@ export const eventQueryHandlers = {
         userIsCreator: user?.id === event.creatorId,
       };
     }),
+  'events.findOrganizerCandidates': (
+    { eventId, registrationOptionId, search },
+    _options,
+  ) =>
+    Effect.gen(function* () {
+      const { tenant, user } = yield* requireOrganizerManagement();
+
+      const [option] = yield* databaseEffect((database) =>
+        database
+          .select({ id: eventRegistrationOptions.id })
+          .from(eventRegistrationOptions)
+          .innerJoin(
+            eventInstances,
+            and(
+              eq(eventInstances.id, eventRegistrationOptions.eventId),
+              eq(eventInstances.tenantId, tenant.id),
+            ),
+          )
+          .where(
+            and(
+              eq(eventRegistrationOptions.id, registrationOptionId),
+              eq(eventRegistrationOptions.eventId, eventId),
+              directOrganizerChoice(database),
+            ),
+          ),
+      );
+      if (!option) {
+        return yield* Effect.fail(
+          new EventRegistrationNotFoundError({
+            message: 'This organizer choice is no longer available.',
+          }),
+        );
+      }
+
+      const searchFilter = userSearchFilter(search);
+      if (!searchFilter) return [];
+
+      const candidates = yield* databaseEffect((database) =>
+        database
+          .select({
+            alreadySignedUp: sql<boolean>`${exists(
+              database
+                .select({ id: eventRegistrations.id })
+                .from(eventRegistrations)
+                .where(
+                  and(
+                    eq(eventRegistrations.eventId, eventId),
+                    eq(eventRegistrations.tenantId, tenant.id),
+                    eq(eventRegistrations.userId, users.id),
+                    ne(eventRegistrations.status, 'CANCELLED'),
+                  ),
+                ),
+            )}`,
+            communicationEmail: users.communicationEmail,
+            email: users.email,
+            firstName: users.firstName,
+            id: users.id,
+            lastName: users.lastName,
+          })
+          .from(usersToTenants)
+          .innerJoin(users, eq(users.id, usersToTenants.userId))
+          .where(
+            and(
+              eq(usersToTenants.tenantId, tenant.id),
+              ne(users.id, user.id),
+              // Any member of this section can be assigned; the option's
+              // self-service roles do not apply to a manager (EVO-68).
+              searchFilter,
+            ),
+          )
+          .orderBy(users.lastName, users.firstName, users.id)
+          .limit(10),
+      );
+
+      return candidates.map((candidate) => ({
+        alreadySignedUp: candidate.alreadySignedUp,
+        email: candidate.communicationEmail.trim() || candidate.email,
+        firstName: candidate.firstName,
+        id: candidate.id,
+        lastName: candidate.lastName,
+      }));
+    }),
   'events.getOrganizeOverview': ({ eventId }, _options) =>
     Effect.gen(function* () {
       yield* RpcAccess.ensureAuthenticated();
@@ -1474,6 +1654,7 @@ export const eventQueryHandlers = {
             registrationOption: {
               columns: {
                 id: true,
+                isPaid: true,
                 organizingRegistration: true,
                 price: true,
                 registrationMode: true,
@@ -1615,6 +1796,10 @@ export const eventQueryHandlers = {
             canApproveRegistrations: capabilities.canApproveRegistrations,
             canCancelRegistrations: capabilities.canCancelRegistrations,
             canCheckInManually: capabilities.canCheckInManually,
+            canRemoveOrganizers:
+              capabilities.canManageOrganizers &&
+              registrationRows[0].registrationOption.organizingRegistration &&
+              !registrationRows[0].registrationOption.isPaid,
             organizingRegistration:
               registrationRows[0].registrationOption.organizingRegistration,
             registrationOptionId,
@@ -1631,7 +1816,16 @@ export const eventQueryHandlers = {
         stats.registered += option.confirmedSpots;
       }
 
+      const organizerAssignment = capabilities.canManageOrganizers
+        ? yield* loadOrganizerAssignment({
+            eventId,
+            now: yield* eventListNow,
+            tenantId: tenant.id,
+          })
+        : null;
+
       return {
+        organizerAssignment,
         registrationOptions,
         stats,
       };

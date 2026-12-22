@@ -87,12 +87,26 @@ const optionAggregateSql =
 const attendeeProjectionSql =
   'select "d0"."applied_discounted_price" as "appliedDiscountedPrice", "d0"."applied_discount_type" as "appliedDiscountType", "d0"."base_price_at_registration" as "basePriceAtRegistration", "d0"."checked_in_guest_count" as "checkedInGuestCount", "d0"."checkInTime" as "checkInTime", "d0"."discount_amount" as "discountAmount", "d0"."guest_count" as "guestCount", "d0"."id" as "id", "d0"."registrationOptionId" as "registrationOptionId", "d0"."status" as "status", "addonPurchases"."r" as "addonPurchases", "registrationOption"."r" as "registrationOption", "transactions"."r" as "transactions", "user"."r" as "user" from "event_registrations" as "d0" ';
 
+interface AssignableOrganizerOptionRow {
+  readonly confirmedSpots: number;
+  readonly id: string;
+  readonly reservedSpots: number;
+  readonly spots: number;
+  readonly title: string;
+}
+
 const createEventQueryDatabase = ({
+  assignableOptions = [],
   attendeeRows = [],
+  eventEnd = new Date('2099-01-02T00:00:00.000Z'),
+  eventStatus = 'APPROVED',
   organizerRegistration = false,
   registrationOptionAggregates = [],
 }: {
+  assignableOptions?: readonly AssignableOrganizerOptionRow[];
   attendeeRows?: readonly (readonly unknown[])[];
+  eventEnd?: Date;
+  eventStatus?: typeof eventInstances.$inferSelect.status;
   organizerRegistration?: boolean;
   registrationOptionAggregates?: readonly RegistrationOptionAggregate[];
 } = {}) => {
@@ -113,6 +127,25 @@ const createEventQueryDatabase = ({
           ]);
           organizerLookup({ parameters, statement });
           return organizerRegistration ? [['registration-1']] : [];
+        }
+        if (
+          statement.startsWith('select "end", "status" from "event_instances"')
+        ) {
+          expect(parameters).toEqual(['event-1', tenant.id]);
+          return [[eventEnd, eventStatus]];
+        }
+        if (
+          statement.includes('"isPaid" = $') &&
+          statement.includes('"organizingRegistration" = $')
+        ) {
+          expect(parameters).toEqual([tenant.id, 'event-1', true, false]);
+          return assignableOptions.map((option) => [
+            option.confirmedSpots,
+            option.id,
+            option.reservedSpots,
+            option.spots,
+            option.title,
+          ]);
         }
         if (statement === optionAggregateSql) {
           expect(parameters).toEqual([tenant.id, 'event-1']);
@@ -439,17 +472,19 @@ const createEventDiscountDatabase = ({
 };
 
 const createContextLayer = ({
+  authenticated = true,
   databaseLayer,
   tenantOverride = tenant,
   user = createUser(),
 }: {
+  authenticated?: boolean;
   databaseLayer: ReturnType<typeof createRegistrationDatabaseTestLayer>;
   tenantOverride?: RpcRequestContextShape['tenant'];
   user?: ReturnType<typeof createUser>;
 }) => {
   const context = {
     authData: {},
-    authenticated: true,
+    authenticated,
     permissions: user.permissions,
     tenant: tenantOverride,
     user,
@@ -780,6 +815,7 @@ describe('event discount tenant policy and global account ownership', () => {
 describe('eventHandlers composition', () => {
   it('contains the full events rpc handler set', () => {
     expect(Object.keys(eventHandlers).toSorted()).toEqual([
+      'events.addOrganizer',
       'events.approveRegistration',
       'events.canOrganize',
       'events.cancelEventRegistration',
@@ -790,6 +826,7 @@ describe('eventHandlers composition', () => {
       'events.eventList',
       'events.findGraphForEdit',
       'events.findOne',
+      'events.findOrganizerCandidates',
       'events.getOrganizeOverview',
       'events.getPendingReviews',
       'events.getRegistrationStatus',
@@ -798,6 +835,7 @@ describe('eventHandlers composition', () => {
       'events.redeemRegistrationAddon',
       'events.registerForEvent',
       'events.registrationScanned',
+      'events.removeOrganizer',
       'events.reviewEvent',
       'events.scanTicket',
       'events.submitForReview',
@@ -855,6 +893,7 @@ describe('organizer overview authorization', () => {
 
       expect(canOrganize).toBe(true);
       expect(overview).toEqual({
+        organizerAssignment: null,
         registrationOptions: [],
         stats: { capacity: 0, checkedIn: 0, registered: 0 },
       });
@@ -863,36 +902,47 @@ describe('organizer overview authorization', () => {
   );
 
   it.effect.each([
-    'events:organizeAll' as const,
-    'finance:manageReceipts' as const,
-  ])('allows tenant-wide organizer authority through %s', (permission) =>
-    Effect.gen(function* () {
-      const { attendeeQuery, databaseLayer, organizerLookup } =
-        createEventQueryDatabase();
+    {
+      organizerAssignment: null,
+      permission: 'events:organizeAll' as const,
+    },
+    {
+      organizerAssignment: null,
+      permission: 'finance:manageReceipts' as const,
+    },
+  ])(
+    'allows overview access but not team modification through $permission alone',
+    ({ organizerAssignment, permission }) =>
+      Effect.gen(function* () {
+        const { attendeeQuery, databaseLayer, organizerLookup } =
+          createEventQueryDatabase();
 
-      const overview = yield* eventQueryHandlers['events.getOrganizeOverview'](
-        { eventId: 'event-1' },
-        createRpcOptions(
-          EventsRpcs.EventsGetOrganizeOverview.middleware(
-            RpcRequestContextMiddleware,
+        const overview = yield* eventQueryHandlers[
+          'events.getOrganizeOverview'
+        ](
+          { eventId: 'event-1' },
+          createRpcOptions(
+            EventsRpcs.EventsGetOrganizeOverview.middleware(
+              RpcRequestContextMiddleware,
+            ),
           ),
-        ),
-      ).pipe(
-        Effect.provide(
-          createContextLayer({
-            databaseLayer,
-            user: createUser([permission]),
-          }),
-        ),
-      );
+        ).pipe(
+          Effect.provide(
+            createContextLayer({
+              databaseLayer,
+              user: createUser([permission]),
+            }),
+          ),
+        );
 
-      expect(overview).toEqual({
-        registrationOptions: [],
-        stats: { capacity: 0, checkedIn: 0, registered: 0 },
-      });
-      expect(organizerLookup).not.toHaveBeenCalled();
-      expect(attendeeQuery).toHaveBeenCalledOnce();
-    }),
+        expect(overview).toEqual({
+          organizerAssignment,
+          registrationOptions: [],
+          stats: { capacity: 0, checkedIn: 0, registered: 0 },
+        });
+        expect(organizerLookup).not.toHaveBeenCalled();
+        expect(attendeeQuery).toHaveBeenCalledOnce();
+      }),
   );
 
   it.effect(
@@ -925,6 +975,7 @@ describe('organizer overview authorization', () => {
         );
 
         expect(overview).toEqual({
+          organizerAssignment: null,
           registrationOptions: [],
           stats: { capacity: 6, checkedIn: 1, registered: 3 },
         });
@@ -1000,6 +1051,171 @@ describe('organizer overview authorization', () => {
         expect(option?.canCheckInManually).toBe(expected);
         expect(option?.users).toHaveLength(1);
         expect(option?.users[0]?.remainingGuestCount).toBe(2);
+      }),
+  );
+});
+
+describe('organizer assignment in the overview', () => {
+  const managerPermissions = [
+    'events:organizeAll',
+    'users:viewAll',
+    'organizers:modify',
+  ] as const;
+  const runOverview = (
+    fixture: ReturnType<typeof createEventQueryDatabase>,
+    permissions: readonly Permission[],
+  ) =>
+    eventQueryHandlers['events.getOrganizeOverview'](
+      { eventId: 'event-1' },
+      createRpcOptions(
+        EventsRpcs.EventsGetOrganizeOverview.middleware(
+          RpcRequestContextMiddleware,
+        ),
+      ),
+    ).pipe(
+      Effect.provide(
+        createContextLayer({
+          databaseLayer: fixture.databaseLayer,
+          user: createUser(permissions),
+        }),
+      ),
+    );
+
+  it.effect(
+    'lists assignable organizer choices by title with the places that are left',
+    () =>
+      Effect.gen(function* () {
+        const fixture = createEventQueryDatabase({
+          assignableOptions: [
+            {
+              confirmedSpots: 2,
+              id: 'option-b',
+              reservedSpots: 0,
+              spots: 5,
+              title: 'Stage crew',
+            },
+            {
+              confirmedSpots: 3,
+              id: 'option-a',
+              reservedSpots: 2,
+              spots: 4,
+              title: 'Bar team',
+            },
+          ],
+        });
+
+        const overview = yield* runOverview(fixture, managerPermissions);
+
+        expect(overview.organizerAssignment).toEqual({
+          issue: null,
+          options: [
+            {
+              availableSpots: 0,
+              registrationOptionId: 'option-a',
+              title: 'Bar team',
+            },
+            {
+              availableSpots: 3,
+              registrationOptionId: 'option-b',
+              title: 'Stage crew',
+            },
+          ],
+        });
+      }),
+  );
+
+  it.effect.each([
+    {
+      eventEnd: new Date('2099-01-02T00:00:00.000Z'),
+      eventStatus: 'DRAFT' as const,
+      issue: 'eventNotPublished',
+    },
+    {
+      eventEnd: new Date('2000-01-02T00:00:00.000Z'),
+      eventStatus: 'APPROVED' as const,
+      issue: 'eventEnded',
+    },
+    {
+      eventEnd: new Date('2099-01-02T00:00:00.000Z'),
+      eventStatus: 'APPROVED' as const,
+      issue: 'noAssignableOrganizerOption',
+    },
+  ])('explains $issue', ({ eventEnd, eventStatus, issue }) =>
+    Effect.gen(function* () {
+      const fixture = createEventQueryDatabase({ eventEnd, eventStatus });
+
+      const overview = yield* runOverview(fixture, managerPermissions);
+
+      expect(overview.organizerAssignment?.issue).toBe(issue);
+    }),
+  );
+
+  it.effect(
+    'shows no organizer management to a confirmed organizer without management grants',
+    () =>
+      Effect.gen(function* () {
+        const fixture = createEventQueryDatabase({
+          organizerRegistration: true,
+        });
+
+        const overview = yield* runOverview(fixture, []);
+
+        expect(overview.organizerAssignment).toBeNull();
+      }),
+  );
+});
+
+describe('organizer candidate search authorization', () => {
+  const search = (
+    fixture: ReturnType<typeof createEventQueryDatabase>,
+    context: { authenticated?: boolean; permissions: readonly Permission[] },
+  ) =>
+    eventQueryHandlers['events.findOrganizerCandidates'](
+      {
+        eventId: 'event-1',
+        registrationOptionId: 'option-1',
+        search: 'Alice',
+      },
+      createRpcOptions(
+        EventsRpcs.EventsFindOrganizerCandidates.middleware(
+          RpcRequestContextMiddleware,
+        ),
+      ),
+    ).pipe(
+      Effect.provide(
+        createContextLayer({
+          authenticated: context.authenticated ?? true,
+          databaseLayer: fixture.databaseLayer,
+          user: createUser(context.permissions),
+        }),
+      ),
+      Effect.flip,
+    );
+
+  it.effect('refuses anonymous callers before querying', () =>
+    Effect.gen(function* () {
+      const error = yield* search(createEventQueryDatabase(), {
+        authenticated: false,
+        permissions: [],
+      });
+
+      expect(error._tag).toBe('RpcUnauthorizedError');
+    }),
+  );
+
+  it.effect(
+    'refuses members and confirmed organizers without events:organizeAll before querying',
+    () =>
+      Effect.gen(function* () {
+        const fixture = createEventQueryDatabase({
+          organizerRegistration: true,
+        });
+
+        const error = yield* search(fixture, { permissions: [] });
+
+        expect(error._tag).toBe('RpcForbiddenError');
+        expect(error).toMatchObject({ permission: 'events:organizeAll' });
+        expect(fixture.organizerLookup).not.toHaveBeenCalled();
       }),
   );
 });

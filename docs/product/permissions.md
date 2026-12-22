@@ -125,11 +125,12 @@ the [overview handler](../../src/server/effect/rpc/handlers/events/events-query.
 about this event. Check each action again in the
 [registration handlers](../../src/server/effect/rpc/handlers/events/events-registration.handlers.ts).
 
-| Current permission           | What it allows and why                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `events:organizeAll`         | Run any event in the section without personally signing up to organize each one.                                    |
-| `events:checkInManually`     | Confirm a named attendee or guests from the roster without a QR. Also requires organizing authority for that event. |
-| `events:cancelRegistrations` | Remove another person's registration or currently cancel unused add-on units. Also requires organizing authority.   |
+| Current permission           | What it allows and why                                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `events:organizeAll`         | Run any event in the section without personally signing up to organize each one.                                                                                                                                                                       |
+| `events:checkInManually`     | Confirm a named attendee or guests from the roster without a QR. Also requires organizing authority for that event.                                                                                                                                    |
+| `events:cancelRegistrations` | Remove another person's registration or currently cancel unused add-on units. Also requires organizing authority.                                                                                                                                      |
+| `organizers:modify`          | Add any section user to a free organizer option without questions, regardless of signup role or personal limit, and remove organizers. Also requires `events:organizeAll` and `users:viewAll`; a paid removal also needs `events:cancelRegistrations`. |
 
 **Confirmed organizer grant.** A confirmed registration on an organizing
 option grants operational access to that event in that section. An application,
@@ -152,11 +153,6 @@ after cancellation and on a second event.
 - A confirmed organizer can correct description, private instructions and
   location after publication. This does not grant general editing.
   [EVO-116](https://linear.app/evorto/issue/EVO-116)
-- Direct team management combines Organize all events, View all members
-  and a distinct Modify organizers permission. Both the picker and the
-  write allow a section user regardless of signup role or personal limit.
-  Retain the [option and capacity checks](../../PRODUCT.md#running-an-event)
-  and reject a user from another section. [EVO-68](https://linear.app/evorto/issue/EVO-68)
 - Keep the cancellation check. Add separate authority for no refund and
   overriding the promised minimum. Retire standalone add-on cancellation.
   [EVO-72](https://linear.app/evorto/issue/EVO-72) · [EVO-148](https://linear.app/evorto/issue/EVO-148)

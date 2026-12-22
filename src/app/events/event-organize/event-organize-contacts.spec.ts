@@ -89,11 +89,13 @@ describe('EventOrganize contact links', () => {
     canApproveRegistrations: boolean,
     adaStatus: 'CONFIRMED' | 'PENDING' = 'CONFIRMED',
   ): Overview => ({
+    organizerAssignment: null,
     registrationOptions: [
       {
         canApproveRegistrations,
         canCancelRegistrations: false,
         canCheckInManually: false,
+        canRemoveOrganizers: false,
         organizingRegistration: false,
         registrationOptionId: 'option-1',
         registrationOptionTitle: 'Participant',
@@ -222,6 +224,9 @@ describe('EventOrganize contact links', () => {
               },
               getRegistrationStatus: {
                 queryKey: () => ['registration-status'],
+              },
+              removeOrganizer: {
+                mutationOptions: () => unused('organizer removal'),
               },
             },
             finance: {

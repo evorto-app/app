@@ -93,6 +93,20 @@ describe('eventListUserSignUpState', () => {
 });
 
 describe('organizeOverviewAccessAllowed', () => {
+  it('combines effective grants without treating a confirmed sign-up as Organize all events', () => {
+    const manage = (permissions: readonly Permission[]) =>
+      eventOrganizeCapabilities({
+        confirmedOrganizerRegistration: true,
+        permissions,
+      }).canManageOrganizers;
+    expect(manage(['events:*', 'users:assignRoles', 'organizers:modify'])).toBe(
+      true,
+    );
+    expect(manage(['events:*', 'users:*'])).toBe(false);
+    expect(manage(['users:viewAll', 'organizers:modify'])).toBe(false);
+    expect(manage(['events:organizeAll', 'organizers:modify'])).toBe(false);
+  });
+
   it('allows broad organizers and confirmed event organizers', () => {
     expect(
       organizeOverviewAccessAllowed({
@@ -127,6 +141,7 @@ describe('organizeOverviewAccessAllowed', () => {
       canApproveRegistrations: false,
       canCancelRegistrations: false,
       canCheckInManually: false,
+      canManageOrganizers: false,
       canViewOverview: true,
     });
   });
@@ -141,6 +156,7 @@ describe('organizeOverviewAccessAllowed', () => {
       canApproveRegistrations: true,
       canCancelRegistrations: false,
       canCheckInManually: false,
+      canManageOrganizers: false,
       canViewOverview: true,
     });
     expect(
