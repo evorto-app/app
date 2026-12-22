@@ -428,10 +428,14 @@
           </div>
         }
 
-        <app-event-money-summary
-          *appIfPermission="'finance:viewTransactions'"
-          [eventId]="eventId()"
-        />
+        @if (moneyAccess(); as access) {
+          @if (access.canViewBudget) {
+            <app-event-budget
+              [canViewFinanceSummary]="access.canViewFinanceSummary"
+              [eventId]="eventId()"
+            />
+          }
+        }
 
         <section class="border-outline-variant grid gap-4 border-t pt-6">
           <div class="flex flex-wrap items-center justify-between gap-4">

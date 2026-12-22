@@ -8,6 +8,7 @@ import {
   type EventListSignUpOption,
   eventListSignUpSummary,
   eventListUserSignUpState,
+  eventMoneyAccess,
   eventOrganizeCapabilities,
   eventRegistrationOptionsBypassEligibility,
   groupEventsByTenantDay,
@@ -169,6 +170,51 @@ describe('organizeOverviewAccessAllowed', () => {
     ).toBe(true);
     expect(canCheckInManually(false, ['events:organizeAll'])).toBe(false);
     expect(canCheckInManually(false, ['events:checkInManually'])).toBe(false);
+  });
+});
+
+describe('eventMoneyAccess', () => {
+  const access = (
+    confirmedOrganizerRegistration: boolean,
+    permissions: readonly Permission[],
+  ) => eventMoneyAccess({ confirmedOrganizerRegistration, permissions });
+
+  it('gives a confirmed organizer the budget but not the finance summary', () => {
+    expect(access(true, [])).toEqual({
+      canViewBudget: true,
+      canViewFinanceSummary: false,
+    });
+  });
+
+  it('gives everyone who may organize all events the budget only', () => {
+    expect(access(false, ['events:organizeAll'])).toEqual({
+      canViewBudget: true,
+      canViewFinanceSummary: false,
+    });
+  });
+
+  it('keeps receipt managers and transaction viewers out on their own', () => {
+    const none = { canViewBudget: false, canViewFinanceSummary: false };
+    expect(access(false, ['finance:manageReceipts'])).toEqual(none);
+    expect(access(false, ['finance:viewTransactions'])).toEqual(none);
+  });
+
+  it('shows both when overview access meets the right to view transactions', () => {
+    const both = { canViewBudget: true, canViewFinanceSummary: true };
+    expect(
+      access(false, ['finance:manageReceipts', 'finance:viewTransactions']),
+    ).toEqual(both);
+    expect(
+      access(false, ['events:organizeAll', 'finance:viewTransactions']),
+    ).toEqual(both);
+    expect(access(true, ['finance:viewTransactions'])).toEqual(both);
+  });
+
+  it('honours wildcard permissions', () => {
+    expect(access(false, ['finance:*', 'events:organizeAll'])).toEqual({
+      canViewBudget: true,
+      canViewFinanceSummary: true,
+    });
   });
 });
 

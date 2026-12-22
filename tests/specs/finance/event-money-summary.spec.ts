@@ -1,8 +1,13 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { getId } from '../../../helpers/get-id';
 import { adminStateFile } from '../../../helpers/user-data';
-import { eventInstances, transactions } from '../../../src/db/schema';
+import {
+  eventInstances,
+  eventRegistrationOptions,
+  financeReceipts,
+  transactions,
+} from '../../../src/db/schema';
 import { TENANT_FORMATTING_LOCALE } from '../../../src/types/custom/tenant';
 import { expect, test } from '../../support/fixtures/parallel-test';
 
@@ -16,18 +21,12 @@ const euros = (minorUnits: number) =>
     style: 'currency',
   }).format(minorUnits / 100);
 
-test('organize page shows the money of the event with View money received and spent @finance @events', async ({
+test('organize page shows the event budget and links to the money summary in Finance @finance @events', async ({
   database,
   page,
-  permissionOverride,
   registerDatabaseCleanup,
   tenant,
 }) => {
-  await permissionOverride({
-    add: ['finance:viewTransactions'],
-    roleName: 'Admin',
-  });
-
   const tenantEvents = await database
     .select({ id: eventInstances.id })
     .from(eventInstances)
@@ -47,7 +46,7 @@ test('organize page shows the money of the event with View money received and sp
     throw new Error('Expected a seeded event without transactions');
   }
 
-  const transactionIds = [getId(), getId(), getId()];
+  const transactionIds = [getId(), getId()];
   registerDatabaseCleanup(async (cleanupDatabase) => {
     await cleanupDatabase
       .delete(transactions)
@@ -67,20 +66,10 @@ test('organize page shows the money of the event with View money received and sp
       type: 'other',
     },
     {
-      amount: 1800,
-      currency: 'EUR',
-      eventId,
-      id: transactionIds[1],
-      method: 'stripe',
-      status: 'successful',
-      tenantId: tenant.id,
-      type: 'other',
-    },
-    {
       amount: 2000,
       currency: 'EUR',
       eventId,
-      id: transactionIds[2],
+      id: transactionIds[1],
       method: 'stripe',
       status: 'pending',
       tenantId: tenant.id,
@@ -88,56 +77,68 @@ test('organize page shows the money of the event with View money received and sp
     },
   ]);
 
-  const rows = await database
-    .select()
-    .from(transactions)
+  const options = await database
+    .select({
+      organizingRegistration: eventRegistrationOptions.organizingRegistration,
+      price: eventRegistrationOptions.price,
+      spots: eventRegistrationOptions.spots,
+    })
+    .from(eventRegistrationOptions)
+    .where(eq(eventRegistrationOptions.eventId, eventId));
+  const expectedIncome = options
+    .filter((option) => !option.organizingRegistration)
+    .reduce((sum, option) => sum + option.price * option.spots, 0);
+  const receipts = await database
+    .select({
+      status: financeReceipts.status,
+      totalAmount: financeReceipts.totalAmount,
+    })
+    .from(financeReceipts)
     .where(
       and(
-        eq(transactions.tenantId, tenant.id),
-        eq(transactions.eventId, eventId),
-        ne(transactions.status, 'cancelled'),
+        eq(financeReceipts.tenantId, tenant.id),
+        eq(financeReceipts.eventId, eventId),
       ),
     );
-  const successful = rows.filter((row) => row.status === 'successful');
-  const collected = successful.reduce((sum, row) => sum + row.amount, 0);
-  const stripeFees = successful.reduce(
-    (sum, row) => sum + (row.stripeFee ?? 0),
-    0,
-  );
-  const evortoFees = successful.reduce(
-    (sum, row) => sum + (row.appFee ?? 0),
-    0,
-  );
-  const notPaidYet = rows
-    .filter((row) => row.status === 'pending')
-    .reduce((sum, row) => sum + row.amount, 0);
-  const paymentsWithPendingFees = successful.filter(
-    (row) => row.stripeFee === null || row.appFee === null,
-  ).length;
-  expect(paymentsWithPendingFees).toBe(1);
+  const costs = receipts
+    .filter((receipt) => receipt.status !== 'rejected')
+    .reduce((sum, receipt) => sum + receipt.totalAmount, 0);
 
   await page.goto(`/events/${eventId}/organize`);
+  const budget = page.locator('app-event-budget');
+  await expect(
+    budget.getByRole('heading', { exact: true, name: 'Budget' }),
+  ).toBeVisible();
+  const line = (label: string) =>
+    budget.locator('dl > div').filter({ hasText: label });
+
+  await expect(line('Expected income')).toContainText(euros(expectedIncome));
+  await expect(line('Actual income')).toContainText(euros(4200));
+  await expect(line('Actual costs')).toContainText(euros(costs));
+  await expect(line('Expected costs')).toContainText(
+    /Not available|Based on the last/,
+  );
+
+  await budget
+    .getByRole('link', { name: 'Open money summary in Finance' })
+    .click();
+  await expect(page).toHaveURL(`/finance/events/${eventId}`);
   const summary = page.locator('app-event-money-summary');
   await expect(
     summary.getByRole('heading', { exact: true, name: 'Money summary' }),
   ).toBeVisible();
-  const line = (label: string) =>
-    summary.locator('dl > div').filter({ hasText: label });
-
-  await expect(line('Collected')).toContainText(euros(collected));
-  await expect(line('Collected')).toContainText(
-    `${euros(notPaidYet)} not paid yet`,
-  );
-  await expect(line('Stripe fees')).toContainText(`−${euros(stripeFees)}`);
-  await expect(line('Stripe fees')).toContainText('Fees for 1 payment pending');
-  await expect(line('Evorto fees')).toContainText(`−${euros(evortoFees)}`);
-  await expect(line('Net before receipts')).toContainText(
-    euros(collected - stripeFees - evortoFees),
-  );
-  await expect(line('Net before receipts')).toContainText('provisional');
+  await expect(
+    summary.locator('dl > div').filter({ hasText: 'Collected' }),
+  ).toContainText(euros(4200));
+  await expect(
+    summary.locator('dl > div').filter({ hasText: 'Collected' }),
+  ).toContainText(`${euros(2000)} not paid yet`);
+  await expect(
+    page.getByRole('link', { name: 'Back to organizing' }),
+  ).toHaveAttribute('href', `/events/${eventId}/organize`);
 });
 
-test('organize page has no money summary without View money received and spent @finance @events @permissions', async ({
+test('without View transactions an organizer sees the budget but cannot open the Finance summary @finance @events @permissions', async ({
   page,
   permissionOverride,
   seeded,
@@ -146,16 +147,18 @@ test('organize page has no money summary without View money received and spent @
     remove: ['finance:viewTransactions'],
     roleName: 'Admin',
   });
+  const eventId = seeded.scenario.events.freeOpen.eventId;
 
-  await page.goto(
-    `/events/${seeded.scenario.events.freeOpen.eventId}/organize`,
-  );
-
+  await page.goto(`/events/${eventId}/organize`);
+  const budget = page.locator('app-event-budget');
   await expect(
-    page.getByRole('heading', { exact: true, name: 'Overview' }),
+    budget.getByRole('heading', { exact: true, name: 'Budget' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { exact: true, name: 'Receipts' }),
-  ).toBeVisible();
+    budget.getByRole('link', { name: 'Open money summary in Finance' }),
+  ).toHaveCount(0);
+
+  await page.goto(`/finance/events/${eventId}`);
+  await expect(page).toHaveURL(/\/403/);
   await expect(page.locator('app-event-money-summary')).toHaveCount(0);
 });

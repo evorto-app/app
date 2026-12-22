@@ -190,7 +190,31 @@ The **Receipt reimbursements** page groups approved receipts by recipient and cu
       body: `
 ## Money of one event
 
-On the organize page of an event, the **Money summary** shows what the event has brought in and cost so far. It appears only for people who can open the organize page **and** have **View money received and spent**. Everyone else sees the organize page without it.
+The organize page of an event shows a **Budget** with four amounts:
+
+- **Expected income**: what the event brings in if every participant place sells at its listed price. Organizer places add nothing.
+- **Actual income**: what has been paid so far, after refunds. Unpaid places and open checkouts add nothing.
+- **Expected costs**: the average receipt costs of the last three runs of the same event, scaled from their average number of confirmed people (guests included) to this event's places. The note says how many runs were used. Without earlier runs, or when they had no confirmed people, the estimate is **Not available** rather than zero.
+- **Actual costs**: submitted, approved and reimbursed receipts, each counted once, with the part still awaiting review. Rejected receipts are left out.
+
+Organizers of the event, people with **Organize all events**, and people who can open the organize page and also have **View money received and spent** see the budget. The budget shows totals only, never individual payments or receipts.
+`,
+    });
+    await page.goto(`/events/${eventId}/organize`);
+    const budget = page.locator('app-event-budget');
+    await expect(
+      budget.getByRole('heading', { exact: true, name: 'Budget' }),
+    ).toBeVisible();
+    await takeScreenshot(
+      testInfo,
+      budget,
+      page,
+      'Budget on the organize page of an event',
+    );
+
+    await testInfo.attach('markdown', {
+      body: `
+People who can open the organize page **and** have **View money received and spent** also see **Open money summary in Finance**. The link opens the event's **Money summary** in Finance. Opening that page directly needs the same access.
 
 The summary has two parts:
 
@@ -200,7 +224,9 @@ The summary has two parts:
 Amounts that are not final yet are marked **Pending** or shown as pending instead of counting as zero. While fees or refunds are pending, the net amount is marked provisional because they will still lower it.
 `,
     });
-    await page.goto(`/events/${eventId}/organize`);
+    await budget
+      .getByRole('link', { name: 'Open money summary in Finance' })
+      .click();
     await expect(
       page.getByRole('heading', { exact: true, name: 'Money summary' }),
     ).toBeVisible();
@@ -208,7 +234,7 @@ Amounts that are not final yet are marked **Pending** or shown as pending instea
       testInfo,
       page.locator('app-event-money-summary'),
       page,
-      'Money summary on the organize page of an event',
+      'Money summary of an event in Finance',
     );
   }
 });

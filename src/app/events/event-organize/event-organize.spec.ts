@@ -195,6 +195,9 @@ describe('event organizer error notifications', () => {
               getRegistrationStatus: inactiveQuery('registration-status'),
             },
             finance: {
+              events: {
+                budget: { queryKey: () => ['budget'] },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationFn: createUpload }),
@@ -215,9 +218,6 @@ describe('event organizer error notifications', () => {
                 submit: {
                   mutationOptions: () => ({ mutationFn: submitReceipt }),
                 },
-              },
-              transactions: {
-                summaryByEvent: { queryKey: () => ['money-summary'] },
               },
             },
             users: {
@@ -907,6 +907,9 @@ describe('organizer cancellation outcome feedback', () => {
               },
             },
             finance: {
+              events: {
+                budget: { queryKey: () => ['budget'] },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationKey: ['receipt-upload'] }),
@@ -927,9 +930,6 @@ describe('organizer cancellation outcome feedback', () => {
                 submit: {
                   mutationOptions: () => ({ mutationKey: ['receipt-submit'] }),
                 },
-              },
-              transactions: {
-                summaryByEvent: { queryKey: () => ['money-summary'] },
               },
             },
             users: {
@@ -1445,6 +1445,10 @@ describe('EventOrganize receipt submission outcomes', () => {
                     keyPrefix: 'rpc',
                     pathSegments: ['events', 'getOrganizeOverview'],
                     queryFn: async () => ({
+                      moneyAccess: {
+                        canViewBudget: false,
+                        canViewFinanceSummary: false,
+                      },
                       registrationOptions: [],
                       stats: { capacity: 0, checkedIn: 0, registered: 0 },
                     }),
@@ -1452,6 +1456,16 @@ describe('EventOrganize receipt submission outcomes', () => {
               },
             },
             finance: {
+              events: {
+                budget: {
+                  queryKey: (input: { eventId: string }) =>
+                    createRpcQueryKey(['finance', 'events', 'budget'], {
+                      input,
+                      keyPrefix: 'rpc',
+                      type: 'query',
+                    }),
+                },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: (): UploadOptions => ({
@@ -1480,15 +1494,6 @@ describe('EventOrganize receipt submission outcomes', () => {
                     mutationFn: submitReceipt,
                     mutationKey: submitKey,
                   }),
-                },
-              },
-              transactions: {
-                summaryByEvent: {
-                  queryKey: (input: { eventId: string }) =>
-                    createRpcQueryKey(
-                      ['finance', 'transactions', 'summaryByEvent'],
-                      { input, keyPrefix: 'rpc', type: 'query' },
-                    ),
                 },
               },
             },
@@ -2812,6 +2817,7 @@ describe('EventOrganize email list copying', () => {
     registrationOptions: Overview['registrationOptions'],
   ) => {
     const overview: Overview = {
+      moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
       registrationOptions,
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     };
@@ -3169,6 +3175,10 @@ describe('EventOrganize registration workbook downloads', () => {
                         });
                       }
                       return {
+                        moneyAccess: {
+                          canViewBudget: false,
+                          canViewFinanceSummary: false,
+                        },
                         registrationOptions: [],
                         stats: { capacity: 0, checkedIn: 0, registered: 0 },
                       };

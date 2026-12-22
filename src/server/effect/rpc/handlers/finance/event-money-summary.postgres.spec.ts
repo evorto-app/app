@@ -95,7 +95,7 @@ describe('event money summary', () => {
   const requestContext = {
     authData: {},
     authenticated: true,
-    permissions: ['finance:viewTransactions'],
+    permissions: ['events:organizeAll', 'finance:viewTransactions'],
     tenant: {
       cancellationDeadlineHoursBeforeStart: 120,
       currency: 'EUR' as const,
@@ -125,7 +125,7 @@ describe('event money summary', () => {
       id: `ems-viewer-${suffix}`,
       lastName: 'Only',
       paypalEmail: undefined,
-      permissions: ['finance:viewTransactions'],
+      permissions: ['events:organizeAll', 'finance:viewTransactions'],
       roleIds: [],
     },
     userAssigned: true,

@@ -1,5 +1,3 @@
-import type { Permission } from '@shared/permissions/permissions';
-
 import { DEFAULT_CURRENCY_CODE } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -17,34 +15,41 @@ import { NotificationService } from '../../core/notification.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import { EventOrganize } from './event-organize';
 
-const none = { amount: 0, count: 0 };
-const summaryKey = ['money-summary', 'event-1'];
+const budgetKey = ['budget', 'event-1'];
+const overviewKey = ['organizer-overview'];
 
-describe('EventOrganize money summary', () => {
+interface MoneyAccess {
+  readonly canViewBudget: boolean;
+  readonly canViewFinanceSummary: boolean;
+}
+
+describe('EventOrganize budget', () => {
   let fixture: ComponentFixture<EventOrganize> | undefined;
   let queryClient: QueryClient | undefined;
 
-  const loadSummary = vi.fn();
+  const loadBudget = vi.fn();
   const cancelRegistration = vi.fn();
 
-  const render = async (permissions: Permission[]) => {
+  const render = async (moneyAccess: MoneyAccess) => {
     queryClient = new QueryClient({
       defaultOptions: {
         mutations: { retry: false },
         queries: { gcTime: Infinity, retry: false },
       },
     });
-    loadSummary.mockResolvedValue({
-      applicationFees: { charged: 0, returned: 0 },
-      collected: { amount: 4200, count: 1 },
+    loadBudget.mockResolvedValue({
+      actualCosts: { awaitingReview: 0, total: 1000 },
+      actualIncome: 4200,
       currency: 'EUR',
-      netAmount: 4200,
-      paymentsWithPendingFees: 0,
-      pendingPayments: none,
-      pendingRefunds: none,
-      receipts: { approved: none, reimbursed: none, submitted: none },
-      refunds: none,
-      stripeFees: 0,
+      expectedCosts: {
+        amount: null,
+        averageCost: null,
+        averageHeadcount: null,
+        capacity: 10,
+        sampleSize: 0,
+        unavailableReason: 'noHistory',
+      },
+      expectedIncome: 9000,
     });
     cancelRegistration.mockResolvedValue(undefined);
     const inactive = (key: string) => ({
@@ -61,7 +66,7 @@ describe('EventOrganize money summary', () => {
         {
           provide: ConfigService,
           useValue: {
-            permissions,
+            permissions: [],
             tenant: {
               receiptSettings: { allowOther: false, receiptCountries: ['NL'] },
             },
@@ -79,6 +84,15 @@ describe('EventOrganize money summary', () => {
         {
           provide: APP_RPC_CLIENT,
           useValue: {
+            eventContacts: {
+              attendeePhoneNumbers: {
+                queryKey: () => ['attendee-phone-numbers'],
+                queryOptions: () => ({
+                  queryFn: () => Promise.resolve([]),
+                  queryKey: ['attendee-phone-numbers'],
+                }),
+              },
+            },
             events: {
               approveRegistration: {
                 mutationOptions: () => ({ mutationKey: ['approve'] }),
@@ -101,10 +115,30 @@ describe('EventOrganize money summary', () => {
                   staleTime: Infinity,
                 }),
               },
-              getOrganizeOverview: inactive('organizer-overview'),
+              getOrganizeOverview: {
+                queryKey: () => overviewKey,
+                queryOptions: () => ({
+                  queryFn: () =>
+                    Promise.resolve({
+                      moneyAccess,
+                      registrationOptions: [],
+                      stats: { capacity: 10, checkedIn: 0, registered: 0 },
+                    }),
+                  queryKey: overviewKey,
+                }),
+              },
               getRegistrationStatus: inactive('registration-status'),
             },
             finance: {
+              events: {
+                budget: {
+                  queryKey: () => budgetKey,
+                  queryOptions: () => ({
+                    queryFn: loadBudget,
+                    queryKey: budgetKey,
+                  }),
+                },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationKey: ['u'] }),
@@ -123,15 +157,6 @@ describe('EventOrganize money summary', () => {
                   }),
                 },
                 submit: { mutationOptions: () => ({ mutationKey: ['s'] }) },
-              },
-              transactions: {
-                summaryByEvent: {
-                  queryKey: () => summaryKey,
-                  queryOptions: () => ({
-                    queryFn: loadSummary,
-                    queryKey: summaryKey,
-                  }),
-                },
               },
             },
             queryFilter: (queryKey: readonly string[]) => ({ queryKey }),
@@ -164,32 +189,62 @@ describe('EventOrganize money summary', () => {
     vi.resetAllMocks();
   });
 
-  it('shows the money summary to people who may view transactions', async () => {
-    const view = await render(['finance:viewTransactions']);
+  const link = (view: ComponentFixture<EventOrganize>) =>
+    [...view.nativeElement.querySelectorAll('a')].find(
+      (candidate) =>
+        candidate.textContent?.trim() === 'Open money summary in Finance',
+    );
+
+  it('shows the budget to people who may view it', async () => {
+    const view = await render({
+      canViewBudget: true,
+      canViewFinanceSummary: false,
+    });
 
     await vi.waitFor(() => {
       view.detectChanges();
       expect(
-        view.nativeElement.querySelector('app-event-money-summary'),
+        view.nativeElement.querySelector('app-event-budget'),
       ).not.toBeNull();
-      expect(view.nativeElement.textContent).toContain('€42.00');
+      expect(view.nativeElement.textContent).toContain('€90.00');
     });
-    expect(loadSummary).toHaveBeenCalledOnce();
+    expect(loadBudget).toHaveBeenCalledOnce();
+    expect(link(view)).toBeUndefined();
   });
 
-  it('has no money summary and sends no request without the permission', async () => {
-    const view = await render([]);
+  it('links to the Finance money summary when that may be opened', async () => {
+    const view = await render({
+      canViewBudget: true,
+      canViewFinanceSummary: true,
+    });
 
-    expect(
-      view.nativeElement.querySelector('app-event-money-summary'),
-    ).toBeNull();
-    expect(view.nativeElement.textContent).not.toContain('Money summary');
-    expect(loadSummary).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      view.detectChanges();
+      expect(link(view)?.getAttribute('href')).toBe('/finance/events/event-1');
+    });
   });
 
-  it('reloads the money summary after a registration is cancelled', async () => {
-    const view = await render(['finance:viewTransactions']);
-    await vi.waitFor(() => expect(loadSummary).toHaveBeenCalledOnce());
+  it('has no budget and sends no request without access', async () => {
+    const view = await render({
+      canViewBudget: false,
+      canViewFinanceSummary: false,
+    });
+
+    await vi.waitFor(() => {
+      view.detectChanges();
+      expect(view.nativeElement.textContent).toContain('Overview');
+    });
+    expect(view.nativeElement.querySelector('app-event-budget')).toBeNull();
+    expect(view.nativeElement.textContent).not.toContain('Budget');
+    expect(loadBudget).not.toHaveBeenCalled();
+  });
+
+  it('reloads the budget after a registration is cancelled', async () => {
+    const view = await render({
+      canViewBudget: true,
+      canViewFinanceSummary: false,
+    });
+    await vi.waitFor(() => expect(loadBudget).toHaveBeenCalledOnce());
     const client = TestBed.inject(QueryClient);
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
@@ -206,9 +261,9 @@ describe('EventOrganize money summary', () => {
     await vi.waitFor(() => {
       expect(invalidate).toHaveBeenCalledWith({
         exact: true,
-        queryKey: summaryKey,
+        queryKey: budgetKey,
       });
-      expect(loadSummary).toHaveBeenCalledTimes(2);
+      expect(loadBudget).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -33,7 +33,7 @@ const addToTotal = (total: MoneyTotal, amount: number): MoneyTotal => ({
   count: total.count + 1,
 });
 
-const parseSqlInteger = (value: null | string): number => {
+export const parseSqlInteger = (value: null | string): number => {
   if (value === null) return 0;
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed)) {

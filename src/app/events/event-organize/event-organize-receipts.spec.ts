@@ -126,6 +126,7 @@ describe('EventOrganize actions', () => {
       },
     });
     organizeOverview.mockResolvedValue({
+      moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
       registrationOptions: [],
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     });
@@ -205,6 +206,9 @@ describe('EventOrganize actions', () => {
               },
             },
             finance: {
+              events: {
+                budget: { queryKey: () => ['budget'] },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationFn: createUpload }),
@@ -224,9 +228,6 @@ describe('EventOrganize actions', () => {
                 submit: {
                   mutationOptions: () => ({ mutationFn: submitReceipt }),
                 },
-              },
-              transactions: {
-                summaryByEvent: { queryKey: () => ['money-summary'] },
               },
             },
             queryFilter: (queryKey: readonly string[]) => ({ queryKey }),
@@ -299,6 +300,7 @@ describe('EventOrganize actions', () => {
 
   const withApplication = (paymentSetupRequired: boolean) => {
     organizeOverview.mockResolvedValue({
+      moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
       registrationOptions: [
         {
           canApproveRegistrations: true,

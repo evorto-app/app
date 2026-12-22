@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import { ReceiptAmountPipe } from '../../finance/shared/receipt-amount.pipe';
+import { ReceiptAmountPipe } from '../shared/receipt-amount.pipe';
 
 interface MoneyRow {
   readonly label: string;

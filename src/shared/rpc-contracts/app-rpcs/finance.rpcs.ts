@@ -408,6 +408,50 @@ export const FinanceTransactionsSummaryByEvent = asRpcQuery(
   }),
 );
 
+/**
+ * The four budget totals of one event for its organizers, in minor currency
+ * units. Aggregates only: no receipts, transactions or registration answers.
+ */
+export const FinanceEventBudget = Schema.Struct({
+  actualCosts: Schema.Struct({
+    /** Part of `total` that is still awaiting review. */
+    awaitingReview: Schema.Number,
+    /** Submitted, approved and reimbursed receipts, each counted once. */
+    total: Schema.Number,
+  }),
+  /** Completed payments for this event minus completed refunds to attendees. */
+  actualIncome: Schema.Number,
+  currency: Tenant.fields.currency,
+  expectedCosts: Schema.Struct({
+    /** Null when the estimate cannot be computed. */
+    amount: Schema.NullOr(Schema.Number),
+    /** Average receipt costs of the runs used. Null without history. */
+    averageCost: Schema.NullOr(Schema.Number),
+    /** Average confirmed people (guests included) of the runs used. */
+    averageHeadcount: Schema.NullOr(Schema.Number),
+    /** Places across all options of this event. */
+    capacity: Schema.Number,
+    /** Completed earlier runs of the same template used, at most three. */
+    sampleSize: Schema.Number,
+    unavailableReason: Schema.NullOr(
+      Schema.Literals(['noConfirmedPeople', 'noHistory']),
+    ),
+  }),
+  /** Participant places times their price; organizer places add nothing. */
+  expectedIncome: Schema.Number,
+});
+export type FinanceEventBudget = Schema.Schema.Type<typeof FinanceEventBudget>;
+
+export const FinanceEventsBudget = asRpcQuery(
+  Rpc.make('finance.events.budget', {
+    error: FinanceRpcError,
+    payload: Schema.Struct({
+      eventId: Schema.NonEmptyString,
+    }),
+    success: FinanceEventBudget,
+  }),
+);
+
 export class FinanceRpcs extends RpcGroup.make(
   FinanceReceiptMediaCreateUpload,
   FinanceReceiptMediaFinalizeUpload,
@@ -421,4 +465,5 @@ export class FinanceRpcs extends RpcGroup.make(
   FinanceReceiptsSubmit,
   FinanceTransactionsFindMany,
   FinanceTransactionsSummaryByEvent,
+  FinanceEventsBudget,
 ) {}
