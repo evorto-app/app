@@ -85,18 +85,18 @@ handlers. Trace [event routes](../../src/app/events/events.routes.ts) to
 [visibility](../../src/server/effect/rpc/handlers/events/events-query.handlers.ts)
 and [review](../../src/server/effect/rpc/handlers/events/events-review.handlers.ts).
 
-| Current permission                   | What it allows and why                                                                                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `templates:view`                     | Read templates and categories, and [active tax rates](../../src/server/effect/rpc/handlers/tax-rates.handlers.ts) for configuration. |
-| `templates:create`                   | Create reusable event setups. Implies template viewing.                                                                              |
-| `templates:editAll`                  | Edit templates across the section. Implies template viewing.                                                                         |
-| `templates:manageCategories`         | Create and edit template categories. Implies template viewing.                                                                       |
-| `templates:delete`                   | Defined for removing unused templates. No delete operation on the reviewed main.                                                     |
-| `events:create`                      | Create an event from a template. Implies template viewing.                                                                           |
-| `events:editAll`                     | Edit and submit other people's drafts. A creator can edit and submit their own draft. Editing alone grants no approval.              |
-| `events:seeDrafts`                   | Inspect others' unpublished events. This does not grant publishing or editing.                                                       |
-| `events:review`                      | Publish a submission or return it with feedback. Implies seeing drafts. No separate creator exclusion today.                         |
-| `events:changeAnnouncementDiscovery` | Set listing roles for announcements. This changes neither assigned roles nor ordinary signup eligibility.                            |
+| Current permission                   | What it allows and why                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `templates:view`                     | Read templates and categories, and [active tax rates](../../src/server/effect/rpc/handlers/tax-rates.handlers.ts) for configuration.                                     |
+| `templates:create`                   | Create reusable event setups. Implies template viewing.                                                                                                                  |
+| `templates:editAll`                  | Edit templates across the section. Implies template viewing.                                                                                                             |
+| `templates:manageCategories`         | Create, edit and delete empty template categories. Implies template viewing.                                                                                             |
+| `templates:delete`                   | Delete templates no event was created from. Implies template viewing.                                                                                                    |
+| `events:create`                      | Create an event from a template. Implies template viewing.                                                                                                               |
+| `events:editAll`                     | Edit and submit other people's drafts, and delete any event nothing depends on. A creator can edit, submit and delete their own draft. Editing alone grants no approval. |
+| `events:seeDrafts`                   | Inspect others' unpublished events. This does not grant publishing or editing.                                                                                           |
+| `events:review`                      | Publish a submission or return it with feedback. Implies seeing drafts. No separate creator exclusion today.                                                             |
+| `events:changeAnnouncementDiscovery` | Set listing roles for announcements. This changes neither assigned roles nor ordinary signup eligibility.                                                                |
 
 **Gaps.** Edit all events does not imply template viewing. An editor may
 open a draft yet fail to load the rates needed to save. The current editor

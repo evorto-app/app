@@ -761,4 +761,99 @@ The event now has its own copy of the sign-up setup. Editing the template change
         left.registrationOptionId.localeCompare(right.registrationOptionId),
       ),
   ).toEqual(eventMappingSnapshot);
+
+  await testInfo.attach('markdown', {
+    body: `
+## Delete a template
+{% callout type="note" title="Who can do this" %}
+You need **Delete templates** access to delete templates.
+{% /callout %}
+Delete a template that you no longer need. Open the template and select **Delete template**. On a phone, open the actions menu and select **Delete template**. Evorto asks you to confirm and names the template. Deleting removes the template together with its sign-up choices, questions, and add-ons. This can't be undone.
+
+A template that events were created from cannot be deleted. The dialog stays open and explains why, and the events keep working as they are.
+`,
+  });
+  const volunteerBriefingTitle = 'Old volunteer briefing';
+  registerDatabaseCleanup(async (cleanupDatabase) => {
+    await cleanupDatabase
+      .delete(schema.eventTemplates)
+      .where(
+        and(
+          eq(schema.eventTemplates.tenantId, tenant.id),
+          eq(schema.eventTemplates.title, volunteerBriefingTitle),
+        ),
+      );
+  });
+  const [unusedTemplate] = await database
+    .insert(schema.eventTemplates)
+    .values({
+      categoryId: createdTemplate.categoryId,
+      description: '<p>A briefing we no longer use.</p>',
+      icon: createdTemplate.icon,
+      tenantId: tenant.id,
+      title: volunteerBriefingTitle,
+    })
+    .returning();
+  if (!unusedTemplate) {
+    throw new Error('Expected the unused template for the deletion docs');
+  }
+
+  await page.goto(`/templates/${createdTemplate.id}`);
+  const deleteTemplateButton = page.getByRole('button', {
+    name: 'Delete template',
+  });
+  await expect(deleteTemplateButton).toBeVisible({ timeout: 20_000 });
+  await expect(deleteTemplateButton).not.toHaveAttribute('jsaction', /click/, {
+    timeout: 15_000,
+  });
+  await deleteTemplateButton.click();
+  const usedTemplateDialog = page.getByRole('dialog', {
+    name: `Delete template "${createdTemplate.title}"?`,
+  });
+  await expect(usedTemplateDialog).toBeVisible();
+  await usedTemplateDialog
+    .getByRole('button', { name: 'Delete template' })
+    .click();
+  await expect(usedTemplateDialog.getByRole('alert')).toBeVisible();
+  await takeScreenshot(
+    testInfo,
+    usedTemplateDialog,
+    page,
+    'A template that events were created from cannot be deleted',
+  );
+  await usedTemplateDialog.getByRole('button', { name: 'Close' }).click();
+  await expect(usedTemplateDialog).toBeHidden();
+
+  await page.goto(`/templates/${unusedTemplate.id}`);
+  await expect(deleteTemplateButton).toBeVisible({ timeout: 20_000 });
+  await expect(deleteTemplateButton).not.toHaveAttribute('jsaction', /click/, {
+    timeout: 15_000,
+  });
+  await deleteTemplateButton.click();
+  const unusedTemplateDialog = page.getByRole('dialog', {
+    name: `Delete template "${volunteerBriefingTitle}"?`,
+  });
+  await expect(unusedTemplateDialog).toBeVisible();
+  await takeScreenshot(
+    testInfo,
+    unusedTemplateDialog,
+    page,
+    'Confirm that the template should be deleted',
+  );
+  await testInfo.attach('markdown', {
+    body: `
+Select **Delete template** to confirm. You return to the template list and the template is gone.
+`,
+  });
+  await unusedTemplateDialog
+    .getByRole('button', { name: 'Delete template' })
+    .click();
+  await expect(page).toHaveURL(/\/templates$/);
+  await expect(
+    page.getByText(`Template "${volunteerBriefingTitle}" was deleted`),
+  ).toBeVisible();
+  const deletedTemplate = await database.query.eventTemplates.findFirst({
+    where: { id: unusedTemplate.id },
+  });
+  expect(deletedTemplate).toBeUndefined();
 });

@@ -51,6 +51,7 @@ import {
 import { EventStatusComponent } from '../../shared/components/event-status/event-status.component';
 import { PriceWithTaxComponent } from '../../shared/components/inclusive-price-label/price-with-tax.component';
 import { IfAnyPermissionDirective } from '../../shared/directives/if-any-permission.directive';
+import { DeleteEventComponent } from '../delete-event/delete-event.component';
 import { EventActiveRegistrationComponent } from '../event-active-registration/event-active-registration.component';
 import { EventDetailTimeComponent } from '../event-detail-time.component';
 import { eventDocumentTitle } from '../event-document-title';
@@ -202,6 +203,16 @@ export const eventCanEdit = ({
   status: EventReviewStatus;
 }): boolean => status === 'DRAFT' && (canEditAll || isCreator);
 
+export const eventCanDelete = ({
+  canEditAll,
+  isCreator,
+  status,
+}: {
+  canEditAll: boolean;
+  isCreator: boolean;
+  status: EventReviewStatus;
+}): boolean => canEditAll || (isCreator && status === 'DRAFT');
+
 export const eventCanSeeStatus = ({
   canEdit,
   canReview,
@@ -328,6 +339,7 @@ export class EventDetailsOperations {
     EventActiveRegistrationComponent,
     EventShareButtonComponent,
     EventStatusComponent,
+    DeleteEventComponent,
     IfAnyPermissionDirective,
     Shape,
     IconComponent,
@@ -391,6 +403,16 @@ export class EventDetailsComponent {
       isCreator: this.isEventCreator(),
       status: event.status,
     });
+  });
+  protected readonly canDelete = computed(() => {
+    const event = this.eventQuery.data();
+    return event
+      ? eventCanDelete({
+          canEditAll: this.permissions.hasPermission('events:editAll')(),
+          isCreator: this.isEventCreator(),
+          status: event.status,
+        })
+      : false;
   });
   protected readonly canOrganizeQuery = injectQuery(() =>
     this.operations.canOrganize(this.eventId()),
