@@ -116,18 +116,27 @@ export class AddOrganizerDialogComponent {
   protected readonly searchMaxLength = ORGANIZER_CANDIDATE_SEARCH_MAX_LENGTH;
   protected readonly searchMinLength = ORGANIZER_CANDIDATE_SEARCH_MIN_LENGTH;
 
-  protected readonly selectedOptionId = signal<null | string>(
+  private readonly chosenOptionId = signal<null | string>(
     (this.options().length === 1
       ? this.options()[0]
       : this.options().find((option) => option.availableSpots > 0)
     )?.registrationOptionId ?? null,
   );
-  /** Null once the choice is gone; a choice that fills disables the search. */
-  protected readonly selectedOption = computed(
-    () =>
-      this.options().find(
-        (option) => option.registrationOptionId === this.selectedOptionId(),
-      ) ?? null,
+  /**
+   * The chosen choice, or the only one left: a lone choice is shown without a
+   * selector, so it must also be the one used. Null once the chosen choice is
+   * gone among several; a choice that fills disables the search.
+   */
+  protected readonly selectedOption = computed(() => {
+    const options = this.options();
+    return (
+      options.find(
+        (option) => option.registrationOptionId === this.chosenOptionId(),
+      ) ?? (options.length === 1 ? options[0] : null)
+    );
+  });
+  protected readonly selectedOptionId = computed(
+    () => this.selectedOption()?.registrationOptionId ?? null,
   );
   protected readonly optionHasPlaces = computed(
     () => (this.selectedOption()?.availableSpots ?? 0) > 0,
@@ -253,7 +262,7 @@ export class AddOrganizerDialogComponent {
     if (this.addMutation.isPending()) {
       return;
     }
-    this.selectedOptionId.set(registrationOptionId);
+    this.chosenOptionId.set(registrationOptionId);
     this.pickedCandidate.set(null);
     this.searchForm.query().reset('');
     this.addMutation.reset();

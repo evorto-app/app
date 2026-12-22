@@ -482,6 +482,31 @@ describe('AddOrganizerDialogComponent', () => {
     expect(submitButton(overlay)?.disabled).toBe(true);
   });
 
+  it('uses the only remaining choice once the chosen one disappears', async () => {
+    const liveOptions = signal([helper, lead]);
+    const { input, overlay, pickResult, settle, text, type } = await openDialog(
+      [helper, lead],
+      liveOptions,
+    );
+
+    liveOptions.set([lead]);
+
+    await settle(() => {
+      expect(text()).toContain('Lead · 1 place left');
+    });
+    expect(input().disabled).toBe(false);
+    type('Ale');
+    await pickResult('Alex Able');
+    expect(submitButton(overlay)?.disabled).toBe(false);
+    submitButton(overlay)?.click();
+    await settle(() => {
+      expect(addOrganizer.mock.calls[0]?.[0]).toMatchObject({
+        registrationOptionId: 'lead',
+        userId: alex.id,
+      });
+    });
+  });
+
   it('shows a choice that filled while the dialog was open', async () => {
     const liveOptions = signal([helper]);
     const { input, overlay, settle, text } = await openDialog(
