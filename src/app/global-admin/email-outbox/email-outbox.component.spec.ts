@@ -1,5 +1,6 @@
-import { LOCALE_ID } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DeviceTimezoneService } from '@app/core/device-timezone.service';
 import { APP_RPC_CLIENT } from '@app/core/effect-rpc-angular-client';
 import { TENANT_DATE_PIPE_TIMEZONE } from '@app/core/tenant-date.pipe';
 import {
@@ -33,8 +34,10 @@ const normalizeText = (fixture: ComponentFixture<EmailOutboxComponent>) =>
 
 describe('EmailOutboxComponent overview', () => {
   let queryClient: QueryClient;
+  const device = signal<null | string>(null);
 
   beforeEach(async () => {
+    device.set(null);
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { gcTime: 0, retry: false },
@@ -45,6 +48,7 @@ describe('EmailOutboxComponent overview', () => {
       imports: [EmailOutboxComponent],
       providers: [
         provideTanStackQuery(queryClient),
+        { provide: DeviceTimezoneService, useValue: { timezone: device } },
         { provide: LOCALE_ID, useValue: 'en-US' },
         {
           provide: TENANT_DATE_PIPE_TIMEZONE,
@@ -178,6 +182,7 @@ describe('EmailOutboxComponent overview', () => {
   });
 
   it('renders each Brisbane row in Brisbane when the host tenant is Berlin', async () => {
+    device.set('Europe/Berlin');
     loadOverview.mockResolvedValue({
       items: [
         {
@@ -209,7 +214,7 @@ describe('EmailOutboxComponent overview', () => {
     await vi.waitFor(async () => {
       await fixture.whenStable();
       const text = normalizeText(fixture);
-      expect(text).toContain('Jul 16, 2026, 12:30 AM');
+      expect(text).toContain('Jul 16, 2026, 12:30 AM Australia/Brisbane');
       expect(text).not.toContain('Jul 15, 2026, 4:30 PM');
       expect(text).toContain(
         'Evorto is sending this message. If delivery cannot be confirmed, it will not be sent again.',
@@ -218,6 +223,9 @@ describe('EmailOutboxComponent overview', () => {
         'The counts cover all emails. This list shows up to 100, placing emails that need attention first. Within each group, the most recently updated appear first.',
       );
     });
+    device.set('Australia/Brisbane');
+    await fixture.whenStable();
+    expect(normalizeText(fixture)).not.toContain('Australia/Brisbane');
   });
 
   it('explains emails that were not sent without exposing service diagnostics', async () => {

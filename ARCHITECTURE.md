@@ -2,7 +2,10 @@
 
 Evorto is an Angular SSR application with a server/runtime layer built around Effect, typed RPC contracts, Drizzle, Postgres, Stripe, Auth0, and object storage.
 
-This file gives future agents the high-level map. More specific guidance belongs near the code it governs.
+This file describes the runtime. [Product](PRODUCT.md) owns the agreed
+behavior, including changes still to come. Use the
+[feature map](docs/product/features.md) and
+[permission map](docs/product/permissions.md) to trace entry points and gaps.
 
 ## System Shape
 
@@ -94,8 +97,9 @@ configuration. Supported currencies are `EUR`, `CZK`, and `AUD`; the timezone
 is an IANA name and defaults to `Europe/Berlin`. SSR and browser rendering must
 resolve the same tenant values: use currency for money defaults and
 recorded-money display, and use the tenant timezone for scheduling,
-registration/check-in windows, and date/time display. Do not let a viewer's
-browser timezone silently redefine an event's business time.
+registration/check-in windows and organizer inputs. Participant displays start
+with labeled section time. After hydration, format instants and regroup event
+days in the reported device zone without changing business calculations.
 
 ## Angular App Boundary
 
@@ -254,9 +258,11 @@ Attaching the first account is an explicitly confirmed private operation;
 changing or disconnecting it is unsupported. The same external payment account
 may be attached to more than one organization, but that does not join their
 members, events, settings, or records. Every payment action remains scoped to
-the organization where it started. Evorto adds only its application fee;
-organization payment and cancellation settings remain organization-owned, with
-narrower sign-up-option overrides where configured.
+the organization where it started. Evorto's [application fee](src/server/payments/application-fee.ts)
+is rounded in minor currency units on the whole payment. The
+[reduced rate](infrastructure/scaleway/README.md#provisioning-the-prague-application-fee-exception)
+requires explicit provisioning. Organizations control their other payment
+and cancellation settings, with narrower sign-up-option overrides where configured.
 
 Each persisted payment and tax-rate binding retains its owning account. Every
 customer, payment-page, payment, expiry, or refund call uses that account. Do
@@ -283,8 +289,12 @@ transfer uses the authenticated private recipient claim, which validates current
 questions and atomically replaces any source answers with the recipient's own.
 The current owner creates a code; its hash is persisted and the raw code is never
 included in a page URL. There is no direct organizer or participant reassignment.
-The source registration ID remains the identity throughout payment and handoff;
-no separate recipient-registration alias or direct-transfer acquisition exists.
+Today the source registration ID remains the identity throughout payment and
+handoff. The [target transfer](PRODUCT.md#transfers-and-resale) issues a
+linked registration and new QR on success. Preserve source evidence and
+stale-owner protection across that change. The current mutation guard blocks
+admission during any active offer. The [target at the door](PRODUCT.md#transfer-at-the-door)
+distinguishes an unclaimed offer from pending checkout.
 
 A recipient's existing waitlist place is a claim conflict: reject it before
 changing the offer, registrations, acquisition history, payment, or refund
@@ -378,18 +388,24 @@ The app port may remain constrained by Auth0 callback configuration, but the arc
 Scaleway staging in `fr-par` is the first hosted target. The same immutable
 Linux/amd64 image starts as exactly one role:
 
-- `web` exposes public HTTP, RPC, and SSR and runs no background loops;
-- `worker` is private and exposes only bounded idempotent email, checkout,
-  refund, and receipt-orphan operations invoked by CRON triggers;
-- `ops` is private and exposes only schema explain/apply and confirmed staging
-  reset-and-seed operations. It does not expose arbitrary commands.
+- `web` exposes public HTTP, RPC and SSR and runs no background loops.
+- `worker` runs private, bounded, idempotent email, checkout, refund and
+  receipt-orphan jobs on a schedule. Its HTTP mode also handles the separately authorized
+  [first payment account setup](ops/scaleway/payment-setup.md).
+- `ops` is private. It can explain and apply a schema plan. In staging it
+  can also initialize an empty database or perform a confirmed reset and
+  reseed. The [staging deployment](.github/workflows/scaleway-staging.yml)
+  selects the [reset path](src/server/ops/schema-operations.ts).
 
 All roles reach PostgreSQL 17 over a private network with verified TLS and
 bounded pools. Static infrastructure is Terraform-owned; protected GitHub
 deployment workflows own immutable image revisions and synchronized
-role-scoped secret values. Staging uses `staging.evorto.app`. Production is
-defined as `alpha.evorto.app` but remains unprovisioned behind an explicit
-disabled gate until staging acceptance and a separate enablement decision.
+role-scoped secret values. A rollout at `staging.evorto.app` replaces
+application records with seed data. [Production promotion](.github/workflows/scaleway-production.yml)
+at `alpha.evorto.app` checks the schema plan against existing data. It requires
+staging acceptance and a separate enablement decision. Check the
+[runbook and dated status](infrastructure/scaleway/README.md#staging-availability)
+before relying on an environment.
 
 The server resolves tenants from the real `Host` header, does not accept
 `X-Forwarded-Host` as tenant authority, and trusts forwarded scheme only at the
@@ -493,8 +509,11 @@ silently mutates the event later. In simple mode, the UI projects one organizing
 and one non-organizing option. In advanced mode, it uses a stable option-id list
 with an explicit organizing flag. Missing organizer or participant options are
 diagnostic warnings, not persistence blockers, because optionless operational
-events are valid. Mode changes require explicit confirmation; advanced-to-simple
-conversion additionally requires exactly one option of each kind.
+events are valid. Mode changes require explicit confirmation. Returning to
+Simple requires exactly one option of each kind. That check alone cannot
+guarantee that all configuration remains visible.
+See the [target editor rules](PRODUCT.md#simple-and-advanced-registration-configuration)
+for participant add-ons, question mappings and lossless conversion.
 
 ### Event discovery
 
@@ -527,9 +546,11 @@ event discovery settings nor announcement roles.
 
 Add-ons are reusable event/template entities with explicit many-to-many option
 attachments. Each attachment must keep included entitlement quantity separate
-from optional purchase quantity. A purchase record needs immutable granted,
-included, redeemed, and cancelled quantities so stock changes or later edits do
-not rewrite a settled registration. Guests remain a typed registration-level
+from optional purchase quantity. [Purchase totals](src/db/schema/event-registration-addon-purchases.ts)
+change with purchases, redemption, undo and cancellation. Preserve the
+underlying [lots](src/db/schema/event-registration-addon-purchase-lots.ts),
+payment allocations and [fulfillment events](src/db/schema/event-registration-addon-fulfillment-events.ts)
+so later edits cannot rewrite settled history. Guests remain a typed registration-level
 quantity because capacity, price, cancellation, QR scanning, and partial
 check-in have different invariants from ordinary stock add-ons.
 
@@ -540,9 +561,10 @@ actions. Do not build an unbounded nested tree of option → add-on → purchase
 forms or duplicate client/server payload models.
 
 Scanner redemption and its immediate undo are tenant-scoped, conditional writes
-that require organizer/check-in access. Unilateral registration or add-on
-cancellation/refund is a distinct capability and must be checked server-side on
-every mutation. Refund creation remains Stripe-connected-account work and must
+that require organizer/check-in access. Staff cancellation also requires
+explicit authority on every mutation. The existing per-unit path remains
+until the [whole-registration change](PRODUCT.md#cancellation-and-refunds).
+Refund creation remains Stripe-connected-account work and must
 not refund included units or already redeemed/cancelled quantities twice.
 
 Transfer uses the same settled entitlement graph as one inseparable bundle.

@@ -154,7 +154,7 @@ export class EventEdit {
   readonly eventId = input.required<string>();
 
   private readonly config = inject(ConfigService);
-  private readonly tenantTimezone = resolveTenantRuntimeTimezone(
+  protected readonly tenantTimezone = resolveTenantRuntimeTimezone(
     this.config.tenantSignal()?.timezone,
   );
   protected readonly eventModel = signal<EventGraphFormModel>(

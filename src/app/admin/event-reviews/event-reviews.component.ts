@@ -25,7 +25,10 @@ import { firstValueFrom, interval } from 'rxjs';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 import {
   EventReviewDialogComponent,
   type EventReviewDialogData,
@@ -156,8 +159,10 @@ export const eventReviewQueueActionDisabled = ({
                 </div>
               </div>
               <div class="text-on-surface-variant">
-                <p>Start: {{ event.start | date: 'medium' }}</p>
-                <!--                <p>End: {{ event.end | date: 'medium' }}</p>-->
+                <p>
+                  Start: {{ event.start | date: 'medium'
+                  }}{{ timezoneSuffix() }}
+                </p>
               </div>
               <!--              <div [innerHTML]="event.description"></div>-->
               <div class="mt-2">
@@ -185,6 +190,7 @@ export const eventReviewQueueActionDisabled = ({
   `,
 })
 export class EventReviewsComponent {
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   protected readonly eventReviewQueueActionDisabled =
     eventReviewQueueActionDisabled;
   protected readonly faArrowLeft = faArrowLeft;

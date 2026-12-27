@@ -16,7 +16,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import { EventDetailTimeComponent } from '../event-detail-time.component';
 
 export interface EventRegistrationTransferDialogData {
   readonly claimCode: string;
@@ -30,7 +30,7 @@ type CopiedTransferValue = 'code' | 'page';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    TenantDatePipe,
+    EventDetailTimeComponent,
     MatButtonModule,
     MatDialogActions,
     MatDialogClose,

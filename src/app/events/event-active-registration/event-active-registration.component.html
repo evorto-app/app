@@ -257,7 +257,9 @@
                     {{ transferStatus.body }}
                     @if (transferStatus.showExpiry) {
                       The private offer expires
-                      {{ activeTransfer.expiresAt | date: "medium" }}.
+                      <app-event-detail-time
+                        [instant]="activeTransfer.expiresAt"
+                      />.
                     }
                   </p>
                 </div>
@@ -537,9 +539,9 @@
                               checkoutUrl(registration.id, addOn)
                             ) {
                               Continue the same payment page before
-                              {{
-                                addOn.pendingCheckoutExpiresAt | date: "medium"
-                              }}.
+                              <app-event-detail-time
+                                [instant]="addOn.pendingCheckoutExpiresAt"
+                              />.
                             }
                             Your ticket updates only after the online payment is
                             confirmed.

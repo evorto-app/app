@@ -47,6 +47,9 @@
       <div class="grid gap-6">
         <section class="bg-surface text-on-surface rounded-xl p-4">
           <h2 class="title-large mb-4">Event details</h2>
+          <p class="body-medium text-on-surface-variant mb-4">
+            Enter dates and times in {{ tenantTimezone }}.
+          </p>
           <div class="grid gap-4">
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-[auto_1fr]">
               <app-icon-selector-field
@@ -206,6 +209,9 @@
               <h2 id="registration-options-heading" class="title-large">
                 Sign-up choices
               </h2>
+              <p class="body-medium text-on-surface-variant mb-4">
+                Enter dates and times in {{ tenantTimezone }}.
+              </p>
               @if (eventModel().simpleModeEnabled) {
                 <p class="text-on-surface-variant mt-1 text-sm">
                   Both choices remain fully editable. Switch to advanced setup

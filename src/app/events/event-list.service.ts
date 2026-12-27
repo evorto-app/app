@@ -3,10 +3,12 @@ import type { EventsEventListDayRecord } from '@shared/rpc-contracts/app-rpcs/ev
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { MAX_PAGE_LIMIT } from '@shared/schema-utilities';
 import { injectInfiniteQuery } from '@tanstack/angular-query-experimental';
+import { DateTime } from 'luxon';
 
 import { AppRpc } from '../core/effect-rpc-angular-client';
 import { PermissionsService } from '../core/permissions.service';
 import { holdServerRenderWhile } from '../core/server-render-pending';
+import { injectParticipantTime } from '../core/tenant-date.pipe';
 
 export const EVENT_LIST_PAGE_SIZE = MAX_PAGE_LIMIT;
 
@@ -24,24 +26,22 @@ export const eventListNextOffset = (
 
 export const mergeEventListPages = (
   pages: readonly (readonly EventsEventListDayRecord[])[],
+  zone: string,
 ): EventsEventListDayRecord[] => {
-  const mergedDays: EventsEventListDayRecord[] = [];
-
+  // A section day may split across viewer days, even within one RPC page.
+  const days = new Map<string, EventsEventListDayRecord['events'][number][]>();
   for (const page of pages) {
-    for (const day of page) {
-      const previousDay = mergedDays.at(-1);
-      if (previousDay?.day === day.day) {
-        mergedDays[mergedDays.length - 1] = {
-          day: previousDay.day,
-          events: [...previousDay.events, ...day.events],
-        };
-      } else {
-        mergedDays.push({ day: day.day, events: [...day.events] });
+    for (const group of page) {
+      for (const event of group.events) {
+        const day = DateTime.fromISO(event.start, { zone }).toISODate();
+        if (!day) throw new Error(`Invalid event start: ${event.start}`);
+        const events = days.get(day);
+        if (events) events.push(event);
+        else days.set(day, [event]);
       }
     }
   }
-
-  return mergedDays;
+  return Array.from(days, ([day, events]) => ({ day, events }));
 };
 
 @Injectable({
@@ -81,8 +81,12 @@ export class EventListService {
     };
   });
 
+  private readonly participantTime = injectParticipantTime();
   readonly eventDays = computed(() =>
-    mergeEventListPages(this.eventQuery.data()?.pages ?? []),
+    mergeEventListPages(
+      this.eventQuery.data()?.pages ?? [],
+      this.participantTime().zone,
+    ),
   );
 
   constructor() {

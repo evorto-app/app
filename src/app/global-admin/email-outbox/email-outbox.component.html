@@ -214,7 +214,9 @@
             <dd>
               {{
                 item.lastAttemptAt
-                  ? (item.lastAttemptAt | date: "medium" : item.tenantTimezone)
+                  ? (item.lastAttemptAt
+                      | date: "medium" : item.tenantTimezone) +
+                    timezoneSuffix(item.tenantTimezone)
                   : item.status === "queued"
                     ? "Not tried yet"
                     : "Not recorded"

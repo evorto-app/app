@@ -1,3 +1,5 @@
+/// <reference lib="esnext.temporal" />
+
 import {
   afterNextRender,
   DestroyRef,
@@ -7,21 +9,35 @@ import {
   signal,
 } from '@angular/core';
 
-const canonicalTimezone = (timezone: string) =>
-  new Intl.DateTimeFormat('en', { timeZone: timezone }).resolvedOptions()
-    .timeZone;
-
+// Newer Intl implementations preserve the spelling supplied by the caller.
+// Temporal compares IANA identifiers including links, independent of offsets.
 export const shouldShowTimezone = (
-  eventTimezone: string,
+  sectionTimezone: string,
   deviceTimezone: null | string,
-): boolean =>
-  deviceTimezone === null ||
-  canonicalTimezone(eventTimezone) !== canonicalTimezone(deviceTimezone);
+): boolean => {
+  if (!deviceTimezone || sectionTimezone === deviceTimezone) return false;
+  try {
+    if (typeof Temporal !== 'undefined') {
+      return !new Temporal.ZonedDateTime(0n, sectionTimezone).equals(
+        new Temporal.ZonedDateTime(0n, deviceTimezone),
+      );
+    }
+    const canonical = (timeZone: string) =>
+      new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+    return canonical(sectionTimezone) !== canonical(deviceTimezone);
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+};
 
 const readDeviceTimezone = (): null | string => {
   try {
     const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return timezone ? canonicalTimezone(timezone) : null;
+    if (!timezone) return null;
+    // Reject an unusable identifier before it reaches participant formatting.
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+    return timezone;
   } catch (error) {
     if (error instanceof RangeError) return null;
     throw error;

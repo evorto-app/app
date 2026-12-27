@@ -132,6 +132,7 @@ describe('GlobalAdminPlatformAuditRecord', () => {
       reason: 'Refresh tax rates',
       targetTenantId: 'tenant-1',
       targetTenantName: 'Example organization',
+      targetTenantTimezone: null,
     });
 
     expect(record.after?.state).toEqual({

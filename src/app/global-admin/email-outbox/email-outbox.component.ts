@@ -3,7 +3,10 @@ import type { GlobalAdminEmailOutboxKind } from '@shared/rpc-contracts/app-rpcs/
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { AppRpc } from '@app/core/effect-rpc-angular-client';
-import { TenantDatePipe } from '@app/core/tenant-date.pipe';
+import {
+  injectRowTimezoneSuffix,
+  TenantDatePipe,
+} from '@app/core/tenant-date.pipe';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import {
   faArrowRotateRight,
@@ -37,6 +40,7 @@ const emailOutboxStatusLabel = {
   templateUrl: './email-outbox.component.html',
 })
 export class EmailOutboxComponent {
+  protected readonly timezoneSuffix = injectRowTimezoneSuffix();
   protected readonly faArrowRotateRight = faArrowRotateRight;
   protected readonly faCheckCircle = faCheckCircle;
   protected readonly faCircleExclamation = faCircleExclamation;

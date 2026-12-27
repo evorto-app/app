@@ -169,7 +169,7 @@ describe('ManualCheckInDialogComponent', () => {
   };
 
   it.each([
-    { device: null, showLabel: true },
+    { device: null, showLabel: false },
     { device: 'America/New_York', showLabel: true },
     { device: 'Europe/Berlin', showLabel: false },
   ])(

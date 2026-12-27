@@ -8,6 +8,7 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import {
   applyScanCheckInResult,
   HandleRegistrationComponent,
@@ -815,6 +816,7 @@ describe('HandleRegistrationComponent ticket display', () => {
     await TestBed.configureTestingModule({
       imports: [HandleRegistrationComponent],
       providers: [
+        { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideRouter([]),
         provideTanStackQuery(queryClient),
         {

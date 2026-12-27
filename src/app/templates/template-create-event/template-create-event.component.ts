@@ -159,7 +159,7 @@ export class TemplateCreateEventComponent {
       : undefined,
   );
   private readonly config = inject(ConfigService);
-  private readonly tenantTimezone = resolveTenantRuntimeTimezone(
+  protected readonly tenantTimezone = resolveTenantRuntimeTimezone(
     this.config.tenantSignal()?.timezone,
   );
   protected readonly createEventModel = signal<EventGeneralFormModel>(

@@ -641,9 +641,7 @@ describe('EventRegistrationOptionComponent input limits', () => {
         boundedRegistrationOption({ openRegistrationTime: opening }),
       );
       expect(element.textContent).toContain('Sign-up opens in 2 days');
-      expect(element.querySelector('time')?.getAttribute('title')).toBe(
-        'Europe/Berlin',
-      );
+      expect(element.querySelector('time')?.getAttribute('title')).toBeNull();
       expect(element.querySelector('time')?.getAttribute('datetime')).toBe(
         opening,
       );
