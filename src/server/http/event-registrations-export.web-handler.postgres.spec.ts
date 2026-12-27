@@ -62,9 +62,7 @@ const userId = Object.fromEntries(
     'carl',
     'fred',
     'creator',
-  ].map(
-    (name) => [name, createId()],
-  ),
+  ].map((name) => [name, createId()]),
 ) as Record<string, string>;
 
 const tenantRecord = new Tenant({
@@ -600,11 +598,8 @@ describe('event registration workbook export', () => {
       true,
     );
     expect(response.status).toBe(200);
-    expect((await readBody(response))[0]).toEqual([
-      ...roster[0],
-      'Task',
-      'Shirt size',
-    ]);
+    const [header] = await readBody(response);
+    expect(header).toEqual([...roster[0], 'Task', 'Shirt size']);
   });
 
   it('gives a receipt manager the roster but never the answers', async () => {

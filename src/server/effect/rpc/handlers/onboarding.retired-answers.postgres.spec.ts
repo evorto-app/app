@@ -268,7 +268,9 @@ describe('cleanup of answers to retired onboarding questions', () => {
 
   it.effect('keeps every answer when the save fails validation', () =>
     Effect.gen(function* () {
-      const error = yield* saveOnboardingAnswers('   ').pipe(Effect.flip);
+      const error = yield* saveOnboardingAnswers(' '.repeat(3)).pipe(
+        Effect.flip,
+      );
 
       expect(error._tag).toBe('TenantOnboardingValidationError');
       expect(yield* storedAnswerIds()).toEqual(seededAnswerIds);
@@ -331,7 +333,9 @@ describe('cleanup of answers to retired onboarding questions', () => {
               id: tenantOnboardingQuestionAnswers.id,
             })
             .from(tenantOnboardingQuestionAnswers)
-            .where(inArray(tenantOnboardingQuestionAnswers.tenantId, tenantIds)),
+            .where(
+              inArray(tenantOnboardingQuestionAnswers.tenantId, tenantIds),
+            ),
         );
         const remainingIds = new Set(remaining.map((row) => row.id));
         expect(remainingIds.has(answerIds.memberRetired)).toBe(false);
@@ -350,7 +354,10 @@ describe('cleanup of answers to retired onboarding questions', () => {
             .where(
               and(
                 eq(tenantOnboardingQuestionAnswers.userId, memberId),
-                eq(tenantOnboardingQuestionAnswers.questionId, questionIds.active),
+                eq(
+                  tenantOnboardingQuestionAnswers.questionId,
+                  questionIds.active,
+                ),
               ),
             ),
         );
