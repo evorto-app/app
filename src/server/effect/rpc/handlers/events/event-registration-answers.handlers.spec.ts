@@ -244,22 +244,39 @@ describe('registration answers authorization', () => {
     }),
   );
 
-  it.effect.each([
-    'events:organizeAll' as const,
-    'finance:manageReceipts' as const,
-  ])('allows tenant-wide organizer authority through %s', (permission) =>
+  it.effect('allows events:organizeAll without an organizer registration', () =>
     Effect.gen(function* () {
       const { databaseLayer, organizerLookup } = createFixtureDatabase();
 
       const result = yield* runHandler(
         createContextLayer({
           databaseLayer,
-          user: createUser([permission]),
+          user: createUser(['events:organizeAll']),
         }),
       );
 
       expect(organizerLookup).not.toHaveBeenCalled();
       expect(result.registrations).toHaveLength(2);
     }),
+  );
+
+  it.effect(
+    'denies finance:manageReceipts alone, although it opens the overview',
+    () =>
+      Effect.gen(function* () {
+        const { databaseLayer, dataQuery, organizerLookup } =
+          createFixtureDatabase();
+
+        const error = yield* runHandler(
+          createContextLayer({
+            databaseLayer,
+            user: createUser(['finance:manageReceipts']),
+          }),
+        ).pipe(Effect.flip);
+
+        expect(error._tag).toBe('RpcForbiddenError');
+        expect(organizerLookup).toHaveBeenCalledOnce();
+        expect(dataQuery).not.toHaveBeenCalled();
+      }),
   );
 });

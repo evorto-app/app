@@ -29,6 +29,7 @@ import {
 } from '../../../../db/schema';
 import {
   countAffectedTenantUsers,
+  deleteRetiredOnboardingAnswers,
   lockTenantForOnboardingSettings,
   normalizeTenantOnboardingQuestions,
   normalizeTenantPrivacyPolicy,
@@ -365,6 +366,12 @@ export const onboardingHandlers = {
                   })),
                 );
               }
+              // Retired questions are hidden from everyone; this save is the
+              // agreed point to delete this member's answers to them here.
+              yield* deleteRetiredOnboardingAnswers(tx, {
+                tenantId: context.tenant.id,
+                userId,
+              });
 
               const insertedMemberships = yield* tx
                 .insert(usersToTenants)

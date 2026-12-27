@@ -1736,7 +1736,6 @@ describe('users.getOnboardingAnswers', () => {
                   {
                     id: 'question-1',
                     prompt: 'Home university',
-                    retiredAt: null,
                   },
                 ]),
             }),
@@ -1771,7 +1770,6 @@ describe('users.getOnboardingAnswers', () => {
             answeredAt: '2026-12-01T10:00:00.000Z',
             id: 'question-1',
             prompt: 'Home university',
-            retired: false,
           },
         ],
       });

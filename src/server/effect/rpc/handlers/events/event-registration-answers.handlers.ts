@@ -6,13 +6,18 @@ import { Effect } from 'effect';
 import type { AppRpcHandlers } from '../shared/handler-types';
 
 import { RpcAccess } from '../shared/rpc-access.service';
-import { canOrganizeEvent } from './events-query.handlers';
+import {
+  eventOrganizeCapabilities,
+  hasConfirmedOrganizerRegistration,
+} from './events-query.handlers';
 import { databaseEffect } from './events.shared';
 
 /**
- * Every organizer of the event may read its registration answers. The rule
- * deliberately matches the organize overview and the roster export, which
- * already hand out the same answers; change them together.
+ * Registration answers are for a confirmed organizer of this event or someone
+ * with Organize all events (EVO-70). Creating the event gives no access.
+ * Managing receipts alone is not enough either, although it opens the
+ * organize overview and the plain roster. The answers RPC and the workbook
+ * with answers share this check; change them together.
  */
 export const canReadRegistrationAnswers = Effect.fn(
   'Events.canReadRegistrationAnswers',
@@ -22,7 +27,18 @@ export const canReadRegistrationAnswers = Effect.fn(
   tenantId: string;
   userId: string;
 }) {
-  return yield* canOrganizeEvent(input);
+  const withoutRegistration = eventOrganizeCapabilities({
+    confirmedOrganizerRegistration: false,
+    permissions: input.permissions,
+  });
+  if (withoutRegistration.canReadRegistrationAnswers) {
+    return true;
+  }
+  return eventOrganizeCapabilities({
+    confirmedOrganizerRegistration:
+      yield* hasConfirmedOrganizerRegistration(input),
+    permissions: input.permissions,
+  }).canReadRegistrationAnswers;
 });
 
 export const eventRegistrationAnswerHandlers = {

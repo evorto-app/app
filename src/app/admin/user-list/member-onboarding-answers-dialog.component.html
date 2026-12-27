@@ -31,12 +31,6 @@
           <div class="flex flex-col gap-1">
             <dt class="title-small text-on-surface break-words">
               {{ question.prompt }}
-              @if (question.retired) {
-                <span
-                  class="border-outline text-on-surface-variant label-small border ml-2 rounded-full px-2 py-0.5 align-middle"
-                  >Retired</span
-                >
-              }
             </dt>
             <dd class="body-medium text-on-surface m-0 break-words">
               @if (question.answer === null) {

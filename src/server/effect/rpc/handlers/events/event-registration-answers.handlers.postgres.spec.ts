@@ -480,6 +480,7 @@ describe('registration answers against PostgreSQL', () => {
     ['a participant', 'participant'],
     ['a pending organizer registration', 'pendingOrganizer'],
     ['the organizer of a different event', 'otherEventOrganizer'],
+    ['the creator of the event without an organizer registration', 'admin'],
   ] as const)('denies %s', async (_label, key) => {
     const result = await runQuery(
       authenticatedContext({ userId: userIds[key] }),
@@ -505,7 +506,7 @@ describe('registration answers against PostgreSQL', () => {
     expect(result.value.registrations).toHaveLength(5);
   });
 
-  it('lets finance:manageReceipts read the event of its own tenant', async () => {
+  it('denies finance:manageReceipts alone, although it opens the overview', async () => {
     const result = await runQuery(
       authenticatedContext({
         permissions: ['finance:manageReceipts'],
@@ -514,9 +515,9 @@ describe('registration answers against PostgreSQL', () => {
       eventId,
     );
 
-    expect(result.status).toBe('success');
-    if (result.status !== 'success') return;
-    expect(result.value.registrations).toHaveLength(5);
+    expect(result.status).toBe('failure');
+    if (result.status !== 'failure') return;
+    expect(result.error._tag).toBe('RpcForbiddenError');
   });
 
   it('returns nothing to an organizeAll user of another tenant', async () => {

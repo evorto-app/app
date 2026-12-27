@@ -94,6 +94,7 @@ describe('EventOrganize contact links', () => {
     canApproveRegistrations: boolean,
     adaStatus: 'CONFIRMED' | 'PENDING' = 'CONFIRMED',
   ): Overview => ({
+    canReadRegistrationAnswers: canApproveRegistrations,
     registrationOptions: [
       {
         canApproveRegistrations,
@@ -472,17 +473,24 @@ describe('EventOrganize contact links', () => {
         fixture?.detectChanges();
         expect(mutate).toHaveBeenCalledOnce();
         expect(findOverview).toHaveBeenCalledTimes(2);
-        expect(root.textContent).toContain(
-          'Registration answers could not be loaded',
-        );
         expect(rowLabels(root)[0]).toHaveLength(enabled ? 3 : 1);
+        if (enabled) {
+          expect(root.textContent).toContain(
+            'Registration answers could not be loaded',
+          );
+        }
       });
-      retryButton(root)?.click();
-      await vi.waitFor(() => {
-        fixture?.detectChanges();
-        expect(findAnswers).toHaveBeenCalledTimes(3);
-        expect(root.querySelector('[role="alert"]')).toBeNull();
-      });
+      if (enabled) {
+        retryButton(root)?.click();
+        await vi.waitFor(() => {
+          fixture?.detectChanges();
+          expect(findAnswers).toHaveBeenCalledTimes(3);
+          expect(root.querySelector('[role="alert"]')).toBeNull();
+        });
+      } else {
+        // Losing organizer access also removes the answers panel.
+        expect(root.querySelector('app-event-registration-answers')).toBeNull();
+      }
       expect(findPhones).toHaveBeenCalledTimes(enabled ? 2 : 1);
     },
   );

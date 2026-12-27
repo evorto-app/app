@@ -298,9 +298,11 @@ component regressions retain retry recovery for temporary failures.
   restores the touched registration rows and registration-option counters.
 - `specs/events/registration-answers.spec.ts` compares an application awaiting
   approval with a synthetic unpaid checkout. Both remain pending in the answers
-  list while the roster distinguishes them.
+  list while the roster distinguishes them. A receipt manager sees receipts and
+  the plain roster, but neither the answers RPC nor the answer workbook.
 - `specs/admin/member-onboarding-answers.spec.ts` checks that the member name
   and answers action fit together at 375px and the desktop column remains available.
+  Answers to a retired question stay out of the RPC response and the dialog.
 - `specs/events/manual-approval.spec.ts` uses the seeded free and paid scenario
   handles with a deterministic application-mode override. It proves participant
   application without capacity or payment, authorized organizer approval, free

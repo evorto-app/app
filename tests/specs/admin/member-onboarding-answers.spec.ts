@@ -116,7 +116,7 @@ const openMemberList = async (page: Page, email: string) => {
 test.describe('with users:viewAll', () => {
   test.use({ storageState: adminStateFile });
 
-  test('an admin reads the latest onboarding answers of a member, including retired questions @admin @permissions', async ({
+  test("an admin opens a member's onboarding answers without retired questions or their answers @admin @permissions", async ({
     database,
     makeAxeBuilder,
     page,
@@ -144,18 +144,35 @@ test.describe('with users:viewAll', () => {
     await expect(row.getByRole('cell').first().getByRole('button')).toHaveText(
       'View answers',
     );
+    const answersResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes('/rpc') &&
+        (response.request().postData() ?? '').includes(
+          'users.getOnboardingAnswers',
+        ),
+    );
     await openButton.click();
 
+    // Retired questions and their answers never leave the server, not even
+    // for administrators. The shared seed tenant asks no active questions.
+    const responseBody = await (await answersResponse).text();
+    for (const hidden of [
+      scenario.retiredPrompt,
+      scenario.latestAnswer,
+      'A friend told me',
+    ]) {
+      expect(responseBody).not.toContain(hidden);
+    }
     const dialog = page.getByRole('dialog', { name: 'Onboarding answers' });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(
       `${scenario.user.firstName} ${scenario.user.lastName}`,
     );
-    await expect(dialog.getByText(scenario.retiredPrompt)).toBeVisible();
-    await expect(dialog.getByText('Retired', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(scenario.latestAnswer)).toBeVisible();
-    await expect(dialog.getByText('A friend told me')).toHaveCount(0);
-    await expect(dialog).toContainText('Answered');
+    await expect(dialog).toContainText(
+      'This organization has no onboarding questions.',
+    );
+    await expect(dialog.getByText(scenario.retiredPrompt)).toHaveCount(0);
+    await expect(dialog.getByText(scenario.latestAnswer)).toHaveCount(0);
 
     // Measure contrast after the Material dialog has finished fading in.
     await dialog.evaluate(async (element) => {

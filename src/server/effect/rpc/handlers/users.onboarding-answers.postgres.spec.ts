@@ -261,7 +261,7 @@ describe('member onboarding answers', () => {
     }
   });
 
-  it('lists current questions first, then answered retired ones, with the latest answers', async () => {
+  it('lists active questions in order with the latest answers and hides retired ones', async () => {
     const result = await readAnswers({
       permissions: ['users:viewAll'],
       targetUserId: memberId,
@@ -278,30 +278,15 @@ describe('member onboarding answers', () => {
         answeredAt: '2026-01-20T00:00:00.000Z',
         id: questionIds.currentAnswered,
         prompt: 'How did you hear about us?',
-        retired: false,
       },
       {
         answer: null,
         answeredAt: null,
         id: questionIds.currentUnanswered,
         prompt: 'Which university?',
-        retired: false,
-      },
-      {
-        answer: 'Answer to the newer retired question',
-        answeredAt: '2026-01-12T00:00:00.000Z',
-        id: questionIds.retiredNewer,
-        prompt: 'Newer retired question',
-        retired: true,
-      },
-      {
-        answer: 'Answer to the old question',
-        answeredAt: '2026-01-11T00:00:00.000Z',
-        id: questionIds.retiredAnswered,
-        prompt: 'Old question',
-        retired: true,
       },
     ]);
+    expect(JSON.stringify(result.success)).not.toContain('retired');
   });
 
   it('never shows answers or questions of another organization', async () => {
@@ -321,7 +306,6 @@ describe('member onboarding answers', () => {
         answeredAt: '2026-01-13T00:00:00.000Z',
         id: questionIds.otherTenant,
         prompt: 'Other organization question',
-        retired: false,
       },
     ]);
   });

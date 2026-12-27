@@ -138,14 +138,14 @@ Cancellation or removal ends the grant. It has no configurable permission
 list today. Check the same identity before confirmation, while confirmed,
 after cancellation and on a second event.
 
-| Operation                    | Current rule and purpose                                                                                                                                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Overview and roster          | Organizers need attendance and contact details. Receipt managers can also enter the overview for expenses.                                                                                                                                                                     |
-| Application approval         | An organizer can approve a pending application for that event. Decline through cancellation has an additional permission check.                                                                                                                                                |
-| Ticket scanning and handouts | Organizers can scan, admit, redeem add-ons and undo handout. Manual admission needs the additional grant above. A staff scan cannot admit the scanner's own ticket.                                                                                                            |
-| Phone sharing                | [Contact lookup](../../src/server/effect/rpc/handlers/events/event-contacts.handlers.ts) gives organizers opted-in numbers of confirmed registrants. Confirmed attendees see shared organizer numbers. Receipt access alone gives neither.                                     |
-| Registration answers         | The [workbook](../../src/server/http/event-registrations-export.web-handler.ts) currently uses the overview rule, including receipt managers. **Target** restrict both the answer workbook and screen to confirmed organizers of that event or holders of Organize all events. |
-| Event receipts               | Organizing authority permits viewing and submitting event expenses. It confers no receipt approval or reimbursement rights.                                                                                                                                                    |
+| Operation                    | Current rule and purpose                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overview and roster          | Organizers need attendance and contact details. Receipt managers can also enter the overview for expenses.                                                                                                                                 |
+| Application approval         | An organizer can approve a pending application for that event. Decline through cancellation has an additional permission check.                                                                                                            |
+| Ticket scanning and handouts | Organizers can scan, admit, redeem add-ons and undo handout. Manual admission needs the additional grant above. A staff scan cannot admit the scanner's own ticket.                                                                        |
+| Phone sharing                | [Contact lookup](../../src/server/effect/rpc/handlers/events/event-contacts.handlers.ts) gives organizers opted-in numbers of confirmed registrants. Confirmed attendees see shared organizer numbers. Receipt access alone gives neither. |
+| Registration answers         | Both the answer screen and the [workbook](../../src/server/http/event-registrations-export.web-handler.ts) with answers require a confirmed organizer of that event or Organize all events. Receipt access alone gives neither.            |
+| Event receipts               | Organizing authority permits viewing and submitting event expenses. It confers no receipt approval or reimbursement rights.                                                                                                                |
 
 **Targets** — these changes need explicit implementation and access tests.
 
@@ -160,8 +160,6 @@ after cancellation and on a second event.
 - Keep the cancellation check. Add separate authority for no refund and
   overriding the promised minimum. Retire standalone add-on cancellation.
   [EVO-72](https://linear.app/evorto/issue/EVO-72) · [EVO-148](https://linear.app/evorto/issue/EVO-148)
-- Deny answer access on both routes to a receipt-only user. Keep access
-  to receipts. [EVO-70](https://linear.app/evorto/issue/EVO-70)
 - An event QR lets a person confirm their own attendance under
   [self check-in rules](../../PRODUCT.md#check-in). It grants no staff rights.
   A photo uploader can remove their own work. Keep View all photos and

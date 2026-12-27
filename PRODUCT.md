@@ -64,7 +64,7 @@ before publishing. Edits to an external site at an unchanged URL are invisible
 to Evorto. Record a new version with changed text or a version-specific link.
 How to signal changes behind an unchanged URL remains open.
 
-**Planned onboarding access** — administrators with View all members can read
+**Onboarding access** — administrators with View all members can read
 active answers for their section. Hide retired questions and answers immediately.
 On the next successful onboarding answer save, delete only that user's
 retired answers in that section.

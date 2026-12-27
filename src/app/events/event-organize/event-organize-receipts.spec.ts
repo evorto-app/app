@@ -126,6 +126,7 @@ describe('EventOrganize actions', () => {
       },
     });
     organizeOverview.mockResolvedValue({
+      canReadRegistrationAnswers: true,
       registrationOptions: [],
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     });
@@ -303,6 +304,7 @@ describe('EventOrganize actions', () => {
 
   const withApplication = (paymentSetupRequired: boolean) => {
     organizeOverview.mockResolvedValue({
+      canReadRegistrationAnswers: true,
       registrationOptions: [
         {
           canApproveRegistrations: true,

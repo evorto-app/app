@@ -1441,6 +1441,7 @@ describe('EventOrganize receipt submission outcomes', () => {
                     keyPrefix: 'rpc',
                     pathSegments: ['events', 'getOrganizeOverview'],
                     queryFn: async () => ({
+                      canReadRegistrationAnswers: true,
                       registrationOptions: [],
                       stats: { capacity: 0, checkedIn: 0, registered: 0 },
                     }),
@@ -2807,6 +2808,7 @@ describe('EventOrganize email list copying', () => {
     registrationOptions: Overview['registrationOptions'],
   ) => {
     const overview: Overview = {
+      canReadRegistrationAnswers: true,
       registrationOptions,
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     };
@@ -3039,7 +3041,7 @@ describe('EventOrganize registration workbook downloads', () => {
     Client['finance']['receipts']['byEvent']['queryOptions']
   >;
   type EventRecord = Awaited<ReturnType<Client['events']['findOne']['call']>>;
-  type OverviewState = 'error' | 'pending' | 'success';
+  type OverviewState = 'error' | 'pending' | 'receipt-only' | 'success';
   const eventRecord: EventRecord = {
     addOns: [],
     announcementRoleCount: 1,
@@ -3165,6 +3167,7 @@ describe('EventOrganize registration workbook downloads', () => {
                         });
                       }
                       return {
+                        canReadRegistrationAnswers: state !== 'receipt-only',
                         registrationOptions: [],
                         stats: { capacity: 0, checkedIn: 0, registered: 0 },
                       };
@@ -3278,6 +3281,21 @@ describe('EventOrganize registration workbook downloads', () => {
       '/exports/events/event-1/registrations.xlsx?includeRegistrationAnswers=true',
     );
     expect(withAnswers?.hasAttribute('download')).toBe(true);
+    expect(root.querySelector('app-event-registration-answers')).not.toBeNull();
+  });
+
+  it('offers only the plain roster to a viewer who may not read answers', async () => {
+    const root = await render('receipt-only');
+
+    actionsTrigger(root)?.click();
+    await vi.waitFor(() => {
+      fixture?.detectChanges();
+      expect(downloadMenuItem()).toBeDefined();
+    });
+    expect(
+      downloadMenuItem('Download roster with registration answers'),
+    ).toBeUndefined();
+    expect(root.querySelector('app-event-registration-answers')).toBeNull();
   });
 
   it('hides the event actions menu while the overview is pending', async () => {

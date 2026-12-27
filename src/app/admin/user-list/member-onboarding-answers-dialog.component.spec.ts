@@ -98,7 +98,7 @@ describe('MemberOnboardingAnswersDialogComponent', () => {
     expect(loadAnswers).toHaveBeenCalledWith('user-1');
   });
 
-  it('lists answers, unanswered questions and retired questions', async () => {
+  it('lists answers and unanswered questions', async () => {
     loadAnswers.mockResolvedValue({
       questions: [
         {
@@ -106,21 +106,12 @@ describe('MemberOnboardingAnswersDialogComponent', () => {
           answeredAt: '2026-12-01T10:00:00.000Z',
           id: 'question-1',
           prompt: 'How did you hear about us?',
-          retired: false,
         },
         {
           answer: null,
           answeredAt: null,
           id: 'question-2',
           prompt: 'Which university?',
-          retired: false,
-        },
-        {
-          answer: 'Old answer',
-          answeredAt: '2026-11-01T10:00:00.000Z',
-          id: 'question-3',
-          prompt: 'Old question',
-          retired: true,
         },
       ],
     });
@@ -131,16 +122,13 @@ describe('MemberOnboardingAnswersDialogComponent', () => {
     });
     const terms = [...overlay.querySelectorAll('dt')];
     const definitions = [...overlay.querySelectorAll('dd')];
-    expect(terms).toHaveLength(3);
-    expect(terms[0]?.textContent).not.toContain('Retired');
-    expect(terms[2]?.textContent).toContain('Old question');
-    expect(terms[2]?.textContent).toContain('Retired');
+    expect(terms).toHaveLength(2);
+    expect(terms[1]?.textContent).toContain('Which university?');
     expect(definitions[0]?.textContent).toContain('Line one\nLine two');
     expect(definitions[0]?.textContent).toContain('Answered');
     expect(definitions[0]?.textContent).toContain('Dec 1, 2026');
     expect(definitions[1]?.textContent).toContain('Not answered yet');
     expect(definitions[1]?.textContent).not.toContain('Answered ');
-    expect(definitions[2]?.textContent).toContain('Old answer');
   });
 
   it('says so when the organization has no onboarding questions', async () => {
@@ -165,7 +153,6 @@ describe('MemberOnboardingAnswersDialogComponent', () => {
             answeredAt: '2026-12-01T10:00:00.000Z',
             id: 'question-1',
             prompt: 'Which university?',
-            retired: false,
           },
         ],
       });

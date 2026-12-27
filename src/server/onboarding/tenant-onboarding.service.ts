@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { Effect } from 'effect';
 
 import type { DatabaseClient } from '../../db';
@@ -284,9 +284,10 @@ export const resolveCurrentTenantOnboardingSettings = Effect.fn(
 /**
  * Answers a member gave to the organization's onboarding questions, for
  * administrators. Returns null when the user is not a member of the tenant.
- * Current questions come first in their configured order. Retired questions
- * follow, most recently retired first, and only when this member answered
- * them. Only the latest answer to each question counts.
+ * Only active questions are returned, in their configured order, each with
+ * the member's latest answer. Retired questions and their answers never leave
+ * the server, not even for administrators; the member's next successful
+ * onboarding save deletes them (`deleteRetiredOnboardingAnswers`).
  */
 export const resolveMemberOnboardingAnswers = Effect.fn(
   'resolveMemberOnboardingAnswers',
@@ -314,10 +315,14 @@ export const resolveMemberOnboardingAnswers = Effect.fn(
         .select({
           id: tenantOnboardingQuestions.id,
           prompt: tenantOnboardingQuestions.prompt,
-          retiredAt: tenantOnboardingQuestions.retiredAt,
         })
         .from(tenantOnboardingQuestions)
-        .where(eq(tenantOnboardingQuestions.tenantId, input.tenantId))
+        .where(
+          and(
+            eq(tenantOnboardingQuestions.tenantId, input.tenantId),
+            isNull(tenantOnboardingQuestions.retiredAt),
+          ),
+        )
         .orderBy(
           tenantOnboardingQuestions.sortOrder,
           tenantOnboardingQuestions.createdAt,
@@ -353,33 +358,52 @@ export const resolveMemberOnboardingAnswers = Effect.fn(
     }
   }
 
-  const toEntry = (
-    question: { id: string; prompt: string },
-    retired: boolean,
-  ) => {
-    const found = latest.get(question.id);
-    return {
-      answer: found?.answer ?? null,
-      answeredAt: found?.answeredAt.toISOString() ?? null,
-      id: question.id,
-      prompt: question.prompt,
-      retired,
-    };
+  return {
+    questions: questions.map((question) => {
+      const found = latest.get(question.id);
+      return {
+        answer: found?.answer ?? null,
+        answeredAt: found?.answeredAt.toISOString() ?? null,
+        id: question.id,
+        prompt: question.prompt,
+      };
+    }),
   };
+});
 
-  const current = questions
-    .filter((question) => question.retiredAt === null)
-    .map((question) => toEntry(question, false));
-  const retired = questions
-    .flatMap((question) =>
-      question.retiredAt !== null && latest.has(question.id)
-        ? { question, retiredAt: question.retiredAt }
-        : [],
+/**
+ * Deletes one member's answers to the section's retired onboarding questions.
+ * Call it only inside the transaction of a successful onboarding save, so a
+ * failed save rolls the deletion back. Other members, other sections, answers
+ * to active questions and privacy policy acceptances stay untouched.
+ */
+export const deleteRetiredOnboardingAnswers = Effect.fn(
+  'deleteRetiredOnboardingAnswers',
+)(function* (
+  database: Pick<DatabaseClient, 'delete' | 'select'>,
+  input: { tenantId: string; userId: string },
+) {
+  return yield* database
+    .delete(tenantOnboardingQuestionAnswers)
+    .where(
+      and(
+        eq(tenantOnboardingQuestionAnswers.tenantId, input.tenantId),
+        eq(tenantOnboardingQuestionAnswers.userId, input.userId),
+        inArray(
+          tenantOnboardingQuestionAnswers.questionId,
+          database
+            .select({ id: tenantOnboardingQuestions.id })
+            .from(tenantOnboardingQuestions)
+            .where(
+              and(
+                eq(tenantOnboardingQuestions.tenantId, input.tenantId),
+                isNotNull(tenantOnboardingQuestions.retiredAt),
+              ),
+            ),
+        ),
+      ),
     )
-    .toSorted((a, b) => b.retiredAt.getTime() - a.retiredAt.getTime())
-    .map(({ question }) => toEntry(question, true));
-
-  return { questions: [...current, ...retired] };
+    .returning({ id: tenantOnboardingQuestionAnswers.id });
 });
 
 const normalizeHttpUrl = (

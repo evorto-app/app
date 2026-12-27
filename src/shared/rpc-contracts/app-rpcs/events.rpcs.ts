@@ -659,6 +659,8 @@ export const EventsGetOrganizeOverview = asRpcQuery(
       eventId: Schema.NonEmptyString,
     }),
     success: Schema.Struct({
+      /** Confirmed organizer of this event or Organize all events (EVO-70). */
+      canReadRegistrationAnswers: Schema.Boolean,
       registrationOptions: Schema.Array(EventsGetOrganizeOverviewOption),
       stats: EventsGetOrganizeOverviewStats,
     }),

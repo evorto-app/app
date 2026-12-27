@@ -1,7 +1,12 @@
 import { and, eq } from 'drizzle-orm';
 
 import { insertFreeSeedRegistrationAcquisitions } from '../../../helpers/seed-registration-acquisitions';
-import { adminStateFile, userStateFile } from '../../../helpers/user-data';
+import { getId } from '../../../helpers/get-id';
+import {
+  adminStateFile,
+  userStateFile,
+  usersToAuthenticate,
+} from '../../../helpers/user-data';
 import * as schema from '../../../src/db/schema';
 import { expect, test } from '../../support/fixtures/axe-test';
 import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
@@ -267,5 +272,113 @@ test('a member without organizer access cannot read the answers', async ({
     expect(response).not.toContain(scenario.questionTitle);
   } finally {
     await member.close();
+  }
+});
+
+test('a receipt manager sees receipts but cannot read answers by either route @permissions', async ({
+  baseURL,
+  browser,
+  database,
+  registerDatabaseCleanup,
+  seeded,
+  testClock,
+}) => {
+  const scenario = await seedOrganizerRegistrationExportScenario({
+    database,
+    registerDatabaseCleanup,
+    seeded,
+  });
+  if (!baseURL) throw new Error('Expected a configured Playwright baseURL.');
+  const regularUser = usersToAuthenticate.find(
+    (candidate) => candidate.roles === 'user',
+  );
+  if (!regularUser) throw new Error('Expected the canonical regular user.');
+  const membership = await database.query.usersToTenants.findFirst({
+    columns: { id: true },
+    where: { tenantId: scenario.tenant.id, userId: regularUser.id },
+  });
+  if (!membership) throw new Error('Expected a membership in the section.');
+
+  // This test's own section, so the extra grant affects no other test.
+  const roleId = getId();
+  await database.insert(schema.roles).values({
+    description: 'Receipt access only',
+    id: roleId,
+    name: `Receipts ${roleId}`,
+    permissions: ['finance:manageReceipts'],
+    tenantId: scenario.tenant.id,
+  });
+  await database.insert(schema.rolesToTenantUsers).values({
+    roleId,
+    tenantId: scenario.tenant.id,
+    userTenantId: membership.id,
+  });
+  registerDatabaseCleanup(async () => {
+    await database
+      .delete(schema.rolesToTenantUsers)
+      .where(eq(schema.rolesToTenantUsers.roleId, roleId));
+    await database.delete(schema.roles).where(eq(schema.roles.id, roleId));
+  });
+
+  const receiptManager = await openAuthenticatedTestPage({
+    baseUrl: baseURL,
+    browser,
+    storageState: userStateFile,
+    tenantDomain: scenario.tenant.domain,
+    testClock,
+  });
+  try {
+    const { page } = receiptManager;
+    await page.goto(`/events/${scenario.event.id}/organize`);
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Receipts' }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.getByRole('heading', { name: 'Registration answers' }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open event actions' }).click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Download roster', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', {
+        name: 'Download roster with registration answers',
+      }),
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    const direct = await page.evaluate(async (eventId) => {
+      const rpc = await fetch('/rpc', {
+        body: JSON.stringify({
+          _tag: 'Request',
+          headers: [],
+          id: '1',
+          payload: { eventId },
+          tag: 'events.getRegistrationAnswers',
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }).then(async (result) => result.text());
+      const exportUrl = `/exports/events/${eventId}/registrations.xlsx`;
+      const withAnswers = await fetch(
+        `${exportUrl}?includeRegistrationAnswers=true`,
+      );
+      const plain = await fetch(exportUrl);
+      return {
+        plainStatus: plain.status,
+        rpc,
+        withAnswersBody: await withAnswers.text(),
+        withAnswersStatus: withAnswers.status,
+      };
+    }, scenario.event.id);
+
+    expect(direct.rpc).toContain('RpcForbiddenError');
+    expect(direct.rpc).not.toContain(scenario.formulaAnswer);
+    expect(direct.rpc).not.toContain(scenario.questionTitle);
+    expect(direct.withAnswersStatus).toBe(403);
+    expect(direct.withAnswersBody).not.toContain(scenario.formulaAnswer);
+    expect(direct.plainStatus).toBe(200);
+  } finally {
+    await receiptManager.close();
   }
 });

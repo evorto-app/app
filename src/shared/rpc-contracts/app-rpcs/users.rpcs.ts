@@ -90,7 +90,6 @@ export const UsersOnboardingAnswer = Schema.Struct({
   answeredAt: Schema.NullOr(Schema.String),
   id: Schema.NonEmptyString,
   prompt: Schema.String,
-  retired: Schema.Boolean,
 });
 
 export type UsersOnboardingAnswer = Schema.Schema.Type<
