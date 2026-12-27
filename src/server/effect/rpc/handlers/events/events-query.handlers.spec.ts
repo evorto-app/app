@@ -127,6 +127,7 @@ describe('organizeOverviewAccessAllowed', () => {
       canApproveRegistrations: false,
       canCancelRegistrations: false,
       canCheckInManually: false,
+      canReadRegistrationAnswers: false,
       canViewOverview: true,
     });
   });
@@ -141,6 +142,7 @@ describe('organizeOverviewAccessAllowed', () => {
       canApproveRegistrations: true,
       canCancelRegistrations: false,
       canCheckInManually: false,
+      canReadRegistrationAnswers: true,
       canViewOverview: true,
     });
     expect(
