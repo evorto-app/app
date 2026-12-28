@@ -40,9 +40,10 @@
                 @if (question.answeredAt; as answeredAt) {
                   <span class="body-small text-on-surface-variant mt-1 block">
                     Answered
-                    <time [attr.datetime]="answeredAt">{{
-                      answeredAt | date: "medium"
-                    }}</time>
+                    <time [attr.datetime]="answeredAt"
+                      >{{ answeredAt | date: "medium"
+                      }}{{ timezoneSuffix() }}</time
+                    >
                   </span>
                 }
               }

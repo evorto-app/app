@@ -15,7 +15,10 @@ import {
 import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { AppRpc } from '../../core/effect-rpc-angular-client';
-import { TenantDatePipe } from '../../core/tenant-date.pipe';
+import {
+  injectTimezoneSuffix,
+  TenantDatePipe,
+} from '../../core/tenant-date.pipe';
 
 export interface MemberOnboardingAnswersDialogData {
   readonly memberName: string;
@@ -47,6 +50,7 @@ export class MemberOnboardingAnswersOperations {
 export class MemberOnboardingAnswersDialogComponent {
   protected readonly data =
     inject<MemberOnboardingAnswersDialogData>(MAT_DIALOG_DATA);
+  protected readonly timezoneSuffix = injectTimezoneSuffix();
   private readonly operations = inject(MemberOnboardingAnswersOperations);
   protected readonly answersQuery = injectQuery(() =>
     this.operations.findAnswers(this.data.userId),

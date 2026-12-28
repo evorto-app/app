@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DEFAULT_OPTIONS,
@@ -11,6 +12,7 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DeviceTimezoneService } from '../../core/device-timezone.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import {
   MemberOnboardingAnswersDialogComponent,
@@ -129,6 +131,35 @@ describe('MemberOnboardingAnswersDialogComponent', () => {
     expect(definitions[0]?.textContent).toContain('Dec 1, 2026');
     expect(definitions[1]?.textContent).toContain('Not answered yet');
     expect(definitions[1]?.textContent).not.toContain('Answered ');
+  });
+
+  it('labels the section time only when the device zone differs', async () => {
+    const timezone = signal<null | string>(null);
+    TestBed.overrideProvider(DeviceTimezoneService, { useValue: { timezone } });
+    const answeredAt = '2026-12-01T10:00:00.000Z';
+    loadAnswers.mockResolvedValue({
+      questions: [
+        {
+          answer: 'TUM',
+          answeredAt,
+          id: 'question-1',
+          prompt: 'Which university?',
+        },
+      ],
+    });
+    const { overlay, settle } = await openDialog();
+    const timestamp = () => overlay.querySelector('time')?.textContent?.trim();
+
+    await settle(() => expect(timestamp()).toContain('11:00'));
+    const sectionTime = timestamp();
+    expect(sectionTime).not.toContain('Europe/Berlin');
+    timezone.set('America/New_York');
+    await settle(() =>
+      expect(timestamp()).toBe(`${sectionTime} Europe/Berlin`),
+    );
+    expect(overlay.querySelector('time')?.dateTime).toBe(answeredAt);
+    timezone.set('Europe/Berlin');
+    await settle(() => expect(timestamp()).toBe(sectionTime));
   });
 
   it('says so when the organization has no onboarding questions', async () => {

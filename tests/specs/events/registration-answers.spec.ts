@@ -301,6 +301,12 @@ test('a receipt manager sees receipts but cannot read answers by either route @p
 
   // This test's own section, so the extra grant affects no other test.
   const roleId = getId();
+  registerDatabaseCleanup(async () => {
+    await database
+      .delete(schema.rolesToTenantUsers)
+      .where(eq(schema.rolesToTenantUsers.roleId, roleId));
+    await database.delete(schema.roles).where(eq(schema.roles.id, roleId));
+  });
   await database.insert(schema.roles).values({
     description: 'Receipt access only',
     id: roleId,
@@ -312,12 +318,6 @@ test('a receipt manager sees receipts but cannot read answers by either route @p
     roleId,
     tenantId: scenario.tenant.id,
     userTenantId: membership.id,
-  });
-  registerDatabaseCleanup(async () => {
-    await database
-      .delete(schema.rolesToTenantUsers)
-      .where(eq(schema.rolesToTenantUsers.roleId, roleId));
-    await database.delete(schema.roles).where(eq(schema.roles.id, roleId));
   });
 
   const receiptManager = await openAuthenticatedTestPage({
