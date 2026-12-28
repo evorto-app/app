@@ -491,7 +491,7 @@ export const onboardingHandlers = {
                   eq(tenantOnboardingQuestions.tenantId, tenantId),
                   isNull(tenantOnboardingQuestions.retiredAt),
                 );
-                if (plan.retire.length) {
+                if (plan.retire.length > 0) {
                   yield* tx
                     .update(tenantOnboardingQuestions)
                     .set({ retiredAt: sql`CURRENT_TIMESTAMP` })
@@ -508,7 +508,7 @@ export const onboardingHandlers = {
                     .set({ sortOrder })
                     .where(and(active, eq(tenantOnboardingQuestions.id, id)));
                 }
-                if (plan.insert.length) {
+                if (plan.insert.length > 0) {
                   yield* tx.insert(tenantOnboardingQuestions).values(
                     plan.insert.map((question) => ({
                       ...question,

@@ -21,20 +21,20 @@ import {
   TenantOnboardingValidationError,
 } from '../../shared/rpc-contracts/app-rpcs/onboarding.errors';
 
-interface NormalizedTenantOnboardingQuestion {
-  id: null | string;
-  options: string[];
-  prompt: string;
-  type: TenantOnboardingQuestionType;
+export interface NormalizedTenantPrivacyPolicy {
+  privacyPolicyText: null | string;
+  privacyPolicyUrl: null | string;
 }
 type ActiveQuestion = Pick<
   typeof tenantOnboardingQuestions.$inferSelect,
   'id' | 'options' | 'prompt' | 'sortOrder' | 'type'
 >;
 
-export interface NormalizedTenantPrivacyPolicy {
-  privacyPolicyText: null | string;
-  privacyPolicyUrl: null | string;
+interface NormalizedTenantOnboardingQuestion {
+  id: null | string;
+  options: string[];
+  prompt: string;
+  type: TenantOnboardingQuestionType;
 }
 
 type TenantOnboardingReadDatabase = Pick<DatabaseClient, 'select'>;

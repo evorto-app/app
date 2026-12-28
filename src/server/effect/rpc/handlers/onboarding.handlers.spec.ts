@@ -191,8 +191,8 @@ describe('tenant onboarding completion validation', () => {
             [second, first],
           ),
         ).toEqual([
-          { questionId: 'b', answer: 'Berlin' },
-          { questionId: 'a', answer: 'Paris' },
+          { answer: 'Berlin', questionId: 'b' },
+          { answer: 'Paris', questionId: 'a' },
         ]);
       }),
   );

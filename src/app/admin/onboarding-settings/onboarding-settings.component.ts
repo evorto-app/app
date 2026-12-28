@@ -179,9 +179,9 @@ export class OnboardingSettingsComponent {
   protected readonly settingsQuery = injectQuery(() =>
     this.operations.settings(),
   );
-  private expectedSettings: ReturnType<
+  private expectedSettings: null | ReturnType<
     typeof tenantOnboardingSettingsSnapshot
-  > | null = null;
+  > = null;
   private readonly logger = consola.withTag('app/onboarding-settings');
   private readonly notifications = inject(NotificationService);
   private readonly queryClient = inject(QueryClient);

@@ -397,15 +397,15 @@ describe('CreateAccountComponent load recovery', () => {
 
   it('displays saved answers for identical prompts and submits them without re-entry', async () => {
     const saved = [
-      { id: 'second', answer: 'Berlin' },
-      { id: 'first', answer: 'Paris' },
+      { answer: 'Berlin', id: 'second' },
+      { answer: 'Paris', id: 'first' },
     ];
     loadRequirements.mockResolvedValue({
       ...onboardingRequirements(
-        [...saved, { id: 'added', answer: null }].map((question) => ({
+        [...saved, { answer: null, id: 'added' }].map((question) => ({
           ...question,
-          prompt: 'City?',
           options: [],
+          prompt: 'City?',
           type: 'shortText',
         })),
       ),
@@ -421,7 +421,9 @@ describe('CreateAccountComponent load recovery', () => {
     const fixture = TestBed.createComponent(CreateAccountComponent);
     const root: HTMLElement = fixture.nativeElement;
     const answer = (id: string) =>
-      root.querySelector<HTMLInputElement>(`[data-question-id="${id}"]`);
+      root.querySelector<HTMLInputElement>(
+        `[data-question-id="${CSS.escape(id)}"]`,
+      );
     await vi.waitFor(() => {
       fixture.detectChanges();
       for (const row of saved) expect(answer(row.id)?.value).toBe(row.answer);
@@ -471,11 +473,11 @@ describe('CreateAccountComponent load recovery', () => {
       .mockResolvedValue(
         onboardingRequirements([
           {
-            id: 'first',
             answer: null,
+            id: 'first',
+            options: [],
             prompt: 'City?',
             type: 'shortText',
-            options: [],
           },
         ]),
       );

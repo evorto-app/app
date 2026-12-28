@@ -42,8 +42,10 @@ describe('tenant onboarding validation', () => {
         privacyPolicyUrl: 'file:///tmp/privacy.html',
       }).pipe(Effect.flip);
 
-      expect(error._tag).toBe('TenantOnboardingValidationError');
-      expect(error.field).toBe('privacyPolicyUrl');
+      expect(error).toMatchObject({
+        _tag: 'TenantOnboardingValidationError',
+        field: 'privacyPolicyUrl',
+      });
     }),
   );
 
@@ -138,7 +140,7 @@ describe('tenant onboarding validation', () => {
     () =>
       Effect.gen(function* () {
         const normalized = yield* normalizeTenantOnboardingQuestions([
-          { ...first, prompt: ' Group? ', options: [' A ', 'B', 'B'] },
+          { ...first, options: [' A ', 'B', 'B'], prompt: ' Group? ' },
         ]);
         expect(
           (yield* planOnboardingQuestions(
@@ -155,7 +157,7 @@ describe('tenant onboarding validation', () => {
       Effect.gen(function* () {
         for (const edited of [
           { ...first, prompt: 'New group?' },
-          { ...first, type: 'shortText' as const, options: [] },
+          { ...first, options: [], type: 'shortText' as const },
           { ...first, options: ['B', 'A'] },
           { ...first, options: ['A', 'C'] },
         ]) {

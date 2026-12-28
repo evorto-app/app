@@ -89,18 +89,18 @@ describe('createAccountModelFromRequirements', () => {
       ...requirements,
       questions: [
         {
-          id: 'a',
           answer: null,
+          id: 'a',
+          options: [],
           prompt: 'City?',
           type: 'shortText',
-          options: [],
         },
         {
-          id: 'b',
           answer: null,
+          id: 'b',
+          options: ['A', 'B'],
           prompt: 'Team?',
           type: 'selection',
-          options: ['A', 'B'],
         },
       ],
     });

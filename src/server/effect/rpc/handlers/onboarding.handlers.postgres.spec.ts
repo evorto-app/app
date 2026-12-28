@@ -387,12 +387,12 @@ describe('tenant onboarding and profile persistence', () => {
           const context = createRequestContext({ auth0Id, email });
           return {
             ...context,
+            permissions: ['admin:changeSettings'],
             tenant: {
               ...context.tenant,
-              id: settingsTenantId,
               domain: `${settingsTenantId}.onboarding.example`,
+              id: settingsTenantId,
             },
-            permissions: ['admin:changeSettings'],
             user: Schema.decodeUnknownSync(User)({
               auth0Id,
               communicationEmail: email,
@@ -599,9 +599,9 @@ describe('tenant onboarding and profile persistence', () => {
           'Revised policy',
         );
         expect(policyOnly).toMatchObject({
+          affectedUsers: 2,
           policyChanged: true,
           questionsChanged: false,
-          affectedUsers: 2,
         });
         const stalePolicy = yield* publish(
           changed,
