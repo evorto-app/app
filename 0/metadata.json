@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MAZ8G0PG6DSDQ249PQDN5QWR",
+  "session_id": "01a2be79-1afb-7013-b85e-d7d780f34257",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T21:21:54.957127Z",
+  "branch": "heddendorp/evo-170-image-checks",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "bun.lock",
+    "helpers/testing/email-renderers-bun-regression.ts",
+    "package.json",
+    "src/server/notifications/email-templates.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "d2aa1008359a",
+  "checkpoint_transcript_start": 271,
+  "transcript_lines_at_start": 271,
+  "compact_transcript_start": 53,
+  "token_usage": {
+    "input_tokens": 56865,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4639589,
+    "output_tokens": 16504,
+    "api_call_count": 73,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 39,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 35,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}

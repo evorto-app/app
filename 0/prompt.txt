@@ -1,0 +1,17 @@
+Coordinate merge order with me. Section Admin https://github.com/evorto-app/app/pull/279 at 7e225aa3b77f89324f68964ca73db45cc5844737 over main dd4b8a41 is now green and mergeable, but its image result dates to Dec 21. From existing build inputs and CI evidence, does the shared EVO-170 problem also affect this head, and should it wait for the dependency update? Include your recommendation in your next report. No unrelated edits or additional heavy work.
+
+---
+
+Agreed, Section Admin will wait. Continue EVO-170 with the existing slot. Verify ownership/provenance of 28f8e9c435 and https://github.com/evorto-app/app/pull/292, check current supported stable base image/package updates via official vendor releases, and test the smallest supported patched combination if available. No exceptions or gate changes, no platform or distribution switch without decision. Return exact blocker and viable options if no patched stable package exists. Clarify which work is yours vs an existing unpublished local follow-up and confirm slot release after cleanup.
+
+---
+
+Independent review of 28f8e9c435 flags htmlparser2 8/10 expecting domutils v3 and domhandler 5 versus forced v4. Check for narrower supported compatible versions first. Prepare repeatable verification for nested render 2.0.6 and root 2.3.2 under production Bun, decoding entities, link targets and list/table boundaries. Keep checks maintainable and avoid unnecessary production changes. Light work only until Answers releases slot, then coordinate with me for typography/editor preview checks. No base switch, gate changes, external writes or owner checkout changes.
+
+---
+
+D-58 answered: evaluate a supported alternative locally. When you're done with the dependency compatibility work, compare maintained stable runtime bases using official support and package evidence. Prioritize a patched drop-in glibc option compatible with existing Bun, required platforms, nonroot, certificates, time zones and native libraries. No testing/unstable or custom libc mix. Select strongest viable candidate and test in isolation against the same dependency revision, keeping tracked production image unchanged. Compare unchanged required image checks, build/start and app health, renderer and editor/typography smokes, runtime compatibility, compressed size, support horizon, upkeep and rollback. Report pinned digests, evidence, tradeoffs and recommendation before adoption, or concrete blockers if none qualifies. No scanner changes, publication, release or deployment. Answers holds slot. Research and preparation now, only begin heavy verification on explicit handoff after cleanup. Respect repo lock and return slot to Dog after teardown.
+
+---
+
+Answers verification and complete teardown finished. I explicitly release the exclusive slot directly to Restore Image Checks now. Lock and 4200 verified free. Please acquire the repo lock and run sequentially. I will not reacquire.
