@@ -36,10 +36,14 @@ import {
   RpcForbiddenError,
   RpcUnauthorizedError,
 } from '../../../shared/errors/rpc-errors';
+import { tenantOnboardingSettingsSnapshot } from '../../../shared/rpc-contracts/app-rpcs/onboarding.rpcs';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
-import { readTenantSettings } from '../settings/settings-form';
+import {
+  isTenantSettingsConflict,
+  readTenantSettings,
+} from '../settings/settings-form';
 
 interface OnboardingQuestionFormModel {
   id: null | string;
@@ -175,6 +179,9 @@ export class OnboardingSettingsComponent {
   protected readonly settingsQuery = injectQuery(() =>
     this.operations.settings(),
   );
+  private expectedSettings: ReturnType<
+    typeof tenantOnboardingSettingsSnapshot
+  > | null = null;
   private readonly logger = consola.withTag('app/onboarding-settings');
   private readonly notifications = inject(NotificationService);
   private readonly queryClient = inject(QueryClient);
@@ -183,6 +190,7 @@ export class OnboardingSettingsComponent {
     effect(() => {
       if (!this.settingsQuery.isSuccess() || this.initialized()) return;
       const settings = this.settingsQuery.data();
+      this.expectedSettings = tenantOnboardingSettingsSnapshot(settings);
       this.model.set({
         privacyPolicyText: settings.policy?.privacyPolicyText ?? '',
         privacyPolicyUrl: settings.policy?.privacyPolicyUrl ?? '',
@@ -232,7 +240,10 @@ export class OnboardingSettingsComponent {
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
+    const expectedSettings = this.expectedSettings;
     if (
+      !expectedSettings ||
+      !this.initialized() ||
       this.publicationLocked() ||
       !this.settingsQuery.isSuccess() ||
       this.settingsForm().invalid() ||
@@ -249,6 +260,7 @@ export class OnboardingSettingsComponent {
       let result: Parameters<typeof onboardingPublishNotice>[0];
       try {
         result = await this.publishMutation.mutateAsync({
+          expectedSettings,
           privacyPolicyText: value.privacyPolicyText,
           privacyPolicyUrl: value.privacyPolicyUrl,
           questions: value.questions.map((question) => ({
@@ -262,6 +274,12 @@ export class OnboardingSettingsComponent {
           })),
         });
       } catch (error) {
+        if (isTenantSettingsConflict(error)) {
+          this.publicationFeedback.set(
+            'The saved setup changed while you were editing. Your changes were not published. Copy any edits you want to keep, then load the saved setup and apply them again. This replaces these entries with the saved values.',
+          );
+          return;
+        }
         const denial =
           error instanceof RpcUnauthorizedError
             ? 'Sign in again before publishing these settings.'

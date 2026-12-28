@@ -70,6 +70,46 @@ describe('createAccountModelFromAuthData', () => {
 });
 
 describe('createAccountModelFromRequirements', () => {
+  it('submits every displayed ID, including unanswered rows, after the first question is added', () => {
+    const requirements = {
+      complete: false,
+      hasMembership: true,
+      policy: null,
+      profile: null,
+      questions: [],
+      tenantId: 'section',
+      tenantName: 'Section',
+    };
+    const empty = createAccountModelFromRequirements(
+      emptyModel(),
+      requirements,
+    );
+    expect(createAccountPayloadFromModel(empty).answers).toEqual([]);
+    const refreshed = mergeCreateAccountModelWithChangedRequirements(empty, {
+      ...requirements,
+      questions: [
+        {
+          id: 'a',
+          answer: null,
+          prompt: 'City?',
+          type: 'shortText',
+          options: [],
+        },
+        {
+          id: 'b',
+          answer: null,
+          prompt: 'Team?',
+          type: 'selection',
+          options: ['A', 'B'],
+        },
+      ],
+    });
+    expect(createAccountPayloadFromModel(refreshed).answers).toEqual([
+      { questionId: 'a', value: '' },
+      { questionId: 'b', value: '' },
+    ]);
+  });
+
   it('prefills an existing profile and the current question answers', () => {
     expect(
       createAccountModelFromRequirements(emptyModel(), {

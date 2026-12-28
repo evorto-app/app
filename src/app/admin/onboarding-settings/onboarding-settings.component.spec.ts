@@ -26,6 +26,7 @@ import {
   TenantOnboardingQuestionRecord,
   TenantPrivacyPolicyVersionRecord,
 } from '../../../shared/rpc-contracts/app-rpcs/onboarding.rpcs';
+import { tenantSettingsConflict } from '../../../shared/tenant-settings-snapshot';
 import { NotificationService } from '../../core/notification.service';
 import {
   onboardingOptionsFromText,
@@ -139,6 +140,10 @@ describe('OnboardingSettingsComponent publication', () => {
     ],
   };
   const expectedPayload: Parameters<PublishMutation>[0] = {
+    expectedSettings: {
+      policyVersionId: 'policy-1',
+      questionIds: ['question-1'],
+    },
     privacyPolicyText: enteredValues.privacyPolicyText,
     privacyPolicyUrl: enteredValues.privacyPolicyUrl,
     questions: [
@@ -453,6 +458,10 @@ describe('OnboardingSettingsComponent publication', () => {
     await fixture.whenStable();
     submitForm(root);
     await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+    expect(publishSettings.mock.calls[0][0].expectedSettings).toEqual({
+      policyVersionId: 'policy-1',
+      questionIds: ['first', 'second'],
+    });
     expect(publishSettings.mock.calls[0][0].questions).toEqual([
       { id: 'second', options: [], prompt: 'Group?', type: 'shortText' },
       { id: null, options: [], prompt: 'Group?', type: 'shortText' },
@@ -648,6 +657,25 @@ describe('OnboardingSettingsComponent publication', () => {
       expect(loadSettings).toHaveBeenCalledOnce();
     },
   );
+
+  it('keeps the original snapshot across background reads and requires a deliberate reload after conflict', async () => {
+    publishSettings.mockRejectedValue(tenantSettingsConflict());
+    const { fixture, root } = await createEditedFixture();
+    queryClient.setQueryData(settingsKey, { ...savedSettings, policy: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Your changes were not published');
+    });
+    expectRetainedEntries(fixture, root, true);
+    expectLoadDisclosure(root);
+    submitForm(root);
+    expectSinglePublication();
+    expect(continueOnboarding).not.toHaveBeenCalled();
+    expect(loadSettings).toHaveBeenCalledOnce();
+  });
 
   it('drains a matching active read after another read fails before completing the unchanged publication', async () => {
     publishSettings.mockResolvedValue(unchangedPublication);

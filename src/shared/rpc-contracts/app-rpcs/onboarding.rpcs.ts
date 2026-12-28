@@ -4,6 +4,7 @@ import {
   EmailAddressInput,
 } from '@shared/notification-email';
 import { literalUnion } from '@shared/schema-utilities';
+import { TenantSettingsConflictError } from '@shared/tenant-settings-snapshot';
 import { Schema } from 'effect';
 import * as Rpc from 'effect/rpc/Rpc';
 import * as RpcGroup from 'effect/rpc/RpcGroup';
@@ -117,10 +118,27 @@ export const TenantOnboardingAdminSettings = asRpcQuery(
   }),
 );
 
+export const TenantOnboardingSettingsSnapshot = Schema.Struct({
+  policyVersionId: Schema.NullOr(Schema.NonEmptyString),
+  questionIds: Schema.Array(Schema.NonEmptyString),
+});
+
+export const tenantOnboardingSettingsSnapshot = (settings: {
+  policy: null | { id: string };
+  questions: readonly { id: string }[];
+}): typeof TenantOnboardingSettingsSnapshot.Type => ({
+  policyVersionId: settings.policy?.id ?? null,
+  questionIds: settings.questions.map((question) => question.id),
+});
+
 export const TenantOnboardingPublishSettings = asRpcMutation(
   Rpc.make('onboarding.publishSettings', {
-    error: TenantOnboardingAdminError,
+    error: Schema.Union([
+      TenantOnboardingAdminError,
+      TenantSettingsConflictError,
+    ]),
     payload: Schema.Struct({
+      expectedSettings: TenantOnboardingSettingsSnapshot,
       privacyPolicyText: Schema.String,
       privacyPolicyUrl: Schema.String,
       questions: Schema.Array(TenantOnboardingAdminQuestionInput),

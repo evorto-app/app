@@ -24,6 +24,7 @@ import {
   RpcRequestContext,
   type RpcRequestContextShape,
 } from '../../../../shared/rpc-contracts/app-rpcs';
+import { tenantOnboardingSettingsSnapshot } from '../../../../shared/rpc-contracts/app-rpcs/onboarding.rpcs';
 import { User } from '../../../../types/custom/user';
 import { onboardingHandlers } from './onboarding.handlers';
 import { RpcAccess } from './shared/rpc-access.service';
@@ -406,27 +407,35 @@ describe('tenant onboarding and profile persistence', () => {
           };
         };
         const admin = contextFor(existingUserId);
+        const otherAdmin = contextFor(newMemberUserId);
+        const load = (actor = admin) =>
+          onboardingHandlers['onboarding.adminSettings']().pipe(
+            Effect.provideService(RpcRequestContext, actor),
+          );
+        type PublishInput = Parameters<
+          (typeof onboardingHandlers)['onboarding.publishSettings']
+        >[0];
         const publish = (
-          questions: Parameters<
-            (typeof onboardingHandlers)['onboarding.publishSettings']
-          >[0]['questions'],
+          baseline: Parameters<typeof tenantOnboardingSettingsSnapshot>[0],
+          questions: PublishInput['questions'],
           privacyPolicyText = 'Section policy',
+          actor = admin,
         ) =>
           onboardingHandlers['onboarding.publishSettings']({
+            expectedSettings: tenantOnboardingSettingsSnapshot(baseline),
             privacyPolicyText,
             privacyPolicyUrl: '',
             questions,
-          }).pipe(Effect.provideService(RpcRequestContext, admin));
+          }).pipe(Effect.provideService(RpcRequestContext, actor));
         const read = (id: string) =>
           onboardingHandlers['onboarding.requirements']().pipe(
             Effect.provideService(RpcRequestContext, contextFor(id)),
           );
-        yield* publish([question, question, question]);
-        const initial = yield* read(existingUserId);
-        const [first, second, third] = initial.questions;
-        if (!initial.policy)
+        yield* publish(yield* load(), []);
+        const empty = yield* load();
+        if (!empty.policy)
           return yield* Effect.die(new Error('Missing published policy'));
-        const version = initial.policy.id;
+        const version = empty.policy.id;
         const submit = (
           id: string,
           answers: { questionId: string; value: string }[],
@@ -439,6 +448,20 @@ describe('tenant onboarding and profile persistence', () => {
             lastName: 'Member',
             policyVersionId: version,
           }).pipe(Effect.provideService(RpcRequestContext, contextFor(id)));
+        yield* publish(empty, [question]);
+        expect((yield* submit(existingUserId, []).pipe(Effect.flip))._tag).toBe(
+          'TenantOnboardingRequirementsChangedError',
+        );
+        const current = yield* load();
+        const stale = yield* load(otherAdmin);
+        yield* publish(current, [...current.questions, question, question]);
+        expect(
+          (yield* submit(existingUserId, [
+            { questionId: stale.questions[0].id, value: 'Paris' },
+          ]).pipe(Effect.flip))._tag,
+        ).toBe('TenantOnboardingRequirementsChangedError');
+        const initial = yield* load();
+        const [first, second, third] = initial.questions;
         const members = [existingUserId, newMemberUserId];
         for (const id of members) {
           yield* submit(
@@ -449,19 +472,36 @@ describe('tenant onboarding and profile persistence', () => {
             })),
           );
         }
+        // Both admins saw the first question. A stale policy or question
+        // edit must not silently remove the other admin's answered additions.
+        for (const proposed of [
+          stale.questions,
+          [...stale.questions, question],
+        ]) {
+          const conflict = yield* publish(
+            stale,
+            proposed,
+            'Stale policy',
+            otherAdmin,
+          ).pipe(Effect.flip);
+          expect(conflict._tag).toBe('TenantSettingsConflictError');
+        }
+        expect((yield* read(existingUserId)).complete).toBe(true);
         for (const invalid of [[first, first], [{ ...first, id: foreignId }]]) {
-          const failure = yield* publish(invalid, 'Must roll back').pipe(
-            Effect.flip,
-          );
+          const failure = yield* publish(
+            initial,
+            invalid,
+            'Must roll back',
+          ).pipe(Effect.flip);
           expect(failure._tag).toBe('TenantOnboardingValidationError');
         }
         expect((yield* read(existingUserId)).policy?.id).toBe(version);
         expect(
           (yield* read(existingUserId)).questions.map((q) => q.id),
         ).toEqual([first.id, second.id, third.id]);
-        expect((yield* publish([second, first, third])).questionsChanged).toBe(
-          true,
-        );
+        expect(
+          (yield* publish(initial, [second, first, third])).questionsChanged,
+        ).toBe(true);
         for (const id of members) {
           const reordered = yield* read(id);
           expect(reordered.complete).toBe(true);
@@ -471,9 +511,29 @@ describe('tenant onboarding and profile persistence', () => {
             `${id}-2`,
           ]);
         }
-        yield* publish([second, first]);
+        expect((yield* publish(initial, [first]).pipe(Effect.flip))._tag).toBe(
+          'TenantSettingsConflictError',
+        );
+        yield* submit(
+          existingUserId,
+          initial.questions.map(({ id }, index) => ({
+            questionId: id,
+            value: `${existingUserId}-${index}`,
+          })),
+        );
+        const refreshed = yield* load(otherAdmin);
+        yield* publish(
+          refreshed,
+          [second, first],
+          'Section policy',
+          otherAdmin,
+        );
         expect((yield* read(existingUserId)).complete).toBe(true);
-        yield* publish([second, question, { ...first, prompt: 'New group?' }]);
+        yield* publish(yield* load(), [
+          second,
+          question,
+          { ...first, prompt: 'New group?' },
+        ]);
         const changed = yield* read(existingUserId);
         expect(changed.complete).toBe(false);
         expect(changed.questions.map((q) => q.answer)).toEqual([
@@ -485,12 +545,18 @@ describe('tenant onboarding and profile persistence', () => {
         for (const added of changed.questions.slice(1)) {
           expect(initial.questions.map((q) => q.id)).not.toContain(added.id);
         }
-        expect((yield* publish([third]).pipe(Effect.flip))._tag).toBe(
+        expect((yield* publish(changed, [third]).pipe(Effect.flip))._tag).toBe(
           'TenantOnboardingValidationError',
         );
-        expect((yield* submit(existingUserId, []).pipe(Effect.flip))._tag).toBe(
-          'TenantOnboardingValidationError',
-        );
+        expect(
+          (yield* submit(
+            existingUserId,
+            changed.questions.map((q) => ({
+              questionId: q.id,
+              value: q.answer ?? '',
+            })),
+          ).pipe(Effect.flip))._tag,
+        ).toBe('TenantOnboardingValidationError');
         const savedAnswers = () =>
           Effect.promise(() =>
             database
@@ -527,13 +593,25 @@ describe('tenant onboarding and profile persistence', () => {
         expect(rows.find((row) => row.questionId === foreignId)?.answer).toBe(
           'Other section',
         );
-        const policyOnly = yield* publish(changed.questions, 'Revised policy');
+        const policyOnly = yield* publish(
+          changed,
+          changed.questions,
+          'Revised policy',
+        );
         expect(policyOnly).toMatchObject({
           policyChanged: true,
           questionsChanged: false,
           affectedUsers: 2,
         });
+        const stalePolicy = yield* publish(
+          changed,
+          changed.questions,
+          'Old policy',
+          otherAdmin,
+        ).pipe(Effect.flip);
+        expect(stalePolicy._tag).toBe('TenantSettingsConflictError');
         const revised = yield* read(existingUserId);
+        expect(revised.policy?.privacyPolicyText).toBe('Revised policy');
         expect(revised.complete).toBe(false);
         expect(revised.questions.map((q) => q.answer)).toEqual([
           `${existingUserId}-1`,

@@ -58,7 +58,10 @@ Changing policy text or URL triggers acceptance again. Changing external text
 at the same URL is undetectable. Check that reordering identical questions
 or adding and removing siblings keeps each answer with its question.
 New and edited questions start unanswered, even when a removed prompt
-is added again.
+is added again. If a question is added during setup, submitting refreshes
+the form and keeps answers to unchanged questions. Open New member setup
+in two tabs. After publishing a policy or question change in one tab,
+the other must keep its edits and require a reload before publishing.
 
 - **Profile** shows contact and home settings. Visit a different section
   and check the warning on Profile. Changing home requires an explicit action.

@@ -144,7 +144,12 @@ describe('tenant onboarding completion validation', () => {
       const missing = yield* validateOnboardingAnswers([], questions).pipe(
         Effect.flip,
       );
-      expect(missing._tag).toBe('TenantOnboardingValidationError');
+      expect(missing._tag).toBe('TenantOnboardingRequirementsChangedError');
+      const blank = yield* validateOnboardingAnswers(
+        [{ questionId: 'question-1', value: '  ' }],
+        questions,
+      ).pipe(Effect.flip);
+      expect(blank._tag).toBe('TenantOnboardingValidationError');
 
       const duplicate = yield* validateOnboardingAnswers(
         [
@@ -161,6 +166,35 @@ describe('tenant onboarding completion validation', () => {
       ).pipe(Effect.flip);
       expect(unexpected._tag).toBe('TenantOnboardingRequirementsChangedError');
     }),
+  );
+
+  it.effect(
+    'refreshes after an addition but accepts answers by ID after a reorder',
+    () =>
+      Effect.gen(function* () {
+        const first = {
+          id: 'a',
+          options: [],
+          prompt: 'City?',
+          type: 'shortText' as const,
+        };
+        const second = { ...first, id: 'b' };
+        const answers = [{ questionId: 'a', value: 'Paris' }];
+        const stale = yield* validateOnboardingAnswers(answers, [
+          first,
+          second,
+        ]).pipe(Effect.flip);
+        expect(stale._tag).toBe('TenantOnboardingRequirementsChangedError');
+        expect(
+          yield* validateOnboardingAnswers(
+            [...answers, { questionId: 'b', value: 'Berlin' }],
+            [second, first],
+          ),
+        ).toEqual([
+          { questionId: 'b', answer: 'Berlin' },
+          { questionId: 'a', answer: 'Paris' },
+        ]);
+      }),
   );
 
   it.effect('requires a current selection option and bounds short text', () =>

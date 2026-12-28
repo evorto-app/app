@@ -1,3 +1,7 @@
+import {
+  tenantSettingsConflict,
+  TenantSettingsConflictError,
+} from '@shared/tenant-settings-snapshot';
 import { Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
 
@@ -6,10 +10,13 @@ import {
   TenantOnboardingAdminSettings,
   TenantOnboardingAnswerInput,
   TenantOnboardingProfileRecord,
+  TenantOnboardingPublishSettings,
   TenantOnboardingQuestionRecord,
   TenantOnboardingQuestionType,
   TenantOnboardingRequirements,
   TenantOnboardingRequirementsRecord,
+  tenantOnboardingSettingsSnapshot,
+  TenantOnboardingSettingsSnapshot,
   TenantPrivacyPolicyVersionRecord,
 } from './onboarding.rpcs';
 
@@ -118,6 +125,56 @@ describe('tenant onboarding RPC schemas', () => {
       hasMembership: true,
       policy: { version: 2 },
       questions: [{ answer: 'Student', type: 'selection' }],
+    });
+  });
+
+  it('requires the loaded snapshot on publication and transports a recoverable settings conflict', () => {
+    const publish = Schema.decodeUnknownSync(
+      TenantOnboardingPublishSettings.payloadSchema,
+    );
+    const input = {
+      privacyPolicyText: 'Updated',
+      privacyPolicyUrl: '',
+      questions: [],
+    };
+    expect(() => publish(input)).toThrow();
+    const expectedSettings = {
+      policyVersionId: 'p1',
+      questionIds: ['removed'],
+    };
+    expect(publish({ ...input, expectedSettings }).expectedSettings).toEqual(
+      expectedSettings,
+    );
+    const errors = TenantOnboardingPublishSettings.errorSchema;
+    const encoded = Schema.encodeUnknownSync(errors)(tenantSettingsConflict());
+    expect(Schema.decodeUnknownSync(errors)(encoded)).toBeInstanceOf(
+      TenantSettingsConflictError,
+    );
+  });
+
+  it('checks the original ordered IDs and policy version, including the empty setup', () => {
+    const same = Schema.toEquivalence(TenantOnboardingSettingsSnapshot);
+    const loaded = tenantOnboardingSettingsSnapshot({
+      policy: { id: 'p1' },
+      questions: [{ id: 'a' }, { id: 'b' }],
+    });
+    expect(
+      same(loaded, { policyVersionId: 'p1', questionIds: ['a', 'b'] }),
+    ).toBe(true);
+    for (const questionIds of [
+      ['a'],
+      ['a', 'b', 'c'],
+      ['b', 'a'],
+      ['a', 'c'],
+    ]) {
+      expect(same(loaded, { ...loaded, questionIds })).toBe(false);
+    }
+    expect(same(loaded, { ...loaded, policyVersionId: 'p2' })).toBe(false);
+    expect(
+      tenantOnboardingSettingsSnapshot({ policy: null, questions: [] }),
+    ).toEqual({
+      policyVersionId: null,
+      questionIds: [],
     });
   });
 

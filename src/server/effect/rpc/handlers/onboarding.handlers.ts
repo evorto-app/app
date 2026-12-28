@@ -9,10 +9,16 @@ import {
   TenantOnboardingProfileRecord,
   TenantOnboardingQuestionRecord,
   TenantOnboardingRequirementsRecord,
+  tenantOnboardingSettingsSnapshot,
+  TenantOnboardingSettingsSnapshot,
   TenantPrivacyPolicyVersionRecord,
 } from '@shared/rpc-contracts/app-rpcs/onboarding.rpcs';
+import {
+  tenantSettingsConflict,
+  TenantSettingsConflictError,
+} from '@shared/tenant-settings-snapshot';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 
 import type { AppRpcHandlers } from './shared/handler-types';
 
@@ -125,11 +131,11 @@ export const validateOnboardingAnswers = (
       answerMap.set(answer.questionId, answer.value.trim());
     }
 
-    const questionIds = new Set(questions.map((question) => question.id));
-    const unexpectedQuestionId = answers.find(
-      (answer) => !questionIds.has(answer.questionId),
-    )?.questionId;
-    if (unexpectedQuestionId) {
+    // The form sends an entry even for a blank answer. Order is immaterial.
+    if (
+      answerMap.size !== questions.length ||
+      questions.some((question) => !answerMap.has(question.id))
+    ) {
       return yield* new TenantOnboardingRequirementsChangedError({
         message:
           'Onboarding questions changed while you were completing the form. Review the current questions and submit again.',
@@ -459,6 +465,14 @@ export const onboardingHandlers = {
                   tx,
                   context.tenant.id,
                 );
+              if (
+                !Schema.toEquivalence(TenantOnboardingSettingsSnapshot)(
+                  input.expectedSettings,
+                  tenantOnboardingSettingsSnapshot(previousSettings),
+                )
+              ) {
+                return yield* tenantSettingsConflict();
+              }
               const policyResult = yield* publishPrivacyPolicyVersionIfChanged(
                 tx,
                 {
@@ -519,7 +533,8 @@ export const onboardingHandlers = {
           )
           .pipe(
             Effect.catch((error) =>
-              expectedOnboardingError(error)
+              expectedOnboardingError(error) ||
+              error instanceof TenantSettingsConflictError
                 ? Effect.fail(error)
                 : Effect.die(error),
             ),

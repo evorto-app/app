@@ -465,6 +465,54 @@ describe('CreateAccountComponent load recovery', () => {
     expect(completeOnboarding).not.toHaveBeenCalled();
   });
 
+  it('submits an empty answer list and shows the first question added during setup', async () => {
+    loadRequirements
+      .mockResolvedValueOnce(onboardingRequirements())
+      .mockResolvedValue(
+        onboardingRequirements([
+          {
+            id: 'first',
+            answer: null,
+            prompt: 'City?',
+            type: 'shortText',
+            options: [],
+          },
+        ]),
+      );
+    loadAuthData.mockResolvedValue({
+      email: 'alex@example.org',
+      email_verified: true,
+      family_name: 'Morgan',
+      given_name: 'Alex',
+    });
+    completeOnboarding.mockRejectedValueOnce(
+      new TenantOnboardingRequirementsChangedError({
+        message: 'Review the new question.',
+      }),
+    );
+    const fixture = TestBed.createComponent(CreateAccountComponent);
+    const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('input[type="checkbox"]')).not.toBeNull();
+    });
+    root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    fixture.detectChanges();
+    root
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        root.querySelector<HTMLInputElement>('[data-question-id="first"]')
+          ?.value,
+      ).toBe('');
+    });
+    expect(completeOnboarding.mock.calls[0][0].answers).toEqual([]);
+    expect(loadRequirements).toHaveBeenCalledTimes(2);
+    expect(navigateAfterOnboarding).not.toHaveBeenCalled();
+  });
+
   it('reloads changed requirements and merges matching answers by question id', async () => {
     loadRequirements
       .mockResolvedValueOnce(
@@ -547,6 +595,9 @@ describe('CreateAccountComponent load recovery', () => {
 
     const retainedAnswer: HTMLInputElement | null =
       fixture.nativeElement.querySelector('[data-question-id="question-1"]');
+    expect(completeOnboarding.mock.calls[0][0].answers).toEqual([
+      { questionId: 'question-1', value: 'Keep this matched answer' },
+    ]);
     expect(retainedAnswer?.value).toBe('Keep this matched answer');
     expect(loadRequirements).toHaveBeenCalledTimes(2);
     expect(normalizeText(fixture)).toContain(
