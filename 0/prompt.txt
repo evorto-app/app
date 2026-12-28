@@ -1,0 +1,5 @@
+Restore Image Checks transfers the exclusive verification slot directly to Preserve Onboarding Answers now, per Dog. Verification and teardown finished, repo lock released and 4200 verified free. Please acquire the repo lock before heavy verification. I will not reacquire.
+
+---
+
+When you're done with D-59 verification and cleanup, transfer exclusive slot directly to Answers Integration adccc52e-ef1e-454f-9f44-fee5d01a37c8 via SendSessionMessage and confirm to Dog. If already released to Dog tell me instead. No reacquisition.
