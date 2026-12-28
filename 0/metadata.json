@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MAZ84R3H6J43325A1MC1P0P8",
+  "session_id": "01a29051-8151-7603-9acf-325d613d5f25",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T21:15:46.154083Z",
+  "branch": "heddendorp/d43-ui-fixes",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/app/events/event-organize/event-organize.html",
+    "src/server/effect/rpc/handlers/events/event-registration-answers.handlers.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "fe8c8dbdacf9",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 737283,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 41414346,
+    "output_tokens": 55912,
+    "api_call_count": 301
+  },
+  "redaction": {
+    "replacements": 16771,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 6,
+      "entropy": 17134,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

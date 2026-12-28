@@ -1,0 +1,24 @@
+D-52 independent review passed. Dog clears publication of exactly 5a0404ca0c2e71c2b9b38b994eda65ade76dd8bd to https://github.com/evorto-app/app/pull/281. Recheck clean candidate, direct live main 0c16074f148f5732e51bc110b68697f92ca946f5, origin evorto-app/app, open ready PR auto-merge off and branch evo-70-registration-and-onboarding-answers plus pull ref both 36b49cbe77beccfe6fe283980a8a3824b06b202d. Stop on pre-push drift. Normal fast-forward only, preserve authorship, history, title and description. Verify remote and PR head afterward. Monitor full hosted CI including previously failing lint, both unit suites and required gate, plus automated reviews through completion. Report exact SHA, links, failures/skips, remaining actionable threads and any drift. No merge, auto-merge, comments, thread changes, deployment, shared slot or additional edits.
+
+---
+
+<system_instruction>
+These instructions replace all earlier Conductor instructions in this chat.
+
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+Lukas authorized unblocking other changes alongside EVO-170. Verify live PR, owner, direct branch and main, actual review threads and CI first. Respect Franz's branch and any newer work, stop before writing if concurrent or unexpected ownership. No unrelated changes. EVO-170 owns exclusive heavy slot. Light local checks only, no Docker, browser, heavy suites or shared lock yet. No scan bypass or duplicate dependency fixes. Report exact candidate and needed verification to Dog before push. No merge, auto-merge, deployment or external outreach. Resume https://github.com/evorto-app/app/pull/281. D-56 merge decision pending. Verify current changes since 5a0404ca. Triage remaining threads and actual overlap with main and Section Admin. Resolve only demonstrably fixed factual threads with precise evidence. Keep Unicode policy unchanged. Prepare small supported fixes for empty host spacing and unnecessary row reads only where still needed, retaining D-40, roster and phone behavior. No speculative additions.
