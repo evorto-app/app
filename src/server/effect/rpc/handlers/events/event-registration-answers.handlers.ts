@@ -107,7 +107,7 @@ export const eventRegistrationAnswerHandlers = {
           columns: { id: true, registrationOptionId: true, status: true },
           where: {
             eventId: event.id,
-            status: { NOT: 'CANCELLED' },
+            status: { in: ['CONFIRMED', 'PENDING'] },
             tenantId: tenant.id,
           },
           with: {

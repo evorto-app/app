@@ -434,7 +434,10 @@
           </div>
 
           @if (organizerOverviewQuery.data().canReadRegistrationAnswers) {
-            <app-event-registration-answers [eventId]="eventId()" />
+            <app-event-registration-answers
+              class="contents"
+              [eventId]="eventId()"
+            />
           }
         }
 
