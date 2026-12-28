@@ -31,13 +31,13 @@
     "api_call_count": 57
   },
   "redaction": {
-    "replacements": 9,
+    "replacements": 51,
     "layers": {
-      "betterleaks": 4,
+      "betterleaks": 60,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 1,
-      "credentialed_uri": 3,
+      "credentialed_uri": 17,
       "entropy": 5,
       "key_context": 0,
       "provider_token": 0,
