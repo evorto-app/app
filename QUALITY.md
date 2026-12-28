@@ -337,7 +337,10 @@ this HIGH finding in libc6 from glibc `2.41-12+deb13u6`. Trivy writes the full
 HIGH/CRITICAL JSON report. Scanner errors still fail the step. Python 3 checks
 the report and fetches the [official tracker](https://security-tracker.debian.org/tracker/data/json)
 over HTTPS each time. Allow at most two hours from Last-Modified for feed
-generation and the one-hour cache. An outage, missing coverage, additional
+generation and the one-hour cache. To catch earlier package publication, also
+check the official amd64 indexes over HTTPS against their InRelease hashes
+with a five-minute HTTP cache limit. Expect trixie u5, trixie-security u6
+and no libc6 in trixie-updates. An outage, missing coverage, additional
 findings including secrets, or changed trixie evidence blocks the gate.
 
 On a fix or changed assessment, review immediately, update the base digest

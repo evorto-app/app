@@ -1,9 +1,12 @@
 """Run against a real --list-all-pkgs Trivy report, without contacting Debian."""
+import hashlib
 import json
+import lzma
 import sys
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from importlib import import_module
 from io import StringIO
 from pathlib import Path
@@ -73,8 +76,30 @@ class ImageGate(unittest.TestCase):
             self.check_at(self.now)
 
     def check_at(self, modified):
-        with patch.object(policy, "fetch_tracker", return_value=(modified, self.tracker)), redirect_stdout(StringIO()):
+        with (patch.object(policy, "fetch_tracker", return_value=(modified, self.tracker)),
+              patch.object(policy, "check_packages") as packages, redirect_stdout(StringIO())):
             policy.check_debian()
+            self.assertEqual([c.args for c in packages.call_args_list], [
+                ("trixie", "2.41-12+deb13u5"), ("trixie-security", "2.41-12+deb13u6"),
+                ("trixie-updates", None),
+            ])
+
+    def test_archive_ahead_of_tracker(self):
+        for suite, version in (("trixie-security", "2.41-12+deb13u6"), ("trixie-updates", None)):
+            for actual in ("2.41-12+deb13u7", version):
+                package = "Package: another\n"
+                if actual:
+                    package = f"Package: libc6\nSource: glibc\nVersion: {actual}\nArchitecture: amd64\n"
+                index = lzma.compress(package.encode())
+                digest = hashlib.sha256(index).hexdigest()
+                expires = format_datetime(self.now + timedelta(days=1))
+                release = f"Codename: {suite}\nValid-Until: {expires}\n {digest}  123 main/binary-amd64/Packages.xz\n"
+                with patch.object(policy, "fetch", side_effect=[({}, release.encode()), ({}, index)]):
+                    if actual == version:
+                        policy.check_packages(suite, version)
+                    else:
+                        with self.assertRaises(ValueError):
+                            policy.check_packages(suite, version)
 
     def test_expired_or_unavailable(self):
         for hours in (-3, 1):

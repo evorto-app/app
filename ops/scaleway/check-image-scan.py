@@ -2,6 +2,8 @@
 import gzip
 import hashlib
 import json
+import lzma
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -28,24 +30,60 @@ def unique(pairs):
     return obj
 
 
-def fetch_tracker():
-    connection = HTTPSConnection(HOST, timeout=30)
+def fetch(host, path, limit):
+    print(f"Checking https://{host}{path}", flush=True)
+    connection = HTTPSConnection(host, timeout=30)
     try:
-        connection.request("GET", FEED, headers={"Accept-Encoding": "gzip"})
+        connection.request("GET", path, headers={"Accept-Encoding": "gzip"})
         response = connection.getresponse()
-        require(response.status == 200, f"Debian tracker HTTP {response.status}")
-        modified, = response.headers.get_all("Last-Modified", [])
-        limit = 150 * 1024 * 1024
+        require(response.status == 200, f"Debian HTTP {response.status}")
+        date, = response.headers.get_all("Date", [])
+        age, = response.headers.get_all("Age", ["0"])
+        elapsed = datetime.now(timezone.utc) - parsedate_to_datetime(date)
+        require(abs(elapsed.total_seconds()) <= 300 and 0 <= int(age) <= (3660 if host == HOST else 300),
+                "Stale Debian HTTP response")
         stream = gzip.GzipFile(fileobj=response) if response.getheader("Content-Encoding") == "gzip" else response
         data = stream.read(limit + 1)
-        require(len(data) <= limit, "Oversized Debian tracker response")
-        return parsedate_to_datetime(modified), json.loads(data, object_pairs_hook=unique)
+        require(len(data) <= limit, "Oversized Debian response")
+        return response.headers, data
     finally:
         connection.close()
 
 
+def fetch_tracker():
+    headers, data = fetch(HOST, FEED, 150 * 1024 * 1024)
+    modified, = headers.get_all("Last-Modified", [])
+    return parsedate_to_datetime(modified), json.loads(data, object_pairs_hook=unique)
+
+
+def check_packages(suite, version):
+    # The tracker can lag package publication and omits trixie-updates.
+    archive = "debian-security" if suite == "trixie-security" else "debian"
+    root = f"/{archive}/dists/{suite}"
+    host = "deb.debian.org"
+    _, release = fetch(host, f"{root}/InRelease", 1024 * 1024)
+    text = release.decode()
+    require(re.findall(r"^Codename: (.+)$", text, re.M) == [suite], "Unexpected Debian suite")
+    if suite != "trixie":  # Stable itself has no Valid-Until field.
+        expires, = re.findall(r"^Valid-Until: (.+)$", text, re.M)
+        require(datetime.now(timezone.utc) < parsedate_to_datetime(expires), "Expired Debian index")
+    index = "main/binary-amd64/Packages.xz"
+    digest, = re.findall(r"^ ([0-9a-f]{64}) +[0-9]+ " + re.escape(index) + "$", text, re.M)
+    _, compressed = fetch(host, f"{root}/{index}", 20 * 1024 * 1024)
+    require(hashlib.sha256(compressed).hexdigest() == digest, "Debian index changed during lookup")
+    packages = lzma.decompress(compressed).decode().split("\n\n")
+    matches = [p.splitlines() for p in packages if re.search(r"(?im)^package:[ \t]*libc6[ \t]*$", p)]
+    require(all(p.startswith("Package: ") for p in packages if p), "Malformed package index")
+    require(len(matches) == (0 if version is None else 1), f"Unexpected libc6 coverage in {suite}")
+    if version is not None:
+        fields = [line for line in matches[0] if line.startswith(("Source:", "Version:", "Architecture:"))]
+        require(fields == ["Source: glibc", f"Version: {version}", "Architecture: amd64"],
+                f"Debian {suite} libc6 changed, check for a fix")
+    print(suite, "amd64 libc6", version or "absent")
+
+
 def check_debian():
-    print(f"Checking https://{HOST}{FEED} for https://{HOST}/tracker/{CVE}", flush=True)
+    print(f"https://{HOST}/tracker/{CVE}", flush=True)
     modified, tracker = fetch_tracker()
     age = datetime.now(timezone.utc) - modified
     require(timedelta(0) <= age <= timedelta(hours=2), "Stale or future Debian tracker")
@@ -58,6 +96,10 @@ def check_debian():
         "nodsa_reason": "",
         "repositories": {"trixie": "2.41-12+deb13u5", "trixie-security": VERSION},
     }, "Debian's trixie assessment or available glibc versions changed")
+    del tracker  # Release the full feed before expanding the package indexes.
+    for suite, version in entry["releases"]["trixie"]["repositories"].items():
+        check_packages(suite, version)
+    check_packages("trixie-updates", None)
     print(f"EVO-170 accepted HIGH {CVE} libc6 {VERSION} for this scan only. "
           f"Still vulnerable. [trixie] - glibc <no-dsa> (Minor issue). Feed {modified.isoformat()}")
 
@@ -79,6 +121,7 @@ def check_scan(report):
     require(report["SchemaVersion"] == 2 and report["ArtifactType"] == "container_image"
             and report["Trivy"]["Version"] in ("0.70.0", "0.74.0")
             and meta["OS"] == {"Family": "debian", "Name": "13.8"}
+            and meta["ImageConfig"]["os"] == "linux"
             and meta["ImageConfig"]["architecture"] == "amd64", "Unexpected scan or OS")
     layers = "".join(layer + "\n" for layer in meta["DiffIDs"][:14])
     dockerfile = Path(__file__).resolve().parents[2] / "Dockerfile"
