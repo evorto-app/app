@@ -395,6 +395,55 @@ describe('CreateAccountComponent load recovery', () => {
     },
   );
 
+  it('displays saved answers for identical prompts and submits them without re-entry', async () => {
+    const saved = [
+      { id: 'second', answer: 'Berlin' },
+      { id: 'first', answer: 'Paris' },
+    ];
+    loadRequirements.mockResolvedValue({
+      ...onboardingRequirements(
+        [...saved, { id: 'added', answer: null }].map((question) => ({
+          ...question,
+          prompt: 'City?',
+          options: [],
+          type: 'shortText',
+        })),
+      ),
+      hasMembership: true,
+    });
+    loadAuthData.mockResolvedValue({
+      email: 'alex@example.org',
+      email_verified: true,
+      family_name: 'Morgan',
+      given_name: 'Alex',
+    });
+    completeOnboarding.mockResolvedValue(undefined);
+    const fixture = TestBed.createComponent(CreateAccountComponent);
+    const root: HTMLElement = fixture.nativeElement;
+    const answer = (id: string) =>
+      root.querySelector<HTMLInputElement>(`[data-question-id="${id}"]`);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      for (const row of saved) expect(answer(row.id)?.value).toBe(row.answer);
+      expect(answer('added')?.value).toBe('');
+    });
+    const added = answer('added');
+    if (!added) throw new Error('Missing added question');
+    added.value = 'London';
+    added.dispatchEvent(new Event('input', { bubbles: true }));
+    root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    fixture.detectChanges();
+    root
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(completeOnboarding).toHaveBeenCalledOnce());
+    expect(completeOnboarding.mock.calls[0][0].answers).toEqual([
+      { questionId: 'second', value: 'Berlin' },
+      { questionId: 'first', value: 'Paris' },
+      { questionId: 'added', value: 'London' },
+    ]);
+  });
+
   it('returns to the originating settings page when the member is already complete', async () => {
     loadRequirements.mockResolvedValue({
       ...onboardingRequirements(),

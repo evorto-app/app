@@ -143,6 +143,7 @@ describe('OnboardingSettingsComponent publication', () => {
     privacyPolicyUrl: enteredValues.privacyPolicyUrl,
     questions: [
       {
+        id: 'question-1',
         options: ['Student', 'Volunteer'],
         prompt: enteredValues.questions[0].prompt,
         type: 'selection',
@@ -416,6 +417,46 @@ describe('OnboardingSettingsComponent publication', () => {
     if (failures.length > 0) {
       throw new AggregateError(failures, 'Onboarding fixture cleanup failed');
     }
+  });
+
+  it('submits the surviving ID after removing an identical sibling and adding a new question', async () => {
+    loadSettings.mockResolvedValueOnce({
+      ...savedSettings,
+      questions: ['first', 'second'].map(
+        (id) =>
+          new TenantOnboardingQuestionRecord({
+            answer: null,
+            id,
+            options: [],
+            prompt: 'Group?',
+            type: 'shortText',
+          }),
+      ),
+    });
+    publishSettings.mockResolvedValue({
+      ...unchangedPublication,
+      questionsChanged: true,
+    });
+    const fixture = createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelectorAll('article')).toHaveLength(2);
+    });
+    fixture.componentInstance['removeQuestion'](0);
+    fixture.componentInstance['addQuestion']();
+    fixture.detectChanges();
+    const input = field(root, 'article:nth-of-type(2) input');
+    input.value = 'Group?';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitForm(root);
+    await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+    expect(publishSettings.mock.calls[0][0].questions).toEqual([
+      { id: 'second', options: [], prompt: 'Group?', type: 'shortText' },
+      { id: null, options: [], prompt: 'Group?', type: 'shortText' },
+    ]);
   });
 
   it.each([

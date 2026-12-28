@@ -42,6 +42,7 @@ import { NotificationService } from '../../core/notification.service';
 import { readTenantSettings } from '../settings/settings-form';
 
 interface OnboardingQuestionFormModel {
+  id: null | string;
   optionsText: string;
   prompt: string;
   type: 'selection' | 'shortText';
@@ -186,6 +187,7 @@ export class OnboardingSettingsComponent {
         privacyPolicyText: settings.policy?.privacyPolicyText ?? '',
         privacyPolicyUrl: settings.policy?.privacyPolicyUrl ?? '',
         questions: settings.questions.map((question) => ({
+          id: question.id,
           optionsText: question.options.join('\n'),
           prompt: question.prompt,
           type: question.type,
@@ -201,7 +203,7 @@ export class OnboardingSettingsComponent {
       ...model,
       questions: [
         ...model.questions,
-        { optionsText: '', prompt: '', type: 'shortText' },
+        { id: null, optionsText: '', prompt: '', type: 'shortText' },
       ],
     }));
   }
@@ -250,6 +252,7 @@ export class OnboardingSettingsComponent {
           privacyPolicyText: value.privacyPolicyText,
           privacyPolicyUrl: value.privacyPolicyUrl,
           questions: value.questions.map((question) => ({
+            id: question.id,
             options:
               question.type === 'selection'
                 ? onboardingOptionsFromText(question.optionsText)

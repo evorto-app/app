@@ -121,14 +121,24 @@ describe('tenant onboarding RPC schemas', () => {
     });
   });
 
+  it('requires an explicit new row or an existing ID so stale clients cannot replace all questions', () => {
+    const decode = Schema.decodeUnknownSync(TenantOnboardingAdminQuestionInput);
+    const question = { options: [], prompt: 'City?', type: 'shortText' };
+    expect(decode({ ...question, id: null }).id).toBeNull();
+    expect(() => decode(question)).toThrow();
+    expect(() => decode({ ...question, id: '' })).toThrow();
+  });
+
   it('retains options on admin question inputs for server validation', () => {
     expect(
       Schema.decodeUnknownSync(TenantOnboardingAdminQuestionInput)({
+        id: 'active',
         options: ['Student', 'Volunteer'],
         prompt: 'How are you joining?',
         type: 'selection',
       }),
     ).toEqual({
+      id: 'active',
       options: ['Student', 'Volunteer'],
       prompt: 'How are you joining?',
       type: 'selection',

@@ -100,6 +100,7 @@ export const TenantOnboardingComplete = asRpcMutation(
 );
 
 export const TenantOnboardingAdminQuestionInput = Schema.Struct({
+  id: Schema.NullOr(Schema.NonEmptyString),
   options: Schema.Array(Schema.String),
   prompt: Schema.String,
   type: TenantOnboardingQuestionType,

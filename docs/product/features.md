@@ -55,8 +55,10 @@ before confirmation. A link-only announcement can open without being listed.
 **Current** — Sign in → Finish setup. Verify the current policy and required
 answers before section access. A second section must ask for its own data.
 Changing policy text or URL triggers acceptance again. Changing external text
-at the same URL is undetectable. Editing or reordering the question set can
-retire the old question IDs and require new answers.
+at the same URL is undetectable. Check that reordering identical questions
+or adding and removing siblings keeps each answer with its question.
+New and edited questions start unanswered, even when a removed prompt
+is added again.
 
 - **Profile** shows contact and home settings. Visit a different section
   and check the warning on Profile. Changing home requires an explicit action.

@@ -11,7 +11,7 @@ import {
   TenantOnboardingRequirementsRecord,
   TenantPrivacyPolicyVersionRecord,
 } from '@shared/rpc-contracts/app-rpcs/onboarding.rpcs';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 
 import type { AppRpcHandlers } from './shared/handler-types';
@@ -32,7 +32,7 @@ import {
   lockTenantForOnboardingSettings,
   normalizeTenantOnboardingQuestions,
   normalizeTenantPrivacyPolicy,
-  onboardingQuestionsMatch,
+  planOnboardingQuestions,
   publishPrivacyPolicyVersionIfChanged,
   resolveCurrentTenantOnboardingSettings,
   resolveTenantOnboardingRequirements,
@@ -467,35 +467,39 @@ export const onboardingHandlers = {
                   tenantId: context.tenant.id,
                 },
               );
-              const storedQuestions = previousSettings.questions.map(
-                (question) => ({
-                  options: [...question.options],
-                  prompt: question.prompt,
-                  type: question.type,
-                }),
-              );
-              const questionsChanged = !onboardingQuestionsMatch(
-                storedQuestions,
+              const plan = yield* planOnboardingQuestions(
+                previousSettings.questions,
                 questions,
               );
-
-              if (questionsChanged) {
-                yield* tx
-                  .update(tenantOnboardingQuestions)
-                  .set({ retiredAt: sql`CURRENT_TIMESTAMP` })
-                  .where(
-                    and(
-                      eq(tenantOnboardingQuestions.tenantId, context.tenant.id),
-                      isNull(tenantOnboardingQuestions.retiredAt),
-                    ),
-                  );
-                if (questions.length > 0) {
+              if (plan.changed) {
+                const tenantId = context.tenant.id;
+                const active = and(
+                  eq(tenantOnboardingQuestions.tenantId, tenantId),
+                  isNull(tenantOnboardingQuestions.retiredAt),
+                );
+                if (plan.retire.length) {
+                  yield* tx
+                    .update(tenantOnboardingQuestions)
+                    .set({ retiredAt: sql`CURRENT_TIMESTAMP` })
+                    .where(
+                      and(
+                        active,
+                        inArray(tenantOnboardingQuestions.id, plan.retire),
+                      ),
+                    );
+                }
+                for (const { id, sortOrder } of plan.move) {
+                  yield* tx
+                    .update(tenantOnboardingQuestions)
+                    .set({ sortOrder })
+                    .where(and(active, eq(tenantOnboardingQuestions.id, id)));
+                }
+                if (plan.insert.length) {
                   yield* tx.insert(tenantOnboardingQuestions).values(
-                    questions.map((question, sortOrder) => ({
+                    plan.insert.map((question) => ({
                       ...question,
                       createdByUserId: user.id,
-                      sortOrder,
-                      tenantId: context.tenant.id,
+                      tenantId,
                     })),
                   );
                 }
@@ -509,7 +513,7 @@ export const onboardingHandlers = {
                 affectedUsers,
                 policyChanged: policyResult.changed,
                 policyVersion: policyResult.policy.version,
-                questionsChanged,
+                questionsChanged: plan.changed,
               };
             }),
           )

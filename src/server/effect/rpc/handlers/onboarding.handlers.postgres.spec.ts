@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from '@effect/vitest';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { ConfigProvider, Effect, Layer } from 'effect';
+import { ConfigProvider, Effect, Layer, Schema } from 'effect';
 import { Pool } from 'pg';
 
 import { databaseLayer } from '../../../../db';
@@ -24,6 +24,7 @@ import {
   RpcRequestContext,
   type RpcRequestContextShape,
 } from '../../../../shared/rpc-contracts/app-rpcs';
+import { User } from '../../../../types/custom/user';
 import { onboardingHandlers } from './onboarding.handlers';
 import { RpcAccess } from './shared/rpc-access.service';
 
@@ -36,6 +37,7 @@ const database = drizzle<typeof relations>({ client: pool, relations });
 
 const tenantId = createId();
 const otherTenantId = createId();
+const settingsTenantId = createId();
 const tenantIds = [tenantId, otherTenantId];
 const policyVersionId = createId();
 const defaultRoleId = createId();
@@ -115,6 +117,11 @@ const completeOnboarding = (context: RpcRequestContextShape) =>
 describe('tenant onboarding and profile persistence', () => {
   beforeAll(async () => {
     await database.insert(tenants).values({
+      domain: `${settingsTenantId}.onboarding.example`,
+      id: settingsTenantId,
+      name: 'Onboarding settings tenant',
+    });
+    await database.insert(tenants).values({
       domain: `${tenantId}.onboarding.example`,
       id: tenantId,
       name: 'Onboarding role assignment tenant',
@@ -167,30 +174,31 @@ describe('tenant onboarding and profile persistence', () => {
   });
 
   afterAll(async () => {
+    const cleanupIds = [...tenantIds, settingsTenantId];
     await database
       .delete(tenantOnboardingQuestionAnswers)
-      .where(inArray(tenantOnboardingQuestionAnswers.tenantId, tenantIds));
+      .where(inArray(tenantOnboardingQuestionAnswers.tenantId, cleanupIds));
     await database
       .delete(tenantOnboardingQuestions)
-      .where(inArray(tenantOnboardingQuestions.tenantId, tenantIds));
+      .where(inArray(tenantOnboardingQuestions.tenantId, cleanupIds));
     await database
       .delete(tenantStripeTaxRates)
-      .where(inArray(tenantStripeTaxRates.tenantId, tenantIds));
+      .where(inArray(tenantStripeTaxRates.tenantId, cleanupIds));
     await database
       .delete(rolesToTenantUsers)
-      .where(inArray(rolesToTenantUsers.tenantId, tenantIds));
+      .where(inArray(rolesToTenantUsers.tenantId, cleanupIds));
     await database
       .delete(tenantPrivacyPolicyAcceptances)
-      .where(inArray(tenantPrivacyPolicyAcceptances.tenantId, tenantIds));
+      .where(inArray(tenantPrivacyPolicyAcceptances.tenantId, cleanupIds));
     await database
       .delete(usersToTenants)
-      .where(inArray(usersToTenants.tenantId, tenantIds));
+      .where(inArray(usersToTenants.tenantId, cleanupIds));
     await database
       .delete(tenantPrivacyPolicyVersions)
-      .where(inArray(tenantPrivacyPolicyVersions.tenantId, tenantIds));
-    await database.delete(roles).where(inArray(roles.tenantId, tenantIds));
+      .where(inArray(tenantPrivacyPolicyVersions.tenantId, cleanupIds));
+    await database.delete(roles).where(inArray(roles.tenantId, cleanupIds));
     await database.delete(users).where(inArray(users.id, userIds));
-    await database.delete(tenants).where(inArray(tenants.id, tenantIds));
+    await database.delete(tenants).where(inArray(tenants.id, cleanupIds));
     await pool.end();
   });
 
@@ -348,6 +356,194 @@ describe('tenant onboarding and profile persistence', () => {
   });
 
   it.effect(
+    'keeps each member’s answers by active section ID through publication and resubmission',
+    () =>
+      Effect.gen(function* () {
+        const foreignId = createId();
+        const question = {
+          id: null,
+          options: [],
+          prompt: 'Group?',
+          type: 'shortText' as const,
+        };
+        yield* Effect.promise(async () => {
+          await database.insert(tenantOnboardingQuestions).values({
+            ...question,
+            id: foreignId,
+            tenantId: otherTenantId,
+          });
+          await database.insert(tenantOnboardingQuestionAnswers).values({
+            answer: 'Other section',
+            questionId: foreignId,
+            tenantId: otherTenantId,
+            userId: existingUserId,
+          });
+        });
+
+        const contextFor = (id: string): RpcRequestContextShape => {
+          const email = `${id}@example.com`;
+          const auth0Id = `auth0|${id}`;
+          const context = createRequestContext({ auth0Id, email });
+          return {
+            ...context,
+            tenant: {
+              ...context.tenant,
+              id: settingsTenantId,
+              domain: `${settingsTenantId}.onboarding.example`,
+            },
+            permissions: ['admin:changeSettings'],
+            user: Schema.decodeUnknownSync(User)({
+              auth0Id,
+              communicationEmail: email,
+              email,
+              firstName: 'Test',
+              id,
+              lastName: 'Member',
+              permissions: ['admin:changeSettings'],
+              roleIds: [],
+            }),
+            userAssigned: true,
+          };
+        };
+        const admin = contextFor(existingUserId);
+        const publish = (
+          questions: Parameters<
+            (typeof onboardingHandlers)['onboarding.publishSettings']
+          >[0]['questions'],
+          privacyPolicyText = 'Section policy',
+        ) =>
+          onboardingHandlers['onboarding.publishSettings']({
+            privacyPolicyText,
+            privacyPolicyUrl: '',
+            questions,
+          }).pipe(Effect.provideService(RpcRequestContext, admin));
+        const read = (id: string) =>
+          onboardingHandlers['onboarding.requirements']().pipe(
+            Effect.provideService(RpcRequestContext, contextFor(id)),
+          );
+        yield* publish([question, question, question]);
+        const initial = yield* read(existingUserId);
+        const [first, second, third] = initial.questions;
+        if (!initial.policy)
+          return yield* Effect.die(new Error('Missing published policy'));
+        const version = initial.policy.id;
+        const submit = (
+          id: string,
+          answers: { questionId: string; value: string }[],
+        ) =>
+          onboardingHandlers['onboarding.complete']({
+            acceptedPrivacyPolicy: true,
+            answers,
+            communicationEmail: `${id}@example.com`,
+            firstName: 'Test',
+            lastName: 'Member',
+            policyVersionId: version,
+          }).pipe(Effect.provideService(RpcRequestContext, contextFor(id)));
+        const members = [existingUserId, newMemberUserId];
+        for (const id of members) {
+          yield* submit(
+            id,
+            initial.questions.map(({ id: questionId }, index) => ({
+              questionId,
+              value: `${id}-${index}`,
+            })),
+          );
+        }
+        for (const invalid of [[first, first], [{ ...first, id: foreignId }]]) {
+          const failure = yield* publish(invalid, 'Must roll back').pipe(
+            Effect.flip,
+          );
+          expect(failure._tag).toBe('TenantOnboardingValidationError');
+        }
+        expect((yield* read(existingUserId)).policy?.id).toBe(version);
+        expect(
+          (yield* read(existingUserId)).questions.map((q) => q.id),
+        ).toEqual([first.id, second.id, third.id]);
+        expect((yield* publish([second, first, third])).questionsChanged).toBe(
+          true,
+        );
+        for (const id of members) {
+          const reordered = yield* read(id);
+          expect(reordered.complete).toBe(true);
+          expect(reordered.questions.map((q) => q.answer)).toEqual([
+            `${id}-1`,
+            `${id}-0`,
+            `${id}-2`,
+          ]);
+        }
+        yield* publish([second, first]);
+        expect((yield* read(existingUserId)).complete).toBe(true);
+        yield* publish([second, question, { ...first, prompt: 'New group?' }]);
+        const changed = yield* read(existingUserId);
+        expect(changed.complete).toBe(false);
+        expect(changed.questions.map((q) => q.answer)).toEqual([
+          `${existingUserId}-1`,
+          null,
+          null,
+        ]);
+        expect(changed.questions[0].id).toBe(second.id);
+        for (const added of changed.questions.slice(1)) {
+          expect(initial.questions.map((q) => q.id)).not.toContain(added.id);
+        }
+        expect((yield* publish([third]).pipe(Effect.flip))._tag).toBe(
+          'TenantOnboardingValidationError',
+        );
+        expect((yield* submit(existingUserId, []).pipe(Effect.flip))._tag).toBe(
+          'TenantOnboardingValidationError',
+        );
+        const savedAnswers = () =>
+          Effect.promise(() =>
+            database
+              .select()
+              .from(tenantOnboardingQuestionAnswers)
+              .where(
+                inArray(tenantOnboardingQuestionAnswers.questionId, [
+                  first.id,
+                  second.id,
+                  third.id,
+                  foreignId,
+                ]),
+              ),
+          );
+        expect(yield* savedAnswers()).toHaveLength(7);
+        yield* submit(
+          existingUserId,
+          changed.questions.map(({ answer, id }) => ({
+            questionId: id,
+            value: answer ?? 'New',
+          })),
+        );
+        expect((yield* read(existingUserId)).complete).toBe(true);
+        expect(
+          (yield* read(newMemberUserId)).questions.map((q) => q.answer),
+        ).toEqual([`${newMemberUserId}-1`, null, null]);
+        const rows = yield* savedAnswers();
+        expect(rows.filter((row) => row.questionId === second.id)).toHaveLength(
+          2,
+        );
+        expect(
+          rows.filter((row) => row.userId === newMemberUserId),
+        ).toHaveLength(3);
+        expect(rows.find((row) => row.questionId === foreignId)?.answer).toBe(
+          'Other section',
+        );
+        const policyOnly = yield* publish(changed.questions, 'Revised policy');
+        expect(policyOnly).toMatchObject({
+          policyChanged: true,
+          questionsChanged: false,
+          affectedUsers: 2,
+        });
+        const revised = yield* read(existingUserId);
+        expect(revised.complete).toBe(false);
+        expect(revised.questions.map((q) => q.answer)).toEqual([
+          `${existingUserId}-1`,
+          'New',
+          'New',
+        ]);
+      }).pipe(Effect.provide(handlerLayer)),
+  );
+
+  it.effect(
     'does not restore defaults for a roleless member and grants them to a new membership',
     () =>
       Effect.gen(function* () {
@@ -375,7 +571,12 @@ describe('tenant onboarding and profile persistence', () => {
           database
             .select({ id: usersToTenants.id })
             .from(usersToTenants)
-            .where(eq(usersToTenants.userId, newMemberUserId)),
+            .where(
+              and(
+                eq(usersToTenants.userId, newMemberUserId),
+                eq(usersToTenants.tenantId, tenantId),
+              ),
+            ),
         );
         expect(newMemberships).toHaveLength(1);
         const newMembershipId = newMemberships[0]?.id;

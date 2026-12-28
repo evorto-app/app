@@ -2,7 +2,10 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { Effect } from 'effect';
 
 import type { DatabaseClient } from '../../db';
-import type { TenantOnboardingQuestionType } from '../../shared/rpc-contracts/app-rpcs/onboarding.rpcs';
+import type {
+  TenantOnboardingAdminQuestionInput,
+  TenantOnboardingQuestionType,
+} from '../../shared/rpc-contracts/app-rpcs/onboarding.rpcs';
 
 import {
   tenantOnboardingQuestionAnswers,
@@ -18,11 +21,17 @@ import {
   TenantOnboardingValidationError,
 } from '../../shared/rpc-contracts/app-rpcs/onboarding.errors';
 
-export interface NormalizedTenantOnboardingQuestion {
+interface NormalizedTenantOnboardingQuestion {
+  id: null | string;
   options: string[];
   prompt: string;
   type: TenantOnboardingQuestionType;
 }
+type ActiveQuestion = Pick<
+  typeof tenantOnboardingQuestions.$inferSelect,
+  'id' | 'options' | 'prompt' | 'sortOrder' | 'type'
+>;
+
 export interface NormalizedTenantPrivacyPolicy {
   privacyPolicyText: null | string;
   privacyPolicyUrl: null | string;
@@ -324,11 +333,7 @@ export const normalizeTenantPrivacyPolicy = Effect.fn(
 export const normalizeTenantOnboardingQuestions = Effect.fn(
   'normalizeTenantOnboardingQuestions',
 )(function* (
-  questions: readonly {
-    options: readonly string[];
-    prompt: string;
-    type: TenantOnboardingQuestionType;
-  }[],
+  questions: readonly (typeof TenantOnboardingAdminQuestionInput.Type)[],
 ) {
   const normalized: NormalizedTenantOnboardingQuestion[] = [];
   for (const [index, question] of questions.entries()) {
@@ -377,25 +382,56 @@ export const normalizeTenantOnboardingQuestions = Effect.fn(
       );
     }
 
-    normalized.push({ options, prompt, type: question.type });
+    normalized.push({ id: question.id, options, prompt, type: question.type });
   }
   return normalized;
 });
 
-export const onboardingQuestionsMatch = (
-  stored: readonly NormalizedTenantOnboardingQuestion[],
-  next: readonly NormalizedTenantOnboardingQuestion[],
-): boolean =>
-  stored.length === next.length &&
-  stored.every(
-    (question, index) =>
-      question.prompt === next[index]?.prompt &&
-      question.type === next[index]?.type &&
-      question.options.length === next[index]?.options.length &&
-      question.options.every(
-        (option, optionIndex) => option === next[index]?.options[optionIndex],
-      ),
-  );
+export const planOnboardingQuestions = Effect.fn('planOnboardingQuestions')(
+  function* (
+    stored: readonly ActiveQuestion[],
+    next: readonly NormalizedTenantOnboardingQuestion[],
+  ) {
+    // Only an active ID in this section can carry answers, and only once.
+    const remaining = new Map(
+      stored.map((question) => [question.id, question]),
+    );
+    const retire: string[] = [];
+    const insert: Omit<ActiveQuestion, 'id'>[] = [];
+    const move: { id: string; sortOrder: number }[] = [];
+    for (const [sortOrder, { id, options, prompt, type }] of next.entries()) {
+      if (id !== null) {
+        const current = remaining.get(id);
+        if (!current) {
+          return yield* new TenantOnboardingValidationError({
+            field: `questions.${sortOrder}.id`,
+            message:
+              'These questions no longer match the saved setup. Reload the page before publishing.',
+          });
+        }
+        remaining.delete(id);
+        if (
+          current.prompt === prompt &&
+          current.type === type &&
+          current.options.length === options.length &&
+          current.options.every((option, index) => option === options[index])
+        ) {
+          if (current.sortOrder !== sortOrder) move.push({ id, sortOrder });
+          continue;
+        }
+        retire.push(id);
+      }
+      insert.push({ options, prompt, sortOrder, type });
+    }
+    retire.push(...remaining.keys());
+    // A policy-only save must leave even non-contiguous legacy positions alone.
+    const changed =
+      retire.length > 0 ||
+      insert.length > 0 ||
+      stored.some((question, index) => question.id !== next[index]?.id);
+    return { changed, insert, move, retire };
+  },
+);
 
 export const publishPrivacyPolicyVersionIfChanged = Effect.fn(
   'publishPrivacyPolicyVersionIfChanged',
