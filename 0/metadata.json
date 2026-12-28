@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MAZ8KSRMBSV6W3SXEWDX5DPA",
+  "session_id": "01a2be85-f3c8-7361-b009-8e4f2648abe5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T21:23:58.934307Z",
+  "branch": "heddendorp/d59-question-ids",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/keep-unchanged-onboarding-answers.md",
+    "PRODUCT.md",
+    "docs/product/features.md",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.spec.ts",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.ts",
+    "src/app/core/create-account/create-account.component.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.ts",
+    "src/server/onboarding/tenant-onboarding.service.spec.ts",
+    "src/server/onboarding/tenant-onboarding.service.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.ts",
+    "tests/docs/users/tenant-onboarding.doc.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "2d5c11af0a16",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 80564,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1522685,
+    "output_tokens": 11436,
+    "api_call_count": 31
+  },
+  "redaction": {
+    "replacements": 5,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 1,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

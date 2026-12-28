@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MAZ8KSRMBSV6W3SXEWDX5DPA",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/d59-question-ids",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/keep-unchanged-onboarding-answers.md",
+    "PRODUCT.md",
+    "docs/product/features.md",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.spec.ts",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.ts",
+    "src/app/core/create-account/create-account.component.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.ts",
+    "src/server/onboarding/tenant-onboarding.service.spec.ts",
+    "src/server/onboarding/tenant-onboarding.service.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.ts",
+    "tests/docs/users/tenant-onboarding.doc.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 80564,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1522685,
+    "output_tokens": 11436,
+    "api_call_count": 31
+  },
+  "redaction": {
+    "replacements": 5,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 1,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
