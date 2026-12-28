@@ -3,7 +3,7 @@
   "checkpoint_id": "01MAZ8KSRMBSV6W3SXEWDX5DPA",
   "session_id": "01a2be85-f3c8-7361-b009-8e4f2648abe5",
   "strategy": "manual-commit",
-  "created_at": "2026-12-28T21:23:58.934307Z",
+  "created_at": "2026-12-28T21:24:18.570947Z",
   "branch": "heddendorp/d59-question-ids",
   "checkpoints_count": 1,
   "files_touched": [
@@ -24,13 +24,15 @@
   "agent": "Codex",
   "model": "gpt-6.3-astra",
   "turn_id": "2d5c11af0a16",
-  "compact_transcript_start": 0,
+  "checkpoint_transcript_start": 225,
+  "transcript_lines_at_start": 225,
+  "compact_transcript_start": 41,
   "token_usage": {
-    "input_tokens": 80564,
+    "input_tokens": 3769,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 1522685,
-    "output_tokens": 11436,
-    "api_call_count": 31
+    "cache_read_tokens": 328961,
+    "output_tokens": 592,
+    "api_call_count": 4
   },
   "redaction": {
     "replacements": 5,
