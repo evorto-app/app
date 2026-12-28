@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MAZ95EMJWNJCP5X3MVWVDN1B",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/d43-ui-fixes",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "src/app/admin/user-list/member-onboarding-answers-dialog.component.html",
+    "src/app/admin/user-list/member-onboarding-answers-dialog.component.spec.ts",
+    "src/app/admin/user-list/member-onboarding-answers-dialog.component.ts",
+    "tests/specs/events/registration-answers.spec.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 51332,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 9298763,
+    "output_tokens": 15744,
+    "api_call_count": 116,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 19461,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 6,
+      "entropy": 19824,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

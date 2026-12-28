@@ -1,0 +1,17 @@
+Dog assigns exclusive verification slot now for bd5cdd9e28626559d51e4deb866892079f05e555. Run planned 375/1440 spacing states, PostgreSQL, access and refresh tests, lint/types under repo lock, disposable data only. Preserve Lukas’s superseding decision and Franz’s changes. No merge with Section Admin yet. Retain logs and evidence, clean up and explicitly release to Dog. D-56 withdrawn as stale. No pushes or external actions until coordination.
+
+---
+
+When you're done with Answers verification and cleanup, hand the exclusive slot directly to Restore Image Checks 775a71cb-f0c3-4c55-b968-2d91829cc1a4 via SendSessionMessage and confirm to Dog. If already released to Dog, tell me instead. No reacquisition.
+
+---
+
+D-59 approved keeping unchanged onboarding answers. A separate settings workspace owns this. Keep your PR scope unchanged and flag any interaction with active-only reads or cleanup in the report. Preserve planned slot handoff to image verification.
+
+---
+
+Lukas explicitly directs us to fix and push the verified Answers changes directly. Independent review passed. Recheck clean bd5cdd9e28626559d51e4deb866892079f05e555, origin evorto-app/app, open ready https://github.com/evorto-app/app/pull/281 auto-merge off, direct evo-70-registration-and-onboarding-answers and PR head both af1b7e49d743c35fb5122bd8ee05d57587d6f589. Verify main dd4b8a41 included. If unchanged, normal fast-forward push now of exactly that reviewed two-file spacing and SQL fix, preserving Franz’s work, authorship, history, title and body. Stop for concurrent changes and report. Verify remote refs, monitor full hosted CI and automated reviews to completion. Resolve only the two factual spacing and query discussions if addressed on published head with concise evidence. No separate outreach, merge, auto-merge, deployment, shared runs or dependency edits. Report links, new findings and separate EVO-170 failures.
+
+---
+
+Triage new threads 5079072449 and 5079072456 against published bd5cdd9e and current time rules. If straightforward, prepare narrow local fixes and tests preserving behavior, with no new grouping policy. Assess Unicode impact separately. Keep existing verified spacing/query changes. No push until review. Lightweight checks only, onboarding owns slot. Report exact delta and verification needed.
