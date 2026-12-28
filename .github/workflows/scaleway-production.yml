@@ -262,11 +262,16 @@ jobs:
           image-ref: ${{ steps.image.outputs.reference }}
           version: v0.70.0
           cache: false
-          format: table
+          format: json
+          list-all-pkgs: true
+          output: ${{ runner.temp }}/image-scan.json
           severity: HIGH,CRITICAL
           ignore-unfixed: false
-          exit-code: "1"
+          exit-code: "0"
           hide-progress: true
+
+      - name: Enforce image scan and recheck Debian risk acceptance
+        run: python3 ops/scaleway/check-image-scan.py "${RUNNER_TEMP}/image-scan.json"
 
       - name: Verify production infrastructure has no pending changes
         env:

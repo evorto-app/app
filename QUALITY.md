@@ -323,6 +323,30 @@ that reduce collection are not evidence of a complete run.
 Marking ready is not merge approval. After Lukas approves, auto-merge may wait
 for required checks and reviews on the current PR; do not bypass protections.
 
+### Temporary image risk acceptance (EVO-170)
+
+Lukas Heddendorp owns the decision to retain the pinned Google Distroless
+Debian 13 image while [Debian lists CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838)
+as vulnerable but explicitly records `[trixie] - glibc <no-dsa> (Minor issue)`.
+This is a local character conversion issue. The HIGH finding remains visible.
+Neither absence of a fix nor absence of an advisory suffices.
+
+Acceptance expires after each scan. Local, PR, staging and promotion checks
+require the reviewed amd64 base layers, Debian and Node inventories, and only
+this HIGH finding in libc6 from glibc `2.41-12+deb13u6`. Trivy writes the full
+HIGH/CRITICAL JSON report. Scanner errors still fail the step. Python 3 checks
+the report and fetches the [official tracker](https://security-tracker.debian.org/tracker/data/json)
+over HTTPS each time. Allow at most two hours from Last-Modified for feed
+generation and the one-hour cache. An outage, missing coverage, additional
+findings including secrets, or changed trixie evidence blocks the gate.
+
+On a fix or changed assessment, review immediately, update the base digest
+to a fixed build, remove the temporary checker and tests, and restore direct
+Trivy table output with exit code 1 for findings in all four image checks.
+Verify the fixed image and SBOM before merging. To exercise the policy against
+a captured report from either pinned scanner, run
+`python3 -B ops/scaleway/test-image-scan.py <report.json>`.
+
 ### Production provider certification
 
 The protected GitHub **Production Provider Certification** job is the required
