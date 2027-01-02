@@ -6,9 +6,9 @@ required grants and where they are checked. This is the companion to
 [EVO-113](https://linear.app/evorto/issue/EVO-113).
 
 **Current** describes the [reviewed source](https://github.com/evorto-app/app/tree/82cf46fd8bd86d9f410a829dbb3b154fec6cae5c)
-on 20 December 2026. **Gap** identifies an existing workflow that still
-differs from Product. **Planned** describes an entry or action that is
-missing on that revision. Use the linked scenarios to verify behavior.
+on 20 December 2026, with the EVO-44 role update below. **Gap** identifies
+an existing workflow that still differs from Product. **Planned** describes
+an entry or action that is still missing. Use the linked scenarios to verify behavior.
 Availability in a deployed environment needs a separate check.
 
 [Discover](#find-an-event) · [Join](#join-and-manage-an-account) ·
@@ -283,11 +283,14 @@ change. The following workflows are absent from the reviewed app.
 **Current** — Admin Tools opens the section's settings and membership tools.
 Check each with the appropriate [section permissions](permissions.md#section-administration).
 
-- **Members and Member roles** — search users, inspect roles and assign
-  them. **Gap** — custom roles can still carry powerful management grants.
-  The protected Section Admin and last-holder checks, bulk assignment,
-  visible onboarding answers and cross-event history are pending. Test
-  retained administration, a changed filter and overlapping sections.
+- **Members and Member roles** — search members and inspect their roles.
+  Only Section Admins and platform administrators can manage custom roles
+  and change one member's assignments at a time. The built-in **Section Admin**
+  role cannot be edited or deleted. [Test the handover](../../tests/specs/admin/section-admin-role.spec.ts)
+  by appointing a successor before stepping down. Removing the last holder
+  must fail even if another section has an admin.
+  **Planned** — bulk assignment, visible onboarding answers and cross-event
+  history. Test changed filters and overlapping sections when adding bulk changes.
 - **Appearance** controls public branding, Home and footer links. Members
   Hub has a separate audience and editable resources. **Planned** — section
   pages should accept an eleventh slug, reject a duplicate within one
