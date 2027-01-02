@@ -89,6 +89,7 @@ describe('EventOrganize contact links', () => {
     canApproveRegistrations: boolean,
     adaStatus: 'CONFIRMED' | 'PENDING' = 'CONFIRMED',
   ): Overview => ({
+    moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
     registrationOptions: [
       {
         canApproveRegistrations,

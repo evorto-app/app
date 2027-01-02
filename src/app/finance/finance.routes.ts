@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../core/guards/permission.guard';
+import { eventOrganizerGuard } from '../events/guards/event-organizer.guard';
 
 export const FINANCE_ROUTES: Routes = [
   {
@@ -17,6 +18,18 @@ export const FINANCE_ROUTES: Routes = [
           ),
         path: 'transactions',
         title: 'Transactions',
+      },
+      {
+        canActivate: [permissionGuard, eventOrganizerGuard],
+        data: {
+          permissions: ['finance:viewTransactions'],
+        },
+        loadComponent: () =>
+          import('./event-finance-summary/event-finance-summary.component').then(
+            (m) => m.EventFinanceSummaryComponent,
+          ),
+        path: 'events/:eventId',
+        title: 'Event money summary',
       },
       {
         canActivate: [permissionGuard],

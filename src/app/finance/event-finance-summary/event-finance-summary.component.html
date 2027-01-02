@@ -1,0 +1,17 @@
+<div class="px-2 lg:px-0">
+  <div class="mb-4 grid gap-1">
+    <a
+      mat-button
+      class="justify-self-start"
+      [routerLink]="['/events', eventId(), 'organize']"
+    >
+      Back to organizing
+    </a>
+    <h1 class="title-large wrap-anywhere">
+      {{
+        eventQuery.isSuccess() ? eventQuery.data().title : "Event money summary"
+      }}
+    </h1>
+  </div>
+  <app-event-money-summary [eventId]="eventId()" />
+</div>

@@ -1,0 +1,110 @@
+<section
+  class="border-outline-variant @container grid gap-4 border-t pt-6"
+  aria-labelledby="event-money-summary-title"
+>
+  <h2 id="event-money-summary-title" class="title-large">Money summary</h2>
+
+  @if (summaryQuery.isPending()) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="bg-surface-container rounded-lg p-4"
+    >
+      Loading money summary…
+    </div>
+  } @else if (view(); as summary) {
+    @if (summaryQuery.isError()) {
+      <div
+        role="status"
+        class="bg-surface-container flex flex-col items-start gap-3 rounded-lg p-4"
+      >
+        <p class="body-medium">
+          The latest amounts could not be loaded. The numbers below may be out
+          of date. Select Try again.
+        </p>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="summaryQuery.isFetching()"
+          (click)="summaryQuery.refetch()"
+        >
+          {{ summaryQuery.isFetching() ? "Retrying…" : "Try again" }}
+        </button>
+      </div>
+    }
+    @if (summary.empty) {
+      <p class="text-on-surface-variant">
+        No payments, refunds or receipts to settle for this event yet.
+      </p>
+    } @else {
+      <div
+        role="group"
+        aria-labelledby="event-money-summary-payments-title"
+        class="grid gap-3"
+      >
+        <h3 id="event-money-summary-payments-title" class="title-medium">
+          Payments
+        </h3>
+        <dl
+          class="grid grid-cols-2 gap-x-6 gap-y-3 @xl:grid-cols-3 @4xl:grid-cols-5"
+        >
+          @for (row of summary.payments; track row.label) {
+            <div>
+              <dt class="body-small text-on-surface-variant">
+                {{ row.label }}
+              </dt>
+              <dd class="title-medium mt-1 break-words">{{ row.value }}</dd>
+              @for (note of row.notes; track note) {
+                <dd class="body-small text-on-surface-variant">{{ note }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      </div>
+
+      <div
+        role="group"
+        aria-labelledby="event-money-summary-receipts-title"
+        class="grid gap-3"
+      >
+        <h3 id="event-money-summary-receipts-title" class="title-medium">
+          Receipt amounts
+        </h3>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 @xl:grid-cols-3">
+          @for (row of summary.receipts; track row.label) {
+            <div>
+              <dt class="body-small text-on-surface-variant">
+                {{ row.label }}
+              </dt>
+              <dd class="title-medium mt-1 break-words">{{ row.value }}</dd>
+              @for (note of row.notes; track note) {
+                <dd class="body-small text-on-surface-variant">{{ note }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      </div>
+    }
+  } @else {
+    <div
+      role="alert"
+      class="bg-error-container text-on-error-container flex flex-col items-start gap-3 rounded-lg p-4"
+    >
+      <div>
+        <h3 class="title-medium">Money summary could not be loaded</h3>
+        <p class="body-medium mt-1">
+          The money for this event could not be shown right now. Select Try
+          again.
+        </p>
+      </div>
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="summaryQuery.isFetching()"
+        (click)="summaryQuery.refetch()"
+      >
+        {{ summaryQuery.isFetching() ? "Retrying…" : "Try again" }}
+      </button>
+    </div>
+  }
+</section>

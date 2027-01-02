@@ -156,6 +156,7 @@ describe('event organizer error notifications', () => {
         {
           provide: ConfigService,
           useValue: {
+            permissions: [],
             tenant: {
               receiptSettings: {
                 allowOther: false,
@@ -194,6 +195,9 @@ describe('event organizer error notifications', () => {
               getRegistrationStatus: inactiveQuery('registration-status'),
             },
             finance: {
+              events: {
+                budget: { queryKey: () => ['budget'] },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationFn: createUpload }),
@@ -859,7 +863,10 @@ describe('organizer cancellation outcome feedback', () => {
       providers: [
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         provideTanStackQuery(queryClient),
-        { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
+        {
+          provide: ConfigService,
+          useValue: { permissions: [], updateTitle: vi.fn() },
+        },
         {
           provide: MatDialog,
           useValue: { open: () => ({ afterClosed: () => of(true) }) },
@@ -900,6 +907,9 @@ describe('organizer cancellation outcome feedback', () => {
               },
             },
             finance: {
+              events: {
+                budget: { queryKey: () => ['budget'] },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationKey: ['receipt-upload'] }),
@@ -1374,9 +1384,13 @@ describe('EventOrganize receipt submission outcomes', () => {
         },
         {
           provide: ConfigService,
-          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+          useValue: {
+            permissions: [],
+            tenant,
+            updateTitle: vi.fn(),
+          } satisfies Pick<
             ConfigService,
-            'tenant' | 'updateTitle'
+            'permissions' | 'tenant' | 'updateTitle'
           >,
         },
         {
@@ -1431,6 +1445,10 @@ describe('EventOrganize receipt submission outcomes', () => {
                     keyPrefix: 'rpc',
                     pathSegments: ['events', 'getOrganizeOverview'],
                     queryFn: async () => ({
+                      moneyAccess: {
+                        canViewBudget: false,
+                        canViewFinanceSummary: false,
+                      },
                       registrationOptions: [],
                       stats: { capacity: 0, checkedIn: 0, registered: 0 },
                     }),
@@ -1438,6 +1456,16 @@ describe('EventOrganize receipt submission outcomes', () => {
               },
             },
             finance: {
+              events: {
+                budget: {
+                  queryKey: (input: { eventId: string }) =>
+                    createRpcQueryKey(['finance', 'events', 'budget'], {
+                      input,
+                      keyPrefix: 'rpc',
+                      type: 'query',
+                    }),
+                },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: (): UploadOptions => ({
@@ -2789,6 +2817,7 @@ describe('EventOrganize email list copying', () => {
     registrationOptions: Overview['registrationOptions'],
   ) => {
     const overview: Overview = {
+      moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
       registrationOptions,
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     };
@@ -2800,7 +2829,10 @@ describe('EventOrganize email list copying', () => {
         { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         { provide: Clipboard, useValue: { copy } },
-        { provide: ConfigService, useValue: { updateTitle: vi.fn() } },
+        {
+          provide: ConfigService,
+          useValue: { permissions: [], updateTitle: vi.fn() },
+        },
         { provide: NotificationService, useValue: { showError, showSuccess } },
         {
           provide: APP_RPC_CLIENT,
@@ -3089,9 +3121,13 @@ describe('EventOrganize registration workbook downloads', () => {
         { provide: TENANT_DATE_PIPE_TIMEZONE, useValue: 'Europe/Berlin' },
         {
           provide: ConfigService,
-          useValue: { tenant, updateTitle: vi.fn() } satisfies Pick<
+          useValue: {
+            permissions: [],
+            tenant,
+            updateTitle: vi.fn(),
+          } satisfies Pick<
             ConfigService,
-            'tenant' | 'updateTitle'
+            'permissions' | 'tenant' | 'updateTitle'
           >,
         },
         {
@@ -3139,6 +3175,10 @@ describe('EventOrganize registration workbook downloads', () => {
                         });
                       }
                       return {
+                        moneyAccess: {
+                          canViewBudget: false,
+                          canViewFinanceSummary: false,
+                        },
                         registrationOptions: [],
                         stats: { capacity: 0, checkedIn: 0, registered: 0 },
                       };

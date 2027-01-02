@@ -126,6 +126,7 @@ describe('EventOrganize actions', () => {
       },
     });
     organizeOverview.mockResolvedValue({
+      moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
       registrationOptions: [],
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     });
@@ -160,6 +161,7 @@ describe('EventOrganize actions', () => {
         {
           provide: ConfigService,
           useValue: {
+            permissions: [],
             tenant: {
               receiptSettings: { allowOther: false, receiptCountries: ['NL'] },
             },
@@ -204,6 +206,9 @@ describe('EventOrganize actions', () => {
               },
             },
             finance: {
+              events: {
+                budget: { queryKey: () => ['budget'] },
+              },
               receiptMedia: {
                 createUpload: {
                   mutationOptions: () => ({ mutationFn: createUpload }),
@@ -295,6 +300,7 @@ describe('EventOrganize actions', () => {
 
   const withApplication = (paymentSetupRequired: boolean) => {
     organizeOverview.mockResolvedValue({
+      moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
       registrationOptions: [
         {
           canApproveRegistrations: true,

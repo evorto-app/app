@@ -652,6 +652,13 @@ export const EventsGetOrganizeOverviewStats = Schema.Struct({
   registered: NonNegativeInteger,
 });
 
+export const EventsGetOrganizeOverviewMoneyAccess = Schema.Struct({
+  /** The four budget totals on the organize page. */
+  canViewBudget: Schema.Boolean,
+  /** The detailed money summary of this event in Finance. */
+  canViewFinanceSummary: Schema.Boolean,
+});
+
 export const EventsGetOrganizeOverview = asRpcQuery(
   Rpc.make('events.getOrganizeOverview', {
     error: EventsOrganizeRpcError,
@@ -659,6 +666,11 @@ export const EventsGetOrganizeOverview = asRpcQuery(
       eventId: Schema.NonEmptyString,
     }),
     success: Schema.Struct({
+      /**
+       * Which money views this viewer may open for the event. The amounts come
+       * from their own finance queries, which check the same rules again.
+       */
+      moneyAccess: EventsGetOrganizeOverviewMoneyAccess,
       registrationOptions: Schema.Array(EventsGetOrganizeOverviewOption),
       stats: EventsGetOrganizeOverviewStats,
     }),

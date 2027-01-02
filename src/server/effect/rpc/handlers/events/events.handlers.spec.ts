@@ -854,7 +854,10 @@ describe('organizer overview authorization', () => {
       ).pipe(Effect.provide(layer));
 
       expect(canOrganize).toBe(true);
+      // The mock returns no attendee rows, so the overview sees no organizer
+      // registration; the flags are covered with a real row below.
       expect(overview).toEqual({
+        moneyAccess: { canViewBudget: false, canViewFinanceSummary: false },
         registrationOptions: [],
         stats: { capacity: 0, checkedIn: 0, registered: 0 },
       });
@@ -863,36 +866,109 @@ describe('organizer overview authorization', () => {
   );
 
   it.effect.each([
-    'events:organizeAll' as const,
-    'finance:manageReceipts' as const,
-  ])('allows tenant-wide organizer authority through %s', (permission) =>
-    Effect.gen(function* () {
-      const { attendeeQuery, databaseLayer, organizerLookup } =
-        createEventQueryDatabase();
+    { canViewBudget: true, permission: 'events:organizeAll' as const },
+    { canViewBudget: false, permission: 'finance:manageReceipts' as const },
+  ])(
+    'allows tenant-wide organizer authority through $permission',
+    ({ canViewBudget, permission }) =>
+      Effect.gen(function* () {
+        const { attendeeQuery, databaseLayer, organizerLookup } =
+          createEventQueryDatabase();
 
-      const overview = yield* eventQueryHandlers['events.getOrganizeOverview'](
-        { eventId: 'event-1' },
-        createRpcOptions(
-          EventsRpcs.EventsGetOrganizeOverview.middleware(
-            RpcRequestContextMiddleware,
+        const overview = yield* eventQueryHandlers[
+          'events.getOrganizeOverview'
+        ](
+          { eventId: 'event-1' },
+          createRpcOptions(
+            EventsRpcs.EventsGetOrganizeOverview.middleware(
+              RpcRequestContextMiddleware,
+            ),
           ),
-        ),
-      ).pipe(
-        Effect.provide(
-          createContextLayer({
-            databaseLayer,
-            user: createUser([permission]),
-          }),
-        ),
-      );
+        ).pipe(
+          Effect.provide(
+            createContextLayer({
+              databaseLayer,
+              user: createUser([permission]),
+            }),
+          ),
+        );
 
-      expect(overview).toEqual({
-        registrationOptions: [],
-        stats: { capacity: 0, checkedIn: 0, registered: 0 },
-      });
-      expect(organizerLookup).not.toHaveBeenCalled();
-      expect(attendeeQuery).toHaveBeenCalledOnce();
-    }),
+        expect(overview).toEqual({
+          moneyAccess: { canViewBudget, canViewFinanceSummary: false },
+          registrationOptions: [],
+          stats: { capacity: 0, checkedIn: 0, registered: 0 },
+        });
+        expect(organizerLookup).not.toHaveBeenCalled();
+        expect(attendeeQuery).toHaveBeenCalledOnce();
+      }),
+  );
+
+  it.effect.each([
+    { canViewFinanceSummary: false, permissions: [] as const },
+    {
+      canViewFinanceSummary: true,
+      permissions: ['finance:viewTransactions'] as const,
+    },
+  ])(
+    'reports money access for a confirmed organizer registration ($permissions)',
+    ({ canViewFinanceSummary, permissions }) =>
+      Effect.gen(function* () {
+        const { databaseLayer } = createEventQueryDatabase({
+          attendeeRows: [
+            [
+              null,
+              null,
+              0,
+              0,
+              null,
+              0,
+              0,
+              'registration-1',
+              'option-1',
+              'CONFIRMED',
+              [],
+              {
+                id: 'option-1',
+                organizingRegistration: true,
+                price: 0,
+                registrationMode: 'fcfs',
+                title: 'Organizer',
+              },
+              [],
+              {
+                email: 'member@example.com',
+                firstName: 'Tenant',
+                id: 'user-1',
+                lastName: 'Member',
+              },
+            ],
+          ],
+          organizerRegistration: true,
+        });
+
+        const overview = yield* eventQueryHandlers[
+          'events.getOrganizeOverview'
+        ](
+          { eventId: 'event-1' },
+          createRpcOptions(
+            EventsRpcs.EventsGetOrganizeOverview.middleware(
+              RpcRequestContextMiddleware,
+            ),
+          ),
+        ).pipe(
+          Effect.provide(
+            createContextLayer({
+              databaseLayer,
+              user: createUser(permissions),
+            }),
+          ),
+        );
+
+        expect(overview.moneyAccess).toEqual({
+          canViewBudget: true,
+          canViewFinanceSummary,
+        });
+      }),
   );
 
   it.effect(
@@ -925,6 +1001,7 @@ describe('organizer overview authorization', () => {
         );
 
         expect(overview).toEqual({
+          moneyAccess: { canViewBudget: true, canViewFinanceSummary: false },
           registrationOptions: [],
           stats: { capacity: 6, checkedIn: 1, registered: 3 },
         });
