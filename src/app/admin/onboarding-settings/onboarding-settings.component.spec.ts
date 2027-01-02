@@ -635,7 +635,7 @@ describe('OnboardingSettingsComponent publication', () => {
     },
   );
 
-  it.each([
+  const correctableDenials = [
     {
       error: new TenantOnboardingConfigurationError({
         message: 'Add a privacy policy.',
@@ -651,7 +651,9 @@ describe('OnboardingSettingsComponent publication', () => {
       message: 'Add two different choices.',
       name: 'validation',
     },
-  ])(
+  ];
+
+  it.each(correctableDenials)(
     'keeps a typed $name denial correctable with the entered values',
     async ({ error, message }) => {
       publishSettings.mockRejectedValue(error);
@@ -670,6 +672,25 @@ describe('OnboardingSettingsComponent publication', () => {
       expect(loadSettings).toHaveBeenCalledOnce();
     },
   );
+
+  it('shows saved settings but requires an organization account to publish', async () => {
+    loadSettings.mockResolvedValueOnce({ ...savedSettings, userId: null });
+    const fixture = createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(field(root, 'textarea[rows="8"]').value).toBe('Current policy');
+      expect(root.textContent).toContain(
+        'Sign in with an organization account',
+      );
+    });
+    expect(field(root, 'textarea[rows="8"]').readOnly).toBe(true);
+    expect(button(root, 'Add question').disabled).toBe(true);
+    expect(button(root, 'Publish').disabled).toBe(true);
+    submitForm(root);
+    expect(publishSettings).not.toHaveBeenCalled();
+    expect(requirements).not.toHaveBeenCalled();
+  });
 
   it.each(['background read', 'publish'])(
     'allows copying before deliberate same-tab setup after a forbidden %s',
@@ -706,7 +727,6 @@ describe('OnboardingSettingsComponent publication', () => {
   it.each([
     ['complete member without permission', { ...incomplete, complete: true }],
     ['missing membership', { ...incomplete, hasMembership: false }],
-    ['unknown identity', { ...incomplete, userId: undefined }],
     ['failed check', null],
   ] as const)('keeps the denial for %s', async (_, current) => {
     const { fixture, root } = await createEditedFixture();
@@ -803,11 +823,18 @@ describe('OnboardingSettingsComponent publication', () => {
     },
   );
 
-  it.each(['before', 'after'])(
-    'offers a selectable draft when ownership resolves %s a publish conflict',
-    async (order) => {
+  it.each(
+    [
+      ...correctableDenials,
+      { error: tenantSettingsConflict(), name: 'conflict' },
+    ].flatMap(({ error, name }) =>
+      ['before', 'after'].map((order) => ({ error, name, order })),
+    ),
+  )(
+    'offers a selectable draft when ownership resolves $order a $name rejection',
+    async ({ error, order }) => {
       const { fixture, root } = await createEditedFixture();
-      const mutation = hold(tenantSettingsConflict());
+      const mutation = hold(error);
       const owner = hold(incomplete);
       publishSettings.mockImplementationOnce(async () => {
         throw await mutation.promise;
@@ -828,7 +855,7 @@ describe('OnboardingSettingsComponent publication', () => {
         await owner.promise;
         await Promise.resolve();
       } else {
-        mutation.resolve(tenantSettingsConflict());
+        mutation.resolve(error);
         await vi.waitFor(() => {
           fixture.detectChanges();
           expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
@@ -840,11 +867,12 @@ describe('OnboardingSettingsComponent publication', () => {
       expect(root.querySelector('form')).toBeNull();
       expect(root.textContent).not.toContain('Copy any edits');
 
-      if (order === 'before') mutation.resolve(tenantSettingsConflict());
+      if (order === 'before') mutation.resolve(error);
       else owner.resolve(incomplete);
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(root.textContent).toContain('Copy any edits');
+        expect(root.textContent).toContain('Continue to new member setup');
         expect(root.querySelector('form')).not.toBeNull();
       });
       expectRetainedEntries(fixture, root, true, true);
@@ -909,6 +937,29 @@ describe('OnboardingSettingsComponent publication', () => {
       expectSinglePublication();
     },
   );
+
+  it('discards a hidden draft when fresh requirements lack a member ID', async () => {
+    const { fixture, root } = await createEditedFixture();
+    requirements.mockResolvedValueOnce({
+      ...incomplete,
+      hasMembership: false,
+      userId: undefined,
+    });
+    loadSettings.mockRejectedValueOnce(forbidden);
+    await queryClient.invalidateQueries(settingsFilter);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('discarded your draft');
+    });
+    expect(root.querySelector('form')).toBeNull();
+    expect(enteredFormValues(fixture)).toEqual({
+      privacyPolicyText: '',
+      privacyPolicyUrl: '',
+      questions: [],
+    });
+    expect(publishSettings).not.toHaveBeenCalled();
+    expect(requirements).toHaveBeenCalledOnce();
+  });
 
   it.each(['account', 'tenant', 'direct submit', 'forbidden', 'conflict'])(
     'discards the editor on identity mismatch during %s',

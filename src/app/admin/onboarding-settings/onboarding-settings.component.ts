@@ -248,6 +248,12 @@ export class OnboardingSettingsComponent {
           type: question.type,
         })),
       });
+      if (!settings.userId) {
+        this.publicationLock.set('copy');
+        this.publicationFeedback.set(
+          'Sign in with an organization account to publish changes to this setup.',
+        );
+      }
       this.initialized.set(true);
     });
   }
@@ -292,24 +298,20 @@ export class OnboardingSettingsComponent {
     if (
       current &&
       (current.tenantId !== this.editor.tenantId ||
-        (current.userId && current.userId !== this.editor.userId))
+        current.userId !== this.editor.userId)
     ) {
       this.discardDraft();
       return;
     }
     this.recovery =
-      this.editor.userId &&
-      current?.userId === this.editor.userId &&
-      current.tenantId === this.editor.tenantId &&
-      current.hasMembership &&
-      current.complete === false
+      this.editor.userId && current?.hasMembership && current.complete === false
         ? 'copy'
         : 'denied';
     this.applyRecovery();
   }
 
   private applyRecovery() {
-    // A definite conflict and the latest ownership check can arrive in either order.
+    // A definite rejection and the latest ownership check can arrive in either order.
     if (this.publicationLock() !== 'denied' || this.recovery === 'checking')
       return;
     if (this.recovery === 'copy') {
@@ -412,12 +414,17 @@ export class OnboardingSettingsComponent {
           this.discardDraft();
           return;
         }
-        if (isTenantSettingsConflict(error)) {
-          if (this.accessHidden()) {
-            this.publicationLock.set('denied');
-            this.applyRecovery();
-            return;
-          }
+        const denial = getErrorMessage(error, '', [
+          'TenantOnboardingConfigurationError',
+          'TenantOnboardingValidationError',
+        ]);
+        const conflict = isTenantSettingsConflict(error);
+        if (this.accessHidden() && (conflict || denial)) {
+          this.publicationLock.set('denied');
+          this.applyRecovery();
+          return;
+        }
+        if (conflict) {
           this.publicationLock.set('copy');
           this.publicationFeedback.set(
             'The saved setup changed while you were editing. Your changes were not published. Copy any edits you want to keep, then load the saved setup and apply them again. This replaces these entries with the saved values.',
@@ -428,10 +435,6 @@ export class OnboardingSettingsComponent {
           await this.handleForbidden();
           return;
         }
-        const denial = getErrorMessage(error, '', [
-          'TenantOnboardingConfigurationError',
-          'TenantOnboardingValidationError',
-        ]);
         if (denial) {
           this.publicationLock.set(null);
           this.notifications.showError(denial);

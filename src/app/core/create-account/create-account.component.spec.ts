@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { RpcUnauthorizedError } from '@shared/errors/rpc-errors';
 import {
   TenantOnboardingIdentityChangedError,
   TenantOnboardingRequirementsChangedError,
@@ -554,6 +555,10 @@ describe('CreateAccountComponent load recovery', () => {
   it.each([
     ['member refresh', true, 'refresh'],
     ['pre-member refresh', false, 'refresh'],
+    ['member sign-out before submit', true, 'signed-out'],
+    ['pre-member sign-out before submit', false, 'signed-out'],
+    ['sign-out during requirements refresh', true, 'requirements-error'],
+    ['sign-out during auth refresh', false, 'empty-auth'],
     ['member direct submit', true, 'submit'],
     ['pre-member direct submit', false, 'submit'],
     ['tenant change', true, 'tenant'],
@@ -598,9 +603,13 @@ describe('CreateAccountComponent load recovery', () => {
       answer.dispatchEvent(new Event('blur'));
       root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
       fixture.detectChanges();
-      if (change === 'submit') {
+      const signedOut = new RpcUnauthorizedError({ message: 'Sign in' });
+      const submitted = change === 'submit' || change === 'signed-out';
+      if (submitted) {
         completeOnboarding.mockRejectedValueOnce(
-          new TenantOnboardingIdentityChangedError(),
+          change === 'signed-out'
+            ? signedOut
+            : new TenantOnboardingIdentityChangedError(),
         );
         await fixture.componentInstance.onSubmit(new Event('submit'));
         expect(completeOnboarding.mock.calls[0][0]).toMatchObject({
@@ -609,8 +618,16 @@ describe('CreateAccountComponent load recovery', () => {
           expectedSubject: 'account-a',
           expectedTenantId: 'tenant-1',
         });
-      } else if (change === 'auth') {
-        queryClient.setQueryData(['auth-data'], { ...auth, sub: 'account-b' });
+      } else if (change === 'requirements-error') {
+        loadRequirements.mockRejectedValueOnce(signedOut);
+        await queryClient.invalidateQueries({
+          queryKey: ['onboarding-requirements'],
+        });
+      } else if (change === 'auth' || change === 'empty-auth') {
+        queryClient.setQueryData(
+          ['auth-data'],
+          change === 'empty-auth' ? {} : { ...auth, sub: 'account-b' },
+        );
       } else {
         queryClient.setQueryData(['onboarding-requirements'], {
           ...original,
@@ -635,9 +652,7 @@ describe('CreateAccountComponent load recovery', () => {
         firstName: '',
       });
       await fixture.componentInstance.onSubmit(new Event('submit'));
-      expect(completeOnboarding).toHaveBeenCalledTimes(
-        change === 'submit' ? 1 : 0,
-      );
+      expect(completeOnboarding).toHaveBeenCalledTimes(submitted ? 1 : 0);
       expect(navigateAfterOnboarding).not.toHaveBeenCalled();
       expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
     },

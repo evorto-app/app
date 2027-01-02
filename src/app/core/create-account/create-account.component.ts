@@ -26,6 +26,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { sanitizeRelativeRedirectPath } from '@shared/auth-redirect';
+import { RpcUnauthorizedError } from '@shared/errors/rpc-errors';
 import { isValidEmailAddressInput } from '@shared/notification-email';
 import { TenantOnboardingIdentityChangedError } from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
 import {
@@ -157,9 +158,13 @@ export class CreateAccountComponent {
       if (this.discarded()) return;
       const auth = this.authDataQuery.data();
       const requirements = this.onboardingRequirementsQuery.data();
+      const signedOut =
+        this.onboardingRequirementsQuery.error() instanceof
+        RpcUnauthorizedError;
       if (
         this.owner &&
-        ((auth && auth.sub !== this.owner.subject) ||
+        (signedOut ||
+          (auth && auth.sub !== this.owner.subject) ||
           (requirements &&
             (requirements.subject !== this.owner.subject ||
               requirements.tenantId !== this.owner.tenantId)))
@@ -225,7 +230,10 @@ export class CreateAccountComponent {
         if (this.discarded()) return;
         this.operations.navigateAfterCompletion(this.completionPath());
       } catch (error) {
-        if (error instanceof TenantOnboardingIdentityChangedError) {
+        if (
+          error instanceof TenantOnboardingIdentityChangedError ||
+          error instanceof RpcUnauthorizedError
+        ) {
           this.discardDraft();
           return;
         }
