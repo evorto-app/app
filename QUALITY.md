@@ -3,7 +3,7 @@
 Evorto quality means the app preserves core product behavior, remains understandable to future agents, and can be verified without relying on chat history or human memory.
 
 For warm-path performance defects, use
-[LATENCY_IMPROVEMENT.md](LATENCY_IMPROVEMENT.md) and the
+[the latency improvement playbook](infrastructure/scaleway/LATENCY_IMPROVEMENT.md) and the
 [Scaleway latency monitoring runbook](infrastructure/scaleway/LATENCY_MONITORING.md).
 
 Avoid a heavy requirements/test matrix for now. Use a lightweight behavior and verification model:
@@ -41,6 +41,13 @@ A change is not done if:
 - it relies on unclear assumptions that should have been raised
 
 ## Lightweight Behavior and Verification Model
+
+Start with the [feature map](docs/product/features.md) for entry points and
+observable outcomes. Check the [permission map](docs/product/permissions.md)
+for who can act and who must be denied. [Product](PRODUCT.md) records agreed
+behavior, including work still to ship. Keep coverage of existing paths until
+their replacements land. Verify a new target before updating a user guide or
+removing a documented gap.
 
 For each meaningful change, agents should identify:
 
@@ -315,6 +322,37 @@ that reduce collection are not evidence of a complete run.
 
 Marking ready is not merge approval. After Lukas approves, auto-merge may wait
 for required checks and reviews on the current PR; do not bypass protections.
+
+### Temporary image risk acceptance (EVO-170)
+
+Lukas Heddendorp owns the decision to retain the pinned Google Distroless
+Debian 13 image while [Debian lists CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838)
+as vulnerable but explicitly records `[trixie] - glibc <no-dsa> (Minor issue)`.
+This is a local character conversion issue. The HIGH finding remains visible.
+Neither absence of a fix nor absence of an advisory suffices.
+
+Acceptance expires after each scan. Local, PR, staging and promotion checks
+require the empty pinned `distroless-runtime` stage and final `production`
+inheritance, the 14 reviewed amd64 base layers matching `rootfs.diff_ids`,
+Debian packages attributed to that base, the Node inventory, and only this HIGH
+finding in the pinned libc6 layer from glibc `2.41-12+deb13u6`. Trivy writes the full
+HIGH/CRITICAL JSON report. Scanner errors still fail the step. Python 3 checks
+the report and fetches the [official tracker](https://security-tracker.debian.org/tracker/data/json)
+over HTTPS each time. Allow at most two hours from Last-Modified for feed
+generation and the one-hour cache. To catch earlier package publication, also
+check the official amd64 indexes over HTTPS against their InRelease hashes
+with a five-minute HTTP cache limit. Expect trixie u5, trixie-security u6
+and no libc6 in trixie-updates. Debian's optional `next_point_update: true`
+signals a [scheduled update](https://salsa.debian.org/security-tracker-team/security-tracker/-/blob/master/data/next-point-update.txt).
+All status and publication checks still apply. An outage, missing coverage, additional
+findings including secrets, or changed trixie evidence blocks the gate.
+
+On a fix or changed assessment, review immediately, update the base digest
+to a fixed build, remove the temporary checker and tests, and restore direct
+Trivy table output with exit code 1 for findings in all four image checks.
+Verify the fixed image and SBOM before merging. To exercise the policy against
+a captured report from either pinned scanner, run
+`python3 -B ops/scaleway/test-image-scan.py <report.json>`.
 
 ### Production provider certification
 

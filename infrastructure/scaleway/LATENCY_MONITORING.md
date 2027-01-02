@@ -1,13 +1,13 @@
 # Latency Monitoring Runbook
 
-Scaleway operational work is currently deferred. The standalone latency workflow
-has a manual trigger only; merging this code does not start scheduled probes.
-Resume these procedures only when Scaleway work is explicitly resumed.
+Check [staging availability](README.md#staging-availability) before running
+probes. The standalone latency workflow has a manual trigger only. Resume
+these procedures only when Scaleway work is explicitly resumed.
 
 Use this runbook to detect and diagnose warm-path latency regressions on
 `staging.evorto.app` and, after production is enabled, the equivalent production
 hostname. Improvement work follows
-[../../LATENCY_IMPROVEMENT.md](../../LATENCY_IMPROVEMENT.md).
+[the latency improvement playbook](LATENCY_IMPROVEMENT.md).
 
 ## Monitoring model
 

@@ -2,6 +2,17 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) and is maintained on Angular 22 with Bun-first tooling.
 
+## Product and engineering guides
+
+- [Product](PRODUCT.md) defines the requirements and distinguishes replacement scope from later work.
+- [Feature map](docs/product/features.md) shows where to start each workflow, what to verify and what is missing.
+- [Permission map](docs/product/permissions.md) explains who may act, the scope of each grant and where it is enforced.
+- [Architecture](ARCHITECTURE.md) describes the implementation. [Quality](QUALITY.md) covers verification and release checks.
+
+The former root [application review queue](docs/archive/APPLICATION_REVIEW_QUEUE.md)
+is a historical snapshot. The [latency playbook](infrastructure/scaleway/LATENCY_IMPROVEMENT.md)
+now sits beside [monitoring](infrastructure/scaleway/LATENCY_MONITORING.md).
+
 ## Prerequisites
 
 - Bun 1.4.5 runs the package manager, formatter, development tools, tests and application.
@@ -158,8 +169,10 @@ the required `CI/gate` must pass before merge. Use auto-merge only after merge
 approval. The hosted gate does not include the full Playwright product baseline:
 run the affected browser cases locally when needed.
 
-For a full local run, use `bun run verify:local` on macOS. The equivalent
-canonical, unfiltered commands are:
+For a full local run on macOS, use `bun run verify:local`. It owns the shared
+slot, checks the checkout and callback origin, and provisions isolated test
+services. The individual checks below assume you have already arranged their
+prerequisites, including a disposable PostgreSQL instance.
 
 ```bash
 bun install --frozen-lockfile
@@ -170,7 +183,7 @@ bun run lint
 git diff --exit-code
 test -z "$(git status --porcelain=v1)"
 bun run test:unit:server
-bun run test:unit
+bun run test:unit --watch=false
 bun run test:integration:postgres:local
 bun run infra:check
 bun run image:security:local
@@ -259,12 +272,13 @@ For a documentation-only iteration, run:
 bun run test:e2e:docs
 ```
 
-For advanced Playwright flows, forward extra arguments to the core scripts:
+The scripts already select their projects. Appending another `--project`
+adds to that selection. For a headed run or the credential-gated integration
+projects, use the corresponding script.
 
 ```bash
 bun run test:e2e -- --headed --workers 1
-bun run test:e2e -- --project=setup
-bun run test:e2e:docs -- --project=docs-integration
+bun run test:e2e:integration
 ```
 
 For deterministic runtime/test setup and Playwright project details, see [tests/README.md](tests/README.md) and [helpers/README.md](helpers/README.md).

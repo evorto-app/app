@@ -1,4 +1,6 @@
 import { render } from '@react-email/render';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 import type { RegistrationCancellationKind } from '../../shared/registration-cancellation';
@@ -8,6 +10,17 @@ import {
   RegistrationCancelledEmail,
   RegistrationTransferredEmail,
 } from './email-templates';
+
+it('preserves links and text boundaries in both production Bun renderers', async () => {
+  await promisify(execFile)(
+    'bun',
+    ['helpers/testing/email-renderers-bun-regression.ts'],
+    {
+      env: { ...process.env, NODE_ENV: 'production' },
+      timeout: 10_000,
+    },
+  );
+});
 
 const renderCancellation = async (
   cancelledBy: RegistrationCancellationActor,
