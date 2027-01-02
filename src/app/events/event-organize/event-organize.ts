@@ -833,6 +833,13 @@ export class EventOrganize {
             eventId: this.eventId(),
             hasEnded: this.hasEnded,
             options: () => this.organizerAssignment()?.options ?? [],
+            refresh: () => {
+              void this.organizerOverviewQuery.refetch({
+                cancelRefetch: false,
+              });
+            },
+            refreshFailed: this.organizerOverviewQuery.isRefetchError,
+            refreshing: this.organizerOverviewQuery.isFetching,
           },
           width: 'min(32rem, calc(100vw - 2rem))',
         })

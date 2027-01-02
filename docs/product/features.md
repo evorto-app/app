@@ -198,6 +198,8 @@ management from receipt access.
   has reached their personal limit. The manager can still add them to a free
   organizer option with no questions. Verify the notification. A full option,
   a duplicate registration or even one optional question must block assignment.
+  **Add organizer** refreshes choices on open. Release a place in another
+  session and use **Refresh** in the full dialog to make it available.
 - **Current** — Scanner → personal QR, or manual entry from Organize with
   the extra grant. Admission runs from one hour before start to two hours
   after end. The first action includes the buyer. Admit remaining guests

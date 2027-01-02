@@ -66,10 +66,14 @@ describe('AddOrganizerDialogComponent', () => {
   const ended = signal(false);
   const addOrganizer = vi.fn();
   const findCandidates = vi.fn();
+  const refresh = vi.fn();
+  const refreshing = signal(false);
   let queryClient: QueryClient;
 
   beforeEach(async () => {
     ended.set(false);
+    refresh.mockReset();
+    refreshing.set(false);
     addOrganizer.mockReset().mockResolvedValue(undefined);
     findCandidates.mockReset().mockImplementation(async () => [alex, alexis]);
     queryClient = new QueryClient({
@@ -132,7 +136,14 @@ describe('AddOrganizerDialogComponent', () => {
       AddOrganizerDialogData,
       AddOrganizerDialogResult
     >(AddOrganizerDialogComponent, {
-      data: { eventId: 'event-1', hasEnded: ended, options: liveOptions },
+      data: {
+        eventId: 'event-1',
+        hasEnded: ended,
+        options: liveOptions,
+        refresh,
+        refreshFailed: () => false,
+        refreshing,
+      },
     });
     dialogRef.afterClosed().subscribe((result) => {
       closedResults.push(result);
@@ -505,6 +516,36 @@ describe('AddOrganizerDialogComponent', () => {
         userId: alex.id,
       });
     });
+  });
+
+  it('refreshes on open and lets a manager use a released place without submitting', async () => {
+    const liveOptions = signal([full]);
+    const { button, input, pickResult, settle, text, type } = await openDialog(
+      [full],
+      liveOptions,
+    );
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(input().disabled).toBe(true);
+    refresh.mockImplementationOnce(() => {
+      refreshing.set(true);
+    });
+    button('Refresh').click();
+    await settle(() => expect(button('Refreshing…').disabled).toBe(true));
+    button('Refreshing…').click();
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    liveOptions.set([{ ...full, availableSpots: 1 }]);
+    refreshing.set(false);
+    await settle(() => expect(text()).toContain('Crew · 1 place left'));
+    expect(input().disabled).toBe(false);
+    type('Ale');
+    await pickResult('Alex Able');
+    refresh.mockImplementationOnce(() => liveOptions.set([full]));
+    button('Refresh').click();
+    await settle(() => expect(button('Add organizer').disabled).toBe(true));
+    expect(text()).toContain('Crew · Full');
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(addOrganizer).not.toHaveBeenCalled();
   });
 
   it('shows a choice that filled while the dialog was open', async () => {

@@ -31,6 +31,17 @@
         </mat-form-field>
       }
 
+      <div>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="data.refreshing() || addMutation.isPending()"
+          (click)="data.refresh()"
+        >
+          {{ data.refreshing() ? "Refreshing…" : "Refresh" }}
+        </button>
+      </div>
+
       @if (optionHasPlaces()) {
         <p class="body-small text-on-surface-variant">
           The person is confirmed right away and gets an email.
@@ -83,7 +94,9 @@
           }
         </mat-autocomplete>
         <div class="body-small text-on-surface-variant mt-2" aria-live="polite">
-          @if (!optionHasPlaces()) {
+          @if (data.refreshFailed()) {
+            <p>Organizer choices could not be refreshed.</p>
+          } @else if (!optionHasPlaces()) {
             <p>This choice is full, so nobody can be added to it.</p>
           } @else if (searchLoading()) {
             <p>Searching members…</p>

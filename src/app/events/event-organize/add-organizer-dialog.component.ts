@@ -49,6 +49,9 @@ export interface AddOrganizerDialogData {
   readonly hasEnded: () => boolean;
   /** Live, so places taken meanwhile show once the overview refreshes. */
   readonly options: () => readonly EventsOrganizerAssignmentOption[];
+  readonly refresh: () => void;
+  readonly refreshFailed: () => boolean;
+  readonly refreshing: () => boolean;
 }
 
 export interface AddOrganizerDialogResult {
@@ -105,6 +108,7 @@ export class AddOrganizerDialogComponent {
   protected readonly dialogOpened = signal(false);
 
   constructor() {
+    this.data.refresh();
     this.dialogRef.afterOpened().subscribe(() => this.dialogOpened.set(true));
   }
 
@@ -251,6 +255,7 @@ export class AddOrganizerDialogComponent {
   protected readonly canSubmit = computed(
     () =>
       !this.ended() &&
+      !this.data.refreshing() &&
       this.selectedOption() !== null &&
       this.optionHasPlaces() &&
       this.selectedCandidate() !== null &&

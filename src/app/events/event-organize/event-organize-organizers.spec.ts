@@ -12,7 +12,7 @@ import {
   provideTanStackQuery,
   QueryClient,
 } from '@tanstack/angular-query-experimental';
-import { of } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../core/config.service';
@@ -328,6 +328,9 @@ describe('EventOrganize organizer management', () => {
         eventId: 'event-1',
         hasEnded: expect.any(Function),
         options: expect.any(Function),
+        refresh: expect.any(Function),
+        refreshFailed: expect.any(Function),
+        refreshing: expect.any(Function),
       });
       // The dialog reads the live choices, not a copy from opening time.
       expect(config.data?.options()).toEqual([assignmentOption]);
@@ -336,6 +339,36 @@ describe('EventOrganize organizer management', () => {
         { throwOnError: true },
       );
       expect(showError).not.toHaveBeenCalled();
+    });
+
+    it('shares an in-flight overview request and exposes the released place', async () => {
+      openDialog.mockReturnValue({ afterClosed: () => of(undefined) });
+      const { button } = await render(
+        overviewWith({
+          issue: null,
+          options: [{ ...assignmentOption, availableSpots: 0 }],
+        }),
+      );
+      button('Add organizer')?.click();
+      const [, config] = openDialog.mock.calls[0] as [
+        unknown,
+        MatDialogConfig<AddOrganizerDialogData>,
+      ];
+      const data = config.data;
+      if (!data) throw new Error('Expected organizer dialog data.');
+      const pending = new Subject<Overview>();
+      loadOverview.mockClear().mockReturnValueOnce(firstValueFrom(pending));
+      data.refresh();
+      data.refresh();
+      await vi.waitFor(() => expect(data.refreshing()).toBe(true));
+      expect(loadOverview).toHaveBeenCalledOnce();
+      pending.next(overviewWith({ issue: null, options: [assignmentOption] }));
+      await vi.waitFor(() => {
+        expect(data.refreshing()).toBe(false);
+        expect(data.options()).toEqual([assignmentOption]);
+      });
+      expect(loadOverview).toHaveBeenCalledOnce();
+      expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
     });
 
     it('does nothing when the dialog is dismissed', async () => {
