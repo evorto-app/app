@@ -3275,6 +3275,7 @@ const createFreeCancellationDatabase = ({
                 registration.registrationOption
                   .cancellationDeadlineHoursBeforeStart,
                 false,
+                false,
                 registration.registrationOption.refundFeesOnCancellation,
               ],
             ];
@@ -3536,7 +3537,7 @@ const createPendingCancellationDatabase = ({
               registration.registrationOptionId,
               registration.eventId,
             ]);
-            return [[null, null]];
+            return [[null, true, false, null]];
           }
         }
         if (
@@ -3634,14 +3635,14 @@ const createPendingCancellationDatabase = ({
 
 const createPaidCancellationDatabase = ({
   mode = 'registration',
-  organizerRemoval = false,
+  organizerAction,
   refundFeesOnCancellation = true,
   settlement = mode === 'addon'
     ? { appFee: 100, stripeFee: 50, stripeNetAmount: 850 }
     : { appFee: 250, stripeFee: 75, stripeNetAmount: 2175 },
 }: {
   readonly mode?: 'addon' | 'invalidCash' | 'registration';
-  readonly organizerRemoval?: boolean;
+  readonly organizerAction?: 'cancel' | 'remove';
   readonly refundFeesOnCancellation?: boolean;
   readonly settlement?: Pick<
     typeof transactions.$inferSelect,
@@ -3658,10 +3659,11 @@ const createPaidCancellationDatabase = ({
     );
   }
   const addon = mode === 'addon';
+  const organizerRemoval = organizerAction === 'remove';
   const scope: CancellationQueryScope =
     mode === 'invalidCash'
       ? { kind: 'participant', userId: 'scanner-1' }
-      : organizerRemoval
+      : organizerAction
         ? { eventId: 'event-1', kind: 'organizer', userId: 'attendee-1' }
         : { kind: 'tenant' };
   const sourceTransaction = createCancellationTransaction({
@@ -4084,7 +4086,17 @@ const createPaidCancellationDatabase = ({
               registration.registrationOptionId,
               registration.eventId,
             ]);
-            return [[0, organizerRemoval, refundFeesOnCancellation]];
+            expect(statement).toContain(
+              `"${eventRegistrationOptions.isPaid.name}"`,
+            );
+            return [
+              [
+                0,
+                !addon,
+                organizerAction !== undefined,
+                refundFeesOnCancellation,
+              ],
+            ];
           }
           if (
             statement.includes(
@@ -8159,6 +8171,113 @@ describe('organizer management handlers', () => {
     status?: string;
   }) => ['registration-1', status, { organizingRegistration: organizing }];
 
+  const removeWithCancellationAccess = (
+    databaseLayer: ReturnType<
+      typeof createPaidCancellationDatabase
+    >['databaseLayer'],
+    stripe: Stripe,
+  ) =>
+    eventRegistrationHandlers['events.removeOrganizer'](
+      {
+        eventId: 'event-1',
+        expectedUserId: 'attendee-1',
+        registrationId: 'registration-1',
+      },
+      handlerOptions('events.removeOrganizer'),
+    ).pipe(
+      Effect.provide(
+        createSqlContextLayer({
+          databaseLayer,
+          stripe,
+          user: createUser({
+            id: 'organizer-1',
+            permissions: [...managerPermissions, 'events:cancelRegistrations'],
+          }),
+        }),
+      ),
+    );
+
+  it.effect(
+    'rejects a paid organizer choice under lock before removal even with cancellation access',
+    () =>
+      Effect.gen(function* () {
+        const {
+          databaseLayer,
+          refundAllocations,
+          refundClaims,
+          transactionCommands,
+          writes,
+        } = createPaidCancellationDatabase({
+          mode: 'registration',
+          organizerAction: 'remove',
+        });
+        const stripe = createStripeClientDouble();
+
+        const error = yield* removeWithCancellationAccess(
+          databaseLayer,
+          stripe,
+        ).pipe(Effect.flip);
+
+        expect(error).toMatchObject({
+          _tag: 'EventRegistrationConflictError',
+          message: expect.stringContaining('Cancel ticket'),
+        });
+        expect(transactionCommands).toEqual(['BEGIN', 'ROLLBACK']);
+        expect(writes).toEqual([]);
+        expect(refundClaims).toEqual([]);
+        expect(refundAllocations).toEqual([]);
+        expect(stripe.refunds.create).not.toHaveBeenCalled();
+      }),
+  );
+
+  it.effect(
+    'keeps Cancel ticket and its refund and ticket notice for the manager’s own paid organizer choice',
+    () =>
+      Effect.gen(function* () {
+        const { databaseLayer, refundClaims, writes } =
+          createPaidCancellationDatabase({
+            mode: 'registration',
+            organizerAction: 'cancel',
+          });
+
+        yield* eventRegistrationHandlers['events.cancelEventRegistration'](
+          {
+            eventId: 'event-1',
+            expectedPaymentPending: false,
+            expectedStatus: 'CONFIRMED',
+            expectedUserId: 'attendee-1',
+            registrationId: 'registration-1',
+          },
+          handlerOptions('events.cancelEventRegistration'),
+        ).pipe(
+          Effect.provide(
+            createSqlContextLayer({
+              databaseLayer,
+              user: createUser({
+                id: 'attendee-1',
+                permissions: [
+                  ...managerPermissions,
+                  'events:cancelRegistrations',
+                ],
+              }),
+            }),
+          ),
+        );
+
+        expect(refundClaims).toHaveLength(1);
+        expect(refundClaims[0]?.parameters[2]).toBe(-2500);
+        const notices = writes.filter(({ statement }) =>
+          statement.startsWith(`insert into "${getTableName(emailOutbox)}"`),
+        );
+        expect(notices).toHaveLength(1);
+        expect(notices[0]?.parameters.slice(7)).toEqual([
+          'Ticket cancelled: City tour',
+          expect.stringContaining('A refund to your original payment method'),
+          'attendee.contact@example.com',
+        ]);
+      }),
+  );
+
   it.effect(
     'removes an organizer with a paid add-on and queues the refund and team notice together',
     () =>
@@ -8171,29 +8290,12 @@ describe('organizer management handlers', () => {
           writes,
         } = createPaidCancellationDatabase({
           mode: 'addon',
-          organizerRemoval: true,
+          organizerAction: 'remove',
         });
 
-        yield* eventRegistrationHandlers['events.removeOrganizer'](
-          {
-            eventId: 'event-1',
-            expectedUserId: 'attendee-1',
-            registrationId: 'registration-1',
-          },
-          handlerOptions('events.removeOrganizer'),
-        ).pipe(
-          Effect.provide(
-            createSqlContextLayer({
-              databaseLayer,
-              user: createUser({
-                id: 'organizer-1',
-                permissions: [
-                  ...managerPermissions,
-                  'events:cancelRegistrations',
-                ],
-              }),
-            }),
-          ),
+        yield* removeWithCancellationAccess(
+          databaseLayer,
+          createStripeClientDouble(),
         );
 
         // One of four units was already used. Refund only the three remaining units.

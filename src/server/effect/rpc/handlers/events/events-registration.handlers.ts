@@ -1792,6 +1792,7 @@ export const cancelRegistrationForTenant = Effect.fn(
             .select({
               cancellationDeadlineHoursBeforeStart:
                 eventRegistrationOptions.cancellationDeadlineHoursBeforeStart,
+              isPaid: eventRegistrationOptions.isPaid,
               organizingRegistration:
                 eventRegistrationOptions.organizingRegistration,
               refundFeesOnCancellation:
@@ -1826,6 +1827,14 @@ export const cancelRegistrationForTenant = Effect.fn(
             lockedRegistrationOption.organizingRegistration !== true
           ) {
             return yield* Effect.fail(organizerSignUpChangedConflict());
+          }
+          if (organizerRemoval && lockedRegistrationOption.isPaid) {
+            return yield* Effect.fail(
+              new EventRegistrationConflictError({
+                message:
+                  'Use Cancel ticket for a paid organizer choice. Nothing was changed.',
+              }),
+            );
           }
 
           if (
