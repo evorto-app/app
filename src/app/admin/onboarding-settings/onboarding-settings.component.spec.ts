@@ -1090,9 +1090,7 @@ describe('OnboardingSettingsComponent publication', () => {
     expect(loadSettings).toHaveBeenCalledOnce();
   });
 
-  it('drains a matching active read after another read fails before completing the unchanged publication', async () => {
-    publishSettings.mockResolvedValue(unchangedPublication);
-    const { fixture, root } = await createEditedFixture();
+  const holdMatchingRead = () => {
     const sibling = hold(savedSettings);
     const readSibling = vi.fn(() => sibling.promise);
     const siblingKey = createRpcQueryKey(['onboarding', 'adminSettings'], {
@@ -1111,6 +1109,118 @@ describe('OnboardingSettingsComponent publication', () => {
         // This real observer keeps the matching sibling read active.
       }),
     );
+    return { readSibling, sibling, siblingKey };
+  };
+
+  it.each(['before', 'after'])(
+    'recovers when ownership resolves %s the forbidden unchanged-publication refresh settles',
+    async (order) => {
+      const { fixture, root } = await createEditedFixture();
+      const { sibling } = holdMatchingRead();
+      const owner = hold(incomplete);
+      requirements.mockReturnValueOnce(owner.promise);
+      publishSettings.mockResolvedValueOnce(unchangedPublication);
+      loadSettings.mockRejectedValueOnce(forbidden);
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(requirements).toHaveBeenCalledOnce();
+        expect(root.querySelector('form')).toBeNull();
+      });
+      if (order === 'before') {
+        owner.resolve(incomplete);
+        await owner.promise;
+        await Promise.resolve();
+      } else {
+        sibling.resolve(savedSettings);
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
+            false,
+          );
+        });
+      }
+      fixture.detectChanges();
+      expect(root.querySelector('form')).toBeNull();
+      expect(root.textContent).not.toContain('Continue to new member setup');
+      if (order === 'before') sibling.resolve(savedSettings);
+      else owner.resolve(incomplete);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Leaving this page discards');
+      });
+      expectRetainedEntries(fixture, root, true, true);
+      submitForm(root);
+      await fixture.componentInstance['save'](new Event('submit'));
+      expectSinglePublication();
+      expect(loadSettings).toHaveBeenCalledTimes(2);
+      expect(requirements).toHaveBeenCalledOnce();
+      expect(showSuccess).not.toHaveBeenCalled();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+      button(root, 'Continue to new member setup').click();
+      expect(continueOnboarding).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['account', 'tenant', 'complete', 'failed check'])(
+    'keeps the draft hidden after a forbidden unchanged-publication refresh for %s',
+    async (change) => {
+      const { fixture, root } = await createEditedFixture();
+      if (change === 'failed check')
+        requirements.mockRejectedValueOnce(new Error('offline'));
+      else
+        requirements.mockResolvedValueOnce({
+          ...incomplete,
+          complete: change === 'complete',
+          ...(change === 'account' && { userId: 'other' }),
+          ...(change === 'tenant' && { tenantId: 'other' }),
+        });
+      publishSettings.mockResolvedValueOnce(unchangedPublication);
+      loadSettings.mockRejectedValueOnce(forbidden);
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain(
+          change === 'account' || change === 'tenant'
+            ? 'discarded your draft'
+            : 'does not have access',
+        );
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expect(requirements).toHaveBeenCalledOnce();
+      expect(root.textContent).not.toContain('Continue to new member setup');
+      expect(showSuccess).not.toHaveBeenCalled();
+      expectSinglePublication();
+    },
+  );
+
+  it('allows a later forbidden read to recover a confirmed unchanged publication after a failed refresh', async () => {
+    const { fixture, root } = await createEditedFixture();
+    publishSettings.mockResolvedValueOnce(unchangedPublication);
+    loadSettings.mockRejectedValueOnce(new Error('offline'));
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain(failedReadMessage);
+    });
+    expectRetainedEntries(fixture, root, true);
+    requirements.mockResolvedValueOnce(incomplete);
+    loadSettings.mockRejectedValueOnce(forbidden);
+    await queryClient.invalidateQueries(settingsFilter);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Leaving this page discards');
+    });
+    expectRetainedEntries(fixture, root, true, true);
+    expect(requirements).toHaveBeenCalledOnce();
+    expect(showSuccess).not.toHaveBeenCalled();
+    expectSinglePublication();
+  });
+
+  it('drains a matching active read after another read fails before completing the unchanged publication', async () => {
+    publishSettings.mockResolvedValue(unchangedPublication);
+    const { fixture, root } = await createEditedFixture();
+    const { readSibling, sibling, siblingKey } = holdMatchingRead();
     loadSettings.mockRejectedValueOnce(new Error('Reading saved setup failed'));
     submitForm(root);
     await vi.waitFor(() => {

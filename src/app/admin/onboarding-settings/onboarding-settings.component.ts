@@ -170,7 +170,7 @@ export class OnboardingSettingsComponent {
   protected readonly initialized = signal(false);
   protected readonly publicationFeedback = signal<null | string>(null);
   protected readonly publicationLock = signal<
-    'copy' | 'denied' | 'publishing' | null
+    'copy' | 'denied' | 'published' | 'publishing' | 'reload' | null
   >(null);
   protected readonly publicationLocked = computed(
     () => this.publicationLock() !== null,
@@ -186,7 +186,9 @@ export class OnboardingSettingsComponent {
   });
   protected readonly settingsForm = form(this.model, (settings) => {
     apply(settings, settingsSchema);
-    disabled(settings, { when: () => this.publicationLock() === 'publishing' });
+    disabled(settings, {
+      when: () => this.publicationLocked() && this.publicationLock() !== 'copy',
+    });
     readonly(settings, { when: () => this.publicationLock() === 'copy' });
     applyEach(settings.questions, (question) => {
       disabled(question.type, { when: () => this.publicationLocked() });
@@ -229,7 +231,10 @@ export class OnboardingSettingsComponent {
           return;
         }
         if (error instanceof RpcForbiddenError) {
-          void this.handleForbidden(this.publicationLock() === 'publishing');
+          const lock = this.publicationLock();
+          void this.handleForbidden(
+            lock === 'publishing' || lock === 'published',
+          );
           return;
         }
       }
@@ -310,8 +315,16 @@ export class OnboardingSettingsComponent {
     this.applyRecovery();
   }
 
+  // A definite no-write outcome and the ownership check can settle in either order.
+  private reconcileHiddenDraft() {
+    if (!this.editor) return true;
+    if (!this.accessHidden()) return false;
+    this.publicationLock.set('denied');
+    this.applyRecovery();
+    return true;
+  }
+
   private applyRecovery() {
-    // A definite rejection and the latest ownership check can arrive in either order.
     if (this.publicationLock() !== 'denied' || this.recovery === 'checking')
       return;
     if (this.recovery === 'copy') {
@@ -419,11 +432,7 @@ export class OnboardingSettingsComponent {
           'TenantOnboardingValidationError',
         ]);
         const conflict = isTenantSettingsConflict(error);
-        if (this.accessHidden() && (conflict || denial)) {
-          this.publicationLock.set('denied');
-          this.applyRecovery();
-          return;
-        }
+        if ((conflict || denial) && this.reconcileHiddenDraft()) return;
         if (conflict) {
           this.publicationLock.set('copy');
           this.publicationFeedback.set(
@@ -452,6 +461,7 @@ export class OnboardingSettingsComponent {
 
       if (!this.editor) return;
       if (result.policyChanged || result.questionsChanged) {
+        this.publicationLock.set('published');
         this.continuationRequired.set(true);
         this.publicationFeedback.set(
           'The changes were published. Continue to new member setup before making more changes.',
@@ -460,21 +470,23 @@ export class OnboardingSettingsComponent {
         return;
       }
 
+      let read: 'failed' | 'fresh' | 'paused';
       try {
-        const read = await readTenantSettings(this.queryClient, [
+        read = await readTenantSettings(this.queryClient, [
           this.operations.settingsFilter(),
         ]);
-        if (read === 'paused') {
-          this.publicationFeedback.set(
-            'Evorto confirmed there were no changes to publish, but the saved setup could not be checked while the connection is paused. Your entries are still here. Load saved setup when connected. This replaces these entries with the saved values.',
-          );
-          return;
-        }
       } catch (error) {
-        this.publicationFeedback.set(
-          'Evorto confirmed there were no changes to publish, but the saved setup could not be loaded. Your entries are still here. Load saved setup before making more changes. This replaces these entries with the saved values.',
-        );
+        read = 'failed';
         this.logger.error('Confirmed setup could not be loaded', error);
+      }
+      if (read !== 'fresh') {
+        if (this.reconcileHiddenDraft()) return;
+        this.publicationLock.set('reload');
+        this.publicationFeedback.set(
+          read === 'paused'
+            ? 'Evorto confirmed there were no changes to publish, but the saved setup could not be checked while the connection is paused. Your entries are still here. Load saved setup when connected. This replaces these entries with the saved values.'
+            : 'Evorto confirmed there were no changes to publish, but the saved setup could not be loaded. Your entries are still here. Load saved setup before making more changes. This replaces these entries with the saved values.',
+        );
         return;
       }
       if (!this.editor) return;
