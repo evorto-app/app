@@ -1,0 +1,21 @@
+Standard speed. GitHub via gh only. Independent review cleared f29a1bce11f3bbde827b47221b1a7d133e34786b for D-67. Authorized verified in-scope publication on https://github.com/evorto-app/app/pull/278. Verify clean and unchanged direct branch and PR at 0dcd33be45d9b74b61ee9003181bddc18a9995f1 and Franz activity. Coordinate visibly in https://github.com/evorto-app/app/pull/278#discussion_r5122142133 before push. If no conflicting work, follow QUALITY.md draft iteration, normal fast-forward only to existing branch, preserving Franz authorship, body and history. Verify refs, record test evidence and limits, resolve addressed refresh thread. Preserve separate identity behavior. Check for new head review or pending request, request Copilot once if needed via gh api GraphQL requestReviews with Bot ID BOT_kgDOCnlnWA union true, confirm event and queue. Triage if returned, ready only when requirements met. Report promptly on pending or blocker. No merge, auto-merge or deployment.
+
+---
+
+Standard speed. Check https://github.com/evorto-app/app/pull/278#discussion_r4988516719 against current code and tests via gh. If Franz explicitly documented intentional behavior with reviewer agreement and no outstanding issue within this PR, resolve factual thread citing existing evidence. If unresolved disagreement or real bug, report instead. No behavior edits, new request, review polling, heavy run, merge or deployment. Report promptly.
+
+---
+
+Read-only follow-up on https://github.com/evorto-app/app/pull/278#discussion_r4988516719. Lukas previously explicitly chose that Cancel every ticket includes own, Remove excludes self. Check whether existing Cancel can safely stay available with unknown identity for independently authorized cancellers, compare pre-PR behavior, own/other, remove-only vs both, refund/notification differences and accessible fallback. Distinguish failed lookup vs pending. Identify simplest consistent resolution and any true product tradeoff. No code, tests, writes or polling. Standard speed, gh only. Report concisely.
+
+---
+
+Standard speed. GitHub via gh only. Check new failure signal once for https://github.com/evorto-app/app/pull/278 via gh. Verify actual head, draft gate vs full jobs and current Copilot status, triage new comments. No duplicate requests. If draft review requirements met and no new blockers, mark ready and verify fresh full hosted run via bounded gh watch. Leave separate identity decision thread open. No code, local heavy runs, merge or deployment.
+
+---
+
+Standard speed, gh only. Address the test coverage advisory on https://github.com/evorto-app/app/pull/278#pullrequestreview-6589889550. Verify existing tests first. If missing, add a focused local regression for successful paid organizer removal covering both approved refund handling and correct recipient/organizer notification in the same operation using existing test fixtures and mocked payment/mail only. No real financial actions, no outbound email, no production or policy changes. Surface any actual conflict in refund or notification behavior before changing it. Keep identity thread pending D-69. Lightweight targeted checks only, no heavy slot, publication or external writes. Report SHA/evidence and pending verification promptly.
+
+---
+
+D-69 answered Show Cancel ticket. When done with the paid removal test, implement on https://github.com/evorto-app/app/pull/278. On failed identity lookup without usable identity, show existing Cancel ticket only for independently authorized cancellers, including dual permissions. Keep Remove unavailable until known non-self. Preserve existing pending behavior to avoid action swap, known own/other precedence, timing/check-in restrictions, server permissions and ordinary cancel confirmation/email/refund. No new retry flow. Add focused regression tests for failed lookup with both, cancel-only and remove-only, pending and known cases, correct action dispatched. Recheck Franz branch, keep local until independent clearance. Report combined candidate SHA and evidence for both changes, no push or merge yet. Standard speed, lightweight checks only, gh only.
