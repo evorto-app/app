@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB4SM0VPB4B3K8XQRCFCXFW",
+  "strategy": "manual-commit",
+  "branch": "local/evo-68-d67",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "docs/product/features.md",
+    "docs/product/permissions.md",
+    "src/app/events/event-organize/event-organize-organizers.spec.ts",
+    "src/app/events/event-organize/event-organize.html"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 9953,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1822522,
+    "output_tokens": 3835,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 746,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 742,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

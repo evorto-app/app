@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB4SM0VPB4B3K8XQRCFCXFW",
+  "session_id": "01a2d639-1667-7cb2-af88-1e3b2f2f5020",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T12:08:08.505287Z",
+  "branch": "local/evo-68-d67",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "docs/product/features.md",
+    "docs/product/permissions.md",
+    "src/app/events/event-organize/event-organize-organizers.spec.ts",
+    "src/app/events/event-organize/event-organize.html"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "e729a052507c",
+  "checkpoint_transcript_start": 657,
+  "transcript_lines_at_start": 657,
+  "compact_transcript_start": 141,
+  "token_usage": {
+    "input_tokens": 9953,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1822522,
+    "output_tokens": 3835,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 746,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 742,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 5
+  }
+}
