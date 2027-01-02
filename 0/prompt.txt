@@ -1,0 +1,40 @@
+Independent technical pass on 5cc0c9c377e52804e5b154af89a2a2ced5cf2c08. Close EVO-169 publication evidence gap. Locate or record the required clean Bun 1.4.5 dependency audit comparison against the original and owner baseline for this exact lockfile using repository workflow, isolated clean snapshots and SHA-stamped logs. Account for previous six advisories and registry 404s, distinguish unassessed packages from clean results, report material changes and actual coverage. No changes to pins, policy, owner checkout or external writes. Dog assigns exclusive slot if needed under repo lock, clean up and release. Recheck live main, draft branch and owner tip, publication conditions and provide evidence for final clearance. Hold push, ready and merge.
+
+---
+
+EVO-169 audit evidence accepted. Independent technical pass plus full local gate confirmed. Publish exact clean Sydney 5cc0c9c377e52804e5b154af89a2a2ced5cf2c08 via ordinary fast-forward to Lukas’s existing https://github.com/evorto-app/app/pull/292. Recheck evorto-app/app origin, direct main dd4b8a411d4400ce3d528b4f50246261d73edb2c, open draft auto-merge off, direct codex/evo-169-dependency-security-patches and pull head c4ada6699481d5bbeb4eff501f733eedd0c72ada, clean owner branch cdc7eac6636d8f5a6f9f327f991e02503d2e23c5 ancestor unchanged. Stop on drift. Preserve history and owner checkout. Keep authored body intact, add required EVO-169 title prefix if missing. Document expanded EVO-169/EVO-170 scope, exact audit comparison including four registry 404s, out-of-range domutils override and renderer evidence, unchanged Google base, conditional Debian minor exception still vulnerable and fail-closed checks, local results and limits in factual PR update. Verify remote and pull SHA. Use GitHub integration or gh CLI only, retry required automated Copilot review on exact draft head, monitor completion and report findings. If unavailable keep draft, no repeated requests or inherited exception. If completed and no blockers and all draft requirements satisfied, mark ready and monitor fresh full checks. Stop for actionable findings. No merge, bypass, deployment, human outreach, additional code changes or slot.
+
+---
+
+<system_instruction>
+These instructions replace all earlier Conductor instructions in this chat.
+
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+Lukas accepted the completed independent review instead of unavailable Copilot for https://github.com/evorto-app/app/pull/292 only. Proceed now. Use GitHub integration or gh CLI, no browser. Recheck open draft, clean reviewed 5cc0c9c377e52804e5b154af89a2a2ced5cf2c08 against direct origin branch and PR head, current main vs dd4b8a41, new review findings, remaining draft requirements, and current official Debian trixie assessment/fix status against the approved condition. Stop for material drift, changed policy evidence or blockers. If intact mark ready, verify transition and monitor fresh full hosted CI through completion, especially actual image policy, scan coverage, SBOM and required gate, plus automated reviews. Retry Copilot once if available and no pending review without holding ready for it. Report exact refs, links, evidence and actionable findings. Do not weaken any checks, alter policy, merge, enable auto-merge or deploy. If hosted failure diagnose and report before changes.
+
+---
+
+Lukas says no Fast mode in any workspace, use standard only. Copilot should be available again. Via gh CLI or GitHub integration only, check https://github.com/evorto-app/app/pull/292 live head and requests, reviews and runs. Request Copilot once on current open head if missing and not pending, verify retained request or result and report actionable findings. Do not duplicate a recent request or interrupt previously assigned checks. No browser, policy changes, merge or release.
+
+---
+
+Lukas needs a result now. End long waits, repeated checks and retries. ReportToConductor immediately with existing evidence, what specifically consumed time, last successful action, any pending work and exact blocker. Use at most one bounded gh status read if needed. Include current PR state, head, CI gate and Copilot verdict or pending, and links. No further writes. No Fast mode.
+
+---
+
+My interruption was to obtain immediate evidence, not Lukas cancelling work. Continue standard speed only. Finish bounded official stable archive confirmation and confirm next_point_update semantics. If published fix, prefer supported patched Google pin and retire exception. If only scheduled and still explicitly minor/no-dsa, no available fix, minimally recognize that precise optional boolean metadata under existing authorization, keep all substantive conditions and reject other unexpected changes. Add regression tests. No weakening, publication or ready before independent review. Exclusive slot assigned under lock, cleanup and release. Report first finding or blocker within 5 minutes; no long monitoring.

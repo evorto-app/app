@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB288VRESPNA9B1CBDYKA52",
+  "session_id": "01a2bec0-77e8-7411-9a48-48a8c52233c7",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T11:23:42.815441Z",
+  "branch": "heddendorp/evo-170-image-checks",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "QUALITY.md",
+    "ops/scaleway/check-image-scan.py",
+    "ops/scaleway/test-image-scan.py"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "75b610d3a7de",
+  "checkpoint_transcript_start": 754,
+  "transcript_lines_at_start": 754,
+  "compact_transcript_start": 143,
+  "token_usage": {
+    "input_tokens": 212304,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 11056673,
+    "output_tokens": 22069,
+    "api_call_count": 113,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 65,
+    "layers": {
+      "betterleaks": 60,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 7,
+      "credentialed_uri": 17,
+      "entropy": 13,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
