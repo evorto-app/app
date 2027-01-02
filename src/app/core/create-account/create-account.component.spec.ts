@@ -446,6 +446,94 @@ describe('CreateAccountComponent load recovery', () => {
     ]);
   });
 
+  it('keeps a returning member’s edits until explicit save when removal makes saved answers complete', async () => {
+    const saved = {
+      answer: 'Berlin',
+      id: 'kept',
+      options: [],
+      prompt: 'City?',
+      type: 'shortText' as const,
+    };
+    loadRequirements
+      .mockResolvedValueOnce({
+        ...onboardingRequirements([
+          saved,
+          { ...saved, answer: null, id: 'removed' },
+        ]),
+        hasMembership: true,
+      })
+      .mockResolvedValue({
+        ...onboardingRequirements([saved]),
+        complete: true,
+        hasMembership: true,
+      });
+    loadAuthData.mockResolvedValue({
+      email: 'alex@example.org',
+      email_verified: true,
+      family_name: 'Morgan',
+      given_name: 'Alex',
+    });
+    completeOnboarding
+      .mockRejectedValueOnce(
+        new TenantOnboardingRequirementsChangedError({
+          message: 'Questions changed',
+        }),
+      )
+      .mockResolvedValue(undefined);
+    const fixture = TestBed.createComponent(CreateAccountComponent);
+    const root: HTMLElement = fixture.nativeElement;
+    const input = (selector: string) => {
+      const control = root.querySelector<HTMLInputElement>(selector);
+      if (!control) throw new Error(`Missing ${selector}`);
+      return control;
+    };
+    const submit = () =>
+      root
+        .querySelector('form')
+        ?.dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(input('[data-question-id="kept"]').value).toBe('Berlin');
+    });
+    for (const [selector, value] of [
+      ['[autocomplete="given-name"]', 'Alexandra'],
+      ['[data-question-id="kept"]', 'Paris'],
+      ['[data-question-id="removed"]', 'London'],
+    ]) {
+      const control = input(selector);
+      control.value = value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+      control.dispatchEvent(new Event('blur'));
+    }
+    input('input[type="checkbox"]').click();
+    fixture.detectChanges();
+    submit();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[data-question-id="removed"]')).toBeNull();
+    });
+    expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    expect(navigateAfterOnboarding).not.toHaveBeenCalled();
+    expect(completeOnboarding).toHaveBeenCalledOnce();
+    expect(input('[autocomplete="given-name"]').value).toBe('Alexandra');
+    expect(input('[data-question-id="kept"]').value).toBe('Paris');
+    submit();
+    await vi.waitFor(() =>
+      expect(navigateAfterOnboarding).toHaveBeenCalledOnce(),
+    );
+    expect(completeOnboarding).toHaveBeenCalledTimes(2);
+    expect(completeOnboarding).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        acceptedPrivacyPolicy: true,
+        answers: [{ questionId: 'kept', value: 'Paris' }],
+        firstName: 'Alexandra',
+      }),
+      expect.anything(),
+    );
+  });
+
   it('returns to the originating settings page when the member is already complete', async () => {
     loadRequirements.mockResolvedValue({
       ...onboardingRequirements(),

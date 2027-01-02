@@ -156,7 +156,7 @@ export class CreateAccountComponent {
     effect(() => {
       if (!this.onboardingRequirementsQuery.isSuccess()) return;
       const requirements = this.onboardingRequirementsQuery.data();
-      if (requirements.complete) {
+      if (requirements.complete && !this.requirementsInitialized) {
         this.router.navigateByUrl(this.completionPath());
         return;
       }

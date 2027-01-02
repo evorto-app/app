@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DOCUMENT,
   effect,
   inject,
@@ -14,6 +15,7 @@ import {
   form,
   FormField,
   maxLength,
+  readonly,
   required,
   schema,
   submit,
@@ -162,7 +164,12 @@ export class OnboardingSettingsComponent {
   protected readonly faTrashCan = faTrashCan;
   protected readonly initialized = signal(false);
   protected readonly publicationFeedback = signal<null | string>(null);
-  protected readonly publicationLocked = signal(false);
+  private readonly publicationLock = signal<'conflict' | 'publishing' | null>(
+    null,
+  );
+  protected readonly publicationLocked = computed(
+    () => this.publicationLock() !== null,
+  );
   private readonly operations = inject(OnboardingSettingsOperations);
   protected readonly publishMutation = injectMutation(() =>
     this.operations.publishSettings(),
@@ -174,7 +181,11 @@ export class OnboardingSettingsComponent {
   });
   protected readonly settingsForm = form(this.model, (settings) => {
     apply(settings, settingsSchema);
-    disabled(settings, () => this.publicationLocked());
+    disabled(settings, { when: () => this.publicationLock() === 'publishing' });
+    readonly(settings, { when: () => this.publicationLock() === 'conflict' });
+    applyEach(settings.questions, (question) => {
+      disabled(question.type, { when: () => this.publicationLocked() });
+    });
   });
   protected readonly settingsQuery = injectQuery(() =>
     this.operations.settings(),
@@ -255,7 +266,7 @@ export class OnboardingSettingsComponent {
 
     await submit(this.settingsForm, async (formState) => {
       const value = formState().value();
-      this.publicationLocked.set(true);
+      this.publicationLock.set('publishing');
       this.publicationFeedback.set(null);
       let result: Parameters<typeof onboardingPublishNotice>[0];
       try {
@@ -275,6 +286,7 @@ export class OnboardingSettingsComponent {
         });
       } catch (error) {
         if (isTenantSettingsConflict(error)) {
+          this.publicationLock.set('conflict');
           this.publicationFeedback.set(
             'The saved setup changed while you were editing. Your changes were not published. Copy any edits you want to keep, then load the saved setup and apply them again. This replaces these entries with the saved values.',
           );
@@ -290,7 +302,7 @@ export class OnboardingSettingsComponent {
                   'TenantOnboardingValidationError',
                 ]);
         if (denial) {
-          this.publicationLocked.set(false);
+          this.publicationLock.set(null);
           this.notifications.showError(denial);
         } else {
           this.publicationFeedback.set(
@@ -331,7 +343,7 @@ export class OnboardingSettingsComponent {
         return;
       }
       this.initialized.set(false);
-      this.publicationLocked.set(false);
+      this.publicationLock.set(null);
       this.notifications.showSuccess(onboardingPublishNotice(result));
     });
   }

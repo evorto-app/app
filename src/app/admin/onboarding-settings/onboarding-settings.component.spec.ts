@@ -302,6 +302,7 @@ describe('OnboardingSettingsComponent publication', () => {
     fixture: ComponentFixture<OnboardingSettingsComponent>,
     root: HTMLElement,
     locked: boolean,
+    copyable = false,
   ) => {
     fixture.detectChanges();
     expect(enteredFormValues(fixture)).toEqual(enteredValues);
@@ -312,7 +313,16 @@ describe('OnboardingSettingsComponent publication', () => {
       ['textarea[placeholder]', enteredValues.questions[0].optionsText],
     ]) {
       expect(field(root, selector).value).toBe(value);
-      expect(field(root, selector).disabled).toBe(locked);
+      const control = field(root, selector);
+      expect(control.disabled).toBe(locked && !copyable);
+      expect(control.readOnly).toBe(copyable);
+      if (copyable) {
+        control.focus();
+        expect(document.activeElement).toBe(control);
+        control.select();
+        expect(control.selectionStart).toBe(0);
+        expect(control.selectionEnd).toBe(value.length);
+      }
     }
     expect(
       root.querySelector('mat-select')?.getAttribute('aria-disabled'),
@@ -669,7 +679,7 @@ describe('OnboardingSettingsComponent publication', () => {
       fixture.detectChanges();
       expect(root.textContent).toContain('Your changes were not published');
     });
-    expectRetainedEntries(fixture, root, true);
+    expectRetainedEntries(fixture, root, true, true);
     expectLoadDisclosure(root);
     submitForm(root);
     expectSinglePublication();
