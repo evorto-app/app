@@ -197,6 +197,7 @@ export class OnboardingSettingsComponent {
   );
   private handledReadErrors = 0;
   private accessCheck = 0;
+  private recovery: 'checking' | 'copy' | 'denied' = 'denied';
   protected readonly accessHidden = signal(false);
   private editor: undefined | { tenantId: string; userId: null | string };
   private expectedSettings: null | ReturnType<
@@ -269,6 +270,7 @@ export class OnboardingSettingsComponent {
 
   private async handleForbidden(preservePublication = false) {
     const check = ++this.accessCheck;
+    this.recovery = 'checking';
     this.accessHidden.set(true);
     if (!preservePublication) {
       this.publicationLock.set('denied');
@@ -295,15 +297,22 @@ export class OnboardingSettingsComponent {
       this.discardDraft();
       return;
     }
-    if (
+    this.recovery =
       this.editor.userId &&
       current?.userId === this.editor.userId &&
       current.tenantId === this.editor.tenantId &&
       current.hasMembership &&
       current.complete === false
-    ) {
-      // Never turn an in-flight or uncertain publication into a copyable draft.
-      if (preservePublication) return;
+        ? 'copy'
+        : 'denied';
+    this.applyRecovery();
+  }
+
+  private applyRecovery() {
+    // A definite conflict and the latest ownership check can arrive in either order.
+    if (this.publicationLock() !== 'denied' || this.recovery === 'checking')
+      return;
+    if (this.recovery === 'copy') {
       this.accessHidden.set(false);
       this.publicationLock.set('copy');
       this.continuationRequired.set(true);
@@ -312,7 +321,6 @@ export class OnboardingSettingsComponent {
       );
       return;
     }
-    if (preservePublication) return;
     this.publicationFeedback.set(
       'Your account does not have access to publish these settings. Ask an administrator to check your access.',
     );
@@ -405,6 +413,11 @@ export class OnboardingSettingsComponent {
           return;
         }
         if (isTenantSettingsConflict(error)) {
+          if (this.accessHidden()) {
+            this.publicationLock.set('denied');
+            this.applyRecovery();
+            return;
+          }
           this.publicationLock.set('copy');
           this.publicationFeedback.set(
             'The saved setup changed while you were editing. Your changes were not published. Copy any edits you want to keep, then load the saved setup and apply them again. This replaces these entries with the saved values.',

@@ -803,6 +803,57 @@ describe('OnboardingSettingsComponent publication', () => {
     },
   );
 
+  it.each(['before', 'after'])(
+    'offers a selectable draft when ownership resolves %s a publish conflict',
+    async (order) => {
+      const { fixture, root } = await createEditedFixture();
+      const mutation = hold(tenantSettingsConflict());
+      const owner = hold(incomplete);
+      publishSettings.mockImplementationOnce(async () => {
+        throw await mutation.promise;
+      });
+      requirements.mockReturnValueOnce(owner.promise);
+      submitForm(root);
+      await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+      loadSettings.mockRejectedValueOnce(forbidden);
+      await queryClient.invalidateQueries(settingsFilter);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(requirements).toHaveBeenCalledOnce();
+        expect(root.querySelector('form')).toBeNull();
+      });
+
+      if (order === 'before') {
+        owner.resolve(incomplete);
+        await owner.promise;
+        await Promise.resolve();
+      } else {
+        mutation.resolve(tenantSettingsConflict());
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
+            false,
+          );
+        });
+      }
+      fixture.detectChanges();
+      expect(root.querySelector('form')).toBeNull();
+      expect(root.textContent).not.toContain('Copy any edits');
+
+      if (order === 'before') mutation.resolve(tenantSettingsConflict());
+      else owner.resolve(incomplete);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Copy any edits');
+        expect(root.querySelector('form')).not.toBeNull();
+      });
+      expectRetainedEntries(fixture, root, true, true);
+      expect(requirements).toHaveBeenCalledOnce();
+      expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
+
   it('keeps an uncertain publication locked after another forbidden read', async () => {
     const { fixture, root } = await createEditedFixture();
     requirements.mockResolvedValue(incomplete);
