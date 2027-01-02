@@ -159,9 +159,9 @@ access to everyone else's. Discovery of older events belongs in event history.
 
 [EVO-123](https://linear.app/evorto/issue/EVO-123) · [EVO-119](https://linear.app/evorto/issue/EVO-119) · [EVO-116](https://linear.app/evorto/issue/EVO-116)
 
-**Planned deletion** — creators may delete their own unused drafts. Wider
+**Deletion** — creators may delete their own unused drafts. Wider
 event deletion requires Edit all events. Block deletion for any signup, even
-a cancelled one, any payment, any receipt or an active receipt upload. Only
+a cancelled one, any payment, any receipt or any stored receipt upload. Only
 unused templates and empty categories can be deleted with the relevant rights.
 [EVO-71](https://linear.app/evorto/issue/EVO-71)
 

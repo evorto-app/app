@@ -35,11 +35,13 @@ import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { TENANT_DATE_PIPE_TIMEZONE } from '../../core/tenant-date.pipe';
 import { RoleSelectQueries } from '../../shared/components/controls/role-select/role-select.component';
+import { DeleteEventComponent } from '../delete-event/delete-event.component';
 import { EventActiveRegistrationComponent } from '../event-active-registration/event-active-registration.component';
 import { EventReviewDialogComponent } from '../event-review-dialog/event-review-dialog.component';
 import {
   eventAddonPurchaseTiming,
   eventAddonsForRegistrationOption,
+  eventCanDelete,
   eventCanEdit,
   eventCanSeeStatus,
   EventDetailsComponent,
@@ -274,6 +276,33 @@ describe('eventSubmitForReviewActionDisabled', () => {
   });
 });
 
+describe('eventCanDelete', () => {
+  it.each([
+    { canEditAll: true, expected: true, isCreator: false, status: 'APPROVED' },
+    {
+      canEditAll: true,
+      expected: true,
+      isCreator: false,
+      status: 'PENDING_REVIEW',
+    },
+    { canEditAll: true, expected: true, isCreator: true, status: 'DRAFT' },
+    { canEditAll: false, expected: true, isCreator: true, status: 'DRAFT' },
+    {
+      canEditAll: false,
+      expected: false,
+      isCreator: true,
+      status: 'PENDING_REVIEW',
+    },
+    { canEditAll: false, expected: false, isCreator: true, status: 'APPROVED' },
+    { canEditAll: false, expected: false, isCreator: false, status: 'DRAFT' },
+  ] as const)(
+    'is $expected for editAll $canEditAll, creator $isCreator, $status',
+    ({ expected, ...input }) => {
+      expect(eventCanDelete(input)).toBe(expected);
+    },
+  );
+});
+
 describe('event creator lifecycle access', () => {
   it('keeps status visible after a creator submits an event without granting edit or review actions', () => {
     const canEdit = eventCanEdit({
@@ -452,6 +481,18 @@ const normalizeText = (fixture: ComponentFixture<EventDetailsComponent>) =>
   fixture.nativeElement.textContent.replaceAll(/\s+/g, ' ').trim();
 
 @Component({
+  selector: 'app-delete-event',
+  template: `
+    <button type="button" [disabled]="disabled()">Delete event</button>
+  `,
+})
+class DeleteEventStubComponent {
+  readonly disabled = input(false);
+  readonly eventId = input.required<string>();
+  readonly eventTitle = input.required<string>();
+}
+
+@Component({
   selector: 'app-event-active-registration',
   template: `
     @for (registration of registrations(); track registration.id) {
@@ -500,8 +541,15 @@ describe('EventDetailsComponent load recovery', () => {
     });
 
     TestBed.overrideComponent(EventDetailsComponent, {
-      add: { imports: [EventActiveRegistrationStubComponent] },
-      remove: { imports: [EventActiveRegistrationComponent] },
+      add: {
+        imports: [
+          EventActiveRegistrationStubComponent,
+          DeleteEventStubComponent,
+        ],
+      },
+      remove: {
+        imports: [EventActiveRegistrationComponent, DeleteEventComponent],
+      },
     });
 
     await TestBed.configureTestingModule({
@@ -765,6 +813,66 @@ describe('EventDetailsComponent load recovery', () => {
     ).toEqual([]);
     expect(normalizeText(fixture)).not.toContain('Online workshop');
     expect(normalizeText(fixture)).not.toContain('Not specified');
+  });
+
+  describe('delete control', () => {
+    const showsDelete = async (
+      event: Omit<typeof eventDetails, 'status'> & {
+        status: 'APPROVED' | 'DRAFT';
+      },
+    ) => {
+      findAuthentication.mockResolvedValue(false);
+      findEvent.mockResolvedValue(event);
+      findRegistrationStatus.mockResolvedValue({
+        isRegistered: false,
+        outgoingTransfers: [],
+        registrations: [],
+      });
+      const fixture = render();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(normalizeText(fixture)).toContain('Recovery workshop');
+      });
+      const root: HTMLElement = fixture.nativeElement;
+      return {
+        management: root.querySelector('nav[aria-label="Event management"]'),
+        stub: root.querySelector('app-delete-event'),
+      };
+    };
+
+    it('is offered on a published event to people who may edit all events', async () => {
+      announcementPermission.set(true);
+      const { management, stub } = await showsDelete(eventDetails);
+      expect(stub).not.toBeNull();
+      expect(management?.contains(stub)).toBe(true);
+      expect(stub?.textContent).toContain('Delete event');
+    });
+
+    it('is offered to the creator of a draft', async () => {
+      announcementPermission.set(false);
+      const { stub } = await showsDelete({
+        ...eventDetails,
+        status: 'DRAFT',
+        userIsCreator: true,
+      });
+      expect(stub).not.toBeNull();
+    });
+
+    it('is hidden from the creator once the event is published', async () => {
+      announcementPermission.set(false);
+      const { stub } = await showsDelete({
+        ...eventDetails,
+        status: 'APPROVED',
+        userIsCreator: true,
+      });
+      expect(stub).toBeNull();
+    });
+
+    it('is hidden from visitors without the permission', async () => {
+      announcementPermission.set(false);
+      const { stub } = await showsDelete(eventDetails);
+      expect(stub).toBeNull();
+    });
   });
 
   it('keeps announcement targeting out of the public event view', async () => {
@@ -1698,6 +1806,10 @@ describe('EventDetailsComponent review action outcomes', () => {
       'events:editAll',
       'events:review',
     ]);
+    TestBed.overrideComponent(EventDetailsComponent, {
+      add: { imports: [DeleteEventStubComponent] },
+      remove: { imports: [DeleteEventComponent] },
+    });
     await TestBed.configureTestingModule({
       imports: [EventDetailsComponent, MatDialogModule],
       providers: [

@@ -1,4 +1,4 @@
-import { expect, layer } from '@effect/vitest';
+import { describe, expect, it, layer } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import * as Headers from 'effect/http/Headers';
 import { Rpc, RpcMessage } from 'effect/rpc';
@@ -9,7 +9,10 @@ import {
   RpcRequestContextMiddleware,
   type RpcRequestContextShape,
 } from '../../../../shared/rpc-contracts/app-rpcs';
-import { TemplateCategoriesFindMany } from '../../../../shared/rpc-contracts/app-rpcs/template-categories.rpcs';
+import {
+  TemplateCategoriesDelete,
+  TemplateCategoriesFindMany,
+} from '../../../../shared/rpc-contracts/app-rpcs/template-categories.rpcs';
 import { Tenant } from '../../../../types/custom/tenant';
 import { createRegistrationDatabaseTestLayer } from '../../../testing/registration-database';
 import { RpcAccess } from './shared/rpc-access.service';
@@ -167,6 +170,73 @@ layer(
       );
       expect(result).toHaveLength(1);
       expect(fixture.readCount()).toBe(1);
+    }),
+  );
+});
+
+describe('templateCategoryHandlers delete', () => {
+  const deleteCategory = (context: RpcRequestContextShape) => {
+    const statements: string[] = [];
+    const databaseLayer = createRegistrationDatabaseTestLayer({
+      executeValues: (statement) =>
+        Effect.sync(() => {
+          const sql = statement.replaceAll(/\s+/g, ' ').trim();
+          statements.push(sql);
+          if (sql.includes('"event_template_categories"')) {
+            return sql.startsWith('delete') || sql.startsWith('select')
+              ? [['category-1']]
+              : [];
+          }
+          return [];
+        }),
+    });
+    const result = templateCategoryHandlers['templateCategories.delete'](
+      { id: 'category-1' },
+      {
+        ...options(),
+        rpc: TemplateCategoriesDelete.middleware(RpcRequestContextMiddleware),
+      },
+    ).pipe(
+      Effect.provideService(RpcRequestContext, context),
+      Effect.provide(Layer.mergeAll(RpcAccess.Default, databaseLayer)),
+    );
+    return { result, statements };
+  };
+
+  it.effect('rejects anonymous callers', () =>
+    Effect.gen(function* () {
+      const { result, statements } = deleteCategory(
+        createRequestContext([], { authenticated: false }),
+      );
+      expect((yield* Effect.flip(result))._tag).toBe('RpcUnauthorizedError');
+      expect(statements).toEqual([]);
+    }),
+  );
+
+  it.effect.each([[], ['templates:view'], ['templates:create']] as const)(
+    'rejects members without templates:manageCategories (%j)',
+    (permissions) =>
+      Effect.gen(function* () {
+        const { result, statements } = deleteCategory(
+          createRequestContext(permissions, { userAssigned: true }),
+        );
+        const error = yield* Effect.flip(result);
+        expect(error._tag).toBe('RpcForbiddenError');
+        expect(statements).toEqual([]);
+      }),
+  );
+
+  it.effect('deletes an empty category for templates:manageCategories', () =>
+    Effect.gen(function* () {
+      const { result, statements } = deleteCategory(
+        createRequestContext(['templates:manageCategories'], {
+          userAssigned: true,
+        }),
+      );
+      yield* result;
+      expect(statements.filter((sql) => sql.startsWith('delete'))).toHaveLength(
+        1,
+      );
     }),
   );
 });

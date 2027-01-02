@@ -163,10 +163,12 @@ also mentions a blank event, but that path is unavailable.
   setup, feedback is missing in the editor and approval lacks a note control.
   Neither an editor with Edit all events nor a confirmed organizer can yet
   make the agreed post-submission corrections.
-- **Planned** — from a template browse its earlier runs. From each eligible
-  record remove only unused events, unused templates or empty categories.
-  A cancelled registration or an unfinished receipt upload must block event
-  deletion. A called-off event with registrations needs manual handling.
+- **Current** — delete an unused event, an unused template or an empty
+  category from its page after confirming. A sign-up, even a cancelled one,
+  a payment, a receipt or a stored receipt upload blocks event deletion, and
+  the dialog says why. A called-off event with registrations needs manual
+  handling.
+- **Planned** — from a template browse its earlier runs.
 
 [Event rules](../../PRODUCT.md#event-lifecycle) ·
 [Template routes](../../src/app/templates/templates.routes.ts) ·

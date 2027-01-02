@@ -229,6 +229,14 @@ export const TemplatesCreate = asRpcMutation(
   }),
 );
 
+export const TemplatesDelete = asRpcMutation(
+  Rpc.make('templates.delete', {
+    error: TemplateGraphRpcError,
+    payload: Schema.Struct({ id: Schema.NonEmptyString }),
+    success: Schema.Void,
+  }),
+);
+
 export const TemplatesFindOne = asRpcQuery(
   Rpc.make('templates.findOne', {
     error: TemplateGraphRpcError,
@@ -271,6 +279,7 @@ export const TemplatesGroupedByCategory = asRpcQuery(
 
 export class TemplatesRpcs extends RpcGroup.make(
   TemplatesCreate,
+  TemplatesDelete,
   TemplatesFindOne,
   TemplatesGroupedByCategory,
   TemplatesUpdate,

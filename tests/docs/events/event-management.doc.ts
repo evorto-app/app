@@ -61,6 +61,7 @@ test('Create and manage events', async ({
   page,
   roles,
   seeded,
+  tenant,
   testClock,
   registerDatabaseCleanup,
 }, testInfo) => {
@@ -1044,11 +1045,85 @@ Draft events can be edited from the event details page when your account has acc
 The edit form covers the same event details and sign-up setup used during event creation. Simple and advanced setup changes require confirmation; advanced setups may omit either choice kind with a warning, and add-ons hidden by simple setup remain saved. You can remove extra choices and switch to simple setup in one save after moving their questions and add-ons. Evorto never removes choices automatically when you switch setups.
 Pending-review and published events are locked from normal editing.
 
+## Deleting an event
+
+An event that nobody has signed up for can be deleted. This is useful for an event that was created by mistake or never went ahead. Events with sign-ups, including cancelled sign-ups, payments, or receipts cannot be deleted, so that the records people rely on stay intact.
+
+Organizers who created a draft event can delete it. People with **Edit all events** access can delete any event that has no sign-ups, payments, or receipts, including published ones.
+
+Open the event and select **Delete event** in the event management bar. Evorto asks you to confirm and names the event. Deleting removes the event together with its sign-up choices, questions, and add-ons. This can't be undone.
+`,
+  });
+
+  const draftSource = await database.query.eventInstances.findFirst({
+    where: { id: draftEvent.id, tenantId: tenant.id },
+  });
+  if (!draftSource) {
+    throw new Error('Expected the seeded draft event for the deletion docs');
+  }
+  const deletableEventId = getId();
+  const deletableEventTitle = 'Summer hike';
+  const deletableStart = new Date(
+    draftSource.start.getTime() + 1000 * 60 * 60 * 24,
+  );
+  registerDatabaseCleanup(async (cleanupDatabase) => {
+    await cleanupDatabase
+      .delete(eventInstances)
+      .where(eq(eventInstances.id, deletableEventId));
+  });
+  await database.insert(eventInstances).values({
+    creatorId: draftSource.creatorId,
+    description: '<p>A relaxed day on the trail.</p>',
+    end: new Date(deletableStart.getTime() + 1000 * 60 * 60 * 3),
+    icon: draftSource.icon,
+    id: deletableEventId,
+    start: deletableStart,
+    status: 'DRAFT',
+    templateId: draftSource.templateId,
+    tenantId: tenant.id,
+    title: deletableEventTitle,
+  });
+
+  await page.goto(`/events/${deletableEventId}`);
+  const deleteEventButton = page.getByRole('button', { name: 'Delete event' });
+  await expect(deleteEventButton).toBeVisible({ timeout: 20_000 });
+  await expect(deleteEventButton).not.toHaveAttribute('jsaction', /click/, {
+    timeout: 15_000,
+  });
+  await expect(deleteEventButton).toBeEnabled();
+  await deleteEventButton.click();
+  const deleteEventDialog = page.getByRole('dialog', {
+    name: `Delete event "${deletableEventTitle}"?`,
+  });
+  await expect(deleteEventDialog).toBeVisible();
+  await takeScreenshot(
+    testInfo,
+    deleteEventDialog,
+    page,
+    'Confirm that the event and its sign-up setup should be deleted',
+  );
+  await testInfo.attach('markdown', {
+    body: `
+Select **Delete event** to confirm. You return to the event list and the event is gone. If someone has signed up, the dialog stays open and explains why the event can't be deleted.
+`,
+  });
+  await deleteEventDialog.getByRole('button', { name: 'Delete event' }).click();
+  await expect(page).toHaveURL(/\/events$/);
+  await expect(
+    page.getByText(`Event "${deletableEventTitle}" was deleted`),
+  ).toBeVisible();
+  const deletedEvent = await database.query.eventInstances.findFirst({
+    where: { id: deletableEventId },
+  });
+  expect(deletedEvent).toBeUndefined();
+
+  await testInfo.attach('markdown', {
+    body: `
 ## Current Scope
 
 There is no general event settings tab in the current event UI.
 Template categories are managed from the templates area, not from individual events.
-Featured images, event tags, custom confirmation messages, notification settings, external integrations, and event deletion are not part of the current event management surface.
+Featured images, event tags, custom confirmation messages, notification settings, and external integrations are not part of the current event management surface.
 `,
   });
 });

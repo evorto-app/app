@@ -4,7 +4,10 @@ import * as Rpc from 'effect/rpc/Rpc';
 import * as RpcGroup from 'effect/rpc/RpcGroup';
 
 import { iconSchema } from '../../types/icon';
-import { TemplateCategoryRpcError } from './template-categories.errors';
+import {
+  TemplateCategoriesDeleteRpcError,
+  TemplateCategoryRpcError,
+} from './template-categories.errors';
 
 export const TemplateCategoryRecord = Schema.Struct({
   icon: iconSchema,
@@ -35,6 +38,14 @@ export const TemplateCategoriesCreate = asRpcMutation(
   }),
 );
 
+export const TemplateCategoriesDelete = asRpcMutation(
+  Rpc.make('templateCategories.delete', {
+    error: TemplateCategoriesDeleteRpcError,
+    payload: Schema.Struct({ id: Schema.NonEmptyString }),
+    success: Schema.Void,
+  }),
+);
+
 export const TemplateCategoriesUpdate = asRpcMutation(
   Rpc.make('templateCategories.update', {
     error: TemplateCategoryRpcError,
@@ -50,5 +61,6 @@ export const TemplateCategoriesUpdate = asRpcMutation(
 export class TemplateCategoriesRpcs extends RpcGroup.make(
   TemplateCategoriesFindMany,
   TemplateCategoriesCreate,
+  TemplateCategoriesDelete,
   TemplateCategoriesUpdate,
 ) {}

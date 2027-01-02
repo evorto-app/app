@@ -250,6 +250,7 @@ describe('includesPermission', () => {
 
   it.each([
     'templates:create',
+    'templates:delete',
     'templates:editAll',
     'templates:manageCategories',
   ] as const)('%s grants viewing without other template actions', (grant) => {

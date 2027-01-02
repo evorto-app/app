@@ -12,6 +12,7 @@
 
 @if (canManageCategories()) {
   <button
+    #createCategoryButton
     mat-fab
     extended
     (click)="openCategoryCreationDialog()"
@@ -100,7 +101,7 @@
               <th
                 mat-header-cell
                 *matHeaderCellDef
-                class="label-large w-24 text-right"
+                class="label-large w-24 text-right sm:w-48"
               >
                 Actions
               </th>
@@ -111,6 +112,23 @@
                   [disabled]="categoryActionDisabled()"
                 >
                   Edit
+                </button>
+                <button
+                  mat-button
+                  class="not-aria-disabled:text-error!"
+                  disabledInteractive
+                  [attr.aria-label]="'Delete category ' + element.title"
+                  [disabled]="
+                    categoryActionDisabled() || element.templates.length > 0
+                  "
+                  [matTooltip]="
+                    element.templates.length > 0
+                      ? 'Move or delete its templates first'
+                      : ''
+                  "
+                  (click)="openCategoryDeleteDialog(element)"
+                >
+                  Delete
                 </button>
               </td>
             </ng-container>

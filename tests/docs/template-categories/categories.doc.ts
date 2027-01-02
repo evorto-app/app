@@ -111,6 +111,7 @@ To change a category's title or icon, find it in the list, select **Edit**, make
     });
 
     const editCategoryButton = categoryRow.getByRole('button', {
+      exact: true,
       name: 'Edit',
     });
     await expect(editCategoryButton).not.toHaveAttribute('jsaction', /click/, {
@@ -148,5 +149,48 @@ To change a category's title or icon, find it in the list, select **Edit**, make
       );
     }
     expect(updatedCategory.title).toBe(updatedCategoryTitle);
+
+    await testInfo.attach('markdown', {
+      body: `
+To delete a category that is no longer needed, find it in the list, select **Delete**, and confirm. Deleting removes only the category. This can't be undone.
+
+A category that still contains templates cannot be deleted: its **Delete** button stays unavailable and explains that you need to move or delete its templates first.`,
+    });
+    const updatedRow = categoriesTable
+      .getByRole('row')
+      .filter({ hasText: updatedCategoryTitle })
+      .first();
+    const deleteCategoryButton = updatedRow.getByRole('button', {
+      name: `Delete category ${updatedCategoryTitle}`,
+    });
+    await expect(deleteCategoryButton).not.toHaveAttribute(
+      'jsaction',
+      /click/,
+      { timeout: 15_000 },
+    );
+    await expect(deleteCategoryButton).toBeEnabled();
+    await deleteCategoryButton.click();
+    const deleteDialog = page.getByRole('dialog', {
+      name: `Delete template category "${updatedCategoryTitle}"?`,
+    });
+    await expect(deleteDialog).toBeVisible();
+    await takeScreenshot(
+      testInfo,
+      deleteDialog,
+      page,
+      'Confirm that the category should be deleted',
+    );
+    await deleteDialog.getByRole('button', { name: 'Delete category' }).click();
+    await expect(deleteDialog).toBeHidden();
+    await expect(
+      categoriesTable
+        .getByRole('row')
+        .filter({ hasText: updatedCategoryTitle }),
+    ).toHaveCount(0);
+    const deletedCategory =
+      await database.query.eventTemplateCategories.findFirst({
+        where: { id: createdCategory.id, tenantId: tenant.id },
+      });
+    expect(deletedCategory).toBeUndefined();
   }
 });

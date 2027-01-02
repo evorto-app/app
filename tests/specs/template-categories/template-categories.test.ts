@@ -90,7 +90,10 @@ test('edit template category', async ({
   const categoryRow = categoriesTable
     .getByRole('row')
     .filter({ hasText: category.title });
-  const editCategoryButton = categoryRow.getByRole('button', { name: 'Edit' });
+  const editCategoryButton = categoryRow.getByRole('button', {
+    exact: true,
+    name: 'Edit',
+  });
   // Event replay removes `jsaction` once Angular has attached the click
   // listener. Clicking the server-rendered button before then is a no-op.
   await expect(editCategoryButton).not.toHaveAttribute('jsaction', /click/, {

@@ -22,7 +22,7 @@
   }
   <div class="grow"></div>
   <button
-    *appIfPermission="'templates:editAll'"
+    *appIfAnyPermission="['templates:editAll', 'templates:delete']"
     aria-label="Open template actions"
     mat-icon-button
     [matMenuTriggerFor]="menu"
@@ -34,6 +34,15 @@
     <a mat-menu-item routerLink="edit" *appIfPermission="'templates:editAll'">
       Edit template
     </a>
+    <button
+      mat-menu-item
+      type="button"
+      *appIfPermission="'templates:delete'"
+      [disabled]="!templateQuery.data()"
+      (click)="deleteTemplate()?.open(actionsMenu())"
+    >
+      Delete template
+    </button>
   </mat-menu>
   <button
     mat-button
@@ -43,6 +52,10 @@
   >
     Edit template
   </button>
+  <app-delete-template
+    [templateId]="templateId()"
+    [templateTitle]="templateQuery.data()?.title"
+  />
 </div>
 
 @if (templateQuery.isError()) {

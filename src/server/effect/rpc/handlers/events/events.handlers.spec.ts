@@ -787,6 +787,7 @@ describe('eventHandlers composition', () => {
       'events.cancelRegistrationAddon',
       'events.checkInRegistration',
       'events.create',
+      'events.delete',
       'events.eventList',
       'events.findGraphForEdit',
       'events.findOne',
