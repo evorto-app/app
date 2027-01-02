@@ -213,8 +213,12 @@ describe('EventOrganize organizer management', () => {
     vi.restoreAllMocks();
   });
 
-  const render = async (overview: Overview) => {
-    queryClient.setQueryData(['self'], { id: 'user-Manager' });
+  const render = async (
+    overview: Overview,
+    viewer: 'known' | 'pending' = 'known',
+  ) => {
+    if (viewer === 'known')
+      queryClient.setQueryData(['self'], { id: 'user-Manager' });
     loadOverview.mockResolvedValue(overview);
     const created = TestBed.createComponent(EventOrganize);
     fixture = created;
@@ -482,6 +486,111 @@ describe('EventOrganize organizer management', () => {
         expect(removeOrganizer).not.toHaveBeenCalled();
       },
     );
+
+    const startIdentityLookup = () => {
+      const result = new Subject<{ id: string }>();
+      const lookup = queryClient.fetchQuery({
+        queryFn: () => firstValueFrom(result),
+        queryKey: ['self'],
+      });
+      return async () => {
+        result.error(new Error('Identity unavailable'));
+        await expect(lookup).rejects.toThrow('Identity unavailable');
+        fixture?.detectChanges();
+      };
+    };
+
+    it.each([
+      { canCancelRegistrations: true, canRemoveOrganizers: true },
+      { canCancelRegistrations: true, canRemoveOrganizers: false },
+      { canCancelRegistrations: false, canRemoveOrganizers: true },
+    ])(
+      'keeps pending precedence and uses only authorized ticket cancellation after identity failure with %o',
+      async (permissions) => {
+        openDialog.mockReturnValue({ afterClosed: () => of(true) });
+        const failIdentityLookup = startIdentityLookup();
+        const { button } = await render(
+          overviewWith(null, [
+            option('helper', { ...permissions, users: [person('Alex')] }),
+          ]),
+          'pending',
+        );
+        expect(queryClient.getQueryState(['self'])).toMatchObject({
+          fetchStatus: 'fetching',
+          status: 'pending',
+        });
+        expect(button('Remove organizer Alex Helper')).toBeUndefined();
+        expect(Boolean(button('Cancel ticket'))).toBe(
+          !permissions.canRemoveOrganizers,
+        );
+
+        await failIdentityLookup();
+        await vi.waitFor(() => {
+          fixture?.detectChanges();
+          expect(Boolean(button('Cancel ticket'))).toBe(
+            permissions.canCancelRegistrations,
+          );
+        });
+        expect(button('Remove organizer Alex Helper')).toBeUndefined();
+        if (!permissions.canCancelRegistrations) {
+          expect(openDialog).not.toHaveBeenCalled();
+          return;
+        }
+
+        button('Cancel ticket')?.click();
+        await vi.waitFor(() => {
+          expect(cancelRegistration).toHaveBeenCalledExactlyOnceWith(
+            {
+              eventId: 'event-1',
+              expectedPaymentPending: false,
+              expectedStatus: 'CONFIRMED',
+              expectedUserId: 'user-Alex',
+              registrationId: 'registration-Alex',
+            },
+            expect.anything(),
+          );
+        });
+        expect(openDialog.mock.calls[0]?.[1].data).toEqual({
+          actor: 'organizer',
+          participantName: 'Alex Helper',
+          paymentPending: false,
+          status: 'CONFIRMED',
+        });
+        expect(removeOrganizer).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps known other-row removal when an identity refetch fails', async () => {
+      const { button } = await render(overviewWith(null, [helperOption(true)]));
+      const failIdentityLookup = startIdentityLookup();
+      await failIdentityLookup();
+      expect(button('Remove organizer Alex Helper')).toBeDefined();
+      expect(button('Cancel ticket')).toBeUndefined();
+    });
+
+    it('keeps check-in and start restrictions after identity failure', async () => {
+      vi.setSystemTime(start - 1000);
+      const failIdentityLookup = startIdentityLookup();
+      const { button } = await render(
+        overviewWith(null, [
+          option('helper', {
+            canCancelRegistrations: true,
+            canRemoveOrganizers: true,
+            users: [person('Alex', { checkedIn: true })],
+          }),
+        ]),
+        'pending',
+      );
+      await failIdentityLookup();
+      await vi.waitFor(() => {
+        fixture?.detectChanges();
+        expect(button('Cancel ticket')?.disabled).toBe(true);
+      });
+      vi.setSystemTime(start);
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture?.detectChanges();
+      expect(button('Cancel ticket')).toBeUndefined();
+    });
 
     it('offers Remove organizer instead of Cancel ticket for confirmed organizers', async () => {
       const { button } = await render(overviewWith(null, [helperOption(true)]));

@@ -353,7 +353,9 @@
                             selfId !== user.userId;
                           @let canCancel =
                             cancellationOpen &&
-                            (!organizerRemoval || selfId === user.userId) &&
+                            (!organizerRemoval ||
+                              selfId === user.userId ||
+                              (!selfId && maybeSelfQuery.isError())) &&
                             registrationOption.canCancelRegistrations;
                           @if (
                             (registrationOption.canApproveRegistrations &&

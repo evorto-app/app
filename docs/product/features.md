@@ -200,6 +200,11 @@ management from receipt access.
   a duplicate registration or even one optional question must block assignment.
   **Add organizer** refreshes choices on open. Release a place in another
   session and use **Refresh** in the full dialog to make it available.
+- **Current** — On a confirmed free organizer row, managers with both
+  permissions see **Cancel ticket** for themselves and **Remove organizer**
+  for others. While identity is pending neither appears. If lookup fails
+  without a known identity, only **Cancel ticket** is available to those
+  with cancellation rights. The usual start and check-in restrictions apply.
 - **Current** — Scanner → personal QR, or manual entry from Organize with
   the extra grant. Admission runs from one hour before start to two hours
   after end. The first action includes the buyer. Admit remaining guests
