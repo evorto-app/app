@@ -558,6 +558,65 @@ describe('OnboardingSettingsComponent publication', () => {
     expect(button(root, 'Publish').disabled).toBe(false);
   });
 
+  it.each([
+    'same owner',
+    'different account',
+    'different tenant',
+    'late requirements',
+  ])(
+    'checks the fresh settings owner after a forbidden read during an unchanged publish: %s',
+    async (owner) => {
+      const mutation = hold(unchangedPublication);
+      publishSettings.mockReturnValueOnce(mutation.promise);
+      const { fixture, root } = await createEditedFixture();
+      submitForm(root);
+      await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+
+      const earlier = hold(incomplete);
+      requirements.mockReturnValueOnce(earlier.promise);
+      if (owner !== 'late requirements') earlier.resolve(incomplete);
+      loadSettings.mockRejectedValueOnce(forbidden);
+      await queryClient.invalidateQueries(settingsFilter);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(requirements).toHaveBeenCalledOnce();
+        expect(root.querySelector('form')).toBeNull();
+      });
+      loadSettings.mockResolvedValueOnce({
+        ...savedSettings,
+        ...(owner === 'different account' && { userId: 'other' }),
+        ...(owner === 'different tenant' && { tenantId: 'other' }),
+      });
+      mutation.resolve(unchangedPublication);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(loadSettings).toHaveBeenCalledTimes(3);
+        expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
+          false,
+        );
+      });
+      if (owner === 'late requirements') {
+        earlier.resolve({ ...incomplete, userId: 'other' });
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      if (owner === 'same owner' || owner === 'late requirements') {
+        expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+          'No changes to publish',
+        );
+        expect(field(root, 'textarea[rows="8"]').value).toBe('Current policy');
+        expect(root.querySelector('article')).toBeNull();
+        expect(button(root, 'Publish').disabled).toBe(false);
+      } else {
+        expect(root.textContent).toContain('discarded your draft');
+        expect(root.querySelector('form')).toBeNull();
+        expect(showSuccess).not.toHaveBeenCalled();
+      }
+      expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
+
   it('keeps a confirmed publication locked and retries only its failed continuation', async () => {
     const navigationError = new Error('Navigation was blocked');
     continueOnboarding.mockImplementationOnce(() => {

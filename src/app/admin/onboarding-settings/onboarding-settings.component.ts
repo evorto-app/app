@@ -478,6 +478,20 @@ export class OnboardingSettingsComponent {
         return;
       }
       if (!this.editor) return;
+      const fresh = this.queryClient.getQueryData(
+        this.operations.settings().queryKey,
+      );
+      if (
+        !fresh ||
+        fresh.userId !== this.editor.userId ||
+        fresh.tenantId !== this.editor.tenantId
+      ) {
+        this.discardDraft();
+        return;
+      }
+      // The authorized settings read supersedes any earlier forbidden-read check.
+      this.accessCheck++;
+      this.accessHidden.set(false);
       this.initialized.set(false);
       this.publicationLock.set(null);
       this.notifications.showSuccess(onboardingPublishNotice(result));
