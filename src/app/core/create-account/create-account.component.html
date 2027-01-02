@@ -10,7 +10,27 @@
     <a href="/logout" mat-stroked-button>Sign out</a>
   </header>
 
-  @if (authDataQuery.isPending() || onboardingRequirementsQuery.isPending()) {
+  @if (discarded()) {
+    <section
+      role="alert"
+      class="bg-warning-container text-on-warning-container grid gap-3 rounded-xl p-4"
+    >
+      <p>
+        Your account or organization changed. We discarded your draft. Reload to
+        review your own details.
+      </p>
+      <button
+        type="button"
+        mat-stroked-button
+        class="justify-self-start"
+        (click)="operations.reload()"
+      >
+        Reload setup
+      </button>
+    </section>
+  } @else if (
+    authDataQuery.isPending() || onboardingRequirementsQuery.isPending()
+  ) {
     <section
       role="status"
       aria-live="polite"

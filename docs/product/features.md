@@ -64,6 +64,8 @@ in two tabs. After publishing a policy or question change in one tab,
 the other must keep its edits and require a reload before publishing.
 If the editor needs to finish account setup again, let them copy edits
 before leaving in the same tab. Returning requires fresh settings access.
+Switching accounts or sections must discard both kinds of draft, including
+unsaved acceptance. Check a background refresh and a save without a refresh.
 
 - **Profile** shows contact and home settings. Visit a different section
   and check the warning on Profile. Changing home requires an explicit action.

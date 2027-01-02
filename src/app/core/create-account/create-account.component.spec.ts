@@ -1,7 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TenantOnboardingRequirementsChangedError } from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
+import {
+  TenantOnboardingIdentityChangedError,
+  TenantOnboardingRequirementsChangedError,
+} from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
 import {
   provideTanStackQuery,
   QueryClient,
@@ -38,6 +41,7 @@ const onboardingRequirements = (
   },
   profile: null,
   questions,
+  subject: 'account-a',
   tenantId: 'tenant-1',
   tenantName: 'Example Section',
 });
@@ -128,6 +132,7 @@ describe('CreateAccountComponent load recovery', () => {
         email_verified: true,
         family_name: 'Morgan',
         given_name: 'Alex',
+        sub: 'account-a',
       });
       const fixture = TestBed.createComponent(CreateAccountComponent);
       fixture.detectChanges();
@@ -153,6 +158,7 @@ describe('CreateAccountComponent load recovery', () => {
         email_verified: true,
         family_name: 'Morgan',
         given_name: 'Alex',
+        sub: 'account-a',
       });
 
     const fixture = TestBed.createComponent(CreateAccountComponent);
@@ -196,12 +202,14 @@ describe('CreateAccountComponent load recovery', () => {
         email_verified: false,
         family_name: 'Morgan',
         given_name: 'Alex',
+        sub: 'account-a',
       })
       .mockResolvedValue({
         email: 'alex@example.org',
         email_verified: true,
         family_name: 'Morgan',
         given_name: 'Alex',
+        sub: 'account-a',
       });
 
     const fixture = TestBed.createComponent(CreateAccountComponent);
@@ -242,6 +250,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
 
     const fixture = TestBed.createComponent(CreateAccountComponent);
@@ -295,6 +304,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
     completeOnboarding.mockRejectedValue(
       new Error('Temporary connection problem'),
@@ -357,6 +367,7 @@ describe('CreateAccountComponent load recovery', () => {
         email_verified: true,
         family_name: 'Morgan',
         given_name: 'Alex',
+        sub: 'account-a',
       });
       completeOnboarding.mockResolvedValue(undefined);
 
@@ -389,6 +400,10 @@ describe('CreateAccountComponent load recovery', () => {
 
       await vi.waitFor(() => {
         expect(completeOnboarding).toHaveBeenCalledOnce();
+        expect(completeOnboarding.mock.calls[0][0]).toMatchObject({
+          expectedSubject: 'account-a',
+          expectedTenantId: 'tenant-1',
+        });
         expect(navigateAfterOnboarding).toHaveBeenCalledOnce();
         expect(navigateAfterOnboarding).toHaveBeenCalledWith(expectedPath);
       });
@@ -416,6 +431,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
     completeOnboarding.mockResolvedValue(undefined);
     const fixture = TestBed.createComponent(CreateAccountComponent);
@@ -472,6 +488,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
     completeOnboarding
       .mockRejectedValueOnce(
@@ -534,6 +551,114 @@ describe('CreateAccountComponent load recovery', () => {
     );
   });
 
+  it.each([
+    ['member refresh', true, 'refresh'],
+    ['pre-member refresh', false, 'refresh'],
+    ['member direct submit', true, 'submit'],
+    ['pre-member direct submit', false, 'submit'],
+    ['tenant change', true, 'tenant'],
+    ['login change before requirements refresh', false, 'auth'],
+  ] as const)(
+    'discards answers and consent on %s',
+    async (_, member, change) => {
+      const original = {
+        ...onboardingRequirements([
+          {
+            answer: null,
+            id: 'q',
+            options: [],
+            prompt: 'City?',
+            type: 'shortText',
+          },
+        ]),
+        hasMembership: member,
+        ...(member && { userId: 'member-a' }),
+      };
+      const auth = {
+        email: 'alex@example.org',
+        email_verified: true,
+        family_name: 'Morgan',
+        given_name: 'Alex',
+        sub: 'account-a',
+      };
+      loadRequirements.mockResolvedValue(original);
+      loadAuthData.mockResolvedValue(auth);
+      const fixture = TestBed.createComponent(CreateAccountComponent);
+      const root: HTMLElement = fixture.nativeElement;
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.querySelector('[data-question-id="q"]')).not.toBeNull();
+      });
+      const answer = root.querySelector<HTMLInputElement>(
+        '[data-question-id="q"]',
+      );
+      if (!answer) throw new Error('Missing answer');
+      answer.value = 'Paris';
+      answer.dispatchEvent(new Event('input', { bubbles: true }));
+      answer.dispatchEvent(new Event('blur'));
+      root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+      fixture.detectChanges();
+      if (change === 'submit') {
+        completeOnboarding.mockRejectedValueOnce(
+          new TenantOnboardingIdentityChangedError(),
+        );
+        await fixture.componentInstance.onSubmit(new Event('submit'));
+        expect(completeOnboarding.mock.calls[0][0]).toMatchObject({
+          acceptedPrivacyPolicy: true,
+          answers: [{ questionId: 'q', value: 'Paris' }],
+          expectedSubject: 'account-a',
+          expectedTenantId: 'tenant-1',
+        });
+      } else if (change === 'auth') {
+        queryClient.setQueryData(['auth-data'], { ...auth, sub: 'account-b' });
+      } else {
+        queryClient.setQueryData(['onboarding-requirements'], {
+          ...original,
+          ...(change === 'tenant'
+            ? { tenantId: 'tenant-2' }
+            : {
+                complete: member,
+                subject: 'account-b',
+                ...(member && { userId: 'member-b' }),
+              }),
+        });
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Reload setup');
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expect(fixture.componentInstance['accountForm']().value()).toMatchObject({
+        acceptedPrivacyPolicy: false,
+        answers: [],
+        communicationEmail: '',
+        firstName: '',
+      });
+      await fixture.componentInstance.onSubmit(new Event('submit'));
+      expect(completeOnboarding).toHaveBeenCalledTimes(
+        change === 'submit' ? 1 : 0,
+      );
+      expect(navigateAfterOnboarding).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not combine login details and requirements read under different accounts', async () => {
+    loadAuthData.mockResolvedValue({
+      email: 'other@example.org',
+      email_verified: true,
+      sub: 'account-b',
+    });
+    loadRequirements.mockResolvedValue(onboardingRequirements());
+    const fixture = TestBed.createComponent(CreateAccountComponent);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(normalizeText(fixture)).toContain('Reload setup');
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+    });
+    expect(completeOnboarding).not.toHaveBeenCalled();
+  });
+
   it('returns to the originating settings page when the member is already complete', async () => {
     loadRequirements.mockResolvedValue({
       ...onboardingRequirements(),
@@ -542,6 +667,7 @@ describe('CreateAccountComponent load recovery', () => {
     loadAuthData.mockResolvedValue({
       email: 'alex@example.org',
       email_verified: true,
+      sub: 'account-a',
     });
     const fixture = TestBed.createComponent(CreateAccountComponent);
     fixture.componentRef.setInput('redirectUrl', '/admin/onboarding');
@@ -574,6 +700,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
     completeOnboarding.mockRejectedValueOnce(
       new TenantOnboardingRequirementsChangedError({
@@ -639,6 +766,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
     completeOnboarding.mockRejectedValue(
       new TenantOnboardingRequirementsChangedError({
@@ -751,6 +879,7 @@ describe('CreateAccountComponent load recovery', () => {
       email_verified: true,
       family_name: 'Morgan',
       given_name: 'Alex',
+      sub: 'account-a',
     });
 
     const fixture = TestBed.createComponent(CreateAccountComponent);

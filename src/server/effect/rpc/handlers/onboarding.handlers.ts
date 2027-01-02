@@ -2,6 +2,7 @@ import { RpcUnauthorizedError } from '@shared/errors/rpc-errors';
 import { isCanonicalEmailAddress } from '@shared/notification-email';
 import {
   TenantOnboardingConfigurationError,
+  TenantOnboardingIdentityChangedError,
   TenantOnboardingRequirementsChangedError,
   TenantOnboardingValidationError,
 } from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
@@ -211,6 +212,12 @@ export const onboardingHandlers = {
           'authentication',
           'Your sign-in details are incomplete or your email address is not verified. Sign out and sign in with a verified email address.',
         );
+      }
+      if (
+        input.expectedSubject !== identity.auth0Id ||
+        input.expectedTenantId !== context.tenant.id
+      ) {
+        return yield* new TenantOnboardingIdentityChangedError();
       }
       const profile = yield* normalizeOnboardingProfile(input);
       if (!input.acceptedPrivacyPolicy) {
@@ -445,6 +452,12 @@ export const onboardingHandlers = {
       yield* RpcAccess.ensurePermission('admin:changeSettings');
       const context = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
+      if (
+        input.expectedUserId !== user.id ||
+        input.expectedTenantId !== context.tenant.id
+      ) {
+        return yield* new TenantOnboardingIdentityChangedError();
+      }
       const policy = yield* normalizeTenantPrivacyPolicy(input);
       const questions = yield* normalizeTenantOnboardingQuestions(
         input.questions,
@@ -567,6 +580,7 @@ export const onboardingHandlers = {
         questions: requirements.questions.map((question) =>
           TenantOnboardingQuestionRecord.make(question),
         ),
+        subject: auth0Id,
       });
     }),
 

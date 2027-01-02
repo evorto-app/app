@@ -27,6 +27,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { sanitizeRelativeRedirectPath } from '@shared/auth-redirect';
 import { isValidEmailAddressInput } from '@shared/notification-email';
+import { TenantOnboardingIdentityChangedError } from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
 import {
   injectMutation,
   injectQuery,
@@ -71,6 +72,10 @@ export class CreateAccountOperations {
     this.document.location.assign(path);
   }
 
+  reload() {
+    this.document.location.reload();
+  }
+
   onboardingRequirements() {
     return this.rpc.onboarding.requirements.queryOptions();
   }
@@ -93,14 +98,16 @@ export class CreateAccountOperations {
 export class CreateAccountComponent {
   readonly redirectUrl = input<string>();
   protected readonly accountError = signal('');
-  private readonly accountModel = signal({
+  private readonly emptyAccount = {
     acceptedPrivacyPolicy: false,
     answers: [] as { questionId: string; value: string }[],
     communicationEmail: '',
     firstName: '',
     lastName: '',
     policyVersionId: '',
-  });
+  };
+  private readonly accountModel = signal(this.emptyAccount);
+  protected readonly discarded = signal(false);
   protected readonly accountForm = form(this.accountModel, (formPath) => {
     validate(formPath.acceptedPrivacyPolicy, ({ value }) =>
       value()
@@ -126,7 +133,7 @@ export class CreateAccountComponent {
     required(formPath.lastName);
     required(formPath.policyVersionId);
   });
-  private readonly operations = inject(CreateAccountOperations);
+  protected readonly operations = inject(CreateAccountOperations);
   protected readonly authDataQuery = injectQuery(() =>
     this.operations.authData(),
   );
@@ -142,38 +149,60 @@ export class CreateAccountComponent {
   private readonly completionPath = computed(
     () => sanitizeRelativeRedirectPath(this.redirectUrl()) ?? '/profile',
   );
-  private requirementsInitialized = false;
+  private owner?: { subject: string; tenantId: string };
   private readonly router = inject(Router);
 
   constructor() {
     effect(() => {
-      const authData = this.authDataQuery.data();
-      if (!authData || this.accountForm().touched()) return;
-      this.accountModel.update((current) =>
-        createAccountModelFromAuthData(current, authData),
-      );
-    });
-    effect(() => {
-      if (!this.onboardingRequirementsQuery.isSuccess()) return;
+      if (this.discarded()) return;
+      const auth = this.authDataQuery.data();
       const requirements = this.onboardingRequirementsQuery.data();
-      if (requirements.complete && !this.requirementsInitialized) {
+      if (
+        this.owner &&
+        ((auth && auth.sub !== this.owner.subject) ||
+          (requirements &&
+            (requirements.subject !== this.owner.subject ||
+              requirements.tenantId !== this.owner.tenantId)))
+      ) {
+        this.discardDraft();
+        return;
+      }
+      if (!auth || !requirements) return;
+      if (auth.sub !== requirements.subject) {
+        this.discardDraft();
+        return;
+      }
+      if (!this.owner && requirements.complete) {
         this.router.navigateByUrl(this.completionPath());
         return;
       }
       this.accountModel.update((current) =>
-        this.requirementsInitialized
+        this.owner
           ? mergeCreateAccountModelWithChangedRequirements(
               current,
               requirements,
             )
-          : createAccountModelFromRequirements(current, requirements),
+          : createAccountModelFromRequirements(
+              createAccountModelFromAuthData(current, auth),
+              requirements,
+            ),
       );
-      this.requirementsInitialized = true;
+      this.owner ??= {
+        subject: requirements.subject,
+        tenantId: requirements.tenantId,
+      };
     });
+  }
+
+  private discardDraft() {
+    this.discarded.set(true);
+    this.accountModel.set(this.emptyAccount);
   }
 
   async onSubmit(event: Event) {
     event.preventDefault();
+    const owner = this.owner;
+    if (!owner || this.discarded()) return;
     if (
       createAccountSubmitDisabled({
         formInvalid: this.accountForm().invalid(),
@@ -188,9 +217,18 @@ export class CreateAccountComponent {
       const payload = createAccountPayloadFromModel(this.accountModel());
       this.accountError.set('');
       try {
-        await this.completeOnboardingMutation.mutateAsync(payload);
+        await this.completeOnboardingMutation.mutateAsync({
+          ...payload,
+          expectedSubject: owner.subject,
+          expectedTenantId: owner.tenantId,
+        });
+        if (this.discarded()) return;
         this.operations.navigateAfterCompletion(this.completionPath());
       } catch (error) {
+        if (error instanceof TenantOnboardingIdentityChangedError) {
+          this.discardDraft();
+          return;
+        }
         this.accountError.set(createAccountErrorMessage(error));
         if (isTenantOnboardingRequirementsChangedError(error)) {
           await this.onboardingRequirementsQuery.refetch();

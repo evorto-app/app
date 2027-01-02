@@ -27,6 +27,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faPlus, faTrashCan } from '@fortawesome/duotone-regular-svg-icons';
+import { TenantOnboardingIdentityChangedError } from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
 import {
   injectMutation,
   injectQuery,
@@ -204,6 +205,16 @@ export class OnboardingSettingsComponent {
 
   constructor() {
     effect(() => {
+      const loaded = this.settingsQuery.data();
+      if (
+        loaded &&
+        this.editor &&
+        (loaded.userId !== this.editor.userId ||
+          loaded.tenantId !== this.editor.tenantId)
+      ) {
+        this.discardDraft();
+        return;
+      }
       if (this.publicationLocked()) return;
       if (this.initialized()) {
         if (this.settingsQuery.error() instanceof RpcForbiddenError) {
@@ -229,14 +240,39 @@ export class OnboardingSettingsComponent {
     });
   }
 
+  private discardDraft() {
+    this.editor = undefined;
+    this.expectedSettings = null;
+    this.initialized.set(false);
+    this.model.set({
+      privacyPolicyText: '',
+      privacyPolicyUrl: '',
+      questions: [],
+    });
+    this.publicationLock.set('denied');
+    this.continuationRequired.set(false);
+    this.publicationFeedback.set(
+      'Your account or organization changed. We discarded your draft. Load the saved setup to continue.',
+    );
+  }
+
   private async handleForbidden() {
     this.publicationLock.set('denied');
     const current = await this.operations.requirements().catch(() => {
       this.logger.warn('Could not verify current onboarding requirements');
       return null;
     });
+    if (!this.editor) return;
     if (
-      this.editor?.userId &&
+      current &&
+      (current.tenantId !== this.editor.tenantId ||
+        (current.userId && current.userId !== this.editor.userId))
+    ) {
+      this.discardDraft();
+      return;
+    }
+    if (
+      this.editor.userId &&
       current?.userId === this.editor.userId &&
       current.tenantId === this.editor.tenantId &&
       current.hasMembership &&
@@ -292,8 +328,12 @@ export class OnboardingSettingsComponent {
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     const expectedSettings = this.expectedSettings;
+    const expectedUserId = this.editor?.userId;
+    const expectedTenantId = this.editor?.tenantId;
     if (
       !expectedSettings ||
+      !expectedUserId ||
+      !expectedTenantId ||
       !this.initialized() ||
       this.publicationLocked() ||
       !this.settingsQuery.isSuccess() ||
@@ -312,6 +352,8 @@ export class OnboardingSettingsComponent {
       try {
         result = await this.publishMutation.mutateAsync({
           expectedSettings,
+          expectedTenantId,
+          expectedUserId,
           privacyPolicyText: value.privacyPolicyText,
           privacyPolicyUrl: value.privacyPolicyUrl,
           questions: value.questions.map((question) => ({
@@ -325,6 +367,11 @@ export class OnboardingSettingsComponent {
           })),
         });
       } catch (error) {
+        if (!this.editor) return;
+        if (error instanceof TenantOnboardingIdentityChangedError) {
+          this.discardDraft();
+          return;
+        }
         if (isTenantSettingsConflict(error)) {
           this.publicationLock.set('copy');
           this.publicationFeedback.set(
@@ -358,6 +405,7 @@ export class OnboardingSettingsComponent {
         return;
       }
 
+      if (!this.editor) return;
       if (result.policyChanged || result.questionsChanged) {
         this.continuationRequired.set(true);
         this.publicationFeedback.set(
@@ -384,6 +432,7 @@ export class OnboardingSettingsComponent {
         this.logger.error('Confirmed setup could not be loaded', error);
         return;
       }
+      if (!this.editor) return;
       this.initialized.set(false);
       this.publicationLock.set(null);
       this.notifications.showSuccess(onboardingPublishNotice(result));

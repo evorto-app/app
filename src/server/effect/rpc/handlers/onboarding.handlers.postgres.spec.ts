@@ -100,15 +100,17 @@ const handlerLayer = Layer.mergeAll(
 const completeOnboarding = (context: RpcRequestContextShape) =>
   Effect.gen(function* () {
     const communicationEmail = context.authData['email'];
-    if (typeof communicationEmail !== 'string') {
+    if (typeof communicationEmail !== 'string' || !context.authData.sub) {
       return yield* Effect.die(
-        new Error('Expected onboarding test identity email'),
+        new Error('Expected onboarding test email and subject'),
       );
     }
     yield* onboardingHandlers['onboarding.complete']({
       acceptedPrivacyPolicy: true,
       answers: [],
       communicationEmail,
+      expectedSubject: context.authData.sub,
+      expectedTenantId: context.tenant.id,
       firstName: 'Onboarding',
       lastName: 'Member',
       policyVersionId,
@@ -381,7 +383,7 @@ describe('tenant onboarding and profile persistence', () => {
           });
         });
 
-        const contextFor = (id: string): RpcRequestContextShape => {
+        const contextFor = (id: string) => {
           const email = `${id}@example.com`;
           const auth0Id = `auth0|${id}`;
           const context = createRequestContext({ auth0Id, email });
@@ -404,7 +406,7 @@ describe('tenant onboarding and profile persistence', () => {
               roleIds: [],
             }),
             userAssigned: true,
-          };
+          } satisfies RpcRequestContextShape;
         };
         const admin = contextFor(existingUserId);
         const otherAdmin = contextFor(newMemberUserId);
@@ -423,6 +425,8 @@ describe('tenant onboarding and profile persistence', () => {
         ) =>
           onboardingHandlers['onboarding.publishSettings']({
             expectedSettings: tenantOnboardingSettingsSnapshot(baseline),
+            expectedTenantId: actor.tenant.id,
+            expectedUserId: actor.user.id,
             privacyPolicyText,
             privacyPolicyUrl: '',
             questions,
@@ -444,6 +448,8 @@ describe('tenant onboarding and profile persistence', () => {
             acceptedPrivacyPolicy: true,
             answers,
             communicationEmail: `${id}@example.com`,
+            expectedSubject: `auth0|${id}`,
+            expectedTenantId: settingsTenantId,
             firstName: 'Test',
             lastName: 'Member',
             policyVersionId: version,

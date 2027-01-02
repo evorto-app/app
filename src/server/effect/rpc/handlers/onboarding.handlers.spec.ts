@@ -11,6 +11,7 @@ import {
   type RpcRequestContextShape,
 } from '../../../../shared/rpc-contracts/app-rpcs/rpc-request-context.middleware';
 import { Tenant } from '../../../../types/custom/tenant';
+import { User } from '../../../../types/custom/user';
 import {
   normalizeOnboardingProfile,
   onboardingHandlers,
@@ -230,6 +231,90 @@ describe('tenant onboarding completion validation', () => {
 
 describe('tenant onboarding authorization', () => {
   layer(missingSubjectContextLayer)((it) => {
+    it.effect(
+      'rejects changed member subjects and tenants before acquiring a database connection, including before membership',
+      () =>
+        Effect.gen(function* () {
+          const base = yield* RpcRequestContext;
+          for (const [sub, tenantId] of [
+            ['account-b', 'tenant-1'],
+            ['account-a', 'tenant-2'],
+          ]) {
+            const context = {
+              ...base,
+              authData: {
+                email: 'member@example.org',
+                email_verified: true,
+                sub,
+              },
+              tenant: { ...base.tenant, id: tenantId },
+            };
+            const failure = yield* onboardingHandlers['onboarding.complete']({
+              acceptedPrivacyPolicy: true,
+              answers: [],
+              communicationEmail: 'draft@example.org',
+              expectedSubject: 'account-a',
+              expectedTenantId: 'tenant-1',
+              firstName: 'Draft',
+              lastName: 'Member',
+              policyVersionId: 'policy',
+            }).pipe(
+              Effect.provideService(RpcRequestContext, context),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe('TenantOnboardingIdentityChangedError');
+          }
+        }),
+    );
+
+    it.effect(
+      'checks admin permission and draft owner before opening a publication transaction',
+      () =>
+        Effect.gen(function* () {
+          const base = yield* RpcRequestContext;
+          const user = Schema.decodeUnknownSync(User)({
+            auth0Id: 'account-b',
+            communicationEmail: 'member@example.org',
+            email: 'member@example.org',
+            firstName: 'Other',
+            id: 'admin-b',
+            lastName: 'Admin',
+            permissions: ['admin:changeSettings'],
+            roleIds: [],
+          });
+          for (const [expectedUserId, expectedTenantId, permitted] of [
+            ['admin-a', 'tenant-1', true],
+            ['admin-b', 'tenant-2', true],
+            ['admin-a', 'tenant-1', false],
+          ] as const) {
+            const failure = yield* onboardingHandlers[
+              'onboarding.publishSettings'
+            ]({
+              expectedSettings: { policyVersionId: 'policy', questionIds: [] },
+              expectedTenantId,
+              expectedUserId,
+              privacyPolicyText: 'Draft',
+              privacyPolicyUrl: '',
+              questions: [],
+            }).pipe(
+              Effect.provideService(RpcRequestContext, {
+                ...base,
+                authData: { sub: user.auth0Id },
+                permissions: permitted ? user.permissions : [],
+                user,
+                userAssigned: true,
+              }),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe(
+              permitted
+                ? 'TenantOnboardingIdentityChangedError'
+                : 'RpcForbiddenError',
+            );
+          }
+        }),
+    );
+
     it.effect(
       'returns the same explicit unauthorized outcome for status and requirements when sub is missing',
       () =>

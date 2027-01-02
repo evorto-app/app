@@ -5,10 +5,12 @@ import {
 import { Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { TenantOnboardingIdentityChangedError } from './onboarding.errors';
 import {
   TenantOnboardingAdminQuestionInput,
   TenantOnboardingAdminSettings,
   TenantOnboardingAnswerInput,
+  TenantOnboardingComplete,
   TenantOnboardingProfileRecord,
   TenantOnboardingPublishSettings,
   TenantOnboardingQuestionRecord,
@@ -43,6 +45,7 @@ const validRequirementsRecord = {
       type: 'selection',
     },
   ],
+  subject: 'auth0|member',
   tenantId: 'tenant-1',
   tenantName: 'Example Section',
   userId: 'member-1',
@@ -133,11 +136,57 @@ describe('tenant onboarding RPC schemas', () => {
     });
   });
 
+  it('transports the identity change without account details on both mutations', () => {
+    for (const schema of [
+      TenantOnboardingComplete.errorSchema,
+      TenantOnboardingPublishSettings.errorSchema,
+    ]) {
+      const encoded = Schema.encodeUnknownSync(schema)(
+        new TenantOnboardingIdentityChangedError(),
+      );
+      expect(encoded).toEqual({ _tag: 'TenantOnboardingIdentityChangedError' });
+      expect(Schema.decodeUnknownSync(schema)(encoded)).toBeInstanceOf(
+        TenantOnboardingIdentityChangedError,
+      );
+    }
+  });
+
+  it('rejects legacy writes without the account and section from the original read', () => {
+    const complete = Schema.decodeUnknownSync(
+      TenantOnboardingComplete.payloadSchema,
+    );
+    const member = {
+      acceptedPrivacyPolicy: true,
+      answers: [],
+      communicationEmail: 'member@example.org',
+      firstName: 'Member',
+      lastName: 'Example',
+      policyVersionId: 'policy',
+    };
+    expect(() => complete(member)).toThrow();
+    expect(() => complete({ ...member, expectedSubject: 'account' })).toThrow();
+    expect(() => complete({ ...member, expectedTenantId: 'tenant' })).toThrow();
+    const publish = Schema.decodeUnknownSync(
+      TenantOnboardingPublishSettings.payloadSchema,
+    );
+    const admin = {
+      expectedSettings: { policyVersionId: null, questionIds: [] },
+      privacyPolicyText: 'Policy',
+      privacyPolicyUrl: '',
+      questions: [],
+    };
+    expect(() => publish(admin)).toThrow();
+    expect(() => publish({ ...admin, expectedUserId: 'admin' })).toThrow();
+    expect(() => publish({ ...admin, expectedTenantId: 'tenant' })).toThrow();
+  });
+
   it('requires the loaded snapshot on publication and transports a recoverable settings conflict', () => {
     const publish = Schema.decodeUnknownSync(
       TenantOnboardingPublishSettings.payloadSchema,
     );
     const input = {
+      expectedTenantId: 'tenant-1',
+      expectedUserId: 'member-1',
       privacyPolicyText: 'Updated',
       privacyPolicyUrl: '',
       questions: [],

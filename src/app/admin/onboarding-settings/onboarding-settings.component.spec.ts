@@ -20,6 +20,7 @@ import {
 } from '../../../shared/errors/rpc-errors';
 import {
   TenantOnboardingConfigurationError,
+  TenantOnboardingIdentityChangedError,
   TenantOnboardingValidationError,
 } from '../../../shared/rpc-contracts/app-rpcs/onboarding.errors';
 import {
@@ -154,6 +155,8 @@ describe('OnboardingSettingsComponent publication', () => {
       policyVersionId: 'policy-1',
       questionIds: ['question-1'],
     },
+    expectedTenantId: incomplete.tenantId,
+    expectedUserId: incomplete.userId,
     privacyPolicyText: enteredValues.privacyPolicyText,
     privacyPolicyUrl: enteredValues.privacyPolicyUrl,
     questions: [
@@ -708,8 +711,6 @@ describe('OnboardingSettingsComponent publication', () => {
   it.each([
     ['complete member without permission', { ...incomplete, complete: true }],
     ['missing membership', { ...incomplete, hasMembership: false }],
-    ['other tenant', { ...incomplete, tenantId: 'other' }],
-    ['other account', { ...incomplete, userId: 'other' }],
     ['unknown identity', { ...incomplete, userId: undefined }],
     ['failed check', null],
   ] as const)('keeps the denial for %s', async (_, current) => {
@@ -729,6 +730,57 @@ describe('OnboardingSettingsComponent publication', () => {
     expectSinglePublication();
     expect(continueOnboarding).not.toHaveBeenCalled();
   });
+
+  it.each(['account', 'tenant', 'direct submit', 'forbidden', 'conflict'])(
+    'discards the editor on identity mismatch during %s',
+    async (change) => {
+      const { fixture, root } = await createEditedFixture();
+      const switched =
+        change === 'tenant' ? { tenantId: 'other' } : { userId: 'other' };
+      if (change === 'direct submit' || change === 'forbidden') {
+        requirements.mockResolvedValue({ ...incomplete, ...switched });
+        publishSettings.mockRejectedValueOnce(
+          change === 'forbidden'
+            ? forbidden
+            : new TenantOnboardingIdentityChangedError(),
+        );
+        submitForm(root);
+      } else {
+        if (change === 'conflict') {
+          publishSettings.mockRejectedValueOnce(tenantSettingsConflict());
+          submitForm(root);
+          await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(root.textContent).toContain(
+              'Your changes were not published',
+            );
+          });
+        }
+        queryClient.setQueryData(settingsKey, {
+          ...savedSettings,
+          ...switched,
+        });
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('discarded your draft');
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expect(root.querySelector('a')?.getAttribute('href')).toBe(
+        '/admin/onboarding',
+      );
+      expect(enteredFormValues(fixture)).toEqual({
+        privacyPolicyText: '',
+        privacyPolicyUrl: '',
+        questions: [],
+      });
+      await fixture.componentInstance['save'](new Event('submit'));
+      if (change === 'account' || change === 'tenant')
+        expect(publishSettings).not.toHaveBeenCalled();
+      else expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps the original snapshot across background reads and requires a deliberate reload after conflict', async () => {
     publishSettings.mockRejectedValue(tenantSettingsConflict());
