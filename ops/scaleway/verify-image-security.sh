@@ -41,7 +41,12 @@ syft "${image}" \
 test -s "${temporary_directory}/sbom.spdx.json"
 
 trivy image \
-  --exit-code 1 \
+  --format json \
+  --list-all-pkgs \
+  --output "${temporary_directory}/image-scan.json" \
+  --exit-code 0 \
   --quiet \
   --severity HIGH,CRITICAL \
   "${image}"
+
+python3 "${repository_root}/ops/scaleway/check-image-scan.py" "${temporary_directory}/image-scan.json"
