@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB3VD8K6K7RFCSEKKNP550Q",
+  "strategy": "manual-commit",
+  "branch": "heddendorp/d59-question-ids",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/product/features.md",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.html",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.spec.ts",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.ts",
+    "src/server/onboarding/tenant-onboarding.service.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 69587,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6788494,
+    "output_tokens": 14784,
+    "api_call_count": 67,
+    "subagent_tokens_complete": false
+  },
+  "redaction": {
+    "replacements": 598,
+    "layers": {
+      "betterleaks": 12,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 5,
+      "entropy": 856,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
