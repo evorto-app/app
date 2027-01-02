@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 policy = import_module("check-image-scan")
 scan = Path(sys.argv.pop(1)).read_bytes()
+dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text()
 
 
 class ImageGate(unittest.TestCase):
@@ -62,6 +63,143 @@ class ImageGate(unittest.TestCase):
             }
             parts[target].update(change)
             with self.subTest(target=target, change=change), redirect_stdout(StringIO()), self.assertRaises(ValueError):
+                policy.check_scan(report)
+
+    def test_dockerfile_base_and_inheritance(self):
+        base_line = f"FROM {policy.BASE} AS distroless-runtime"
+        prod_line = "FROM distroless-runtime AS production"
+        # Comments inside distroless-runtime and normal app layers in production stay allowed.
+        for valid in (
+            dockerfile.replace(base_line, f"{base_line}\n# Pinned base comment\n"),
+            dockerfile.replace(
+                "COPY --from=runtime-artifacts /app/dist ./dist",
+                "COPY --from=runtime-artifacts /app/dist ./dist\nCOPY --from=runtime-artifacts /app/public ./public\nENV APP_MODE=1",
+            ),
+        ):
+            with self.subTest(valid=True), redirect_stdout(StringIO()):
+                policy.check_scan(json.loads(scan), dockerfile_text=valid)
+        for label, invalid in (
+            ("copy-in-base", dockerfile.replace(base_line, f"{base_line}\nCOPY --from=base /etc/passwd /etc/passwd")),
+            ("env-in-base", dockerfile.replace(base_line, f"{base_line}\nENV EXTRA=1")),
+            ("run-in-base", dockerfile.replace(base_line, f"{base_line}\nRUN true")),
+            ("user-in-base", dockerfile.replace(base_line, f"{base_line}\nUSER 0")),
+            ("duplicate-base-alias", f"{dockerfile}\n{base_line}\n"),
+            ("changed-inheritance", dockerfile.replace(prod_line, "FROM distroless-runtime AS intermediate\nCOPY --from=base /a /b\nFROM intermediate AS production")),
+            ("direct-from-other-stage", dockerfile.replace(prod_line, "FROM base AS production")),
+            ("trailing-stage", f"{dockerfile}\nFROM scratch AS extra\n"),
+            ("changed-digest", dockerfile.replace(policy.BASE, policy.BASE[:-4] + "0000")),
+            ("backtick-escape", f"# escape=`\n{dockerfile}"),
+        ):
+            with self.subTest(label=label), redirect_stdout(StringIO()), self.assertRaises(ValueError):
+                policy.check_scan(json.loads(scan), dockerfile_text=invalid)
+
+    def test_runtime_layer_boundary_and_app_layers(self):
+        # Adding normal app layers (no hardcoded total layer count) is allowed.
+        added = json.loads(scan)
+        extra_diff = "sha256:" + "a" * 64
+        added["Metadata"]["DiffIDs"].append(extra_diff)
+        added["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff)
+        added["Metadata"]["ImageConfig"]["history"].insert(
+            21, {"created_by": "COPY --chown=65532:65532 /app/public ./public # buildkit"},
+        )
+        added["Metadata"]["ImageConfig"]["history"].insert(
+            22, {"created_by": "ENV APP_FEATURE=1", "empty_layer": True},
+        )
+        added["Metadata"]["ImageConfig"]["history"].insert(
+            23, {"created_by": "LABEL org.opencontainers.image.revision=abc", "empty_layer": True},
+        )
+        with redirect_stdout(StringIO()):
+            policy.check_scan(added)
+
+        # Removing an app COPY layer (fewer total layers) is also allowed.
+        fewer = json.loads(scan)
+        fewer["Metadata"]["DiffIDs"].pop()
+        fewer["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].pop()
+        fewer["Metadata"]["ImageConfig"]["history"].pop(20)
+        with redirect_stdout(StringIO()):
+            policy.check_scan(fewer)
+
+        # Mismatched DiffIDs vs rootfs.diff_ids or unaccounted layers fail.
+        for label, mutate in (
+            ("diffids-mismatch", lambda r: r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff)),
+            ("unaccounted-diffid", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+            )),
+            ("copy-before-workdir", lambda r: (
+                r["Metadata"]["DiffIDs"].insert(14, extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].insert(14, extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(14, {"created_by": "COPY /app/a ./a # buildkit"}),
+            )),
+            ("env-before-workdir", lambda r: r["Metadata"]["ImageConfig"]["history"].insert(
+                14, {"created_by": "ENV INJECTED=1", "empty_layer": True},
+            )),
+            ("run-after-workdir", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": 'RUN ["/usr/local/bin/bun", "-e", "1"]'}),
+            )),
+            ("add-after-workdir", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "ADD /app/x ./x # buildkit"}),
+            )),
+            ("copy-outside-app-lib", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /lib/evil.so /lib/evil.so # buildkit"}),
+            )),
+            ("copy-traversal", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /app/x ./../etc/passwd # buildkit"}),
+            )),
+            ("copy-prefix-escape", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /app/x /app2/x # buildkit"}),
+            )),
+            ("copy-wrong-bun-src", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /evil/bun /usr/local/bin/bun # buildkit"}),
+            )),
+            ("duplicate-workdir", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "WORKDIR /app"}),
+            )),
+            ("user-root-instruction", lambda r: r["Metadata"]["ImageConfig"]["history"].insert(
+                17, {"created_by": "USER 0", "empty_layer": True},
+            )),
+            ("non-empty-env", lambda r: (
+                r["Metadata"]["DiffIDs"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "ENV FAKE=1"}),
+            )),
+            ("overridden-base-env", lambda r: r["Metadata"]["ImageConfig"]["config"]["Env"].__setitem__(0, "PATH=/evil")),
+            ("changed-config-user", lambda r: r["Metadata"]["ImageConfig"]["config"].__setitem__("User", "0")),
+            ("modified-base-history", lambda r: r["Metadata"]["ImageConfig"]["history"][13].__setitem__("created_by", "bazel build //other")),
+        ):
+            report = json.loads(scan)
+            mutate(report)
+            with self.subTest(label=label), redirect_stdout(StringIO()), self.assertRaises(ValueError):
+                policy.check_scan(report)
+
+    def test_post_base_package_and_finding_attribution(self):
+        for label, mutate in (
+            ("pkg-post-base-layer", lambda r, os_r: os_r["Packages"][0]["Layer"].__setitem__("DiffID", r["Metadata"]["DiffIDs"][15])),
+            ("pkg-missing-layer", lambda r, os_r: os_r["Packages"][0].pop("Layer")),
+            ("libc-wrong-base-layer", lambda r, os_r: next(p for p in os_r["Packages"] if p["Name"] == "libc6")["Layer"].__setitem__("DiffID", r["Metadata"]["DiffIDs"][0])),
+            ("libc-post-base-layer", lambda r, os_r: next(p for p in os_r["Packages"] if p["Name"] == "libc6")["Layer"].__setitem__("DiffID", r["Metadata"]["DiffIDs"][15])),
+            ("finding-post-base-layer", lambda r, os_r: os_r["Vulnerabilities"][0]["Layer"].__setitem__("DiffID", r["Metadata"]["DiffIDs"][15])),
+            ("finding-wrong-base-layer", lambda r, os_r: os_r["Vulnerabilities"][0]["Layer"].__setitem__("DiffID", r["Metadata"]["DiffIDs"][0])),
+            ("finding-missing-layer", lambda r, os_r: os_r["Vulnerabilities"][0].pop("Layer")),
+        ):
+            report = json.loads(scan)
+            os_result = next(r for r in report["Results"] if r["Class"] == "os-pkgs")
+            mutate(report, os_result)
+            with self.subTest(label=label), redirect_stdout(StringIO()), self.assertRaises(ValueError):
                 policy.check_scan(report)
 
     def test_scheduled_point_update(self):
