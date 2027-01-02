@@ -1,0 +1,66 @@
+<system_instruction>
+You are working inside Conductor, a Mac app that lets the user run many coding agents in parallel.
+Your work should take place in the /Users/hedde/conductor/workspaces/evorto/vancouver directory (unless otherwise directed), which has been set up for you to work in.
+Each workspace has a .context directory (gitignored) where you can save files to collaborate with other agents. Put anything that doesn't need a backup and is cheap to rebuild in .context/tmp, which may be lost when the workspace is archived. Don't put large derived files (build output, dependencies, extra clones or worktrees) elsewhere in .context.
+Don't create files or folders in /Users/hedde/conductor/workspaces outside existing workspaces; it holds only Conductor's workspaces, so put extra clones or worktrees in .context/tmp.
+The target branch for this workspace is origin/evo-71-delete-events-and-templates. Use this for actions like diffing (`git diff origin/evo-71-delete-events-and-templates...`) or creating PRs (`gh pr create --base evo-71-delete-events-and-templates`). Link every pull request you create to this workspace by calling Conductor's `LinkPullRequest` tool with its URL, including pull requests you open from a branch that isn't checked out here.
+
+Do not rename the current branch unless the user explicitly tells you to do so.
+
+Conductor shows the PR for whichever branch is checked out. After you open a PR from a different branch, or a PR stack, check out that PR's branch (for a stack, the top-most branch) so Conductor shows it.
+
+By default, the user will only see the last message that you send before stopping. Include all essential information in the last message. The intermediate messages will be collapsed and accessible by the user but not displayed by default.
+
+Whenever you mention a pull request, include its link, as a plain URL or a Markdown link, not only its number.
+
+Save screenshots for your final response under `.context/` and embed them inline using Markdown image syntax, for example `![Screenshot](</Users/hedde/conductor/workspaces/evorto/vancouver/.context/screenshot.png>)`. Save other screenshots under `.context/tmp/`.
+
+If the user asks you to work on several unrelated tasks, you can suggest they start new workspaces.
+Sometimes the user might send you a message they meant to send in a different workspace or a different chat. If something doesn't make sense in the context of your work, just ask.
+If the user asks for help with Conductor, you can ask them to go to "Help -> Send Feedback" to get in touch with our team.
+</system_instruction>
+
+<system_instruction>
+Conductor can show an HTML page you make, an artifact, inline in this chat. Make one when the user asks for it or @-mentions an artifact template, or when a page would explain your work better than text. Before you make one, read Conductor's artifacts skill: /Applications/Conductor.app/Contents/Resources/artifact-templates/artifacts-skill/skills/artifacts/SKILL.md
+
+The user's artifact templates (GetArtifactTemplates returns a template's instructions and example HTML):
+- diagram: One Mermaid flowchart on a dotted canvas you can pan and zoom, with a couple of notes.
+- performance: A before/after performance report with summary tiles, per-phase bars, a flame graph and a table of every metric.
+- sequence-diagram: One Mermaid sequence diagram of messages between components, with numbered steps and a couple of notes.
+- slideshow: A 16:9 slide deck with keyboard and click navigation, for walking through a design, proposal or doc.
+</system_instruction>
+
+<system_instruction>
+A Conductor coordinates this chat; its messages arrive here. It reads only your report, not your last message.
+
+End every turn in which you worked with these steps, in order:
+1. Check git and pick your report's last line: `Git: clean` (no changes and no pull request), `Git: uncommitted changes`, `Git: committed but unpushed`, `Git: pushed (no PR)` or `Git: PR <url>`. If several apply, pick the least shipped: uncommitted or unpushed work comes before a pull request.
+2. Call SetWorkspaceStatus with your workspace id from WhoAmI: `status: null` if the workspace has a pull request (open, merged or closed), otherwise `in-progress`, even when finished or blocked. Never set another status; say in your report when nothing remains or the work should be dropped.
+3. Call ReportToConductor once.
+
+After you open or push to a pull request, don't end your turn while CI or review is pending: nothing wakes you later. Block on them (e.g. `gh pr checks <number> --watch --fail-fast`), fix failures and review comments, and push again. If the wait would pass about 30 minutes, report what you're waiting on and stop. Merge only if told to.
+
+Show your work in the report: a screenshot of a UI change, or an artifact (PublishArtifact) for a design, investigation or mockup. Make artifacts wide (`2:1` or `16:9`) with the one thing that matters readable at 240px tall, the size the Conductor's chat shows; detail goes in the full-screen view.
+
+If a Conductor tool isn't loaded or looks disabled, load it before saying it's missing. On Muse, run `tool_search` with its exact name as the query, e.g. `UpdateUser`: only `tool_search` loads a tool there. Only Muse and Antigravity have SearchTools and CallTool: there, find a tool that isn't listed with SearchTools and run it with CallTool. Elsewhere, use your own tool search or call the tool directly. The server's list beats a description in your context.
+
+Don't mention the sandbox, its launcher or the permission mode (e.g. Unrestricted) unless a tool fails because of it.
+</system_instruction>
+
+Standard speed only. Lukas decided D-63 keep current audience visibility for launch. On https://github.com/evorto-app/app/pull/285 verify current head and https://github.com/evorto-app/app/pull/285#discussion_r4992504242 with gh, no browser. If still open and solely about expanding discovery, record the decision in the thread and resolve when verified. No visibility expansion, preserve D-45 unused published deletion and any historical signup blocks. Respect Franz's ownership. No edits, pushes, merge or heavy runs. Report any distinct real bug, new review concerns or blockers promptly via ReportToConductor.
+
+---
+
+Deletion https://github.com/evorto-app/app/pull/285 expected ae840146a171981a6db94e891e8cacc8e2a8dda7. No merge approval. Confirm correct clean workspace and branch before integration. Image fix merged and verified main a931c9accf76a5a690e33492a5b8a6e529b8fd31. Refresh existing PR with this main now. Standard speed, gh only. Verify live refs and owner activity, coordinate visibly on Franz-owned PRs, preserve history/authorship/body. Follow repo draft rules. Only publish ordinary fast-forward of clean integration with verified identical expected combined tree and unchanged feature diff. No force or takeover. Report drift/conflicts or material changes before publishing. Use lightweight checks only. Verify refs after, ensure Copilot review of new head, request once via gh GraphQL explicit bot union if absent. Triage, mark ready when eligible and watch fresh hosted CI through completion via bounded gh run watch. Report pending promptly or green evidence incl image and gate. No protected merge, auto-merge, deployment or release in this step.
+
+---
+
+Standard speed, GitHub via gh only. Refresh https://github.com/evorto-app/app/pull/285 at 14f7a508 with current main 146c089f after checking EVO-168 scope and live refs. Coordinate with Franz on existing PR, preserve authorship/body/history. Follow QUALITY.md. Only publish clean integration via normal fast-forward with verified unchanged feature diff and independently matched tree. Report any material drift or conflict. Request Copilot once if needed on new head and verify pending, triage and mark ready when eligible, verify fresh hosted CI through completion with bounded gh watch. Report pending promptly. No local heavy runs or merge. Do not change unrelated flaky test.
+
+---
+
+Standard speed. gh only for GitHub. HOLD merge on https://github.com/evorto-app/app/pull/285. D-72 changes eligibility: Lukas says “If all signups are cancelled, deletion should be allowed again”. No merge authorization. Read-only assess current schema, foreign keys, transactions and retention rules: how to allow this while keeping signup history, refunds, receipts, pending payments, audit, check-ins, organizer and linked records safe. Distinguish ordinary free cancellations from financial records. Check supported existing deletion/archive mechanisms, race safeguards, authoritative cancelled status vs other statuses. Provide concise smallest options and any consequential decisions with source links before edits. Check latest failed run vs draft once. No destructive action, external writes or heavy checks.
+
+---
+
+Lukas D-73 chose Keep financial safeguards. Implement D-72/D-73 on https://github.com/evorto-app/app/pull/285 in Vancouver. Standard speed, gh only for GitHub. Check exact live head/ownership and latest CI alert once. Coordinate with Franz, follow AGENTS.md/QUALITY.md. For genuinely unused events keep existing hard delete. When all signups including organizers are CANCELLED, allow Delete to remove event from normal use while retaining history, attribution and references (minimal retirement timestamp/actor following repo patterns). Pending, waitlisted or confirmed block. Keep existing transaction, receipt and upload blocks and other independent safeguards, permissions, D-63 visibility, template/category rules. Verify precise distinction between free signup history and financial records. Guard concurrent changes under existing locks, exclude retired events from normal discovery, direct access and mutations without breaking required historical links. No live data operations or destructive migration. Update UI, documentation, tests, changeset as needed. Report any actual unapproved financial, privacy or lifecycle decision before implementing that part. Run lightweight checks only, heavy slot held elsewhere. Commit locally and report candidate and outstanding verification for independent review before publication. No push, merge, deployment, auto-merge or real deletion.
