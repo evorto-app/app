@@ -363,10 +363,15 @@ jobs:
         with:
           image-ref: ${{ steps.image.outputs.reference }}
           version: v0.70.0
-          format: table
+          format: json
+          list-all-pkgs: true
+          output: ${{ runner.temp }}/image-scan.json
           severity: HIGH,CRITICAL
-          exit-code: "1"
+          exit-code: "0"
           hide-progress: true
+
+      - name: Enforce image scan and recheck Debian risk acceptance
+        run: python3 ops/scaleway/check-image-scan.py "${RUNNER_TEMP}/image-scan.json"
 
       - name: Reconcile role-scoped Secret Manager values
         env:
