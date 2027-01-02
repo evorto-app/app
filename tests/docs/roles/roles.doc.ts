@@ -322,7 +322,7 @@ In **Members**, give your successor **Section Admin** before you step down.
 - If you have another role you want to keep, open your own **Assigned roles** and deselect **Section Admin**. Keep at least one other role selected.
 - If **Section Admin** is your only role, you can't clear it yourself. Ask your successor to select the member role you should keep and then deselect **Section Admin** for you. If you should have no roles, ask them to deselect **Section Admin** without adding another role.
 
-Evorto doesn't automatically restore the default roles you received when you joined.
+When you change your own roles, Evorto reloads the page. If your remaining roles don't let you view members, you leave the member list. Evorto doesn't automatically restore the default roles you received when you joined.
 
 `,
     });

@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +17,7 @@ import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faArrowLeft } from '@fortawesome/duotone-regular-svg-icons';
+import { RpcForbiddenError } from '@shared/errors/rpc-errors';
 import {
   injectMutation,
   injectQuery,
@@ -50,6 +52,10 @@ export class UserListOperations {
     return this.rpc.users.findMany.queryOptions(filter);
   }
 
+  maybeSelf() {
+    return this.rpc.users.maybeSelf.queryOptions();
+  }
+
   usersFilter() {
     return this.rpc.queryFilter(['users', 'findMany']);
   }
@@ -78,8 +84,17 @@ export class UserListComponent {
     this.operations.assignRoles(),
   );
   private readonly permissions = inject(PermissionsService);
-  protected readonly canAssignRoles =
+  private readonly document = inject(DOCUMENT);
+  private readonly assignmentAccessStale = signal(false);
+  private readonly hasAssignmentPermission =
     this.permissions.hasPermission('users:assignRoles');
+  protected readonly canAssignRoles = computed(
+    () => this.hasAssignmentPermission() && !this.assignmentAccessStale(),
+  );
+  private readonly currentUser = injectQuery(() => ({
+    ...this.operations.maybeSelf(),
+    enabled: this.canAssignRoles(),
+  }));
 
   protected readonly columnsToDisplay = signal<string[]>([
     'name',
@@ -129,11 +144,18 @@ export class UserListComponent {
         roleIds: [...roleIds],
         userId: user.id,
       });
-      await this.queryClient.invalidateQueries(this.operations.usersFilter());
-      this.notifications.showSuccess('Member roles updated');
     } catch (error) {
-      // The row still holds the saved roles; show them again.
       select.value = [...user.roleIds];
+      if (
+        error instanceof RpcForbiddenError &&
+        error.permission === 'users:assignRoles'
+      ) {
+        this.assignmentAccessStale.set(true);
+        this.notifications.showError(
+          'You can no longer assign roles. Nothing was saved. Reload the page to refresh your access.',
+        );
+        return;
+      }
       this.notifications.showError(
         getErrorMessage(
           error,
@@ -145,6 +167,17 @@ export class UserListComponent {
           ],
         ),
       );
+      return;
     }
+
+    // Re-run permission initialization and route guards unless we know this was another member.
+    const actor = this.currentUser.isSuccess() ? this.currentUser.data() : null;
+    if (!actor || actor.id === user.id) {
+      this.assignmentAccessStale.set(true);
+      this.document.defaultView?.location.reload();
+      return;
+    }
+    await this.queryClient.invalidateQueries(this.operations.usersFilter());
+    this.notifications.showSuccess('Member roles updated');
   }
 }

@@ -210,7 +210,8 @@ component regressions retain retry recovery for temporary failures.
     first appointment by a platform administrator in Members, last-holder
     protection, and handoff through Members. It checks that a successor can
     clear the outgoing holder's only role, while self-removal requires keeping
-    another role, and verifies role management access on fresh page loads.
+    another role. It checks the automatic redirect after losing directory
+    access and verifies role management access on fresh page loads.
   - `specs/permissions/**`
   - `specs/permissions/override.test.ts` grants a regular user the Members Hub
     permission and verifies the Members Hub route renders a hub-visible

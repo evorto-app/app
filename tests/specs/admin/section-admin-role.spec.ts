@@ -313,10 +313,15 @@ for (const onlyRole of [true, false]) {
         await expectRoleManagement(page, true);
         const row = await openMemberRow(next.page, outgoing.member.email);
         await toggleSectionAdminOption(next.page, row.roleSelect, true);
+        await expect(next.page.getByText('Member roles updated')).toBeVisible();
+      } else {
+        // The retained seed roles do not grant directory access. Check the
+        // automatic reload before any test navigation can refresh permissions.
+        await expect(page).toHaveURL(/\/403(?:\?|$)/);
+        await expect(
+          page.getByRole('combobox', { name: 'Assigned roles' }),
+        ).toHaveCount(0);
       }
-      await expect(
-        (onlyRole ? next.page : page).getByText('Member roles updated'),
-      ).toBeVisible();
       await expectRoleManagement(page, false);
       expect(await readAssignedRoleIds(database, outgoingId)).toEqual(
         onlyRole ? [] : retained,
