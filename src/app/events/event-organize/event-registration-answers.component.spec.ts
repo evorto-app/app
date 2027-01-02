@@ -84,6 +84,36 @@ describe('registration answer grouping', () => {
     expect(answerGroupingKey('  VeGan ')).toBe('vegan');
   });
 
+  it('combines equivalent accents but preserves the first spelling and individual answers', () => {
+    const answers = ['  Cafe\u{301} ', 'CAFÉ', 'Cafe'];
+    const data = {
+      ...sampleData,
+      registrations: sampleData.registrations
+        .slice(0, 3)
+        .map((registration, index) => ({
+          ...registration,
+          answers: [{ answer: answers[index], questionId: 'q-diet' }],
+        })),
+    };
+
+    const [diet] = summarizeAnswersByQuestion(data);
+
+    expect(answerGroupingKey('Cafe\u{301}')).toBe('café');
+    expect(diet).toMatchObject({ answeredCount: 3, registeredCount: 3 });
+    expect(diet?.groups).toEqual([
+      { answer: 'Cafe\u{301}', count: 2, names: ['Alice Able', 'Ben Baker'] },
+      { answer: 'Cafe', count: 1, names: ['Cara Cole'] },
+    ]);
+    expect(
+      listAnswersByAttendee(data).map(({ rows }) => rows[0]?.answer),
+    ).toEqual(answers);
+  });
+
+  it('keeps distinct spellings and compatibility characters separate', () => {
+    expect(answerGroupingKey('Straße')).not.toBe(answerGroupingKey('STRASSE'));
+    expect(answerGroupingKey('ﬀ')).not.toBe(answerGroupingKey('ff'));
+  });
+
   it('groups equal answers, shows the first spelling and sorts by frequency', () => {
     const [diet] = summarizeAnswersByQuestion(sampleData);
 

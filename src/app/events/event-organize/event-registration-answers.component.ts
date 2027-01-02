@@ -55,9 +55,9 @@ const attendeeName = (
   registration: Pick<AnswersRegistration, 'firstName' | 'lastName'>,
 ) => `${registration.firstName} ${registration.lastName}`.trim();
 
-/** Answers that differ only in case or surrounding whitespace count as one. */
+/** Combine canonically equivalent spellings without changing the displayed answer. */
 export const answerGroupingKey = (answer: string): string =>
-  answer.trim().toLowerCase();
+  answer.trim().toLowerCase().normalize('NFC');
 
 const answerFor = (
   registration: AnswersRegistration,
