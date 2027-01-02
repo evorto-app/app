@@ -4,7 +4,6 @@ import type {
 } from '@shared/rpc-contracts/app-rpcs/admin.rpcs';
 import type { ClientTenantConfig } from '@shared/rpc-contracts/app-rpcs/config.rpcs';
 
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,7 +21,6 @@ import {
   hidden,
   maxLength,
   required,
-  submit,
   validate,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,27 +40,15 @@ import {
   type AdminTenantAppearanceSettingsSnapshot,
   adminTenantAppearanceSettingsSnapshot,
 } from '@shared/tenant-settings-snapshot';
-import {
-  injectMutation,
-  QueryClient,
-} from '@tanstack/angular-query-experimental';
+import { injectMutation } from '@tanstack/angular-query-experimental';
 
-import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { footerIconOptions } from '../../core/footer-icons';
 import { NotificationService } from '../../core/notification.service';
-import {
-  initializedTenant,
-  isTenantSettingsConflict,
-  optionalTrimmed,
-  readTenantSettings,
-  tenantSettingsInteractionReady,
-  tenantSettingsSaveDenial,
-  tenantSettingsSaveDisabled,
-  type TenantSettingsSaveOutcome,
-  tenantSettingsShouldHydrate,
-} from './settings-form';
+import { optionalTrimmed, tenantSettingsSaveDisabled } from './settings-form';
+import { createTenantSettingsController } from './tenant-settings-controller';
+import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 interface AppearanceSettingsModel {
   faviconUrl: string;
@@ -126,18 +112,14 @@ const tenantBrandAssetClientMimeTypes = {
     MatInputModule,
     MatSelectModule,
     RouterLink,
+    TenantSettingsStatusBannerComponent,
   ],
   selector: 'app-appearance-settings',
   templateUrl: './appearance-settings.component.html',
 })
 export class AppearanceSettingsComponent {
-  protected readonly saveOutcome = signal<null | TenantSettingsSaveOutcome>(
-    null,
-  );
-  protected readonly settingsPhase = signal<'reading' | 'saving' | null>(null);
-  protected readonly settingsLocked = computed(
-    () => this.settingsPhase() !== null || this.saveOutcome() !== null,
-  );
+  protected readonly settings =
+    createTenantSettingsController<AdminTenantAppearanceSettingsSnapshot>();
   private readonly rpc = AppRpc.injectClient();
   protected readonly updateMutation = injectMutation(() =>
     this.rpc.admin.tenant.updateAppearanceSettings.mutationOptions(),
@@ -152,7 +134,7 @@ export class AppearanceSettingsComponent {
       mutationPending:
         this.uploadBrandAssetMutation.isPending() ||
         this.updateMutation.isPending() ||
-        this.settingsLocked(),
+        this.settings.locked(),
       uploadingBrandAsset: this.uploadingBrandAsset(),
     }),
   );
@@ -163,7 +145,7 @@ export class AppearanceSettingsComponent {
 
   protected addFooterLink(): void {
     if (
-      this.settingsLocked() ||
+      this.settings.locked() ||
       this.model().footerLinks.length >= MAX_TENANT_FOOTER_LINKS
     )
       return;
@@ -177,7 +159,7 @@ export class AppearanceSettingsComponent {
     this.settingsForm.footerLinks().markAsDirty();
   }
   protected removeFooterLink(index: number): void {
-    if (this.settingsLocked()) return;
+    if (this.settings.locked()) return;
     this.model.update((model) => ({
       ...model,
       footerLinks: model.footerLinks.filter((_, i) => i !== index),
@@ -196,7 +178,7 @@ export class AppearanceSettingsComponent {
     theme: 'evorto',
   });
   protected readonly settingsForm = form(this.model, (settings) => {
-    disabled(settings, () => this.settingsLocked());
+    disabled(settings, () => this.settings.locked());
     hidden(
       settings.homePageUrl,
       ({ valueOf }) => valueOf(settings.homePageMode) === 'none',
@@ -232,113 +214,62 @@ export class AppearanceSettingsComponent {
       );
     });
   });
-  protected readonly settingsInteractionReady =
-    tenantSettingsInteractionReady();
   protected readonly settingsSaveDisabled = computed(() =>
     appearanceSettingsSaveDisabled({
       formInvalid: this.settingsForm().invalid(),
       formSubmitting: this.settingsForm().submitting(),
-      interactionReady: this.settingsInteractionReady(),
+      interactionReady: this.settings.interactionReady(),
       mutationPending:
         this.uploadBrandAssetMutation.isPending() ||
         this.updateMutation.isPending() ||
-        this.settingsLocked(),
+        this.settings.locked(),
       uploadingBrandAsset: this.uploadingBrandAsset(),
     }),
   );
-  private readonly configService = inject(ConfigService);
-  private readonly currentTenant = computed(() =>
-    initializedTenant(this.configService),
-  );
-  private readonly document = inject(DOCUMENT);
   private readonly notifications = inject(NotificationService);
-  private readonly queryClient = inject(QueryClient);
-  // Signal Forms excludes disabled fields from its dirty state.
-  private readonly retainedSettingsDirty = signal(false);
-  private expectedSettings: AdminTenantAppearanceSettingsSnapshot | null = null;
 
   constructor() {
     effect(() => {
-      this.hydrateFromTenant(this.currentTenant());
+      this.hydrateFromTenant(this.settings.currentTenant());
     });
   }
 
   public hasUnsavedSettingsChanges(): boolean {
-    return (
-      this.uploadingBrandAsset() !== null ||
-      this.retainedSettingsDirty() ||
-      this.settingsForm().dirty()
+    return this.settings.hasUnsavedChanges(
+      this.settingsForm,
+      this.uploadingBrandAsset() !== null,
     );
   }
 
-  protected reloadSettings(): void {
-    if (this.settingsPhase() !== null || this.saveOutcome() === null) return;
-    this.document.defaultView?.location.reload();
-  }
-
   protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    const expectedSettings = this.expectedSettings;
-    if (!expectedSettings || this.settingsSaveDisabled()) {
-      return;
-    }
-
-    await submit(this.settingsForm, async (formState) => {
-      if (this.settingsLocked()) return;
-      const settings = formState().value();
-      this.retainedSettingsDirty.set(this.hasUnsavedSettingsChanges());
-      this.settingsPhase.set('saving');
-      try {
-        try {
-          await this.updateMutation.mutateAsync({
-            expectedSettings,
-            faviconUrl: optionalTrimmed(settings.faviconUrl),
-            footerLinks: settings.footerLinks.map((link) => ({
-              ...link,
-              href: link.href.trim(),
-              label: link.label.trim(),
-            })),
-            homePageUrl:
-              settings.homePageMode === 'link'
-                ? settings.homePageUrl.trim()
-                : null,
-            logoUrl: optionalTrimmed(settings.logoUrl),
-            seoDescription: optionalTrimmed(settings.seoDescription),
-            seoTitle: optionalTrimmed(settings.seoTitle),
-            theme: settings.theme,
-          });
-        } catch (error) {
-          if (isTenantSettingsConflict(error)) {
-            this.saveOutcome.set('stale');
-            return;
-          }
-          const denial = tenantSettingsSaveDenial(error);
-          if (denial) {
-            this.notifications.showError(denial);
-          } else {
-            this.saveOutcome.set('unknown');
-          }
-          return;
-        }
-        this.settingsPhase.set('reading');
-        try {
-          const readState = await readTenantSettings(this.queryClient, [
-            this.rpc.queryFilter(['config', 'tenant']),
-          ]);
-          if (readState === 'paused') {
-            this.saveOutcome.set('saved-read-paused');
-            return;
-          }
-        } catch {
-          this.saveOutcome.set('saved-read-failed');
-          return;
-        }
-        this.settingsForm().reset();
-        this.retainedSettingsDirty.set(false);
-        this.notifications.showSuccess('Appearance settings updated');
-      } finally {
-        this.settingsPhase.set(null);
-      }
+    await this.settings.save({
+      event,
+      extraDirty: this.uploadingBrandAsset() !== null,
+      form: this.settingsForm,
+      mutationPending:
+        this.uploadBrandAssetMutation.isPending() ||
+        this.updateMutation.isPending() ||
+        this.uploadingBrandAsset() !== null,
+      readFilters: [this.rpc.queryFilter(['config', 'tenant'])],
+      successMessage: 'Appearance settings updated',
+      write: (settings, expectedSettings) =>
+        this.updateMutation.mutateAsync({
+          expectedSettings,
+          faviconUrl: optionalTrimmed(settings.faviconUrl),
+          footerLinks: settings.footerLinks.map((link) => ({
+            ...link,
+            href: link.href.trim(),
+            label: link.label.trim(),
+          })),
+          homePageUrl:
+            settings.homePageMode === 'link'
+              ? settings.homePageUrl.trim()
+              : null,
+          logoUrl: optionalTrimmed(settings.logoUrl),
+          seoDescription: optionalTrimmed(settings.seoDescription),
+          seoTitle: optionalTrimmed(settings.seoTitle),
+          theme: settings.theme,
+        }),
     });
   }
 
@@ -426,8 +357,10 @@ export class AppearanceSettingsComponent {
 
   private hydrateFromTenant(tenant: ClientTenantConfig): void {
     if (
-      this.settingsLocked() ||
-      !tenantSettingsShouldHydrate(this.hasUnsavedSettingsChanges())
+      !this.settings.canHydrate(
+        this.settingsForm,
+        this.uploadingBrandAsset() !== null,
+      )
     ) {
       return;
     }
@@ -442,9 +375,10 @@ export class AppearanceSettingsComponent {
         seoTitle: tenant.seoTitle ?? '',
         theme: tenant.theme,
       });
-      this.expectedSettings = adminTenantAppearanceSettingsSnapshot(tenant);
-      this.settingsForm().reset();
-      this.retainedSettingsDirty.set(false);
+      this.settings.markHydrated(
+        this.settingsForm,
+        adminTenantAppearanceSettingsSnapshot(tenant),
+      );
     });
   }
 
