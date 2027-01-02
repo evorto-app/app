@@ -1,12 +1,10 @@
 import type { ClientTenantConfig } from '@shared/rpc-contracts/app-rpcs/config.rpcs';
 
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
-  inject,
   signal,
   untracked,
 } from '@angular/core';
@@ -16,7 +14,6 @@ import {
   form,
   FormField,
   schema,
-  submit,
   validate,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,35 +27,22 @@ import {
   type AdminTenantOrganizationSettingsSnapshot,
   adminTenantOrganizationSettingsSnapshot,
 } from '@shared/tenant-settings-snapshot';
-import {
-  injectMutation,
-  QueryClient,
-} from '@tanstack/angular-query-experimental';
+import { injectMutation } from '@tanstack/angular-query-experimental';
 
 import type { SupportedTenantTimezone } from '../../../types/custom/tenant';
 import type { GoogleLocationType } from '../../../types/location';
 
 import { isIanaTimezone } from '../../../types/custom/tenant';
-import { ConfigService } from '../../core/config.service';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import {
   tenantTimezoneLabel,
   tenantTimezoneOptions,
 } from '../../core/geography-labels';
-import { NotificationService } from '../../core/notification.service';
 import { LocationSelectorField } from '../../shared/components/controls/location-selector/location-selector-field/location-selector-field';
 import { tenantIdentityRows as buildTenantIdentityRows } from './organization-settings.identity';
-import {
-  initializedTenant,
-  isTenantSettingsConflict,
-  optionalTrimmed,
-  readTenantSettings,
-  tenantSettingsInteractionReady,
-  tenantSettingsSaveDenial,
-  tenantSettingsSaveDisabled,
-  type TenantSettingsSaveOutcome,
-  tenantSettingsShouldHydrate,
-} from './settings-form';
+import { optionalTrimmed } from './settings-form';
+import { createTenantSettingsController } from './tenant-settings-controller';
+import { TenantSettingsStatusBannerComponent } from './tenant-settings-status-banner.component';
 
 export interface OrganizationSettingsModel {
   defaultLocation: GoogleLocationType | null;
@@ -94,19 +78,15 @@ export const organizationSettingsFormSchema = schema<OrganizationSettingsModel>(
     MatInputModule,
     MatSelectModule,
     RouterLink,
+    TenantSettingsStatusBannerComponent,
   ],
   selector: 'app-organization-settings',
   templateUrl: './organization-settings.component.html',
 })
 export class OrganizationSettingsComponent {
   protected readonly faArrowLeft = faArrowLeft;
-  protected readonly saveOutcome = signal<null | TenantSettingsSaveOutcome>(
-    null,
-  );
-  protected readonly settingsPhase = signal<'reading' | 'saving' | null>(null);
-  protected readonly settingsLocked = computed(
-    () => this.settingsPhase() !== null || this.saveOutcome() !== null,
-  );
+  protected readonly settings =
+    createTenantSettingsController<AdminTenantOrganizationSettingsSnapshot>();
   private readonly model = signal<OrganizationSettingsModel>({
     defaultLocation: null,
     emailSenderEmail: '',
@@ -115,18 +95,11 @@ export class OrganizationSettingsComponent {
   });
   protected readonly settingsForm = form(this.model, (settings) => {
     apply(settings, organizationSettingsFormSchema);
-    disabled(settings, () => this.settingsLocked());
+    disabled(settings, () => this.settings.locked());
   });
-  protected readonly settingsInteractionReady =
-    tenantSettingsInteractionReady();
-  private readonly configService = inject(ConfigService);
-  private readonly currentTenant = computed(() =>
-    initializedTenant(this.configService),
-  );
   protected readonly tenantIdentityRows = computed(() =>
-    buildTenantIdentityRows(this.currentTenant()),
+    buildTenantIdentityRows(this.settings.currentTenant()),
   );
-  protected readonly tenantSettingsSaveDisabled = tenantSettingsSaveDisabled;
   protected readonly timezoneOptions = computed(() => {
     const timezone = this.model().timezone;
     return tenantTimezoneOptions.some((option) => option.value === timezone)
@@ -140,104 +113,39 @@ export class OrganizationSettingsComponent {
   protected readonly updateMutation = injectMutation(() =>
     this.rpc.admin.tenant.updateOrganizationSettings.mutationOptions(),
   );
-  private readonly document = inject(DOCUMENT);
-  private readonly notifications = inject(NotificationService);
-  private readonly queryClient = inject(QueryClient);
-  // Signal Forms excludes disabled fields from its dirty state.
-  private readonly retainedSettingsDirty = signal(false);
-  private expectedSettings: AdminTenantOrganizationSettingsSnapshot | null =
-    null;
 
   constructor() {
     effect(() => {
-      this.hydrateFromTenant(this.currentTenant());
+      this.hydrateFromTenant(this.settings.currentTenant());
     });
   }
 
   public hasUnsavedSettingsChanges(): boolean {
-    return this.retainedSettingsDirty() || this.settingsForm().dirty();
-  }
-
-  protected reloadSettings(): void {
-    if (this.settingsPhase() !== null || this.saveOutcome() === null) return;
-    this.document.defaultView?.location.reload();
+    return this.settings.hasUnsavedChanges(this.settingsForm);
   }
 
   protected async save(event: Event): Promise<void> {
-    event.preventDefault();
-    const expectedSettings = this.expectedSettings;
-    if (
-      !expectedSettings ||
-      tenantSettingsSaveDisabled({
-        formInvalid: this.settingsForm().invalid(),
-        formSubmitting: this.settingsForm().submitting(),
-        interactionReady: this.settingsInteractionReady(),
-        mutationPending:
-          this.updateMutation.isPending() || this.settingsLocked(),
-      })
-    ) {
-      return;
-    }
-
-    await submit(this.settingsForm, async (formState) => {
-      if (this.settingsLocked()) return;
-      const settings = formState().value();
-      const reloadRequired =
-        this.currentTenant().timezone !== settings.timezone;
-      this.retainedSettingsDirty.set(this.hasUnsavedSettingsChanges());
-      this.settingsPhase.set('saving');
-      try {
-        try {
-          await this.updateMutation.mutateAsync({
-            defaultLocation: settings.defaultLocation,
-            emailSenderEmail: optionalTrimmed(settings.emailSenderEmail),
-            emailSenderName: optionalTrimmed(settings.emailSenderName),
-            expectedSettings,
-            timezone: settings.timezone,
-          });
-        } catch (error) {
-          if (isTenantSettingsConflict(error)) {
-            this.saveOutcome.set('stale');
-            return;
-          }
-          const denial = tenantSettingsSaveDenial(error);
-          if (denial) {
-            this.notifications.showError(denial);
-          } else {
-            this.saveOutcome.set('unknown');
-          }
-          return;
-        }
-        this.settingsPhase.set('reading');
-        try {
-          const readState = await readTenantSettings(this.queryClient, [
-            this.rpc.queryFilter(['config', 'tenant']),
-          ]);
-          if (readState === 'paused') {
-            this.saveOutcome.set('saved-read-paused');
-            return;
-          }
-        } catch {
-          this.saveOutcome.set('saved-read-failed');
-          return;
-        }
-        this.settingsForm().reset();
-        this.retainedSettingsDirty.set(false);
-        this.notifications.showSuccess('Organization settings updated');
-        if (reloadRequired) {
-          this.document.defaultView?.location.reload();
-        }
-      } finally {
-        this.settingsPhase.set(null);
-      }
+    await this.settings.save({
+      event,
+      form: this.settingsForm,
+      mutationPending: this.updateMutation.isPending(),
+      readFilters: [this.rpc.queryFilter(['config', 'tenant'])],
+      reloadOnSuccess:
+        this.settings.currentTenant().timezone !== this.model().timezone,
+      successMessage: 'Organization settings updated',
+      write: (settings, expectedSettings) =>
+        this.updateMutation.mutateAsync({
+          defaultLocation: settings.defaultLocation,
+          emailSenderEmail: optionalTrimmed(settings.emailSenderEmail),
+          emailSenderName: optionalTrimmed(settings.emailSenderName),
+          expectedSettings,
+          timezone: settings.timezone,
+        }),
     });
   }
 
   private hydrateFromTenant(tenant: ClientTenantConfig): void {
-    if (
-      this.settingsLocked() ||
-      !tenantSettingsShouldHydrate(this.hasUnsavedSettingsChanges())
-    ) {
+    if (!this.settings.canHydrate(this.settingsForm)) {
       return;
     }
     untracked(() => {
@@ -247,9 +155,10 @@ export class OrganizationSettingsComponent {
         emailSenderName: tenant.emailSenderName ?? '',
         timezone: tenant.timezone,
       });
-      this.expectedSettings = adminTenantOrganizationSettingsSnapshot(tenant);
-      this.settingsForm().reset();
-      this.retainedSettingsDirty.set(false);
+      this.settings.markHydrated(
+        this.settingsForm,
+        adminTenantOrganizationSettingsSnapshot(tenant),
+      );
     });
   }
 }
