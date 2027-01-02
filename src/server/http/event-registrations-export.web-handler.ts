@@ -3,6 +3,7 @@ import { Effect } from 'effect';
 import type { Context as RequestContext } from '../../types/custom/context';
 
 import { Database, type DatabaseClient } from '../../db';
+import { canReadRegistrationAnswers } from '../effect/rpc/handlers/events/event-registration-answers.handlers';
 import { canOrganizeEvent } from '../effect/rpc/handlers/events/events-query.handlers';
 import {
   buildEventRegistrationsSpreadsheetRows,
@@ -28,9 +29,10 @@ const databaseEffect = <A, E>(
 ) => Database.use((database) => operation(database));
 
 /**
- * Per-event registration workbook download for organizers. Access mirrors the
- * organize overview (`events.getOrganizeOverview`), and the rows are the
- * registrations that overview lists.
+ * Per-event registration workbook download for organizers. The plain roster
+ * mirrors the organize overview (`events.getOrganizeOverview`), and the rows
+ * are the registrations that overview lists. The workbook with registration
+ * answers follows the narrower answers rule (`canReadRegistrationAnswers`).
  */
 export const handleEventRegistrationsExportWebRequest = (
   eventId: string,
@@ -51,13 +53,16 @@ export const handleEventRegistrationsExportWebRequest = (
     }
 
     const tenantId = requestContext.tenant.id;
-    const canOrganize = yield* canOrganizeEvent({
+    const access = {
       eventId,
       permissions: user.permissions,
       tenantId,
       userId: user.id,
-    });
-    if (!canOrganize) {
+    };
+    const allowed = includeRegistrationAnswers
+      ? yield* canReadRegistrationAnswers(access)
+      : yield* canOrganizeEvent(access);
+    if (!allowed) {
       return textResponse('Organizer access required.', 403);
     }
 

@@ -41,14 +41,20 @@
           />
           <span>Download roster</span>
         </a>
-        <a download mat-menu-item [href]="registrationsWithAnswersExportUrl()">
-          <fa-duotone-icon
-            matMenuItemIcon
-            class="mat-icon"
-            [icon]="faFileExcel"
-          />
-          <span>Download roster with registration answers</span>
-        </a>
+        @if (organizerOverviewQuery.data().canReadRegistrationAnswers) {
+          <a
+            download
+            mat-menu-item
+            [href]="registrationsWithAnswersExportUrl()"
+          >
+            <fa-duotone-icon
+              matMenuItemIcon
+              class="mat-icon"
+              [icon]="faFileExcel"
+            />
+            <span>Download roster with registration answers</span>
+          </a>
+        }
       </mat-menu>
     }
   </header>
@@ -426,6 +432,13 @@
               </section>
             }
           </div>
+
+          @if (organizerOverviewQuery.data().canReadRegistrationAnswers) {
+            <app-event-registration-answers
+              class="contents"
+              [eventId]="eventId()"
+            />
+          }
         }
 
         <section class="border-outline-variant grid gap-4 border-t pt-6">

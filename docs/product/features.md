@@ -192,8 +192,9 @@ management from receipt access.
 - **Current** — the roster has separate XLSX downloads with and without
   answers. Check-in times in the [workbook](../../src/server/exports/event-registrations-spreadsheet.ts)
   use section time in `YYYY-MM-DD HH:mm` format. The column heading omits
-  the zone. **Gap** — receipt managers alone can still get the answer workbook.
-  The planned screen and answer export must both reject that user.
+  the zone. Registration answers appear on the organize page and in the
+  answer workbook only for confirmed organizers and Organize all events.
+  Check that a receipt manager gets the plain roster but neither answer route.
 - **Planned** — assign a section user who lacks an eligible signup role and
   has reached their personal limit. The manager can still add them to a free
   organizer option with no questions. Verify the notification. A full option,
@@ -285,17 +286,18 @@ Check each with the appropriate [section permissions](permissions.md#section-adm
 
 - **Members and Member roles** — search users, inspect roles and assign
   them. **Gap** — custom roles can still carry powerful management grants.
-  The protected Section Admin and last-holder checks, bulk assignment,
-  visible onboarding answers and cross-event history are pending. Test
-  retained administration, a changed filter and overlapping sections.
+  The protected Section Admin and last-holder checks, bulk assignment
+  and cross-event history are pending. Test retained administration, a
+  changed filter and overlapping sections. **Current** — View answers shows
+  a member's latest answers to active onboarding questions.
 - **Appearance** controls public branding, Home and footer links. Members
   Hub has a separate audience and editable resources. **Planned** — section
   pages should accept an eleventh slug, reject a duplicate within one
   section and appear in the footer and sitemap.
 - **New member setup and Legal pages** configure questions, text or links.
-  **Planned** — retire a question, verify that its answers disappear from
+  **Current** — retire a question, verify that its answers disappear from
   view immediately, then save onboarding answers as one user. Only that
-  user's retired answers in the current section should be deleted.
+  user's retired answers in the current section are deleted.
   **Gap** — the current public pages use the section's link or text. Check
   that the required platform notice remains reachable with either choice.
 - **Payments and Tax rates** show readiness and configure paid options.

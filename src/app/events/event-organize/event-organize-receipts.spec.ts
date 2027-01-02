@@ -126,6 +126,7 @@ describe('EventOrganize actions', () => {
       },
     });
     organizeOverview.mockResolvedValue({
+      canReadRegistrationAnswers: true,
       registrationOptions: [],
       stats: { capacity: 10, checkedIn: 0, registered: 0 },
     });
@@ -197,6 +198,14 @@ describe('EventOrganize actions', () => {
                 queryOptions: () => ({
                   queryFn: organizeOverview,
                   queryKey: ['organizers', 'event-1'],
+                }),
+              },
+              getRegistrationAnswers: {
+                queryKey: () => ['registration-answers'],
+                queryOptions: () => ({
+                  enabled: false,
+                  initialData: { questions: [], registrations: [] },
+                  queryKey: ['registration-answers'],
                 }),
               },
               getRegistrationStatus: {
@@ -295,6 +304,7 @@ describe('EventOrganize actions', () => {
 
   const withApplication = (paymentSetupRequired: boolean) => {
     organizeOverview.mockResolvedValue({
+      canReadRegistrationAnswers: true,
       registrationOptions: [
         {
           canApproveRegistrations: true,

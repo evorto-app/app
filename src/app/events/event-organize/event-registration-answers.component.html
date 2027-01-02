@@ -1,0 +1,141 @@
+@if (answersQuery.isError()) {
+  <div
+    role="alert"
+    data-testid="event-registration-answers-error"
+    class="bg-error-container text-on-error-container flex flex-col items-start gap-3 rounded-xl p-4"
+  >
+    <div>
+      <h2 class="title-medium">Registration answers could not be loaded</h2>
+      <p class="body-medium mt-1">
+        No answers are shown right now. Select Try again.
+      </p>
+    </div>
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="answersQuery.isFetching()"
+      (click)="answersQuery.refetch()"
+    >
+      {{ answersQuery.isFetching() ? "Trying again…" : "Try again" }}
+    </button>
+  </div>
+} @else if (
+  answersQuery.isSuccess() && answersQuery.data().questions.length > 0
+) {
+  <section
+    class="grid gap-3"
+    aria-labelledby="event-registration-answers-title"
+    data-testid="event-registration-answers"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="event-registration-answers-title" class="title-large">
+        Registration answers
+      </h2>
+      <mat-button-toggle-group
+        aria-label="Show registration answers"
+        hideSingleSelectionIndicator
+        [value]="view()"
+        (change)="selectView($event.value)"
+      >
+        <mat-button-toggle value="question">By question</mat-button-toggle>
+        <mat-button-toggle value="attendee">By attendee</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
+    @if (view() === "question") {
+      <mat-accordion displayMode="flat" multi>
+        @for (summary of summaries(); track summary.question.id) {
+          <mat-expansion-panel
+            class="!bg-surface !shadow-none"
+            [expanded]="summaries().length === 1"
+          >
+            <mat-expansion-panel-header class="!h-auto min-h-16 !py-3">
+              <mat-panel-title
+                class="min-w-0 flex-col !items-start justify-center gap-1"
+              >
+                <span class="title-medium w-full break-words">{{
+                  summary.question.title
+                }}</span>
+                @if (optionTitlesVisible()) {
+                  <span
+                    class="body-small text-on-surface-variant w-full break-words"
+                    >{{ summary.question.registrationOptionTitle }}</span
+                  >
+                }
+                <span class="body-small text-on-surface-variant"
+                  >{{ summary.answeredCount }} of
+                  {{ summary.registeredCount }} answered</span
+                >
+              </mat-panel-title>
+            </mat-expansion-panel-header>
+            @if (summary.groups.length === 0) {
+              <p class="body-medium text-on-surface-variant">
+                Nobody has answered yet.
+              </p>
+            } @else {
+              <ul class="grid gap-4">
+                @for (group of summary.groups; track group.answer) {
+                  <li class="grid gap-1">
+                    <p class="body-large break-words whitespace-pre-line">
+                      {{ group.answer }}
+                    </p>
+                    <p class="body-small text-on-surface-variant break-words">
+                      {{ group.count }}
+                      {{ group.count === 1 ? "person" : "people" }}:
+                      {{ group.names.join(", ") }}
+                    </p>
+                  </li>
+                }
+              </ul>
+            }
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+    } @else {
+      @if (attendees().length === 0) {
+        <p class="body-medium text-on-surface-variant">No sign-ups yet.</p>
+      } @else {
+        <ul class="grid gap-4">
+          @for (attendee of attendees(); track attendee.registrationId) {
+            <li class="bg-surface-container grid gap-2 rounded-xl p-4">
+              <h3 class="title-medium break-words">
+                {{ attendee.name }}
+                @if (attendee.pending) {
+                  <span class="body-small text-on-surface-variant ml-2"
+                    >Pending</span
+                  >
+                }
+              </h3>
+              @if (attendee.rows.length === 0) {
+                <p class="body-medium text-on-surface-variant">
+                  No questions for this sign-up choice
+                </p>
+              } @else {
+                <dl class="grid gap-2">
+                  @for (row of attendee.rows; track row.questionId) {
+                    <div>
+                      <dt
+                        class="body-small text-on-surface-variant break-words"
+                      >
+                        {{ row.title }}
+                      </dt>
+                      <dd class="body-medium break-words whitespace-pre-line">
+                        @if (row.answer === null) {
+                          <span class="text-on-surface-variant"
+                            >Not answered</span
+                          >
+                        } @else {
+                          {{ row.answer }}
+                        }
+                      </dd>
+                    </div>
+                  }
+                </dl>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}

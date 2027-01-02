@@ -52,9 +52,17 @@ const sharedPhoneNumber = (index: number) =>
   `+447700900${String(index).padStart(3, '0')}`;
 
 const userId = Object.fromEntries(
-  ['member', 'organizer', 'anna', 'bert', 'pia', 'wanda', 'carl', 'fred'].map(
-    (name) => [name, createId()],
-  ),
+  [
+    'member',
+    'organizer',
+    'anna',
+    'bert',
+    'pia',
+    'wanda',
+    'carl',
+    'fred',
+    'creator',
+  ].map((name) => [name, createId()]),
 ) as Record<string, string>;
 
 const tenantRecord = new Tenant({
@@ -265,7 +273,7 @@ describe('event registration workbook export', () => {
     const start = new Date('2100-01-02T10:00:00.000Z');
     const end = new Date('2100-01-02T12:00:00.000Z');
     const eventBase = {
-      creatorId: userId['organizer'] ?? '',
+      creatorId: userId['creator'] ?? '',
       description: 'Export event',
       end,
       icon: { iconColor: 0, iconName: 'circle' },
@@ -582,6 +590,41 @@ describe('event registration workbook export', () => {
     const rows = await readBody(response);
     expect(rows.flat()).toContain('organizer.contact@example.com');
   });
+
+  it('lets a confirmed organizer download the workbook with answers', async () => {
+    const response = await download(
+      eventId,
+      createContext({ user: 'organizer' }),
+      true,
+    );
+    expect(response.status).toBe(200);
+    const [header] = await readBody(response);
+    expect(header).toEqual([...roster[0], 'Task', 'Shirt size']);
+  });
+
+  it('gives a receipt manager the roster but never the answers', async () => {
+    const context = createContext({ permissions: ['finance:manageReceipts'] });
+
+    const plain = await download(eventId, context);
+    expect(plain.status).toBe(200);
+    expect(await readBody(plain)).toEqual(roster);
+
+    const withAnswers = await download(eventId, context, true);
+    expect(withAnswers.status).toBe(403);
+    expect(await withAnswers.text()).toBe('Organizer access required.');
+  });
+
+  it.each([false, true])(
+    'denies the event creator without an organizer registration with includeRegistrationAnswers=%s',
+    async (includeRegistrationAnswers) => {
+      const response = await download(
+        eventId,
+        createContext({ user: 'creator' }),
+        includeRegistrationAnswers,
+      );
+      expect(response.status).toBe(403);
+    },
+  );
 
   it.each([false, true])(
     'denies a registered non-organizer participant with includeRegistrationAnswers=%s',

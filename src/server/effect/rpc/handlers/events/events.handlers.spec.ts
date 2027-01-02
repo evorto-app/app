@@ -792,6 +792,7 @@ describe('eventHandlers composition', () => {
       'events.findOne',
       'events.getOrganizeOverview',
       'events.getPendingReviews',
+      'events.getRegistrationAnswers',
       'events.getRegistrationStatus',
       'events.joinWaitlist',
       'events.purchaseRegistrationAddon',
@@ -854,7 +855,10 @@ describe('organizer overview authorization', () => {
       ).pipe(Effect.provide(layer));
 
       expect(canOrganize).toBe(true);
+      // Organizer capabilities come from the listed attendees, and this
+      // fixture lists none, so not even the organizer's own sign-up.
       expect(overview).toEqual({
+        canReadRegistrationAnswers: false,
         registrationOptions: [],
         stats: { capacity: 0, checkedIn: 0, registered: 0 },
       });
@@ -887,6 +891,8 @@ describe('organizer overview authorization', () => {
       );
 
       expect(overview).toEqual({
+        // Receipt access opens the overview but never registration answers.
+        canReadRegistrationAnswers: permission === 'events:organizeAll',
         registrationOptions: [],
         stats: { capacity: 0, checkedIn: 0, registered: 0 },
       });
@@ -925,6 +931,7 @@ describe('organizer overview authorization', () => {
         );
 
         expect(overview).toEqual({
+          canReadRegistrationAnswers: true,
           registrationOptions: [],
           stats: { capacity: 6, checkedIn: 1, registered: 3 },
         });

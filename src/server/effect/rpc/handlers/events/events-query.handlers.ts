@@ -84,6 +84,12 @@ export const eventOrganizeCapabilities = ({
     canCheckInManually:
       canManageRegistrations &&
       includesPermission('events:checkInManually', permissions),
+    /**
+     * Registration answers are narrower than the overview: receipt access
+     * alone never qualifies (EVO-70). The answers RPC and the workbook with
+     * answers both use this rule through `canReadRegistrationAnswers`.
+     */
+    canReadRegistrationAnswers: canManageRegistrations,
     canViewOverview:
       canManageRegistrations ||
       includesPermission('finance:manageReceipts', permissions),
@@ -95,26 +101,18 @@ export const organizeOverviewAccessAllowed = (input: {
   permissions: readonly Permission[];
 }): boolean => eventOrganizeCapabilities(input).canViewOverview;
 
-const canOrganizeEvent = Effect.fn('Events.canOrganizeEvent')(function* ({
+/** Whether the user holds a confirmed organizing registration for the event. */
+export const hasConfirmedOrganizerRegistration = Effect.fn(
+  'Events.hasConfirmedOrganizerRegistration',
+)(function* ({
   eventId,
-  permissions,
   tenantId,
   userId,
 }: {
   eventId: string;
-  permissions: readonly Permission[];
   tenantId: string;
   userId: string;
 }) {
-  if (
-    organizeOverviewAccessAllowed({
-      confirmedOrganizerRegistration: false,
-      permissions,
-    })
-  ) {
-    return true;
-  }
-
   const registrations = yield* databaseEffect((database) =>
     database
       .select({
@@ -139,9 +137,35 @@ const canOrganizeEvent = Effect.fn('Events.canOrganizeEvent')(function* ({
       )
       .limit(1),
   );
+  return registrations.length > 0;
+});
+
+const canOrganizeEvent = Effect.fn('Events.canOrganizeEvent')(function* ({
+  eventId,
+  permissions,
+  tenantId,
+  userId,
+}: {
+  eventId: string;
+  permissions: readonly Permission[];
+  tenantId: string;
+  userId: string;
+}) {
+  if (
+    organizeOverviewAccessAllowed({
+      confirmedOrganizerRegistration: false,
+      permissions,
+    })
+  ) {
+    return true;
+  }
 
   return organizeOverviewAccessAllowed({
-    confirmedOrganizerRegistration: registrations.length > 0,
+    confirmedOrganizerRegistration: yield* hasConfirmedOrganizerRegistration({
+      eventId,
+      tenantId,
+      userId,
+    }),
     permissions,
   });
 });
@@ -1632,6 +1656,7 @@ export const eventQueryHandlers = {
       }
 
       return {
+        canReadRegistrationAnswers: capabilities.canReadRegistrationAnswers,
         registrationOptions,
         stats,
       };

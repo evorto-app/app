@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -27,6 +29,10 @@ import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
+import {
+  MemberOnboardingAnswersDialogComponent,
+  type MemberOnboardingAnswersDialogData,
+} from './member-onboarding-answers-dialog.component';
 
 interface UserListFilter {
   readonly limit?: number;
@@ -66,6 +72,7 @@ export class UserListOperations {
     MatPaginatorModule,
     MatSelectModule,
     MatTableModule,
+    NgTemplateOutlet,
     RouterLink,
   ],
   selector: 'app-user-list',
@@ -85,6 +92,7 @@ export class UserListComponent {
     'name',
     'email',
     'role',
+    'onboarding',
   ]);
   protected readonly faArrowLeft = faArrowLeft;
   protected readonly pageIndex = signal(0);
@@ -97,6 +105,7 @@ export class UserListComponent {
     this.operations.findUsers(this.filterInput()),
   );
 
+  private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly queryClient = inject(QueryClient);
 
@@ -108,6 +117,23 @@ export class UserListComponent {
       offset: event.pageIndex * event.pageSize,
     }));
     consola.info('Page event', event);
+  }
+
+  protected openOnboardingAnswers(member: {
+    readonly firstName: string;
+    readonly id: string;
+    readonly lastName: string;
+  }): void {
+    this.dialog.open<
+      MemberOnboardingAnswersDialogComponent,
+      MemberOnboardingAnswersDialogData
+    >(MemberOnboardingAnswersDialogComponent, {
+      data: {
+        memberName: `${member.firstName} ${member.lastName}`,
+        userId: member.id,
+      },
+      width: 'min(32rem, calc(100vw - 2rem))',
+    });
   }
 
   protected handleSearchChange(value: string) {
