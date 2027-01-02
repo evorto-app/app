@@ -43,6 +43,7 @@ const person = (
   appliedDiscountedPrice: null,
   appliedDiscountType: null,
   basePriceAtRegistration: null,
+  canRemoveOrganizer: true,
   checkedIn: false,
   checkInTime: null,
   discountAmount: null,
@@ -638,6 +639,28 @@ describe('EventOrganize organizer management', () => {
       expect(button('Remove organizer Alex Helper')).toBeUndefined();
     });
 
+    it('only offers removal on eligible rows of the same free choice', async () => {
+      const { button } = await render(
+        overviewWith(null, [
+          option('helper', {
+            canRemoveOrganizers: true,
+            users: [
+              person('Alex', { canRemoveOrganizer: true }),
+              person('Bea', {
+                addonPurchases: [
+                  { quantity: 1, title: 'Shirt', unitPrice: 750 },
+                ],
+                canRemoveOrganizer: false,
+              }),
+            ],
+          }),
+        ]),
+      );
+      expect(button('Remove organizer Alex Helper')).toBeDefined();
+      expect(button('Remove organizer Bea Helper')).toBeUndefined();
+      expect(button('Cancel ticket')).toBeUndefined();
+    });
+
     it('disables the removal for a checked-in organizer', async () => {
       const { button } = await render(
         overviewWith(null, [
@@ -695,6 +718,7 @@ describe('EventOrganize organizer management', () => {
         const { button } = await render(
           overviewWith(null, [
             option('helper', {
+              canCancelRegistrations: refund,
               canRemoveOrganizers: true,
               users: [
                 person('Alex', {

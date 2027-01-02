@@ -205,8 +205,9 @@ management from receipt access.
   for others. While identity is pending neither appears. If lookup fails
   without a known identity, only **Cancel ticket** is available to those
   with cancellation rights. Paid organizer choices require **Cancel ticket**.
-  A paid add-on on a free choice still allows **Remove organizer** with
-  cancellation rights. The usual start and check-in restrictions apply.
+  On a free choice, a positive registration or add-on transaction that
+  has not been cancelled requires cancellation rights for **Remove organizer**
+  on that row. The usual start and check-in restrictions apply.
 - **Current** — Scanner → personal QR, or manual entry from Organize with
   the extra grant. Admission runs from one hour before start to two hours
   after end. The first action includes the buyer. Admit remaining guests

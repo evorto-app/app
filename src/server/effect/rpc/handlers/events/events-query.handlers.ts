@@ -1669,7 +1669,8 @@ export const eventQueryHandlers = {
                 type: true,
               },
               where: {
-                type: 'registration',
+                tenantId: tenant.id,
+                type: { in: ['registration', 'addon'] },
               },
             },
             user: {
@@ -1726,6 +1727,10 @@ export const eventQueryHandlers = {
 
       const registrationOptions = sortedOptions.map(
         ([registrationOptionId, registrationRows]) => {
+          const canRemoveOrganizers =
+            capabilities.canManageOrganizers &&
+            registrationRows[0].registrationOption.organizingRegistration &&
+            !registrationRows[0].registrationOption.isPaid;
           const sortedUsers = registrationRows
             .toSorted((registrationA, registrationB) => {
               if (
@@ -1749,6 +1754,10 @@ export const eventQueryHandlers = {
             })
             .map((registration) => {
               const registrationOption = registration.registrationOption;
+              const registrationHasPayment = registration.transactions.some(
+                (transaction) =>
+                  transaction.amount > 0 && transaction.status !== 'cancelled',
+              );
               const approvalState = organizerRegistrationApprovalState({
                 registrationMode: registrationOption.registrationMode,
                 registrationStatus: registration.status,
@@ -1776,6 +1785,11 @@ export const eventQueryHandlers = {
                       : [],
                 ),
                 ...priceSnapshot,
+                canRemoveOrganizer:
+                  canRemoveOrganizers &&
+                  registration.status === 'CONFIRMED' &&
+                  (capabilities.canCancelRegistrations ||
+                    !registrationHasPayment),
                 checkedIn: registration.checkInTime !== null,
                 checkInTime: registration.checkInTime?.toISOString() ?? null,
                 email: registration.user.communicationEmail,
@@ -1796,10 +1810,7 @@ export const eventQueryHandlers = {
             canApproveRegistrations: capabilities.canApproveRegistrations,
             canCancelRegistrations: capabilities.canCancelRegistrations,
             canCheckInManually: capabilities.canCheckInManually,
-            canRemoveOrganizers:
-              capabilities.canManageOrganizers &&
-              registrationRows[0].registrationOption.organizingRegistration &&
-              !registrationRows[0].registrationOption.isPaid,
+            canRemoveOrganizers,
             organizingRegistration:
               registrationRows[0].registrationOption.organizingRegistration,
             registrationOptionId,

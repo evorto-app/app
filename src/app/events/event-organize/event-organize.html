@@ -349,6 +349,7 @@
                           @let canRemove =
                             cancellationOpen &&
                             organizerRemoval &&
+                            user.canRemoveOrganizer &&
                             selfId &&
                             selfId !== user.userId;
                           @let canCancel =

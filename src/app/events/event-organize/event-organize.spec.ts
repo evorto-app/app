@@ -2767,6 +2767,7 @@ describe('EventOrganize email list copying', () => {
     appliedDiscountedPrice: null,
     appliedDiscountType: null,
     basePriceAtRegistration: null,
+    canRemoveOrganizer: false,
     checkedIn: overrides.checkedIn ?? false,
     checkInTime: null,
     discountAmount: null,

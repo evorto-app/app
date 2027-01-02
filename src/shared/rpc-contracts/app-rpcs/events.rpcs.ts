@@ -620,6 +620,8 @@ export const EventsGetOrganizeOverviewUser = Schema.Struct({
   appliedDiscountedPrice: Schema.NullOr(Schema.Number),
   appliedDiscountType: Schema.NullOr(Schema.Literal('esnCard')),
   basePriceAtRegistration: Schema.NullOr(Schema.Number),
+  /** Removal access for this row before identity, time and check-in checks. */
+  canRemoveOrganizer: Schema.Boolean,
   checkedIn: Schema.Boolean,
   checkInTime: Schema.NullOr(Schema.String),
   discountAmount: Schema.NullOr(Schema.Number),

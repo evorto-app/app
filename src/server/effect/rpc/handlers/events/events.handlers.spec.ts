@@ -158,17 +158,19 @@ const createEventQueryDatabase = ({
         }
         if (statement.startsWith(attendeeProjectionSql)) {
           expect(statement).toContain(
-            'select "d1"."amount" as "amount", "d1"."status" as "status", "d1"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d1"."type" as "type" from "transactions" as "d1" where (("d1"."type" = $3) and ("d0"."id" = "d1"."eventRegistrationId"))',
+            'select "d1"."amount" as "amount", "d1"."status" as "status", "d1"."stripeCheckoutSessionId" as "stripeCheckoutSessionId", "d1"."type" as "type" from "transactions" as "d1" where (((("d1"."tenantId" = $3) and ("d1"."type" in ($4, $5)))) and ("d0"."id" = "d1"."eventRegistrationId"))',
           );
           expect(
             statement.endsWith(
-              ' where (("d0"."eventId" = $5) and (not ("d0"."status" = $6)) and ("d0"."tenantId" = $7))',
+              ' where (("d0"."eventId" = $7) and (not ("d0"."status" = $8)) and ("d0"."tenantId" = $9))',
             ),
           ).toBe(true);
           expect(parameters).toEqual([
             1,
             1,
+            tenant.id,
             'registration',
+            'addon',
             1,
             'event-1',
             'CANCELLED',
@@ -1080,6 +1082,124 @@ describe('organizer assignment in the overview', () => {
         }),
       ),
     );
+
+  it.effect.each([
+    { free: true, paid: false, permissions: managerPermissions },
+    {
+      free: true,
+      paid: true,
+      permissions: [
+        ...managerPermissions,
+        'events:cancelRegistrations',
+      ] as const,
+    },
+    {
+      free: false,
+      paid: false,
+      permissions: [
+        'events:organizeAll',
+        'events:cancelRegistrations',
+      ] as const,
+    },
+    { free: false, paid: false, permissions: ['events:organizeAll'] as const },
+  ])(
+    'checks organizer removal per registration with $permissions',
+    ({ free, paid, permissions }) =>
+      Effect.gen(function* () {
+        const addon = {
+          amount: 750,
+          status: 'successful',
+          stripeCheckoutSessionId: null,
+          type: 'addon',
+        };
+        const registration = { ...addon, type: 'registration' };
+        const row = (
+          id: string,
+          transactions: (typeof addon)[],
+          status = 'CONFIRMED',
+        ) => [
+          null,
+          null,
+          0,
+          0,
+          null,
+          0,
+          0,
+          id,
+          'helper',
+          status,
+          [],
+          {
+            id: 'helper',
+            isPaid: false,
+            organizingRegistration: true,
+            price: 0,
+            registrationMode: 'application',
+            title: 'Helper',
+          },
+          transactions,
+          {
+            communicationEmail: 'helper@example.com',
+            firstName: id,
+            id,
+            lastName: 'Helper',
+          },
+        ];
+        const fixture = createEventQueryDatabase({
+          attendeeRows: [
+            row('freeChoice', []),
+            row('paidAddon', [addon]),
+            row('cancelledAddon', [
+              { ...addon, status: 'cancelled' },
+              { ...registration, amount: 0 },
+            ]),
+            row('paidRegistration', [registration]),
+            row('zeroAddon', [
+              { ...addon, amount: 0 },
+              { ...registration, status: 'cancelled' },
+            ]),
+            row('pendingAddon', [{ ...addon, status: 'pending' }]),
+            row(
+              'addonApplication',
+              [{ ...addon, status: 'pending' }],
+              'PENDING',
+            ),
+            row(
+              'registrationApplication',
+              [{ ...registration, status: 'pending' }],
+              'PENDING',
+            ),
+          ],
+        });
+        const overview = yield* runOverview(fixture, permissions);
+        expect(fixture.attendeeQuery).toHaveBeenCalledOnce();
+        const users = overview.registrationOptions[0].users;
+        const byId = Object.fromEntries(
+          users.map((user) => [user.registrationId, user]),
+        );
+        expect(byId).toMatchObject({
+          addonApplication: { canRemoveOrganizer: false },
+          cancelledAddon: { canRemoveOrganizer: free },
+          freeChoice: { canRemoveOrganizer: free },
+          paidAddon: { canRemoveOrganizer: paid },
+          paidRegistration: { canRemoveOrganizer: paid },
+          pendingAddon: { canRemoveOrganizer: paid },
+          registrationApplication: { canRemoveOrganizer: false },
+          zeroAddon: { canRemoveOrganizer: free },
+        });
+        expect(byId.paidAddon).not.toHaveProperty('transactions');
+        expect(byId.addonApplication).toMatchObject({
+          manualApprovalAvailable: true,
+          paymentPending: false,
+          paymentSetupRequired: false,
+        });
+        expect(byId.registrationApplication).toMatchObject({
+          manualApprovalAvailable: false,
+          paymentPending: true,
+          paymentSetupRequired: true,
+        });
+      }),
+  );
 
   it.effect(
     'lists assignable organizer choices by title with the places that are left',

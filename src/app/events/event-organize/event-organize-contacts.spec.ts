@@ -71,6 +71,7 @@ describe('EventOrganize contact links', () => {
     appliedDiscountedPrice: null,
     appliedDiscountType: null,
     basePriceAtRegistration: null,
+    canRemoveOrganizer: false,
     checkedIn: false,
     checkInTime: null,
     discountAmount: null,

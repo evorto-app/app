@@ -312,6 +312,7 @@ describe('EventOrganize actions', () => {
           users: [
             {
               addonPurchases: [],
+              canRemoveOrganizer: false,
               checkedIn: false,
               email: 'attendee@example.test',
               firstName: 'Alice',
