@@ -39,8 +39,9 @@ def fetch(host, path, limit):
         require(response.status == 200, f"Debian HTTP {response.status}")
         date, = response.headers.get_all("Date", [])
         age, = response.headers.get_all("Age", ["0"])
-        elapsed = datetime.now(timezone.utc) - parsedate_to_datetime(date)
-        require(abs(elapsed.total_seconds()) <= 300 and 0 <= int(age) <= (3660 if host == HOST else 300),
+        max_age = 3660 if host == HOST else 300
+        elapsed = (datetime.now(timezone.utc) - parsedate_to_datetime(date)).total_seconds()
+        require(-300 <= elapsed <= max_age and 0 <= int(age) <= max_age,
                 "Stale Debian HTTP response")
         stream = gzip.GzipFile(fileobj=response) if response.getheader("Content-Encoding") == "gzip" else response
         data = stream.read(limit + 1)

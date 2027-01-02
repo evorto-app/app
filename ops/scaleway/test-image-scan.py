@@ -6,9 +6,10 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
+from email.message import Message
 from email.utils import format_datetime
 from importlib import import_module
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -194,6 +195,71 @@ class ImageGate(unittest.TestCase):
                     else:
                         with self.assertRaises(ValueError):
                             policy.check_packages(suite, version)
+
+    def test_http_cache_freshness(self):
+        fixed_now = datetime(2027, 1, 2, 12, 0, 0, tzinfo=timezone.utc)
+
+        class FakeDatetime:
+            @staticmethod
+            def now(tz=None):
+                return fixed_now if tz is timezone.utc else fixed_now.replace(tzinfo=None)
+
+        def fetch_with_headers(host, date_offset_s, age):
+            headers = Message()
+            headers["Date"] = format_datetime(fixed_now + timedelta(seconds=date_offset_s))
+            if age is not None:
+                headers["Age"] = str(age)
+            body = BytesIO(b"{}")
+
+            class FakeResponse:
+                status = 200
+                def __init__(self):
+                    self.headers = headers
+                def getheader(self, name):
+                    return self.headers.get(name)
+                def read(self, n=-1):
+                    return body.read(n)
+
+            class FakeConnection:
+                def __init__(self, *_args, **_kwargs):
+                    pass
+                def request(self, *_args, **_kwargs):
+                    pass
+                def getresponse(self):
+                    return FakeResponse()
+                def close(self):
+                    pass
+
+            with (patch.object(policy, "HTTPSConnection", FakeConnection),
+                  patch.object(policy, "datetime", FakeDatetime),
+                  redirect_stdout(StringIO())):
+                return policy.fetch(host, "/test", 1024)
+
+        for label, host, date_offset_s, age in (
+            ("tracker-cached-30m", policy.HOST, -1800, 1800),
+            ("tracker-exact-boundary", policy.HOST, -3660, 3660),
+            ("tracker-future-skew-boundary", policy.HOST, 300, 0),
+            ("tracker-default-age", policy.HOST, 0, None),
+            ("archive-exact-boundary", "deb.debian.org", -300, 300),
+            ("archive-future-skew-boundary", "deb.debian.org", 300, 0),
+        ):
+            with self.subTest(allowed=label):
+                _, data = fetch_with_headers(host, date_offset_s, age)
+                self.assertEqual(data, b"{}")
+
+        for label, host, date_offset_s, age in (
+            ("tracker-stale-date-only", policy.HOST, -3661, 0),
+            ("tracker-stale-age-only", policy.HOST, 0, 3661),
+            ("tracker-negative-age", policy.HOST, 0, -1),
+            ("tracker-future-date", policy.HOST, 301, 0),
+            ("archive-stale-date-301", "deb.debian.org", -301, 0),
+            ("archive-stale-date-30m", "deb.debian.org", -1800, 0),
+            ("archive-stale-age-301", "deb.debian.org", 0, 301),
+            ("archive-stale-age-30m", "deb.debian.org", 0, 1800),
+            ("archive-future-date", "deb.debian.org", 301, 0),
+        ):
+            with self.subTest(rejected=label), self.assertRaises(ValueError):
+                fetch_with_headers(host, date_offset_s, age)
 
     def test_expired_or_unavailable(self):
         for hours in (-3, 1):
