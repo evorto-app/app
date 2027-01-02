@@ -651,11 +651,6 @@ describe('OnboardingSettingsComponent publication', () => {
       message: 'Add two different choices.',
       name: 'validation',
     },
-    {
-      error: new RpcUnauthorizedError({ message: 'private sign-in detail' }),
-      message: 'Sign in again before publishing these settings.',
-      name: 'sign-in',
-    },
   ])(
     'keeps a typed $name denial correctable with the entered values',
     async ({ error, message }) => {
@@ -730,6 +725,139 @@ describe('OnboardingSettingsComponent publication', () => {
     expectSinglePublication();
     expect(continueOnboarding).not.toHaveBeenCalled();
   });
+
+  it.each(['conflict', 'setup'])(
+    'hides a %s draft on every fresh denial and ignores obsolete checks',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      requirements.mockResolvedValue(incomplete);
+      publishSettings.mockRejectedValueOnce(
+        source === 'conflict' ? tenantSettingsConflict() : forbidden,
+      );
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(field(root, 'article input').readOnly).toBe(true);
+      });
+      const baseline = source === 'conflict' ? 0 : 1;
+      const deny = async (count: number) => {
+        loadSettings.mockRejectedValueOnce(forbidden);
+        await queryClient.invalidateQueries(settingsFilter);
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(requirements).toHaveBeenCalledTimes(baseline + count);
+          expect(root.querySelector('form')).toBeNull();
+          expect(root.textContent).not.toContain(
+            'Continue to new member setup',
+          );
+        });
+      };
+      const first = hold(incomplete);
+      requirements.mockReturnValueOnce(first.promise);
+      await deny(1);
+      first.resolve(incomplete);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Leaving this page discards');
+      });
+      expectRetainedEntries(fixture, root, true, true);
+      const stale = hold(incomplete);
+      const latest = hold(incomplete);
+      requirements
+        .mockReturnValueOnce(stale.promise)
+        .mockReturnValueOnce(latest.promise);
+      await deny(2);
+      await deny(3);
+      stale.resolve(incomplete);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelector('form')).toBeNull();
+      latest.resolve({ ...incomplete, userId: 'other' });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('discarded your draft');
+      });
+      expect(root.querySelector('form')).toBeNull();
+      expect(requirements).toHaveBeenCalledTimes(baseline + 3);
+      expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['publish', 'requirements'])(
+    'discards on sign-out during %s',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      const signedOut = new RpcUnauthorizedError({ message: 'Sign in' });
+      publishSettings.mockRejectedValueOnce(
+        source === 'publish' ? signedOut : forbidden,
+      );
+      requirements.mockRejectedValueOnce(signedOut);
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('discarded your draft');
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expectSinglePublication();
+    },
+  );
+
+  it('keeps an uncertain publication locked after another forbidden read', async () => {
+    const { fixture, root } = await createEditedFixture();
+    requirements.mockResolvedValue(incomplete);
+    publishSettings.mockRejectedValueOnce(new Error('response lost'));
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain(unknownMessage);
+    });
+    loadSettings.mockRejectedValueOnce(forbidden);
+    await queryClient.invalidateQueries(settingsFilter);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(requirements).toHaveBeenCalledOnce();
+      expect(root.querySelector('form')).toBeNull();
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.textContent).toContain(unknownMessage);
+    await fixture.componentInstance['save'](new Event('submit'));
+    expectSinglePublication();
+    expect(continueOnboarding).not.toHaveBeenCalled();
+  });
+
+  it.each(['conflict', 'setup', 'uncertain'])(
+    'discards the %s draft on background sign-out',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      requirements.mockResolvedValue(incomplete);
+      publishSettings.mockRejectedValueOnce(
+        source === 'conflict'
+          ? tenantSettingsConflict()
+          : source === 'setup'
+            ? forbidden
+            : new Error('response lost'),
+      );
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.querySelector('[role=alert]')).not.toBeNull();
+      });
+      loadSettings.mockRejectedValueOnce(
+        new RpcUnauthorizedError({ message: 'Sign in' }),
+      );
+      await queryClient.invalidateQueries(settingsFilter);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.querySelector('form')).toBeNull();
+        expect(root.textContent).toContain('discarded your draft');
+      });
+      expect(enteredFormValues(fixture).questions).toEqual([]);
+      expect(continueOnboarding).not.toHaveBeenCalled();
+      expectSinglePublication();
+    },
+  );
 
   it.each(['account', 'tenant', 'direct submit', 'forbidden', 'conflict'])(
     'discards the editor on identity mismatch during %s',

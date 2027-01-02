@@ -195,6 +195,9 @@ export class OnboardingSettingsComponent {
   protected readonly settingsQuery = injectQuery(() =>
     this.operations.settings(),
   );
+  private handledReadErrors = 0;
+  private accessCheck = 0;
+  protected readonly accessHidden = signal(false);
   private editor: undefined | { tenantId: string; userId: null | string };
   private expectedSettings: null | ReturnType<
     typeof tenantOnboardingSettingsSnapshot
@@ -215,13 +218,21 @@ export class OnboardingSettingsComponent {
         this.discardDraft();
         return;
       }
-      if (this.publicationLocked()) return;
-      if (this.initialized()) {
-        if (this.settingsQuery.error() instanceof RpcForbiddenError) {
-          void this.handleForbidden();
+      // A failed background read can retain the last successful settings.
+      const errors = this.settingsQuery.errorUpdateCount();
+      if (this.editor && errors !== this.handledReadErrors) {
+        this.handledReadErrors = errors;
+        const error = this.settingsQuery.error();
+        if (error instanceof RpcUnauthorizedError) {
+          this.discardDraft();
+          return;
         }
-        return;
+        if (error instanceof RpcForbiddenError) {
+          void this.handleForbidden(this.publicationLock() === 'publishing');
+          return;
+        }
       }
+      if (this.publicationLocked() || this.initialized()) return;
       if (!this.settingsQuery.isSuccess()) return;
       const settings = this.settingsQuery.data();
       this.editor = { tenantId: settings.tenantId, userId: settings.userId };
@@ -256,13 +267,26 @@ export class OnboardingSettingsComponent {
     );
   }
 
-  private async handleForbidden() {
-    this.publicationLock.set('denied');
-    const current = await this.operations.requirements().catch(() => {
-      this.logger.warn('Could not verify current onboarding requirements');
-      return null;
-    });
-    if (!this.editor) return;
+  private async handleForbidden(preservePublication = false) {
+    const check = ++this.accessCheck;
+    this.accessHidden.set(true);
+    if (!preservePublication) {
+      this.publicationLock.set('denied');
+      this.continuationRequired.set(false);
+      this.publicationFeedback.set(null);
+    }
+    const current = await this.operations
+      .requirements()
+      .catch((error: unknown) => {
+        if (error instanceof RpcUnauthorizedError) return error;
+        this.logger.warn('Could not verify current onboarding requirements');
+        return null;
+      });
+    if (!this.editor || check !== this.accessCheck) return;
+    if (current instanceof RpcUnauthorizedError) {
+      this.discardDraft();
+      return;
+    }
     if (
       current &&
       (current.tenantId !== this.editor.tenantId ||
@@ -278,6 +302,9 @@ export class OnboardingSettingsComponent {
       current.hasMembership &&
       current.complete === false
     ) {
+      // Never turn an in-flight or uncertain publication into a copyable draft.
+      if (preservePublication) return;
+      this.accessHidden.set(false);
       this.publicationLock.set('copy');
       this.continuationRequired.set(true);
       this.publicationFeedback.set(
@@ -285,6 +312,7 @@ export class OnboardingSettingsComponent {
       );
       return;
     }
+    if (preservePublication) return;
     this.publicationFeedback.set(
       'Your account does not have access to publish these settings. Ask an administrator to check your access.',
     );
@@ -331,6 +359,7 @@ export class OnboardingSettingsComponent {
     const expectedUserId = this.editor?.userId;
     const expectedTenantId = this.editor?.tenantId;
     if (
+      this.accessHidden() ||
       !expectedSettings ||
       !expectedUserId ||
       !expectedTenantId ||
@@ -368,7 +397,10 @@ export class OnboardingSettingsComponent {
         });
       } catch (error) {
         if (!this.editor) return;
-        if (error instanceof TenantOnboardingIdentityChangedError) {
+        if (
+          error instanceof TenantOnboardingIdentityChangedError ||
+          error instanceof RpcUnauthorizedError
+        ) {
           this.discardDraft();
           return;
         }
@@ -383,13 +415,10 @@ export class OnboardingSettingsComponent {
           await this.handleForbidden();
           return;
         }
-        const denial =
-          error instanceof RpcUnauthorizedError
-            ? 'Sign in again before publishing these settings.'
-            : getErrorMessage(error, '', [
-                'TenantOnboardingConfigurationError',
-                'TenantOnboardingValidationError',
-              ]);
+        const denial = getErrorMessage(error, '', [
+          'TenantOnboardingConfigurationError',
+          'TenantOnboardingValidationError',
+        ]);
         if (denial) {
           this.publicationLock.set(null);
           this.notifications.showError(denial);

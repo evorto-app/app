@@ -206,18 +206,18 @@ export const onboardingHandlers = {
     Effect.gen(function* () {
       yield* RpcAccess.ensureAuthenticated();
       const context = yield* RpcAccess.current();
+      if (
+        input.expectedSubject !== authDataString(context.authData, 'sub') ||
+        input.expectedTenantId !== context.tenant.id
+      ) {
+        return yield* new TenantOnboardingIdentityChangedError();
+      }
       const identity = verifiedOnboardingIdentity(context.authData);
       if (!identity) {
         return yield* failValidation(
           'authentication',
           'Your sign-in details are incomplete or your email address is not verified. Sign out and sign in with a verified email address.',
         );
-      }
-      if (
-        input.expectedSubject !== identity.auth0Id ||
-        input.expectedTenantId !== context.tenant.id
-      ) {
-        return yield* new TenantOnboardingIdentityChangedError();
       }
       const profile = yield* normalizeOnboardingProfile(input);
       if (!input.acceptedPrivacyPolicy) {

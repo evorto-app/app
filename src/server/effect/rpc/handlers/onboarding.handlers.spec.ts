@@ -268,6 +268,44 @@ describe('tenant onboarding authorization', () => {
     );
 
     it.effect(
+      'detects a switched identity before validating email and still rejects the same unverified account',
+      () =>
+        Effect.gen(function* () {
+          const base = yield* RpcRequestContext;
+          for (const [sub, tenantId, expected] of [
+            ['account-b', 'tenant-1', 'TenantOnboardingIdentityChangedError'],
+            ['account-a', 'tenant-2', 'TenantOnboardingIdentityChangedError'],
+            ['account-a', 'tenant-1', 'TenantOnboardingValidationError'],
+          ]) {
+            const failure = yield* onboardingHandlers['onboarding.complete']({
+              acceptedPrivacyPolicy: true,
+              answers: [],
+              communicationEmail: 'draft@example.org',
+              expectedSubject: 'account-a',
+              expectedTenantId: 'tenant-1',
+              firstName: 'Draft',
+              lastName: 'Member',
+              policyVersionId: 'policy',
+            }).pipe(
+              Effect.provideService(RpcRequestContext, {
+                ...base,
+                authData: {
+                  email: 'unverified@example.org',
+                  email_verified: false,
+                  sub,
+                },
+                tenant: { ...base.tenant, id: tenantId },
+              }),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe(expected);
+            if (failure._tag === 'TenantOnboardingValidationError')
+              expect(failure.field).toBe('authentication');
+          }
+        }),
+    );
+
+    it.effect(
       'checks admin permission and draft owner before opening a publication transaction',
       () =>
         Effect.gen(function* () {

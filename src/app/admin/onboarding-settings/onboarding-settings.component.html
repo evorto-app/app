@@ -55,6 +55,7 @@
   }
   @if (
     initialized() &&
+    !accessHidden() &&
     publicationLock() !== "denied" &&
     (settingsQuery.isSuccess() || publicationLocked())
   ) {
