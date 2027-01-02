@@ -61,6 +61,7 @@ const selectRoleLookupColumns = {
   defaultUserRole: true,
   id: true,
   name: true,
+  sectionAdminRole: true,
 } as const;
 
 const normalizeRoleLookupRecord = (
@@ -70,6 +71,7 @@ const normalizeRoleLookupRecord = (
   defaultUserRole: role.defaultUserRole,
   id: role.id,
   name: role.name,
+  sectionAdminRole: role.sectionAdminRole,
 });
 
 export const roleHandlers = {

@@ -48,24 +48,28 @@ const roleCatalog: readonly RoleLookupRecord[] = [
     defaultUserRole: false,
     id: 'ordinary',
     name: 'Ordinary',
+    sectionAdminRole: false,
   },
   {
     defaultOrganizerRole: true,
     defaultUserRole: false,
     id: 'organizer',
     name: 'Organizer',
+    sectionAdminRole: false,
   },
   {
     defaultOrganizerRole: false,
     defaultUserRole: true,
     id: 'participant',
     name: 'Participant',
+    sectionAdminRole: false,
   },
   {
     defaultOrganizerRole: true,
     defaultUserRole: true,
     id: 'both',
     name: 'Both',
+    sectionAdminRole: false,
   },
 ];
 const rolesKey = [['roles', 'findMany'], { input: {}, type: 'query' }] as const;
@@ -565,12 +569,14 @@ describe('TemplateCreateComponent save outcomes', () => {
       defaultUserRole: false,
       id: 'organizer',
       name: 'Organizer',
+      sectionAdminRole: false,
     },
     {
       defaultOrganizerRole: false,
       defaultUserRole: true,
       id: 'participant',
       name: 'Participant',
+      sectionAdminRole: false,
     },
   ];
   const option = (

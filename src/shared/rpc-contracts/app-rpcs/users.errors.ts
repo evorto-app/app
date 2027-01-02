@@ -6,6 +6,13 @@ import {
   RpcUnauthorizedError,
 } from '../../errors/rpc-errors';
 
+export class UserLastSectionAdminError extends Schema.TaggedError<UserLastSectionAdminError>()(
+  'UserLastSectionAdminError',
+  {
+    message: Schema.String,
+  },
+) {}
+
 export class UserRoleAssignmentNotFoundError extends Schema.TaggedError<UserRoleAssignmentNotFoundError>()(
   'UserRoleAssignmentNotFoundError',
   {
@@ -31,6 +38,7 @@ export type UsersUpdateProfileError = BadRequestOrUnauthorizedRpcError;
 
 export const UsersAssignRolesError = Schema.Union([
   ForbiddenOrUnauthorizedRpcError,
+  UserLastSectionAdminError,
   UserRoleAssignmentNotFoundError,
   UserSelfRoleRemovalError,
 ]);

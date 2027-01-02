@@ -509,6 +509,7 @@ export const addEvents = async (
     defaultUserRole: boolean;
     id: string;
     name: string;
+    sectionAdminRole: boolean;
   }[],
   seedDate?: Date,
   profile: SeedProfile = 'demo',

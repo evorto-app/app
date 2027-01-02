@@ -1427,7 +1427,12 @@ test.describe('organizer without the manual check-in permission', () => {
       // Remove every grant that could give broader organize or manual access.
       await permissionOverride({
         remove: ['events:checkInManually', 'events:organizeAll'],
-        roleName: ['Admin', 'Event manager', 'Helper', 'Section member'],
+        roleName: [
+          'Event manager',
+          'Helper',
+          'Section Admin',
+          'Section member',
+        ],
       });
       await scannerFixture.insertConfirmedRegistration({
         guestCount: 1,

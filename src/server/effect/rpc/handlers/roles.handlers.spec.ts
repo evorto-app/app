@@ -92,8 +92,8 @@ describe('roleHandlers lookup permissions', () => {
               expect(statement).not.toContain('"permissions"');
               expect(statement).not.toContain(' limit ');
               return [
-                [true, false, 'role-1', 'Organizer'],
-                [false, true, 'role-2', 'Participant'],
+                [true, false, 'role-1', 'Organizer', false],
+                [false, true, 'role-2', 'Participant', true],
               ];
             }),
         });
@@ -108,12 +108,14 @@ describe('roleHandlers lookup permissions', () => {
             defaultUserRole: false,
             id: 'role-1',
             name: 'Organizer',
+            sectionAdminRole: false,
           },
           {
             defaultOrganizerRole: false,
             defaultUserRole: true,
             id: 'role-2',
             name: 'Participant',
+            sectionAdminRole: true,
           },
         ]);
       }),
@@ -171,7 +173,7 @@ describe('roleHandlers lookup permissions', () => {
               expect(statement).toContain(' limit $3');
               expect(statement).not.toContain('"permissions"');
               expect(parameters).toEqual([tenant.id, `%${search}%`, 15]);
-              return [[true, false, 'role-1', 'Organizer']];
+              return [[true, false, 'role-1', 'Organizer', false]];
             }),
         });
         const input = Schema.decodeUnknownSync(RolesFindManyInput)({ search });
@@ -186,6 +188,7 @@ describe('roleHandlers lookup permissions', () => {
             defaultUserRole: false,
             id: 'role-1',
             name: 'Organizer',
+            sectionAdminRole: false,
           },
         ]);
       }),
@@ -204,7 +207,7 @@ describe('roleHandlers lookup permissions', () => {
               expect(statement).toContain(' limit $3');
               expect(statement).not.toContain('"permissions"');
               expect(parameters).toEqual(['selected-role', tenant.id, 1]);
-              return [[false, true, 'selected-role', 'Participant']];
+              return [[false, true, 'selected-role', 'Participant', false]];
             }),
         });
         const result = yield* roleHandlers['roles.findOne']({
@@ -217,6 +220,7 @@ describe('roleHandlers lookup permissions', () => {
           defaultUserRole: true,
           id: 'selected-role',
           name: 'Participant',
+          sectionAdminRole: false,
         });
       }),
   );
@@ -318,7 +322,7 @@ describe('roleHandlers lookup permissions', () => {
               expect(statement).toContain('from "roles"');
               expect(statement).toContain('"d0"."tenantId" = $1');
               expect(statement).not.toContain('"permissions"');
-              return [[false, false, 'announcement-role', 'Attendees']];
+              return [[false, false, 'announcement-role', 'Attendees', false]];
             }),
         });
         const result = yield* roleHandlers['roles.findMany']({}).pipe(
@@ -335,6 +339,7 @@ describe('roleHandlers lookup permissions', () => {
             defaultUserRole: false,
             id: 'announcement-role',
             name: 'Attendees',
+            sectionAdminRole: false,
           },
         ]);
       }),

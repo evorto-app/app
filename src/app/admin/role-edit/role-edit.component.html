@@ -24,6 +24,16 @@
         {{ roleQuery.isFetching() ? "Trying again…" : "Try again" }}
       </button>
     </div>
+  } @else if (roleQuery.isSuccess() && roleQuery.data().sectionAdminRole) {
+    <div
+      class="bg-surface-container-low text-on-surface-container-low flex flex-col items-start gap-3 rounded-2xl p-4"
+    >
+      <p>
+        Section Admins have every permission in this organization, including
+        ones added later. This role can't be changed.
+      </p>
+      <a [routerLink]="['..']" mat-stroked-button>Back to role</a>
+    </div>
   } @else if (roleQuery.isSuccess()) {
     <div
       class="bg-surface-container-low text-on-surface-container-low flex flex-col gap-4 rounded-2xl p-4"

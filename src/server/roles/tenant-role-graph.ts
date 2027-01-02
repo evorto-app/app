@@ -1,4 +1,9 @@
-import { RpcBadRequestError } from '@shared/errors/rpc-errors';
+import {
+  RpcBadRequestError,
+  RpcForbiddenError,
+} from '@shared/errors/rpc-errors';
+import { SECTION_ADMIN_ROLE } from '@shared/rpc-contracts/app-rpcs/role-write.shared';
+import { UserLastSectionAdminError } from '@shared/rpc-contracts/app-rpcs/users.errors';
 import { and, arrayContains, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { Effect } from 'effect';
 
@@ -10,6 +15,7 @@ import {
   roles,
   rolesToTenantUsers,
   templateRegistrationOptions,
+  usersToTenants,
 } from '../../db/schema';
 
 type TenantRoleGraphDatabase = Pick<DatabaseClient, 'select'>;
@@ -69,6 +75,86 @@ export const ensureTenantRetainsAnotherDefaultUserRole = Effect.fn(
       message:
         'Keep at least one role that is assigned automatically to new members.',
       reason: 'lastDefaultUserRole',
+    });
+  }
+});
+
+export const createSectionAdminRole = Effect.fn(
+  'TenantRoleGraph.createSectionAdminRole',
+)(function* (database: Pick<DatabaseClient, 'insert'>, tenantId: string) {
+  yield* database.insert(roles).values({ ...SECTION_ADMIN_ROLE, tenantId });
+});
+
+export const ensureRoleIsNotSectionAdminRole = Effect.fn(
+  'TenantRoleGraph.ensureRoleIsNotSectionAdminRole',
+)(function* (role: { readonly sectionAdminRole: boolean }) {
+  if (role.sectionAdminRole) {
+    return yield* new RpcBadRequestError({
+      message:
+        'The Section Admin role is built in and cannot be changed or deleted.',
+      reason: 'sectionAdminRoleProtected',
+    });
+  }
+});
+
+// A request resolves its permissions before it waits for the role-graph lock.
+// Checking the actor again under the lock keeps someone who just lost the role
+// from taking it back.
+export const ensureActorIsStillSectionAdmin = Effect.fn(
+  'TenantRoleGraph.ensureActorIsStillSectionAdmin',
+)(function* (
+  database: Pick<DatabaseClient, 'select'>,
+  tenantId: string,
+  actorUserId: string,
+) {
+  const heldAssignments = yield* database
+    .select({ roleId: rolesToTenantUsers.roleId })
+    .from(rolesToTenantUsers)
+    .innerJoin(roles, eq(roles.id, rolesToTenantUsers.roleId))
+    .innerJoin(
+      usersToTenants,
+      eq(usersToTenants.id, rolesToTenantUsers.userTenantId),
+    )
+    .where(
+      and(
+        eq(rolesToTenantUsers.tenantId, tenantId),
+        eq(roles.sectionAdminRole, true),
+        eq(usersToTenants.userId, actorUserId),
+      ),
+    )
+    .limit(1);
+  if (heldAssignments.length === 0) {
+    return yield* new RpcForbiddenError({
+      message: 'You do not have permission to do this.',
+      permission: 'users:assignRoles',
+    });
+  }
+});
+
+// Callers hold the tenant role-graph lock, so the count cannot change under them.
+export const ensureTenantRetainsAnotherSectionAdmin = Effect.fn(
+  'TenantRoleGraph.ensureTenantRetainsAnotherSectionAdmin',
+)(function* (
+  database: Pick<DatabaseClient, 'select'>,
+  tenantId: string,
+  excludedMembershipId: string,
+) {
+  const otherHolders = yield* database
+    .select({ total: count() })
+    .from(rolesToTenantUsers)
+    .innerJoin(roles, eq(roles.id, rolesToTenantUsers.roleId))
+    .where(
+      and(
+        eq(rolesToTenantUsers.tenantId, tenantId),
+        eq(roles.tenantId, tenantId),
+        eq(roles.sectionAdminRole, true),
+        ne(rolesToTenantUsers.userTenantId, excludedMembershipId),
+      ),
+    );
+  if ((otherHolders[0]?.total ?? 0) === 0) {
+    return yield* new UserLastSectionAdminError({
+      message:
+        'Every organization needs at least one Section Admin. Give someone else the Section Admin role first.',
     });
   }
 });

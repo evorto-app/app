@@ -2,7 +2,8 @@
 
 Use this map to check access in one section. [Product](../../PRODUCT.md#roles-capabilities-and-eligibility)
 defines the agreed rules. [Features](features.md) lists entry points.
-The inventory below describes [main on 20 December 2026](https://github.com/evorto-app/app/tree/82cf46fd8bd86d9f410a829dbb3b154fec6cae5c).
+The inventory below describes [main on 20 December 2026](https://github.com/evorto-app/app/tree/82cf46fd8bd86d9f410a829dbb3b154fec6cae5c)
+with the [EVO-44](https://linear.app/evorto/issue/EVO-44) role update below.
 **Target** marks changes still to make. Keep this map with the grants it
 describes. [EVO-114](https://linear.app/evorto/issue/EVO-114)
 
@@ -41,8 +42,8 @@ describes. [EVO-114](https://linear.app/evorto/issue/EVO-114)
 user is a join default with no permissions. Section member and Trial member
 are defaults for organizer options. Event manager has review, editing,
 organization and manual check-in but lacks cancellation authority. Treasurer
-has the finance group and Hub access. Seed Admin has all current section
-rights. These names do not define production access.
+has the finance group and Hub access. The seed assigns the built-in Section Admin
+role. These names do not define production access.
 
 ## Section administration
 
@@ -55,9 +56,9 @@ and [user checks](../../src/server/effect/rpc/handlers/users.handlers.ts).
 | `admin:changeSettings`       | Maintain section details, appearance, onboarding, legal settings and signup defaults. Only platform administration can change the primary domain.     |
 | `admin:managePayments`       | Manage section payment and cancellation settings, currency, receipt countries and card discounts. See account readiness without attaching an account. |
 | `admin:tax`                  | Manage tax rates. Reading active rates for pricing uses a separate template grant.                                                                    |
-| `admin:manageRoles`          | Define roles and their permissions. A holder can increase their own authority by editing a role they hold.                                            |
+| `admin:manageRoles`          | Create, edit and delete custom roles. Reserved for Section Admins and platform administrators.                                                        |
 | `users:viewAll`              | Read the section directory including names, emails and roles. This alone gives no cross-event attendance history.                                     |
-| `users:assignRoles`          | Assign existing roles, including to oneself. Implies `users:viewAll` and currently gives unrestricted assignment power.                               |
+| `users:assignRoles`          | Assign or remove roles for one member, including yourself. Implies `users:viewAll`.                                                                   |
 | `internal:viewInternalPages` | Open [Members Hub](../../src/app/internal-pages/members-hub/internal.routes.ts) and see listed roles, people and resources.                           |
 | `internal:manageResources`   | Edit and reorder Hub links. The same request also requires Hub viewing.                                                                               |
 
@@ -67,12 +68,22 @@ role editing. The [directory](../../src/app/admin/user-list/user-list.component.
 currently labels its users **Members**. A directory row does not establish
 association membership.
 
-**Target** — reserve role definition and assignment for the protected Section
-Admin and platform administrators. A section can have multiple holders. Test
-last-holder protection during single and bulk removal, including self-removal.
-A custom wildcard must not recreate these reserved powers. Retain the
-separate access checks for active onboarding answers and section-wide history.
-[EVO-44](https://linear.app/evorto/issue/EVO-44) · [EVO-165](https://linear.app/evorto/issue/EVO-165)
+Every section has a built-in **Section Admin** role with all current and
+future section permissions. It cannot be edited, deleted or assigned by
+default at signup. Only holders and platform administrators can manage or
+assign roles. Custom roles cannot include `admin:manageRoles` or
+`users:assignRoles`, even through `admin:*` or `users:*`.
+
+A new section starts without a holder. A platform administrator with a
+saved account can [appoint the first holder](../../tests/docs/roles/roles.doc.ts)
+without joining the section. The recipient must already belong to it.
+Several members can hold the role. [Assignment checks](../../src/server/roles/tenant-role-graph.ts)
+prevent removal of the last holder in that section, even by the holder or
+a platform administrator. Members cannot clear all their own roles.
+
+**Target** — preserve last-holder protection in bulk changes. Keep separate
+access checks for active onboarding answers and section-wide history.
+[EVO-165](https://linear.app/evorto/issue/EVO-165)
 · [EVO-70](https://linear.app/evorto/issue/EVO-70) · [EVO-30](https://linear.app/evorto/issue/EVO-30)
 
 ## Templates and publication

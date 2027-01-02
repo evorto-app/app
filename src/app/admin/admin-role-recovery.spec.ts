@@ -29,6 +29,7 @@ const savedRole: AdminRoleRecord = {
   id: 'role-1',
   name: 'Support team',
   permissions: [],
+  sectionAdminRole: false,
   sortOrder: 0,
 };
 const findRole = vi.fn<() => Promise<AdminRoleRecord>>();
@@ -233,4 +234,48 @@ describe('administrator role and tax-rate recovery', () => {
       }
     },
   );
+
+  it('marks the built-in role in the role list', async () => {
+    findRoles.mockResolvedValue([
+      {
+        ...savedRole,
+        id: 'role-sa',
+        name: 'Section Admin',
+        sectionAdminRole: true,
+      },
+      savedRole,
+    ]);
+    const fixture = TestBed.createComponent(RoleListComponent);
+    const root = rootOf(fixture);
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root.textContent).toContain('Support team');
+    });
+    const items = [...root.querySelectorAll('a')].filter(
+      (link) =>
+        link.textContent?.includes('Section Admin') ||
+        link.textContent?.includes('Support team'),
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain('Built-in');
+    expect(items[1].textContent).not.toContain('Built-in');
+  });
+
+  it('shows no role form for the built-in role', async () => {
+    findRole.mockResolvedValue({
+      ...savedRole,
+      name: 'Section Admin',
+      sectionAdminRole: true,
+    });
+    const fixture = TestBed.createComponent(RoleEditComponent);
+    fixture.componentRef.setInput('roleId', savedRole.id);
+    const root = rootOf(fixture);
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root.textContent).toContain("This role can't be changed.");
+    });
+    expect(root.querySelector('form')).toBeNull();
+    expect(root.querySelector('input[matinput]')).toBeNull();
+    expect(root.textContent).toContain('Back to role');
+  });
 });

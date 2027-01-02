@@ -28,7 +28,7 @@ for (const permission of ['templates:create', 'templates:editAll'] as const) {
     await permissionOverride({
       add: [permission],
       remove: templateGrants.filter((grant) => grant !== permission),
-      roleName: ['Admin', 'Section member'],
+      roleName: ['Section Admin', 'Section member'],
     });
 
     const path =
@@ -89,7 +89,7 @@ test('category management alone loads its category table without granting templa
     remove: templateGrants.filter(
       (grant) => grant !== 'templates:manageCategories',
     ),
-    roleName: ['Admin', 'Section member'],
+    roleName: ['Section Admin', 'Section member'],
   });
 
   await page.goto('/templates/categories');

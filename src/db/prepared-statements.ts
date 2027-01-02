@@ -38,6 +38,7 @@ const buildPreparedStatements = (database: DatabaseClient) => ({
               columns: {
                 id: true,
                 permissions: true,
+                sectionAdminRole: true,
               },
             },
           },

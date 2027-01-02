@@ -1462,12 +1462,14 @@ describe('EventDetailsComponent review action outcomes', () => {
       defaultUserRole: true,
       id: 'role-attendee',
       name: 'Attendee',
+      sectionAdminRole: false,
     },
     {
       defaultOrganizerRole: true,
       defaultUserRole: false,
       id: 'role-organizer',
       name: 'Organizer',
+      sectionAdminRole: false,
     },
   ];
   const selectedRoleIds = ['role-attendee', 'role-organizer'];

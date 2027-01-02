@@ -63,6 +63,7 @@ describe('RegistrationOptionDetailsForm', () => {
     defaultUserRole,
     id,
     name: id,
+    sectionAdminRole: false,
   });
   const visitorHint = 'Visitors can read this too.';
   const unavailable = 'Visitor access could not be checked.';

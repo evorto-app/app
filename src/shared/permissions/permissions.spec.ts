@@ -8,6 +8,8 @@ import {
   PERMISSION_GROUPS,
   permissionLabel,
   PermissionSchema,
+  resolveRolePermissions,
+  TenantPermissionSchema,
   TenantRolePermissionSchema,
 } from './permissions';
 
@@ -131,8 +133,83 @@ describe('TenantRolePermissionSchema', () => {
       ]),
     ).toEqual({
       accepted: ['events:create', 'events:*'],
-      rejected: ['globalAdmin:*', 'globalAdmin:manageTenants'],
+      platformOnly: ['globalAdmin:*', 'globalAdmin:manageTenants'],
+      sectionAdminOnly: [],
     });
+  });
+
+  it('partitions the Section Admin permissions from the rest', () => {
+    expect(
+      partitionTenantRolePermissions([
+        'events:create',
+        'admin:manageRoles',
+        'users:assignRoles',
+        'globalAdmin:*',
+      ]),
+    ).toEqual({
+      accepted: ['events:create'],
+      platformOnly: ['globalAdmin:*'],
+      sectionAdminOnly: ['admin:manageRoles', 'users:assignRoles'],
+    });
+  });
+
+  it('rejects the Section Admin permissions but keeps wildcards', () => {
+    for (const permission of ['admin:manageRoles', 'users:assignRoles']) {
+      expect(() =>
+        Schema.decodeUnknownSync(TenantRolePermissionSchema)(permission),
+      ).toThrow();
+      expect(Schema.decodeUnknownSync(TenantPermissionSchema)(permission)).toBe(
+        permission,
+      );
+    }
+    expect(
+      Schema.decodeUnknownSync(TenantRolePermissionSchema)('admin:*'),
+    ).toBe('admin:*');
+  });
+
+  it('does not let group wildcards imply the Section Admin permissions', () => {
+    for (const permission of [
+      'admin:manageRoles',
+      'users:assignRoles',
+    ] as const) {
+      expect(includesPermission(permission, ['admin:*', 'users:*'])).toBe(
+        false,
+      );
+    }
+    expect(includesPermission('admin:tax', ['admin:*'])).toBe(true);
+  });
+});
+
+describe('resolveRolePermissions', () => {
+  it('resolves the Section Admin role to every tenant permission', () => {
+    const resolved = resolveRolePermissions({
+      permissions: [],
+      sectionAdminRole: true,
+    });
+
+    expect(resolved).toEqual(ALL_PERMISSIONS);
+    expect(resolved).toEqual(
+      expect.arrayContaining(['admin:manageRoles', 'users:assignRoles']),
+    );
+    expect(new Set(resolved).size).toBe(resolved.length);
+  });
+
+  it('returns the stored grants of a regular role', () => {
+    expect(
+      resolveRolePermissions({
+        permissions: ['events:create', 'events:*'],
+        sectionAdminRole: false,
+      }),
+    ).toEqual(['events:create', 'events:*']);
+  });
+
+  it('fails for a regular role that stores a Section Admin permission', () => {
+    expect(() =>
+      resolveRolePermissions({
+        permissions: ['events:create', 'admin:manageRoles'],
+        sectionAdminRole: false,
+      }),
+    ).toThrow();
   });
 });
 
@@ -175,11 +252,9 @@ describe('PERMISSION_GROUPS', () => {
     expect(usersGroup?.permissions).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          description: expect.stringContaining(
-            'full organization-administrator access',
-          ),
+          description: expect.stringContaining('Only Section Admins'),
           key: 'users:assignRoles',
-          label: 'Assign all member roles (organization admin)',
+          label: 'Assign member roles',
         }),
       ]),
     );
@@ -283,9 +358,8 @@ describe('includesPermission', () => {
     expect(includesPermission('admin:manageRoles', ['admin:tax'])).toBe(false);
   });
 
-  it('keeps tax and role authority within the tenant admin wildcard', () => {
+  it('keeps tax authority within the tenant admin wildcard', () => {
     expect(includesPermission('admin:tax', ['admin:*'])).toBe(true);
-    expect(includesPermission('admin:manageRoles', ['admin:*'])).toBe(true);
     expect(includesPermission('admin:tax', ['globalAdmin:*'])).toBe(false);
   });
 

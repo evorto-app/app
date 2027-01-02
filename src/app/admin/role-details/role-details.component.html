@@ -4,13 +4,15 @@
   </a>
   <h1 class="title-large wrap-anywhere">{{ roleQuery.data()?.name }}</h1>
   <div class="grow"></div>
-  <a
-    [routerLink]="['/admin/roles', roleQuery.data()?.id, 'edit']"
-    mat-icon-button
-    aria-label="Edit role"
-  >
-    <fa-icon [icon]="faEdit" />
-  </a>
+  @if (roleQuery.isSuccess() && !roleQuery.data().sectionAdminRole) {
+    <a
+      [routerLink]="['/admin/roles', roleQuery.data().id, 'edit']"
+      mat-icon-button
+      aria-label="Edit role"
+    >
+      <fa-icon [icon]="faEdit" />
+    </a>
+  }
 </div>
 
 @if (roleQuery.isPending()) {
@@ -35,6 +37,12 @@
   <div
     class="bg-surface-container-low text-on-surface-container-low flex flex-col gap-4 rounded-2xl p-4"
   >
+    @if (roleQuery.data().sectionAdminRole) {
+      <p>
+        Section Admins have every permission in this organization, including
+        ones added later. This role can't be changed.
+      </p>
+    }
     @if (roleQuery.data().description) {
       <div>
         <h2 class="title-small">Description</h2>

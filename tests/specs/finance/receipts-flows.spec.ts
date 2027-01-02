@@ -7,12 +7,15 @@ import { addAvailableConsumedFinanceReceiptUpload } from '../../../helpers/add-f
 import { getId } from '../../../helpers/get-id';
 import {
   adminStateFile,
+  organizerStateFile,
   usersToAuthenticate,
 } from '../../../helpers/user-data';
 import { relations } from '../../../src/db/relations';
 import * as schema from '../../../src/db/schema';
+import { ROLE_GRANTABLE_PERMISSIONS } from '../../../src/shared/permissions/permissions';
 import type { SupportedTenantCurrency } from '../../../src/types/custom/tenant';
 import { expect, test } from '../../support/fixtures/parallel-test';
+import { openAuthenticatedTestPage } from '../../support/utils/authenticated-test-page';
 import {
   completeReceiptSubmissionForm,
   expectReceiptPdfPreviewAvailable,
@@ -447,16 +450,23 @@ test('receipt dialog shows Other option when tenant allows it', async ({
 });
 
 test('blocks self-approval until explicitly granted and shows the changed amount to the submitter', async ({
+  baseURL,
+  browser,
   database,
   page,
   registerDatabaseCleanup,
   seedDate,
   seeded,
   tenant,
+  testClock,
 }) => {
-  const submitter = usersToAuthenticate.find((user) => user.roles === 'admin');
-  if (!submitter) {
-    throw new Error('Expected seeded administrator for self-approval');
+  // Section Admins hold every permission, so the submitter is an organizer
+  // with a custom approver role. The Section Admin page edits that role.
+  const submitter = usersToAuthenticate.find(
+    (user) => user.roles === 'organizer',
+  );
+  if (!submitter || !baseURL) {
+    throw new Error('Expected seeded organizer and base URL for self-approval');
   }
   const submitterRecord = await database.query.users.findFirst({
     where: { id: submitter.id },
@@ -464,22 +474,35 @@ test('blocks self-approval until explicitly granted and shows the changed amount
   const existingTenant = await database.query.tenants.findFirst({
     where: { id: tenant.id },
   });
-  const role = await database.query.roles.findFirst({
-    where: { tenantId: tenant.id, name: 'Admin' },
+  const submitterTenant = await database.query.usersToTenants.findFirst({
+    where: { tenantId: tenant.id, userId: submitter.id },
   });
-  if (!submitterRecord || !existingTenant || !role) {
-    throw new Error('Expected administrator and tenant before self-approval');
+  if (!submitterRecord || !existingTenant || !submitterTenant) {
+    throw new Error('Expected organizer and tenant before self-approval');
   }
   const currency = existingTenant.currency;
-  const roleScope = and(
-    eq(schema.roles.id, role.id),
-    eq(schema.roles.tenantId, tenant.id),
-  );
+  const role = {
+    id: getId(),
+    name: `Receipt approver ${getId()}`,
+    permissions: ROLE_GRANTABLE_PERMISSIONS.filter(
+      (permission) => permission !== 'receipts:approveOwn',
+    ),
+  };
+  await database.insert(schema.roles).values({ ...role, tenantId: tenant.id });
+  await database.insert(schema.rolesToTenantUsers).values({
+    roleId: role.id,
+    tenantId: tenant.id,
+    userTenantId: submitterTenant.id,
+  });
   registerDatabaseCleanup(async (cleanupDatabase) => {
     await cleanupDatabase
-      .update(schema.roles)
-      .set({ permissions: role.permissions })
-      .where(roleScope);
+      .delete(schema.rolesToTenantUsers)
+      .where(eq(schema.rolesToTenantUsers.roleId, role.id));
+    await cleanupDatabase
+      .delete(schema.roles)
+      .where(
+        and(eq(schema.roles.id, role.id), eq(schema.roles.tenantId, tenant.id)),
+      );
   });
   const receiptId = getId();
   const receiptUploadId = getId();
@@ -513,14 +536,6 @@ test('blocks self-approval until explicitly granted and shows the changed amount
       );
   });
 
-  await database
-    .update(schema.roles)
-    .set({
-      permissions: role.permissions.filter(
-        (permission) => permission !== 'receipts:approveOwn',
-      ),
-    })
-    .where(roleScope);
   await seedPendingReceiptForApproval({
     currency,
     database,
@@ -533,15 +548,27 @@ test('blocks self-approval until explicitly granted and shows the changed amount
     uploadId: receiptUploadId,
   });
 
-  await page.goto(`/finance/receipts-approval/${receiptId}`);
-  await expectReceiptPdfPreviewAvailable({ page });
+  const submitterSession = await openAuthenticatedTestPage({
+    baseUrl: baseURL,
+    browser,
+    storageState: organizerStateFile,
+    tenantDomain: tenant.domain,
+    testClock,
+  });
+  registerDatabaseCleanup(submitterSession.close);
+  const submitterPage = submitterSession.page;
+
+  await submitterPage.goto(`/finance/receipts-approval/${receiptId}`);
+  await expectReceiptPdfPreviewAvailable({ page: submitterPage });
   await expect(
-    page.getByText(
+    submitterPage.getByText(
       'You submitted this receipt. Another approver must approve it.',
       { exact: false },
     ),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled();
+  await expect(
+    submitterPage.getByRole('button', { name: 'Approve' }),
+  ).toBeDisabled();
 
   await page.goto(`/admin/roles/${role.id}/edit`);
   const ownApproval = page.getByRole('checkbox', {
@@ -557,14 +584,14 @@ test('blocks self-approval until explicitly granted and shows the changed amount
   await expect(
     page.getByText('Approve own receipts', { exact: true }),
   ).toBeVisible();
-  await page.goto(`/finance/receipts-approval/${receiptId}`);
-  await expectReceiptPdfPreviewAvailable({ page });
-  await expect(page.getByTestId('self-approval-note')).toHaveCount(0);
-  await page.getByLabel(`Total amount (${currency})`).fill('12');
-  const approveButton = page.getByRole('button', { name: 'Approve' });
+  await submitterPage.goto(`/finance/receipts-approval/${receiptId}`);
+  await expectReceiptPdfPreviewAvailable({ page: submitterPage });
+  await expect(submitterPage.getByTestId('self-approval-note')).toHaveCount(0);
+  await submitterPage.getByLabel(`Total amount (${currency})`).fill('12');
+  const approveButton = submitterPage.getByRole('button', { name: 'Approve' });
   await expect(approveButton).toBeEnabled();
   await approveButton.click();
-  await expect(page).toHaveURL(/\/finance\/receipts-approval$/);
+  await expect(submitterPage).toHaveURL(/\/finance\/receipts-approval$/);
 
   await expect
     .poll(() =>
@@ -579,8 +606,10 @@ test('blocks self-approval until explicitly granted and shows the changed amount
       totalAmount: 1200,
     });
 
-  await page.goto('/profile/receipts');
-  const receiptCard = page.locator('article', { hasText: receiptFileName });
+  await submitterPage.goto('/profile/receipts');
+  const receiptCard = submitterPage.locator('article', {
+    hasText: receiptFileName,
+  });
   await expect(receiptCard.getByText('Amount changed')).toBeVisible();
   await receiptCard.getByText('Details').click();
   const details = receiptCard.getByTestId('receipt-details');

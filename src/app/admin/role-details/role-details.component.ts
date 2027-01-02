@@ -14,7 +14,7 @@ import { injectQuery } from '@tanstack/angular-query-experimental';
 import {
   includesPermission,
   PERMISSION_GROUPS,
-  type TenantRolePermission,
+  type TenantPermission,
 } from '../../../shared/permissions/permissions';
 import { AppRpc } from '../../core/effect-rpc-angular-client';
 import { getErrorMessage } from '../../core/error-message';
@@ -45,7 +45,7 @@ export class RoleDetailsComponent {
     }),
   );
 
-  hasPermission(permission: TenantRolePermission) {
+  hasPermission(permission: TenantPermission) {
     return includesPermission(
       permission,
       this.roleQuery.data()?.permissions ?? [],

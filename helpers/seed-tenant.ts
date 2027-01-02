@@ -92,6 +92,7 @@ export interface SeedTenantResult {
     defaultUserRole: boolean;
     id: string;
     name: string;
+    sectionAdminRole: boolean;
   }[];
   scenario: {
     events: SeedScenarioEvents;

@@ -206,6 +206,19 @@ override as a tenant role or membership. Ordinary users still require membership
 current onboarding, and valid persisted role grants. The current tax permission is `admin:tax`; the retired `admin:manageTaxes` alias is
 not accepted by role forms or request resolution.
 
+The built-in Section Admin role is marked by `roles.sectionAdminRole`. It stores
+no grants (`permissions` is `[]`) and resolves at request time to the full
+tenant permission list, so new permissions apply without a data change. Custom
+roles cannot store `admin:manageRoles` or `users:assignRoles`; a stored
+leftover fails request resolution like any other invalid grant. The role cannot
+be edited or deleted. Tenant creation adds the role without a holder. The
+last-holder rule is enforced in the `users.assignRoles` transaction under the
+tenant role-graph lock, which also checks again that the actor still holds the
+role. There is no populated database to
+convert today. Any later import of existing sections must create the role and
+name at least one verified holder per section before the import counts as
+complete.
+
 For the `receipts:approveOwn` rollout, pause role edits and receipt traffic
 until all older web instances have drained. Require administrators and receipt
 reviewers to reload open tabs before reopening those flows. Older servers

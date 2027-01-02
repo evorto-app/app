@@ -106,6 +106,20 @@ const createRoleFormFixture = () => {
   return TestBed.createComponent(RoleFormHost);
 };
 
+describe('permissions a custom role can grant', () => {
+  it('does not offer the Section Admin permissions', async () => {
+    const fixture = createRoleFormFixture();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Manage tax rates');
+    expect(text).toContain('View all members');
+    expect(text).not.toContain('Manage roles');
+    expect(text).not.toContain('Assign member roles');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
 describe('stored role authority in the form', () => {
   it('preserves unchanged wildcards and expands only a grant whose capability is revoked', async () => {
     const fixture = createRoleFormFixture();
@@ -118,7 +132,6 @@ describe('stored role authority in the form', () => {
     );
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(host.roleForm.permissions['admin:manageRoles']().value()).toBe(true);
     expect(host.roleForm.permissions['admin:changeSettings']().value()).toBe(
       true,
     );
@@ -144,14 +157,13 @@ describe('stored role authority in the form', () => {
       'events:seeDrafts',
     ]);
 
-    host.roleForm.permissions['admin:manageRoles']().value.set(false);
+    host.roleForm.permissions['admin:tax']().value.set(false);
     fixture.detectChanges();
     await submitVisibleRoleForm(fixture);
     expect(host.submitted()?.permissions).toEqual([
       'users:*',
       'admin:changeSettings',
       'admin:managePayments',
-      'admin:tax',
       'events:seeDrafts',
     ]);
   });

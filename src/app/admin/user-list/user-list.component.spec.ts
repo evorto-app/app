@@ -1,8 +1,12 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { DOCUMENT } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter } from '@angular/router';
+import { RpcForbiddenError } from '@shared/errors/rpc-errors';
+import { UserLastSectionAdminError } from '@shared/rpc-contracts/app-rpcs/users.errors';
 import {
   provideTanStackQuery,
   QueryClient,
@@ -13,8 +17,10 @@ import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { UserListComponent, UserListOperations } from './user-list.component';
 
+const maybeSelf = vi.fn<() => Promise<null | { id: string }>>();
 const findUsers = vi.fn();
 const findRoles = vi.fn();
+const assignRoles = vi.fn<(input: unknown) => Promise<boolean>>();
 const canAssignRoles = signal(false);
 
 const normalizeText = (fixture: ComponentFixture<UserListComponent>) =>
@@ -25,6 +31,8 @@ describe('UserListComponent load recovery', () => {
 
   beforeEach(async () => {
     canAssignRoles.set(false);
+    maybeSelf.mockReset().mockResolvedValue({ id: 'other-user' });
+    assignRoles.mockReset().mockResolvedValue(true);
     findRoles.mockReset();
     findRoles.mockResolvedValue([]);
     findUsers.mockReset();
@@ -46,7 +54,7 @@ describe('UserListComponent load recovery', () => {
           provide: UserListOperations,
           useValue: {
             assignRoles: () => ({
-              mutationFn: async () => true,
+              mutationFn: assignRoles,
               mutationKey: ['assign-roles'],
             }),
             findRoles: () => ({
@@ -57,6 +65,7 @@ describe('UserListComponent load recovery', () => {
               queryFn: () => findUsers(filter),
               queryKey: ['users', filter],
             }),
+            maybeSelf: () => ({ queryFn: maybeSelf, queryKey: ['self'] }),
             usersFilter: () => ({ queryKey: ['users'] }),
           },
         },
@@ -79,6 +88,7 @@ describe('UserListComponent load recovery', () => {
 
   afterEach(() => {
     queryClient.clear();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     TestBed.resetTestingModule();
   });
@@ -237,5 +247,167 @@ describe('UserListComponent load recovery', () => {
     });
     expect(findRoles).toHaveBeenCalledTimes(2);
     expect(normalizeText(fixture)).toContain('alex@example.org');
+  });
+
+  describe('role assignment', () => {
+    const observeReload = () => {
+      const view = TestBed.inject(DOCUMENT).defaultView;
+      if (!view) throw new Error('Expected a test window');
+      return vi.spyOn(view.location, 'reload').mockImplementation(() => {
+        // Observe the reload without navigating away from the test document.
+      });
+    };
+
+    const roles = [
+      { id: 'role-admin', name: 'Section Admin', sectionAdminRole: true },
+      { id: 'role-support', name: 'Support', sectionAdminRole: false },
+    ];
+
+    const renderAssignableMember = async () => {
+      canAssignRoles.set(true);
+      findRoles.mockResolvedValue(roles);
+      findUsers.mockResolvedValue({
+        users: [
+          {
+            email: 'alex@example.org',
+            firstName: 'Alex',
+            id: 'user-1',
+            lastName: 'Morgan',
+            roleIds: ['role-admin'],
+            roles: ['Section Admin'],
+          },
+        ],
+        usersCount: 1,
+      });
+      const fixture = TestBed.createComponent(UserListComponent);
+      fixture.detectChanges();
+      const loader = TestbedHarnessEnvironment.loader(fixture);
+      let select: MatSelectHarness | undefined;
+      await vi.waitFor(async () => {
+        fixture.detectChanges();
+        select = await loader.getHarness(MatSelectHarness);
+        expect(await select.isDisabled()).toBe(false);
+      });
+      if (!select) throw new Error('Expected the role select');
+      return { fixture, select };
+    };
+
+    const addSupportRole = async (select: MatSelectHarness) => {
+      await select.open();
+      await select.clickOptions({ text: 'Support' });
+      await select.close();
+    };
+
+    it.each([
+      { actor: { id: 'user-1' }, scenario: 'editing own roles' },
+      { actor: null, scenario: 'unable to identify the editor' },
+    ])('reloads and hides stale controls when $scenario', async ({ actor }) => {
+      const reload = observeReload();
+      maybeSelf.mockResolvedValue(actor);
+      const { fixture, select } = await renderAssignableMember();
+      await addSupportRole(select);
+
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(
+          fixture.nativeElement.querySelector(':scope table mat-select'),
+        ).toBeNull();
+      });
+      expect(findUsers).toHaveBeenCalledTimes(1);
+    });
+
+    it('retires assignment controls and explains a definite assignment denial', async () => {
+      const reload = observeReload();
+      assignRoles.mockRejectedValueOnce(
+        new RpcForbiddenError({
+          message: 'Internal detail',
+          permission: 'users:assignRoles',
+        }),
+      );
+      const { fixture, select } = await renderAssignableMember();
+      await addSupportRole(select);
+
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          TestBed.inject(NotificationService).showError,
+        ).toHaveBeenCalledWith(
+          'You can no longer assign roles. Nothing was saved. Reload the page to refresh your access.',
+        );
+        expect(
+          fixture.nativeElement.querySelector(':scope table mat-select'),
+        ).toBeNull();
+      });
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('shows the last-admin message and restores the saved roles', async () => {
+      assignRoles.mockRejectedValueOnce(
+        new UserLastSectionAdminError({
+          message:
+            'Every organization needs at least one Section Admin. Give someone else the Section Admin role first.',
+        }),
+      );
+      const { fixture, select } = await renderAssignableMember();
+      await addSupportRole(select);
+
+      await vi.waitFor(async () => {
+        fixture.detectChanges();
+        expect(
+          TestBed.inject(NotificationService).showError,
+        ).toHaveBeenCalledWith(
+          'Every organization needs at least one Section Admin. Give someone else the Section Admin role first.',
+        );
+        expect(await select.getValueText()).toBe('Section Admin');
+      });
+    });
+
+    it.each([
+      new Error('network down'),
+      new RpcForbiddenError({
+        message: 'Internal detail',
+        permission: 'users:viewAll',
+      }),
+    ])(
+      'keeps the generic fallback and restores the selection for %s',
+      async (error) => {
+        const reload = observeReload();
+        maybeSelf.mockResolvedValue({ id: 'user-1' });
+        assignRoles.mockRejectedValueOnce(error);
+        const { fixture, select } = await renderAssignableMember();
+        await addSupportRole(select);
+
+        await vi.waitFor(async () => {
+          fixture.detectChanges();
+          expect(
+            TestBed.inject(NotificationService).showError,
+          ).toHaveBeenCalledWith(
+            'The member roles could not be updated. Try again.',
+          );
+          expect(await select.getValueText()).toBe('Section Admin');
+        });
+        expect(reload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps the new choice after a successful save for someone else', async () => {
+      const reload = observeReload();
+      const { fixture, select } = await renderAssignableMember();
+      await addSupportRole(select);
+
+      await vi.waitFor(async () => {
+        fixture.detectChanges();
+        expect(
+          TestBed.inject(NotificationService).showSuccess,
+        ).toHaveBeenCalledWith('Member roles updated');
+        expect(await select.getValueText()).toBe('Section Admin, Support');
+      });
+      expect(reload).not.toHaveBeenCalled();
+      expect(assignRoles.mock.calls[0][0]).toEqual({
+        roleIds: ['role-admin', 'role-support'],
+        userId: 'user-1',
+      });
+    });
   });
 });

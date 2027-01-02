@@ -3,13 +3,23 @@ import { and, eq } from 'drizzle-orm';
 
 import { relations } from '../../../src/db/relations';
 import * as schema from '../../../src/db/schema';
-import type { TenantRolePermission } from '../../../src/shared/permissions/permissions';
+import {
+  partitionTenantRolePermissions,
+  ROLE_GRANTABLE_PERMISSIONS,
+  type TenantPermission,
+  type TenantRolePermission,
+} from '../../../src/shared/permissions/permissions';
 
 export type PermissionDiff = {
   roleName: string | string[];
-  add?: TenantRolePermission[];
-  remove?: TenantRolePermission[];
+  add?: TenantPermission[];
+  remove?: TenantPermission[];
 };
+
+const isRoleGrantable = (
+  permission: TenantPermission,
+): permission is TenantRolePermission =>
+  partitionTenantRolePermissions([permission]).sectionAdminOnly.length === 0;
 
 export async function applyPermissionDiff(
   database: NodePgDatabase<typeof relations>,
@@ -35,13 +45,43 @@ export async function applyPermissionDiff(
     }
 
     for (const role of rolesToUpdate) {
+      const removed = new Set<TenantPermission>(diff.remove ?? []);
+      if (role.sectionAdminRole) {
+        // The built-in role cannot lose a permission. Demote the row of this
+        // test tenant to an ordinary role with everything except the removals.
+        if (removed.size === 0) continue;
+        await transaction
+          .update(schema.roles)
+          .set({
+            permissions: ROLE_GRANTABLE_PERMISSIONS.filter(
+              (permission) => !removed.has(permission),
+            ),
+            sectionAdminRole: false,
+          })
+          .where(
+            and(
+              eq(schema.roles.id, role.id),
+              eq(schema.roles.tenantId, tenant.id),
+            ),
+          );
+        continue;
+      }
+
       const current = new Set<TenantRolePermission>(role.permissions);
-      for (const p of diff.add ?? []) current.add(p);
-      for (const p of diff.remove ?? []) current.delete(p);
-      const next = Array.from(current);
+      for (const permission of diff.add ?? []) {
+        if (!isRoleGrantable(permission)) {
+          throw new Error(
+            `Role "${role.name}" cannot store "${permission}"; only the Section Admin role has it.`,
+          );
+        }
+        current.add(permission);
+      }
+      for (const permission of removed) {
+        if (isRoleGrantable(permission)) current.delete(permission);
+      }
       await transaction
         .update(schema.roles)
-        .set({ permissions: next })
+        .set({ permissions: Array.from(current) })
         .where(
           and(
             eq(schema.roles.id, role.id),

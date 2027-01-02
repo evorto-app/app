@@ -11,7 +11,7 @@ test.describe('Admin Tax Rates Import', () => {
     permissionOverride,
   }) => {
     await permissionOverride({
-      roleName: 'Admin',
+      roleName: 'Section Admin',
       add: ['admin:tax'],
       remove: [],
     });
@@ -59,7 +59,7 @@ test.describe('Admin Tax Rates Import', () => {
     permissionOverride,
   }) => {
     await permissionOverride({
-      roleName: 'Admin',
+      roleName: 'Section Admin',
       add: [],
       remove: ['admin:tax'],
     });

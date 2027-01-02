@@ -64,6 +64,7 @@ import {
 } from '../../../notifications/email-outbox-lease';
 import { normalizeTenantPrivacyPolicy } from '../../../onboarding/tenant-onboarding.service';
 import { tenantHasPendingStripeObligations } from '../../../payments/pending-stripe-obligations';
+import { createSectionAdminRole } from '../../../roles/tenant-role-graph';
 import {
   tenantCurrencyChangeBlockedErrorDetails,
   tenantHasCurrencyDependentData,
@@ -752,6 +753,8 @@ export const globalAdminHandlers = {
               }
 
               const after = toGlobalAdminTenantRecord(createdTenant);
+              // Nobody holds it yet; a platform administrator assigns the first holder.
+              yield* createSectionAdminRole(transaction, after.id);
               const createdPolicies = yield* transaction
                 .insert(tenantPrivacyPolicyVersions)
                 .values({
