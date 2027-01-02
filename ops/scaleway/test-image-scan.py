@@ -64,6 +64,21 @@ class ImageGate(unittest.TestCase):
             with self.subTest(target=target, change=change), redirect_stdout(StringIO()), self.assertRaises(ValueError):
                 policy.check_scan(report)
 
+    def test_scheduled_point_update(self):
+        self.release["next_point_update"] = True
+        self.check_at(self.now)
+        for change in ({"fixed_version": "2.41-12+deb13u7"}, {"status": "resolved"},
+                       {"nodsa": "postponed"}, {"unexpected": True},
+                       {"repositories": {"trixie": "2.41-12+deb13u7"}}):
+            with self.subTest(change=change), patch.dict(self.release, change), self.assertRaises(ValueError):
+                self.check_at(self.now)
+
+    def test_unexpected_point_update_metadata(self):
+        for value in (False, None, 1, "true", {}, []):
+            self.release["next_point_update"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.check_at(self.now)
+
     def test_changed_or_missing_evidence(self):
         for change in ({"status": "resolved"}, {"nodsa": None}, {"nodsa": "Minor issue "},
                        {"nodsa_reason": "postponed"}, {"urgency": "high"},

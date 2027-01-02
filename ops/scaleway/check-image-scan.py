@@ -88,8 +88,13 @@ def check_debian():
     age = datetime.now(timezone.utc) - modified
     require(timedelta(0) <= age <= timedelta(hours=2), "Stale or future Debian tracker")
     entry = tracker["glibc"][CVE]
+    release = entry["releases"]["trixie"].copy()
+    # Debian emits true for a scheduled point update and omits the key otherwise.
+    if release.get("next_point_update") is True:
+        del release["next_point_update"]
+        print("Debian schedules a point update. Checking for publication.")
     # Exact equality rejects fixed_version, repository changes and new fields.
-    require(entry["scope"] == "local" and entry["releases"]["trixie"] == {
+    require(entry["scope"] == "local" and release == {
         "status": "open",
         "urgency": "not yet assigned",
         "nodsa": "Minor issue",
@@ -97,7 +102,7 @@ def check_debian():
         "repositories": {"trixie": "2.41-12+deb13u5", "trixie-security": VERSION},
     }, "Debian's trixie assessment or available glibc versions changed")
     del tracker  # Release the full feed before expanding the package indexes.
-    for suite, version in entry["releases"]["trixie"]["repositories"].items():
+    for suite, version in release["repositories"].items():
         check_packages(suite, version)
     check_packages("trixie-updates", None)
     print(f"EVO-170 accepted HIGH {CVE} libc6 {VERSION} for this scan only. "

@@ -340,7 +340,9 @@ over HTTPS each time. Allow at most two hours from Last-Modified for feed
 generation and the one-hour cache. To catch earlier package publication, also
 check the official amd64 indexes over HTTPS against their InRelease hashes
 with a five-minute HTTP cache limit. Expect trixie u5, trixie-security u6
-and no libc6 in trixie-updates. An outage, missing coverage, additional
+and no libc6 in trixie-updates. Debian's optional `next_point_update: true`
+signals a [scheduled update](https://salsa.debian.org/security-tracker-team/security-tracker/-/blob/master/data/next-point-update.txt).
+All status and publication checks still apply. An outage, missing coverage, additional
 findings including secrets, or changed trixie evidence blocks the gate.
 
 On a fix or changed assessment, review immediately, update the base digest
