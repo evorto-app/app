@@ -1,0 +1,13 @@
+Independent clearance granted for 8130cab23c0618576ff8e1f865929c85f383e7b0. Standard speed, gh only. Verify clean and unchanged direct and PR refs at 2657e096ad23865469f85ef0737f47b73db059e0 then publish exact cleared commit by ordinary fast-forward to https://github.com/evorto-app/app/pull/295. Preserve description/history, verify refs after. Reply to and resolve four addressed threads with evidence and limits. Triage newer comments, check GraphQL pending bot and current-head reviews, request Copilot once via explicit Bot ID union only if needed, no duplicates. If current verdict available mark ready when QUALITY.md satisfied and verify full hosted checks with bounded gh watch. Report pending or blockers promptly. No merge, auto-merge or deployment.
+
+---
+
+When done with publication, address the verification gaps in https://github.com/evorto-app/app/pull/295#pullrequestreview-6590029332. Exclusive local verification slot granted. Run repo-standard full local gate with SSR/browser coverage on exact 8130cab2 using pinned Bun and disposable fixtures under repo lock. Check actual concurrent admin publishes against same snapshot and member save vs question retirement under PostgreSQL using existing tests or minimal disposable test if missing. Verify stale outcome and persisted state. No changes to tracked files for testing, no duplicate hosted runs, no publication beyond previously authorized fixes. Report failure promptly if any, evidence and limits, clean up and release. Standard speed, gh only.
+
+---
+
+Standard speed. GitHub via gh only. When done with current step, without interrupting verification, confirm latest https://github.com/evorto-app/app/pull/295 failure signal against exact published SHA via gh once, differentiate draft gate from new full CI failures. Include in your report. No duplicate requests, reruns or writes for this alert.
+
+---
+
+Standard speed. gh only for GitHub. When done with current verification, triage https://github.com/evorto-app/app/pull/295#pullrequestreview-6590056378 advisory re hidden editor after successful refresh, reproduce before changes. If real correct minimally with targeted test retaining identity protections. Check latest main 146c089f and refresh cleanly before next hosted verification, report any feature changes for clearance before publication. No merge.
