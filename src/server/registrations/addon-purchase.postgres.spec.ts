@@ -1149,6 +1149,7 @@ describe('post-registration add-on purchase concurrency', () => {
     const state = () =>
       Promise.all([
         database.query.eventRegistrations.findMany({
+          orderBy: { id: 'asc' },
           where: { eventId: fixture.eventId },
         }),
         database.query.eventRegistrationAddonPurchaseOrders.findMany({
