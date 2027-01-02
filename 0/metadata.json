@@ -1,0 +1,35 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB4H3BDSDEG4R2MVM5WMDP2",
+  "session_id": "e9f40b26-4e15-462c-984b-964e56385199",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T12:03:29.217237Z",
+  "branch": "heddendorp/evo-170-image-checks",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/december-21-dependency-patches.md",
+    "bun.lock"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "ef145aa01b94",
+  "checkpoint_transcript_start": 206,
+  "transcript_lines_at_start": 206,
+  "redaction": {
+    "replacements": 11,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 5,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 6
+  }
+}
