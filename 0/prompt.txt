@@ -1,0 +1,25 @@
+Standard speed, gh only. Independent clearance for exact 4ab77b818a6190c78a9c72e7ee6e7200ff93bfff. Publish to https://github.com/evorto-app/app/pull/278 after confirming unchanged direct and PR refs f29a1bce11f3bbde827b47221b1a7d133e34786b, clean tree and no conflicting Franz activity. Coordinate visibly in https://github.com/evorto-app/app/pull/278#discussion_r4988516719. Follow QUALITY.md draft iteration, normal fast-forward only, preserve Franz authorship/body/history. Verify refs after. Record D-69 and test limits accurately: paid add-on on free place, mocked refund claim and notice queueing, no paid base RPC coverage, Stripe execution or delivery. Resolve addressed identity thread. Check for new-head review/request first and request Copilot once via GraphQL explicit bot union if needed. Verify queue, triage when returned and mark ready only after requirements met. Report pending promptly. No heavy slot, merge, auto-merge or deployment.
+
+---
+
+Standard speed. GitHub via gh only. https://github.com/evorto-app/app/pull/278#pullrequestreview-6589952407 landed on 4ab77b81 with no open findings. Verify unchanged refs and triage prior permission rollout, refund and locking evidence. Mark ready when QUALITY.md met, watch fresh hosted CI to completion with bounded gh watch. Report specific old-server compatibility, first grant and rollback requirements with sources, any automatic grants and actual unresolved risk. No grants, changes, merge or deployment.
+
+---
+
+Standard speed. Read-only bounded follow-up for https://github.com/evorto-app/app/pull/278. Trace actual staging/production workflow and operator runbooks: whether Admin seed, migrations or any automatic grant occurs before all old web readers drain, and whether a new-version UI can persist organizers:modify during mixed deployment. Check interaction with Section Admin PR 279 expansion, including implicit vs persisted permission. Identify existing protections, documented operator steps, any concrete gap or decision needed before merge vs release. Source links and concise verdict. No changes, deployments, grants, external writes, browser or heavy runs. gh only.
+
+---
+
+Standard speed, gh only. In an isolated disposable snapshot only, check combining Section Admin 6a2084d53707996291d393cdb9b73ba8a14185d6 with Organizer 4ab77b818a6190c78a9c72e7ee6e7200ff93bfff. Identify any merge conflict, verify actual combined seeded grants vs dynamic expansion, custom role write paths and what the release runbook already covers. Check whether rollout can avoid new stored grants using existing mechanisms, and distinguish fresh database vs retained rows. Focused lightweight local permission tests if useful. Report minimal concrete operational recommendation and any decision needed. No live data or service access, no deployments, grants, working branch changes, external writes or heavy tests. Remove snapshot.
+
+---
+
+Standard speed. Save a short local handoff in .context only for combined Section Admin and Organizer release verification. Include tested SHAs, tree, tests, fresh-data assumption unverified, Section Admin first or combined, verify first holders, stop if retained sections need conversion, freeze custom role writes until old readers drained and reload editors, forward recovery after persistence. Distinguish staging and production. No live checks, data changes, tracked edits, outreach or PR writes. ReportToConductor path only with Git line.
+
+---
+
+Standard speed only, gh only for GitHub. When done saving the local handoff, verify the new failed-check notification for https://github.com/evorto-app/app/pull/278 via gh once against known run 53296288790 and head 4ab77b81. Report only actual current causes/drift, no retries, writes or integration yet.
+
+---
+
+Organizer https://github.com/evorto-app/app/pull/278 expected 4ab77b818a6190c78a9c72e7ee6e7200ff93bfff. No merge approval. Image fix merged and verified main a931c9accf76a5a690e33492a5b8a6e529b8fd31. Refresh existing PR with this main now. Standard speed, gh only. Verify live refs and owner activity, coordinate visibly on Franz-owned PRs, preserve history/authorship/body. Follow repo draft rules. Only publish ordinary fast-forward of clean integration with verified identical expected combined tree and unchanged feature diff. No force or takeover. Report drift/conflicts or material changes before publishing. Use lightweight checks only. Verify refs after, ensure Copilot review of new head, request once via gh GraphQL explicit bot union if absent. Triage, mark ready when eligible and watch fresh hosted CI through completion via bounded gh run watch. Report pending promptly or green evidence incl image and gate. No protected merge, auto-merge, deployment or release in this step.

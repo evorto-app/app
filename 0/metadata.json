@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB5ZYD4GMHY135DBNME3WPV",
+  "session_id": "01a2d639-1667-7cb2-af88-1e3b2f2f5020",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T12:29:04.326163Z",
+  "branch": "local/evo-68-d67",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".changeset/debian-image-risk.md",
+    ".changeset/december-21-dependency-patches.md",
+    ".github/workflows/pr-quality.yml",
+    ".github/workflows/scaleway-production.yml",
+    ".github/workflows/scaleway-staging.yml",
+    "QUALITY.md",
+    "bun.lock",
+    "helpers/testing/email-renderers-bun-regression.ts",
+    "ops/scaleway/check-image-scan.py",
+    "ops/scaleway/test-image-scan.py",
+    "ops/scaleway/verify-image-security.sh",
+    "package.json",
+    "src/server/notifications/email-templates.spec.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "a47cce8c5f93",
+  "checkpoint_transcript_start": 774,
+  "transcript_lines_at_start": 774,
+  "compact_transcript_start": 162,
+  "token_usage": {
+    "input_tokens": 52127,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 9620260,
+    "output_tokens": 14893,
+    "api_call_count": 63,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 748,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 744,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 9
+  }
+}
