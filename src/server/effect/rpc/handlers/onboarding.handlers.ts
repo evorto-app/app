@@ -2,6 +2,7 @@ import { RpcUnauthorizedError } from '@shared/errors/rpc-errors';
 import { isCanonicalEmailAddress } from '@shared/notification-email';
 import {
   TenantOnboardingConfigurationError,
+  TenantOnboardingIdentityChangedError,
   TenantOnboardingRequirementsChangedError,
   TenantOnboardingValidationError,
 } from '@shared/rpc-contracts/app-rpcs/onboarding.errors';
@@ -9,10 +10,16 @@ import {
   TenantOnboardingProfileRecord,
   TenantOnboardingQuestionRecord,
   TenantOnboardingRequirementsRecord,
+  tenantOnboardingSettingsSnapshot,
+  TenantOnboardingSettingsSnapshot,
   TenantPrivacyPolicyVersionRecord,
 } from '@shared/rpc-contracts/app-rpcs/onboarding.rpcs';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { Effect } from 'effect';
+import {
+  tenantSettingsConflict,
+  TenantSettingsConflictError,
+} from '@shared/tenant-settings-snapshot';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { Effect, Schema } from 'effect';
 
 import type { AppRpcHandlers } from './shared/handler-types';
 
@@ -32,7 +39,7 @@ import {
   lockTenantForOnboardingSettings,
   normalizeTenantOnboardingQuestions,
   normalizeTenantPrivacyPolicy,
-  onboardingQuestionsMatch,
+  planOnboardingQuestions,
   publishPrivacyPolicyVersionIfChanged,
   resolveCurrentTenantOnboardingSettings,
   resolveTenantOnboardingRequirements,
@@ -125,11 +132,11 @@ export const validateOnboardingAnswers = (
       answerMap.set(answer.questionId, answer.value.trim());
     }
 
-    const questionIds = new Set(questions.map((question) => question.id));
-    const unexpectedQuestionId = answers.find(
-      (answer) => !questionIds.has(answer.questionId),
-    )?.questionId;
-    if (unexpectedQuestionId) {
+    // The form sends an entry even for a blank answer. Order is immaterial.
+    if (
+      answerMap.size !== questions.length ||
+      questions.some((question) => !answerMap.has(question.id))
+    ) {
       return yield* new TenantOnboardingRequirementsChangedError({
         message:
           'Onboarding questions changed while you were completing the form. Review the current questions and submit again.',
@@ -190,6 +197,8 @@ export const onboardingHandlers = {
         questions: settings.questions.map((question) =>
           TenantOnboardingQuestionRecord.make(question),
         ),
+        tenantId: context.tenant.id,
+        userId: context.user?.id ?? null,
       };
     }),
 
@@ -197,6 +206,12 @@ export const onboardingHandlers = {
     Effect.gen(function* () {
       yield* RpcAccess.ensureAuthenticated();
       const context = yield* RpcAccess.current();
+      if (
+        input.expectedSubject !== authDataString(context.authData, 'sub') ||
+        input.expectedTenantId !== context.tenant.id
+      ) {
+        return yield* new TenantOnboardingIdentityChangedError();
+      }
       const identity = verifiedOnboardingIdentity(context.authData);
       if (!identity) {
         return yield* failValidation(
@@ -437,6 +452,12 @@ export const onboardingHandlers = {
       yield* RpcAccess.ensurePermission('admin:changeSettings');
       const context = yield* RpcAccess.current();
       const user = yield* RpcAccess.requireUser();
+      if (
+        input.expectedUserId !== user.id ||
+        input.expectedTenantId !== context.tenant.id
+      ) {
+        return yield* new TenantOnboardingIdentityChangedError();
+      }
       const policy = yield* normalizeTenantPrivacyPolicy(input);
       const questions = yield* normalizeTenantOnboardingQuestions(
         input.questions,
@@ -459,6 +480,14 @@ export const onboardingHandlers = {
                   tx,
                   context.tenant.id,
                 );
+              if (
+                !Schema.toEquivalence(TenantOnboardingSettingsSnapshot)(
+                  input.expectedSettings,
+                  tenantOnboardingSettingsSnapshot(previousSettings),
+                )
+              ) {
+                return yield* tenantSettingsConflict();
+              }
               const policyResult = yield* publishPrivacyPolicyVersionIfChanged(
                 tx,
                 {
@@ -467,35 +496,39 @@ export const onboardingHandlers = {
                   tenantId: context.tenant.id,
                 },
               );
-              const storedQuestions = previousSettings.questions.map(
-                (question) => ({
-                  options: [...question.options],
-                  prompt: question.prompt,
-                  type: question.type,
-                }),
-              );
-              const questionsChanged = !onboardingQuestionsMatch(
-                storedQuestions,
+              const plan = yield* planOnboardingQuestions(
+                previousSettings.questions,
                 questions,
               );
-
-              if (questionsChanged) {
-                yield* tx
-                  .update(tenantOnboardingQuestions)
-                  .set({ retiredAt: sql`CURRENT_TIMESTAMP` })
-                  .where(
-                    and(
-                      eq(tenantOnboardingQuestions.tenantId, context.tenant.id),
-                      isNull(tenantOnboardingQuestions.retiredAt),
-                    ),
-                  );
-                if (questions.length > 0) {
+              if (plan.changed) {
+                const tenantId = context.tenant.id;
+                const active = and(
+                  eq(tenantOnboardingQuestions.tenantId, tenantId),
+                  isNull(tenantOnboardingQuestions.retiredAt),
+                );
+                if (plan.retire.length > 0) {
+                  yield* tx
+                    .update(tenantOnboardingQuestions)
+                    .set({ retiredAt: sql`CURRENT_TIMESTAMP` })
+                    .where(
+                      and(
+                        active,
+                        inArray(tenantOnboardingQuestions.id, plan.retire),
+                      ),
+                    );
+                }
+                for (const { id, sortOrder } of plan.move) {
+                  yield* tx
+                    .update(tenantOnboardingQuestions)
+                    .set({ sortOrder })
+                    .where(and(active, eq(tenantOnboardingQuestions.id, id)));
+                }
+                if (plan.insert.length > 0) {
                   yield* tx.insert(tenantOnboardingQuestions).values(
-                    questions.map((question, sortOrder) => ({
+                    plan.insert.map((question) => ({
                       ...question,
                       createdByUserId: user.id,
-                      sortOrder,
-                      tenantId: context.tenant.id,
+                      tenantId,
                     })),
                   );
                 }
@@ -509,13 +542,14 @@ export const onboardingHandlers = {
                 affectedUsers,
                 policyChanged: policyResult.changed,
                 policyVersion: policyResult.policy.version,
-                questionsChanged,
+                questionsChanged: plan.changed,
               };
             }),
           )
           .pipe(
             Effect.catch((error) =>
-              expectedOnboardingError(error)
+              expectedOnboardingError(error) ||
+              error instanceof TenantSettingsConflictError
                 ? Effect.fail(error)
                 : Effect.die(error),
             ),
@@ -546,6 +580,7 @@ export const onboardingHandlers = {
         questions: requirements.questions.map((question) =>
           TenantOnboardingQuestionRecord.make(question),
         ),
+        subject: auth0Id,
       });
     }),
 

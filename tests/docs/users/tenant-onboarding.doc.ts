@@ -485,7 +485,7 @@ Enter **Privacy policy text**, a full **Privacy policy web address**, or both. M
 
 When a web address is saved, selecting **Privacy** on a public page opens that address. Clear the address and publish again when **Privacy** should open the text published in Evorto instead.
 
-Use **Add question** for information that every member must provide. **Write an answer** accepts up to 250 characters. **Choose from a list** requires 2 to 20 different choices, one per line, with at most 80 characters each. Changing the questions does not change answers members already submitted.
+Use **Add question** for information that every member must provide. **Write an answer** accepts up to 250 characters. **Choose from a list** requires 2 to 20 different choices, one per line, with at most 80 characters each. Members keep their answers to unchanged questions when you add or remove another question. Changing a question, its answer type or its list of choices requires a new answer. Removing and re-adding a question also starts it with no answers.
 `,
   });
 

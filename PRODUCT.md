@@ -57,7 +57,14 @@ Ordinary users finish setup with a verified sign-in identity, name, contact
 email, acceptance of the section’s current privacy policy and answers to all
 active required onboarding questions. Create membership only after completion.
 Check the requirements again for returning users. Support text and selection
-questions. Keep answers and acceptances scoped to the section.
+questions. Keep answers and acceptances scoped to the section. Discard
+member and administrator onboarding drafts if the account or section changes.
+Require a fresh load before continuing.
+
+Adding, removing or reordering questions preserves answers to each unchanged
+question, even when prompts are identical. Changing a prompt, answer type or
+ordered choices retires that question and requires a new answer. Adding the
+same text later creates a new question.
 
 A privacy policy revision requires fresh acceptance. Warn the administrator
 before publishing. Edits to an external site at an unchanged URL are invisible

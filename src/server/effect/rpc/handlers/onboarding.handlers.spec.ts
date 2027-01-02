@@ -11,6 +11,7 @@ import {
   type RpcRequestContextShape,
 } from '../../../../shared/rpc-contracts/app-rpcs/rpc-request-context.middleware';
 import { Tenant } from '../../../../types/custom/tenant';
+import { User } from '../../../../types/custom/user';
 import {
   normalizeOnboardingProfile,
   onboardingHandlers,
@@ -144,7 +145,12 @@ describe('tenant onboarding completion validation', () => {
       const missing = yield* validateOnboardingAnswers([], questions).pipe(
         Effect.flip,
       );
-      expect(missing._tag).toBe('TenantOnboardingValidationError');
+      expect(missing._tag).toBe('TenantOnboardingRequirementsChangedError');
+      const blank = yield* validateOnboardingAnswers(
+        [{ questionId: 'question-1', value: '  ' }],
+        questions,
+      ).pipe(Effect.flip);
+      expect(blank._tag).toBe('TenantOnboardingValidationError');
 
       const duplicate = yield* validateOnboardingAnswers(
         [
@@ -161,6 +167,35 @@ describe('tenant onboarding completion validation', () => {
       ).pipe(Effect.flip);
       expect(unexpected._tag).toBe('TenantOnboardingRequirementsChangedError');
     }),
+  );
+
+  it.effect(
+    'refreshes after an addition but accepts answers by ID after a reorder',
+    () =>
+      Effect.gen(function* () {
+        const first = {
+          id: 'a',
+          options: [],
+          prompt: 'City?',
+          type: 'shortText' as const,
+        };
+        const second = { ...first, id: 'b' };
+        const answers = [{ questionId: 'a', value: 'Paris' }];
+        const stale = yield* validateOnboardingAnswers(answers, [
+          first,
+          second,
+        ]).pipe(Effect.flip);
+        expect(stale._tag).toBe('TenantOnboardingRequirementsChangedError');
+        expect(
+          yield* validateOnboardingAnswers(
+            [...answers, { questionId: 'b', value: 'Berlin' }],
+            [second, first],
+          ),
+        ).toEqual([
+          { answer: 'Berlin', questionId: 'b' },
+          { answer: 'Paris', questionId: 'a' },
+        ]);
+      }),
   );
 
   it.effect('requires a current selection option and bounds short text', () =>
@@ -196,6 +231,128 @@ describe('tenant onboarding completion validation', () => {
 
 describe('tenant onboarding authorization', () => {
   layer(missingSubjectContextLayer)((it) => {
+    it.effect(
+      'rejects changed member subjects and tenants before acquiring a database connection, including before membership',
+      () =>
+        Effect.gen(function* () {
+          const base = yield* RpcRequestContext;
+          for (const [sub, tenantId] of [
+            ['account-b', 'tenant-1'],
+            ['account-a', 'tenant-2'],
+          ]) {
+            const context = {
+              ...base,
+              authData: {
+                email: 'member@example.org',
+                email_verified: true,
+                sub,
+              },
+              tenant: { ...base.tenant, id: tenantId },
+            };
+            const failure = yield* onboardingHandlers['onboarding.complete']({
+              acceptedPrivacyPolicy: true,
+              answers: [],
+              communicationEmail: 'draft@example.org',
+              expectedSubject: 'account-a',
+              expectedTenantId: 'tenant-1',
+              firstName: 'Draft',
+              lastName: 'Member',
+              policyVersionId: 'policy',
+            }).pipe(
+              Effect.provideService(RpcRequestContext, context),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe('TenantOnboardingIdentityChangedError');
+          }
+        }),
+    );
+
+    it.effect(
+      'detects a switched identity before validating email and still rejects the same unverified account',
+      () =>
+        Effect.gen(function* () {
+          const base = yield* RpcRequestContext;
+          for (const [sub, tenantId, expected] of [
+            ['account-b', 'tenant-1', 'TenantOnboardingIdentityChangedError'],
+            ['account-a', 'tenant-2', 'TenantOnboardingIdentityChangedError'],
+            ['account-a', 'tenant-1', 'TenantOnboardingValidationError'],
+          ]) {
+            const failure = yield* onboardingHandlers['onboarding.complete']({
+              acceptedPrivacyPolicy: true,
+              answers: [],
+              communicationEmail: 'draft@example.org',
+              expectedSubject: 'account-a',
+              expectedTenantId: 'tenant-1',
+              firstName: 'Draft',
+              lastName: 'Member',
+              policyVersionId: 'policy',
+            }).pipe(
+              Effect.provideService(RpcRequestContext, {
+                ...base,
+                authData: {
+                  email: 'unverified@example.org',
+                  email_verified: false,
+                  sub,
+                },
+                tenant: { ...base.tenant, id: tenantId },
+              }),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe(expected);
+            if (failure._tag === 'TenantOnboardingValidationError')
+              expect(failure.field).toBe('authentication');
+          }
+        }),
+    );
+
+    it.effect(
+      'checks admin permission and draft owner before opening a publication transaction',
+      () =>
+        Effect.gen(function* () {
+          const base = yield* RpcRequestContext;
+          const user = Schema.decodeUnknownSync(User)({
+            auth0Id: 'account-b',
+            communicationEmail: 'member@example.org',
+            email: 'member@example.org',
+            firstName: 'Other',
+            id: 'admin-b',
+            lastName: 'Admin',
+            permissions: ['admin:changeSettings'],
+            roleIds: [],
+          });
+          for (const [expectedUserId, expectedTenantId, permitted] of [
+            ['admin-a', 'tenant-1', true],
+            ['admin-b', 'tenant-2', true],
+            ['admin-a', 'tenant-1', false],
+          ] as const) {
+            const failure = yield* onboardingHandlers[
+              'onboarding.publishSettings'
+            ]({
+              expectedSettings: { policyVersionId: 'policy', questionIds: [] },
+              expectedTenantId,
+              expectedUserId,
+              privacyPolicyText: 'Draft',
+              privacyPolicyUrl: '',
+              questions: [],
+            }).pipe(
+              Effect.provideService(RpcRequestContext, {
+                ...base,
+                authData: { sub: user.auth0Id },
+                permissions: permitted ? user.permissions : [],
+                user,
+                userAssigned: true,
+              }),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe(
+              permitted
+                ? 'TenantOnboardingIdentityChangedError'
+                : 'RpcForbiddenError',
+            );
+          }
+        }),
+    );
+
     it.effect(
       'returns the same explicit unauthorized outcome for status and requirements when sub is missing',
       () =>

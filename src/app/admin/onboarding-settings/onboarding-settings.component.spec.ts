@@ -20,12 +20,14 @@ import {
 } from '../../../shared/errors/rpc-errors';
 import {
   TenantOnboardingConfigurationError,
+  TenantOnboardingIdentityChangedError,
   TenantOnboardingValidationError,
 } from '../../../shared/rpc-contracts/app-rpcs/onboarding.errors';
 import {
   TenantOnboardingQuestionRecord,
   TenantPrivacyPolicyVersionRecord,
 } from '../../../shared/rpc-contracts/app-rpcs/onboarding.rpcs';
+import { tenantSettingsConflict } from '../../../shared/tenant-settings-snapshot';
 import { NotificationService } from '../../core/notification.service';
 import {
   onboardingOptionsFromText,
@@ -106,6 +108,14 @@ describe('OnboardingSettingsComponent publication', () => {
   const settingsFilter = createRpcQueryFilter(['onboarding', 'adminSettings'], {
     keyPrefix: 'rpc',
   });
+  const requirements = vi.fn();
+  const incomplete = {
+    complete: false,
+    hasMembership: true,
+    tenantId: 'tenant-1',
+    userId: 'user-1',
+  };
+  const forbidden = new RpcForbiddenError({ message: 'private access detail' });
   const savedSettings: SavedSettings = {
     policy: new TenantPrivacyPolicyVersionRecord({
       id: 'policy-1',
@@ -114,6 +124,8 @@ describe('OnboardingSettingsComponent publication', () => {
       version: 1,
     }),
     questions: [],
+    tenantId: incomplete.tenantId,
+    userId: incomplete.userId,
   };
   const unchangedPublication: PublishedSettings = {
     affectedUsers: 0,
@@ -139,10 +151,17 @@ describe('OnboardingSettingsComponent publication', () => {
     ],
   };
   const expectedPayload: Parameters<PublishMutation>[0] = {
+    expectedSettings: {
+      policyVersionId: 'policy-1',
+      questionIds: ['question-1'],
+    },
+    expectedTenantId: incomplete.tenantId,
+    expectedUserId: incomplete.userId,
     privacyPolicyText: enteredValues.privacyPolicyText,
     privacyPolicyUrl: enteredValues.privacyPolicyUrl,
     questions: [
       {
+        id: 'question-1',
         options: ['Student', 'Volunteer'],
         prompt: enteredValues.questions[0].prompt,
         type: 'selection',
@@ -296,6 +315,7 @@ describe('OnboardingSettingsComponent publication', () => {
     fixture: ComponentFixture<OnboardingSettingsComponent>,
     root: HTMLElement,
     locked: boolean,
+    copyable = false,
   ) => {
     fixture.detectChanges();
     expect(enteredFormValues(fixture)).toEqual(enteredValues);
@@ -306,7 +326,16 @@ describe('OnboardingSettingsComponent publication', () => {
       ['textarea[placeholder]', enteredValues.questions[0].optionsText],
     ]) {
       expect(field(root, selector).value).toBe(value);
-      expect(field(root, selector).disabled).toBe(locked);
+      const control = field(root, selector);
+      expect(control.disabled).toBe(locked && !copyable);
+      expect(control.readOnly).toBe(copyable);
+      if (copyable) {
+        control.focus();
+        expect(document.activeElement).toBe(control);
+        control.select();
+        expect(control.selectionStart).toBe(0);
+        expect(control.selectionEnd).toBe(value.length);
+      }
     }
     expect(
       root.querySelector('mat-select')?.getAttribute('aria-disabled'),
@@ -366,6 +395,7 @@ describe('OnboardingSettingsComponent publication', () => {
           useValue: {
             continueOnboarding,
             publishSettings: () => ({ mutationFn: publishSettings }),
+            requirements,
             settings: () => ({
               queryFn: loadSettings,
               queryKey: settingsKey,
@@ -416,6 +446,50 @@ describe('OnboardingSettingsComponent publication', () => {
     if (failures.length > 0) {
       throw new AggregateError(failures, 'Onboarding fixture cleanup failed');
     }
+  });
+
+  it('submits the surviving ID after removing an identical sibling and adding a new question', async () => {
+    loadSettings.mockResolvedValueOnce({
+      ...savedSettings,
+      questions: ['first', 'second'].map(
+        (id) =>
+          new TenantOnboardingQuestionRecord({
+            answer: null,
+            id,
+            options: [],
+            prompt: 'Group?',
+            type: 'shortText',
+          }),
+      ),
+    });
+    publishSettings.mockResolvedValue({
+      ...unchangedPublication,
+      questionsChanged: true,
+    });
+    const fixture = createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelectorAll('article')).toHaveLength(2);
+    });
+    fixture.componentInstance['removeQuestion'](0);
+    fixture.componentInstance['addQuestion']();
+    fixture.detectChanges();
+    const input = field(root, 'article:nth-of-type(2) input');
+    input.value = 'Group?';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitForm(root);
+    await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+    expect(publishSettings.mock.calls[0][0].expectedSettings).toEqual({
+      policyVersionId: 'policy-1',
+      questionIds: ['first', 'second'],
+    });
+    expect(publishSettings.mock.calls[0][0].questions).toEqual([
+      { id: 'second', options: [], prompt: 'Group?', type: 'shortText' },
+      { id: null, options: [], prompt: 'Group?', type: 'shortText' },
+    ]);
   });
 
   it.each([
@@ -483,6 +557,65 @@ describe('OnboardingSettingsComponent publication', () => {
     expect(fixture.componentInstance['publicationLocked']()).toBe(false);
     expect(button(root, 'Publish').disabled).toBe(false);
   });
+
+  it.each([
+    'same owner',
+    'different account',
+    'different tenant',
+    'late requirements',
+  ])(
+    'checks the fresh settings owner after a forbidden read during an unchanged publish: %s',
+    async (owner) => {
+      const mutation = hold(unchangedPublication);
+      publishSettings.mockReturnValueOnce(mutation.promise);
+      const { fixture, root } = await createEditedFixture();
+      submitForm(root);
+      await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+
+      const earlier = hold(incomplete);
+      requirements.mockReturnValueOnce(earlier.promise);
+      if (owner !== 'late requirements') earlier.resolve(incomplete);
+      loadSettings.mockRejectedValueOnce(forbidden);
+      await queryClient.invalidateQueries(settingsFilter);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(requirements).toHaveBeenCalledOnce();
+        expect(root.querySelector('form')).toBeNull();
+      });
+      loadSettings.mockResolvedValueOnce({
+        ...savedSettings,
+        ...(owner === 'different account' && { userId: 'other' }),
+        ...(owner === 'different tenant' && { tenantId: 'other' }),
+      });
+      mutation.resolve(unchangedPublication);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(loadSettings).toHaveBeenCalledTimes(3);
+        expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
+          false,
+        );
+      });
+      if (owner === 'late requirements') {
+        earlier.resolve({ ...incomplete, userId: 'other' });
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+      if (owner === 'same owner' || owner === 'late requirements') {
+        expect(showSuccess).toHaveBeenCalledExactlyOnceWith(
+          'No changes to publish',
+        );
+        expect(field(root, 'textarea[rows="8"]').value).toBe('Current policy');
+        expect(root.querySelector('article')).toBeNull();
+        expect(button(root, 'Publish').disabled).toBe(false);
+      } else {
+        expect(root.textContent).toContain('discarded your draft');
+        expect(root.querySelector('form')).toBeNull();
+        expect(showSuccess).not.toHaveBeenCalled();
+      }
+      expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps a confirmed publication locked and retries only its failed continuation', async () => {
     const navigationError = new Error('Navigation was blocked');
@@ -561,7 +694,7 @@ describe('OnboardingSettingsComponent publication', () => {
     },
   );
 
-  it.each([
+  const correctableDenials = [
     {
       error: new TenantOnboardingConfigurationError({
         message: 'Add a privacy policy.',
@@ -577,18 +710,9 @@ describe('OnboardingSettingsComponent publication', () => {
       message: 'Add two different choices.',
       name: 'validation',
     },
-    {
-      error: new RpcUnauthorizedError({ message: 'private sign-in detail' }),
-      message: 'Sign in again before publishing these settings.',
-      name: 'sign-in',
-    },
-    {
-      error: new RpcForbiddenError({ message: 'private access detail' }),
-      message:
-        'Your account does not have access to publish these settings. Ask an administrator to check your access.',
-      name: 'access',
-    },
-  ])(
+  ];
+
+  it.each(correctableDenials)(
     'keeps a typed $name denial correctable with the entered values',
     async ({ error, message }) => {
       publishSettings.mockRejectedValue(error);
@@ -608,9 +732,365 @@ describe('OnboardingSettingsComponent publication', () => {
     },
   );
 
-  it('drains a matching active read after another read fails before completing the unchanged publication', async () => {
-    publishSettings.mockResolvedValue(unchangedPublication);
+  it('shows saved settings but requires an organization account to publish', async () => {
+    loadSettings.mockResolvedValueOnce({ ...savedSettings, userId: null });
+    const fixture = createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(field(root, 'textarea[rows="8"]').value).toBe('Current policy');
+      expect(root.textContent).toContain(
+        'Sign in with an organization account',
+      );
+    });
+    expect(field(root, 'textarea[rows="8"]').readOnly).toBe(true);
+    expect(button(root, 'Add question').disabled).toBe(true);
+    expect(button(root, 'Publish').disabled).toBe(true);
+    submitForm(root);
+    expect(publishSettings).not.toHaveBeenCalled();
+    expect(requirements).not.toHaveBeenCalled();
+  });
+
+  it.each(['background read', 'publish'])(
+    'allows copying before deliberate same-tab setup after a forbidden %s',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      requirements.mockResolvedValue(incomplete);
+      if (source === 'background read') {
+        loadSettings.mockRejectedValueOnce(forbidden);
+        await queryClient.invalidateQueries(settingsFilter);
+      } else {
+        publishSettings.mockRejectedValueOnce(forbidden);
+        submitForm(root);
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Leaving this page discards');
+      });
+      expect(requirements).toHaveBeenCalledOnce();
+      expectRetainedEntries(fixture, root, true, true);
+      expect(continueOnboarding).not.toHaveBeenCalled();
+      queryClient.setQueryData(settingsKey, savedSettings);
+      fixture.detectChanges();
+      submitForm(root);
+      expectRetainedEntries(fixture, root, true, true);
+      button(root, 'Continue to new member setup').click();
+      expect(continueOnboarding).toHaveBeenCalledOnce();
+      expect(publishSettings).toHaveBeenCalledTimes(
+        source === 'publish' ? 1 : 0,
+      );
+      expect(showSuccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['complete member without permission', { ...incomplete, complete: true }],
+    ['missing membership', { ...incomplete, hasMembership: false }],
+    ['failed check', null],
+  ] as const)('keeps the denial for %s', async (_, current) => {
     const { fixture, root } = await createEditedFixture();
+    if (current) requirements.mockResolvedValue(current);
+    else requirements.mockRejectedValue(new Error('private detail'));
+    publishSettings.mockRejectedValueOnce(forbidden);
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('does not have access');
+    });
+    expect(root.textContent).not.toContain('private');
+    expect(root.textContent).not.toContain('Continue to new member setup');
+    expect(root.querySelector('form')).toBeNull();
+    await fixture.componentInstance['save'](new Event('submit'));
+    expectSinglePublication();
+    expect(continueOnboarding).not.toHaveBeenCalled();
+  });
+
+  it.each(['conflict', 'setup'])(
+    'hides a %s draft on every fresh denial and ignores obsolete checks',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      requirements.mockResolvedValue(incomplete);
+      publishSettings.mockRejectedValueOnce(
+        source === 'conflict' ? tenantSettingsConflict() : forbidden,
+      );
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(field(root, 'article input').readOnly).toBe(true);
+      });
+      const baseline = source === 'conflict' ? 0 : 1;
+      const deny = async (count: number) => {
+        loadSettings.mockRejectedValueOnce(forbidden);
+        await queryClient.invalidateQueries(settingsFilter);
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(requirements).toHaveBeenCalledTimes(baseline + count);
+          expect(root.querySelector('form')).toBeNull();
+          expect(root.textContent).not.toContain(
+            'Continue to new member setup',
+          );
+        });
+      };
+      const first = hold(incomplete);
+      requirements.mockReturnValueOnce(first.promise);
+      await deny(1);
+      first.resolve(incomplete);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Leaving this page discards');
+      });
+      expectRetainedEntries(fixture, root, true, true);
+      const stale = hold(incomplete);
+      const latest = hold(incomplete);
+      requirements
+        .mockReturnValueOnce(stale.promise)
+        .mockReturnValueOnce(latest.promise);
+      await deny(2);
+      await deny(3);
+      stale.resolve(incomplete);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelector('form')).toBeNull();
+      latest.resolve({ ...incomplete, userId: 'other' });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('discarded your draft');
+      });
+      expect(root.querySelector('form')).toBeNull();
+      expect(requirements).toHaveBeenCalledTimes(baseline + 3);
+      expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['publish', 'requirements'])(
+    'discards on sign-out during %s',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      const signedOut = new RpcUnauthorizedError({ message: 'Sign in' });
+      publishSettings.mockRejectedValueOnce(
+        source === 'publish' ? signedOut : forbidden,
+      );
+      requirements.mockRejectedValueOnce(signedOut);
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('discarded your draft');
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expectSinglePublication();
+    },
+  );
+
+  it.each(
+    [
+      ...correctableDenials,
+      { error: tenantSettingsConflict(), name: 'conflict' },
+    ].flatMap(({ error, name }) =>
+      ['before', 'after'].map((order) => ({ error, name, order })),
+    ),
+  )(
+    'offers a selectable draft when ownership resolves $order a $name rejection',
+    async ({ error, order }) => {
+      const { fixture, root } = await createEditedFixture();
+      const mutation = hold(error);
+      const owner = hold(incomplete);
+      publishSettings.mockImplementationOnce(async () => {
+        throw await mutation.promise;
+      });
+      requirements.mockReturnValueOnce(owner.promise);
+      submitForm(root);
+      await vi.waitFor(() => expect(publishSettings).toHaveBeenCalledOnce());
+      loadSettings.mockRejectedValueOnce(forbidden);
+      await queryClient.invalidateQueries(settingsFilter);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(requirements).toHaveBeenCalledOnce();
+        expect(root.querySelector('form')).toBeNull();
+      });
+
+      if (order === 'before') {
+        owner.resolve(incomplete);
+        await owner.promise;
+        await Promise.resolve();
+      } else {
+        mutation.resolve(error);
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
+            false,
+          );
+        });
+      }
+      fixture.detectChanges();
+      expect(root.querySelector('form')).toBeNull();
+      expect(root.textContent).not.toContain('Copy any edits');
+
+      if (order === 'before') mutation.resolve(error);
+      else owner.resolve(incomplete);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Copy any edits');
+        expect(root.textContent).toContain('Continue to new member setup');
+        expect(root.querySelector('form')).not.toBeNull();
+      });
+      expectRetainedEntries(fixture, root, true, true);
+      expect(requirements).toHaveBeenCalledOnce();
+      expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps an uncertain publication locked after another forbidden read', async () => {
+    const { fixture, root } = await createEditedFixture();
+    requirements.mockResolvedValue(incomplete);
+    publishSettings.mockRejectedValueOnce(new Error('response lost'));
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain(unknownMessage);
+    });
+    loadSettings.mockRejectedValueOnce(forbidden);
+    await queryClient.invalidateQueries(settingsFilter);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(requirements).toHaveBeenCalledOnce();
+      expect(root.querySelector('form')).toBeNull();
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.textContent).toContain(unknownMessage);
+    await fixture.componentInstance['save'](new Event('submit'));
+    expectSinglePublication();
+    expect(continueOnboarding).not.toHaveBeenCalled();
+  });
+
+  it.each(['conflict', 'setup', 'uncertain'])(
+    'discards the %s draft on background sign-out',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      requirements.mockResolvedValue(incomplete);
+      publishSettings.mockRejectedValueOnce(
+        source === 'conflict'
+          ? tenantSettingsConflict()
+          : source === 'setup'
+            ? forbidden
+            : new Error('response lost'),
+      );
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.querySelector('[role=alert]')).not.toBeNull();
+      });
+      loadSettings.mockRejectedValueOnce(
+        new RpcUnauthorizedError({ message: 'Sign in' }),
+      );
+      await queryClient.invalidateQueries(settingsFilter);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.querySelector('form')).toBeNull();
+        expect(root.textContent).toContain('discarded your draft');
+      });
+      expect(enteredFormValues(fixture).questions).toEqual([]);
+      expect(continueOnboarding).not.toHaveBeenCalled();
+      expectSinglePublication();
+    },
+  );
+
+  it('discards a hidden draft when fresh requirements lack a member ID', async () => {
+    const { fixture, root } = await createEditedFixture();
+    requirements.mockResolvedValueOnce({
+      ...incomplete,
+      hasMembership: false,
+      userId: undefined,
+    });
+    loadSettings.mockRejectedValueOnce(forbidden);
+    await queryClient.invalidateQueries(settingsFilter);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('discarded your draft');
+    });
+    expect(root.querySelector('form')).toBeNull();
+    expect(enteredFormValues(fixture)).toEqual({
+      privacyPolicyText: '',
+      privacyPolicyUrl: '',
+      questions: [],
+    });
+    expect(publishSettings).not.toHaveBeenCalled();
+    expect(requirements).toHaveBeenCalledOnce();
+  });
+
+  it.each(['account', 'tenant', 'direct submit', 'forbidden', 'conflict'])(
+    'discards the editor on identity mismatch during %s',
+    async (change) => {
+      const { fixture, root } = await createEditedFixture();
+      const switched =
+        change === 'tenant' ? { tenantId: 'other' } : { userId: 'other' };
+      if (change === 'direct submit' || change === 'forbidden') {
+        requirements.mockResolvedValue({ ...incomplete, ...switched });
+        publishSettings.mockRejectedValueOnce(
+          change === 'forbidden'
+            ? forbidden
+            : new TenantOnboardingIdentityChangedError(),
+        );
+        submitForm(root);
+      } else {
+        if (change === 'conflict') {
+          publishSettings.mockRejectedValueOnce(tenantSettingsConflict());
+          submitForm(root);
+          await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(root.textContent).toContain(
+              'Your changes were not published',
+            );
+          });
+        }
+        queryClient.setQueryData(settingsKey, {
+          ...savedSettings,
+          ...switched,
+        });
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('discarded your draft');
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expect(root.querySelector('a')?.getAttribute('href')).toBe(
+        '/admin/onboarding',
+      );
+      expect(enteredFormValues(fixture)).toEqual({
+        privacyPolicyText: '',
+        privacyPolicyUrl: '',
+        questions: [],
+      });
+      await fixture.componentInstance['save'](new Event('submit'));
+      if (change === 'account' || change === 'tenant')
+        expect(publishSettings).not.toHaveBeenCalled();
+      else expectSinglePublication();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the original snapshot across background reads and requires a deliberate reload after conflict', async () => {
+    publishSettings.mockRejectedValue(tenantSettingsConflict());
+    const { fixture, root } = await createEditedFixture();
+    queryClient.setQueryData(settingsKey, { ...savedSettings, policy: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Your changes were not published');
+    });
+    expectRetainedEntries(fixture, root, true, true);
+    expectLoadDisclosure(root);
+    submitForm(root);
+    expectSinglePublication();
+    expect(continueOnboarding).not.toHaveBeenCalled();
+    expect(loadSettings).toHaveBeenCalledOnce();
+  });
+
+  const holdMatchingRead = () => {
     const sibling = hold(savedSettings);
     const readSibling = vi.fn(() => sibling.promise);
     const siblingKey = createRpcQueryKey(['onboarding', 'adminSettings'], {
@@ -629,6 +1109,118 @@ describe('OnboardingSettingsComponent publication', () => {
         // This real observer keeps the matching sibling read active.
       }),
     );
+    return { readSibling, sibling, siblingKey };
+  };
+
+  it.each(['before', 'after'])(
+    'recovers when ownership resolves %s the forbidden unchanged-publication refresh settles',
+    async (order) => {
+      const { fixture, root } = await createEditedFixture();
+      const { sibling } = holdMatchingRead();
+      const owner = hold(incomplete);
+      requirements.mockReturnValueOnce(owner.promise);
+      publishSettings.mockResolvedValueOnce(unchangedPublication);
+      loadSettings.mockRejectedValueOnce(forbidden);
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(requirements).toHaveBeenCalledOnce();
+        expect(root.querySelector('form')).toBeNull();
+      });
+      if (order === 'before') {
+        owner.resolve(incomplete);
+        await owner.promise;
+        await Promise.resolve();
+      } else {
+        sibling.resolve(savedSettings);
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(fixture.componentInstance['settingsForm']().submitting()).toBe(
+            false,
+          );
+        });
+      }
+      fixture.detectChanges();
+      expect(root.querySelector('form')).toBeNull();
+      expect(root.textContent).not.toContain('Continue to new member setup');
+      if (order === 'before') sibling.resolve(savedSettings);
+      else owner.resolve(incomplete);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Leaving this page discards');
+      });
+      expectRetainedEntries(fixture, root, true, true);
+      submitForm(root);
+      await fixture.componentInstance['save'](new Event('submit'));
+      expectSinglePublication();
+      expect(loadSettings).toHaveBeenCalledTimes(2);
+      expect(requirements).toHaveBeenCalledOnce();
+      expect(showSuccess).not.toHaveBeenCalled();
+      expect(continueOnboarding).not.toHaveBeenCalled();
+      button(root, 'Continue to new member setup').click();
+      expect(continueOnboarding).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['account', 'tenant', 'complete', 'failed check'])(
+    'keeps the draft hidden after a forbidden unchanged-publication refresh for %s',
+    async (change) => {
+      const { fixture, root } = await createEditedFixture();
+      if (change === 'failed check')
+        requirements.mockRejectedValueOnce(new Error('offline'));
+      else
+        requirements.mockResolvedValueOnce({
+          ...incomplete,
+          complete: change === 'complete',
+          ...(change === 'account' && { userId: 'other' }),
+          ...(change === 'tenant' && { tenantId: 'other' }),
+        });
+      publishSettings.mockResolvedValueOnce(unchangedPublication);
+      loadSettings.mockRejectedValueOnce(forbidden);
+      submitForm(root);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain(
+          change === 'account' || change === 'tenant'
+            ? 'discarded your draft'
+            : 'does not have access',
+        );
+        expect(root.querySelector('form')).toBeNull();
+      });
+      expect(requirements).toHaveBeenCalledOnce();
+      expect(root.textContent).not.toContain('Continue to new member setup');
+      expect(showSuccess).not.toHaveBeenCalled();
+      expectSinglePublication();
+    },
+  );
+
+  it('allows a later forbidden read to recover a confirmed unchanged publication after a failed refresh', async () => {
+    const { fixture, root } = await createEditedFixture();
+    publishSettings.mockResolvedValueOnce(unchangedPublication);
+    loadSettings.mockRejectedValueOnce(new Error('offline'));
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain(failedReadMessage);
+    });
+    expectRetainedEntries(fixture, root, true);
+    requirements.mockResolvedValueOnce(incomplete);
+    loadSettings.mockRejectedValueOnce(forbidden);
+    await queryClient.invalidateQueries(settingsFilter);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Leaving this page discards');
+    });
+    expectRetainedEntries(fixture, root, true, true);
+    expect(requirements).toHaveBeenCalledOnce();
+    expect(showSuccess).not.toHaveBeenCalled();
+    expectSinglePublication();
+  });
+
+  it('drains a matching active read after another read fails before completing the unchanged publication', async () => {
+    publishSettings.mockResolvedValue(unchangedPublication);
+    const { fixture, root } = await createEditedFixture();
+    const { readSibling, sibling, siblingKey } = holdMatchingRead();
     loadSettings.mockRejectedValueOnce(new Error('Reading saved setup failed'));
     submitForm(root);
     await vi.waitFor(() => {

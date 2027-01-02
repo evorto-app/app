@@ -4,6 +4,7 @@ import {
   EmailAddressInput,
 } from '@shared/notification-email';
 import { literalUnion } from '@shared/schema-utilities';
+import { TenantSettingsConflictError } from '@shared/tenant-settings-snapshot';
 import { Schema } from 'effect';
 import * as Rpc from 'effect/rpc/Rpc';
 import * as RpcGroup from 'effect/rpc/RpcGroup';
@@ -12,6 +13,7 @@ import { RpcUnauthorizedError } from '../../errors/rpc-errors';
 import {
   TenantOnboardingAdminError,
   TenantOnboardingCompleteError,
+  TenantOnboardingIdentityChangedError,
 } from './onboarding.errors';
 
 export const TenantOnboardingQuestionType = literalUnion(
@@ -57,8 +59,10 @@ export class TenantOnboardingRequirementsRecord extends Schema.Class<TenantOnboa
   policy: Schema.NullOr(TenantPrivacyPolicyVersionRecord),
   profile: Schema.NullOr(TenantOnboardingProfileRecord),
   questions: Schema.Array(TenantOnboardingQuestionRecord),
+  subject: Schema.NonEmptyString,
   tenantId: Schema.NonEmptyString,
   tenantName: Schema.NonEmptyString,
+  userId: Schema.optional(Schema.NonEmptyString),
 }) {}
 
 export const TenantOnboardingStatus = asRpcQuery(
@@ -91,6 +95,8 @@ export const TenantOnboardingComplete = asRpcMutation(
       acceptedPrivacyPolicy: Schema.Boolean,
       answers: Schema.Array(TenantOnboardingAnswerInput),
       communicationEmail: EmailAddressInput,
+      expectedSubject: Schema.NonEmptyString,
+      expectedTenantId: Schema.NonEmptyString,
       firstName: Schema.NonEmptyString,
       lastName: Schema.NonEmptyString,
       policyVersionId: Schema.NonEmptyString,
@@ -100,6 +106,7 @@ export const TenantOnboardingComplete = asRpcMutation(
 );
 
 export const TenantOnboardingAdminQuestionInput = Schema.Struct({
+  id: Schema.NullOr(Schema.NonEmptyString),
   options: Schema.Array(Schema.String),
   prompt: Schema.String,
   type: TenantOnboardingQuestionType,
@@ -112,14 +119,36 @@ export const TenantOnboardingAdminSettings = asRpcQuery(
     success: Schema.Struct({
       policy: Schema.NullOr(TenantPrivacyPolicyVersionRecord),
       questions: Schema.Array(TenantOnboardingQuestionRecord),
+      tenantId: Schema.NonEmptyString,
+      userId: Schema.NullOr(Schema.NonEmptyString),
     }),
   }),
 );
 
+export const TenantOnboardingSettingsSnapshot = Schema.Struct({
+  policyVersionId: Schema.NullOr(Schema.NonEmptyString),
+  questionIds: Schema.Array(Schema.NonEmptyString),
+});
+
+export const tenantOnboardingSettingsSnapshot = (settings: {
+  policy: null | { id: string };
+  questions: readonly { id: string }[];
+}): typeof TenantOnboardingSettingsSnapshot.Type => ({
+  policyVersionId: settings.policy?.id ?? null,
+  questionIds: settings.questions.map((question) => question.id),
+});
+
 export const TenantOnboardingPublishSettings = asRpcMutation(
   Rpc.make('onboarding.publishSettings', {
-    error: TenantOnboardingAdminError,
+    error: Schema.Union([
+      TenantOnboardingAdminError,
+      TenantOnboardingIdentityChangedError,
+      TenantSettingsConflictError,
+    ]),
     payload: Schema.Struct({
+      expectedSettings: TenantOnboardingSettingsSnapshot,
+      expectedTenantId: Schema.NonEmptyString,
+      expectedUserId: Schema.NonEmptyString,
       privacyPolicyText: Schema.String,
       privacyPolicyUrl: Schema.String,
       questions: Schema.Array(TenantOnboardingAdminQuestionInput),

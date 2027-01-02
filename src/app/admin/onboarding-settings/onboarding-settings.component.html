@@ -53,7 +53,12 @@
       </button>
     </section>
   }
-  @if (initialized() && (settingsQuery.isSuccess() || publicationLocked())) {
+  @if (
+    initialized() &&
+    !accessHidden() &&
+    publicationLock() !== "denied" &&
+    (settingsQuery.isSuccess() || publicationLocked())
+  ) {
     <form class="grid gap-6" (submit)="save($event)">
       <section class="bg-surface text-on-surface grid gap-4 rounded-xl p-4">
         <div>

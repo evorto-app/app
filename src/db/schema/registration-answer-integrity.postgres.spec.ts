@@ -2393,6 +2393,8 @@ describe('registration admission snapshots in PostgreSQL', () => {
                 acceptedPrivacyPolicy: true,
                 answers: [],
                 communicationEmail: `${fixture.userId}@example.com`,
+                expectedSubject: accountContext.authData.sub,
+                expectedTenantId: accountContext.tenant.id,
                 firstName: 'Concurrent',
                 lastName: 'Onboarding',
                 policyVersionId,

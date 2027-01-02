@@ -55,8 +55,17 @@ before confirmation. A link-only announcement can open without being listed.
 **Current** — Sign in → Finish setup. Verify the current policy and required
 answers before section access. A second section must ask for its own data.
 Changing policy text or URL triggers acceptance again. Changing external text
-at the same URL is undetectable. Editing or reordering the question set can
-retire the old question IDs and require new answers.
+at the same URL is undetectable. Check that reordering identical questions
+or adding and removing siblings keeps each answer with its question.
+New and edited questions start unanswered, even when a removed prompt
+is added again. If a question is added during setup, submitting refreshes
+the form and keeps answers to unchanged questions. Open New member setup
+in two tabs. After publishing a policy or question change in one tab,
+the other must keep its edits and require a reload before publishing.
+If the editor needs to finish account setup again, let them copy edits
+before leaving in the same tab. Returning requires fresh settings access.
+Switching accounts or sections must discard both kinds of draft, including
+unsaved acceptance. Check a background refresh and a save without a refresh.
 
 - **Profile** shows contact and home settings. Visit a different section
   and check the warning on Profile. Changing home requires an explicit action.

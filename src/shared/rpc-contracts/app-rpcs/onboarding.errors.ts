@@ -12,6 +12,11 @@ export class TenantOnboardingConfigurationError extends Schema.TaggedError<Tenan
   },
 ) {}
 
+export class TenantOnboardingIdentityChangedError extends Schema.TaggedError<TenantOnboardingIdentityChangedError>()(
+  'TenantOnboardingIdentityChangedError',
+  {},
+) {}
+
 export class TenantOnboardingRequirementsChangedError extends Schema.TaggedError<TenantOnboardingRequirementsChangedError>()(
   'TenantOnboardingRequirementsChangedError',
   {
@@ -30,6 +35,7 @@ export class TenantOnboardingValidationError extends Schema.TaggedError<TenantOn
 export const TenantOnboardingCompleteError = Schema.Union([
   RpcUnauthorizedError,
   TenantOnboardingConfigurationError,
+  TenantOnboardingIdentityChangedError,
   TenantOnboardingRequirementsChangedError,
   TenantOnboardingValidationError,
 ]);
