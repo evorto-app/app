@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB7B4JCE0XSWVAVSY20DAMZ",
+  "strategy": "manual-commit",
+  "branch": "local/evo-68-d67",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "docs/product/features.md",
+    "src/app/events/event-organize/event-organize-contacts.spec.ts",
+    "src/app/events/event-organize/event-organize-organizers.spec.ts",
+    "src/app/events/event-organize/event-organize-receipts.spec.ts",
+    "src/app/events/event-organize/event-organize.html",
+    "src/app/events/event-organize/event-organize.spec.ts",
+    "src/server/effect/rpc/handlers/events/events-query.handlers.ts",
+    "src/server/effect/rpc/handlers/events/events-rpcs.schema.spec.ts",
+    "src/server/effect/rpc/handlers/events/events.handlers.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/events.rpcs.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 79056,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 3705658,
+    "output_tokens": 13013,
+    "api_call_count": 62,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 753,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 6,
+      "entropy": 745,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
