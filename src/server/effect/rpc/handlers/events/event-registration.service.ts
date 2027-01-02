@@ -41,10 +41,13 @@ import {
   type RegistrationCheckoutLineItemSnapshot,
   type RegistrationCheckoutSnapshot,
   RegistrationCheckoutSnapshotSchema,
+  rolesToTenantUsers,
   tenants,
   tenantStripeTaxRates,
   transactions,
   userDiscountCards,
+  users,
+  usersToTenants,
 } from '../../../../../db/schema';
 import { type Tenant } from '../../../../../types/custom/tenant';
 import { type User } from '../../../../../types/custom/user';
@@ -97,6 +100,7 @@ import {
   EventRegistrationInternalError,
   EventRegistrationNotFoundError,
 } from './events.errors';
+import { lockOrganizerNotificationEmail } from './events.shared';
 
 const databaseEffect = <A>(
   operation: (database: DatabaseClient) => Effect.Effect<A, unknown, never>,
@@ -1220,6 +1224,17 @@ const resumeRegistrationCheckout = Effect.fn(
   );
 });
 
+interface AddOrganizerArguments {
+  eventId: string;
+  registrationOptionId: string;
+  tenant: RegisterForEventArguments['tenant'];
+  userId: string;
+}
+
+interface CreateRegistrationArguments extends RegisterForEventArguments {
+  mode: RegistrationCreationMode;
+}
+
 interface JoinWaitlistArguments {
   answers?: readonly RegistrationQuestionAnswerInput[] | undefined;
   eventId: string;
@@ -1248,6 +1263,54 @@ interface RegisterForEventArguments {
   user: Partial<Pick<User, 'communicationEmail'>> &
     Pick<User, 'email' | 'id' | 'roleIds'>;
 }
+
+interface RegistrationCreationMessages {
+  alreadySignedUp: string;
+  capacityFull: string;
+  changedWhileSigningUp: string;
+  eventNotOpen: string;
+  notMember: string;
+}
+
+type RegistrationCreationMode = 'organizerAssignment' | 'selfSignUp';
+
+/** Wording that differs between signing up and adding someone else. */
+const registrationCreationMessages: Record<
+  RegistrationCreationMode,
+  RegistrationCreationMessages
+> = {
+  organizerAssignment: {
+    alreadySignedUp:
+      'This person already has a sign-up for this event. A person can only have one, so end that sign-up first.',
+    capacityFull: 'There are no places left in this organizer choice.',
+    changedWhileSigningUp:
+      'This organizer choice changed while the person was being added. Review it and try again.',
+    eventNotOpen:
+      'Organizers can only be added to published events. Publish the event first.',
+    notMember: 'This person is not a member of this organization.',
+  },
+  selfSignUp: {
+    alreadySignedUp: 'You are already signed up for this event.',
+    capacityFull: 'There are not enough places left for this sign-up choice.',
+    changedWhileSigningUp:
+      'This sign-up choice changed while you were signing up. Review it and try again.',
+    eventNotOpen: 'This event is not open for sign-ups.',
+    notMember: 'You are no longer a member of this organization.',
+  },
+};
+
+/**
+ * Self-service only: a manager assigning an organizer is not bound by the
+ * person's sign-up roles or personal sign-up limit (EVO-68).
+ */
+const selfSignUpEligibilityMessages = {
+  notEligible:
+    'Your access in this organization does not include this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
+  notEligibleAfterLock:
+    'Your access in this organization no longer includes this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
+  tenantLimitReached:
+    'This organization has reached its limit for current sign-ups. Contact an administrator.',
+};
 
 interface RegistrationAddonInput {
   addOnId: string;
@@ -3006,17 +3069,21 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         return { status: 'paymentPending' as const };
       });
 
-      const registerForEvent = Effect.fn(
+      // One write path for self sign-up and administrator-added organizers.
+      const createRegistration = Effect.fn(
         'EventRegistrationService.registerForEvent',
       )(function* ({
         addOns,
         answers,
         eventId,
         guestCount,
+        mode,
         registrationOptionId,
         tenant,
         user,
-      }: RegisterForEventArguments) {
+      }: CreateRegistrationArguments) {
+        const organizerAssignment = mode === 'organizerAssignment';
+        const messages = registrationCreationMessages[mode];
         const configProvider = yield* ConfigProvider.ConfigProvider;
         const serverEnvironment = yield* serverClockConfig
           .parse(configProvider)
@@ -3069,7 +3136,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         if (existingRegistration) {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message: 'You are already signed up for this event.',
+              message: messages.alreadySignedUp,
             }),
           );
         }
@@ -3134,7 +3201,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         if (registrationOption.event.status !== 'APPROVED') {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message: 'This event is not open for sign-ups.',
+              message: messages.eventNotOpen,
             }),
           );
         }
@@ -3148,8 +3215,9 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           );
         }
         if (
-          now < registrationOption.openRegistrationTime ||
-          now > registrationOption.closeRegistrationTime
+          !organizerAssignment &&
+          (now < registrationOption.openRegistrationTime ||
+            now > registrationOption.closeRegistrationTime)
         ) {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
@@ -3158,6 +3226,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           );
         }
         if (
+          !organizerAssignment &&
           !isUserEligibleForRegistrationOption({
             optionRoleIds: registrationOption.roleIds,
             userRoleIds: user.roleIds,
@@ -3165,17 +3234,43 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         ) {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message:
-                'Your access in this organization does not include this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
+              message: selfSignUpEligibilityMessages.notEligible,
             }),
           );
         }
-        const manualApproval =
+        const applicationMode =
           registrationOption.registrationMode === 'application';
-        if (registrationOption.registrationMode !== 'fcfs' && !manualApproval) {
+        // An administrator adding an organizer confirms directly, so an
+        // application choice never waits for approval in that mode.
+        const manualApproval = applicationMode && !organizerAssignment;
+        if (
+          registrationOption.registrationMode !== 'fcfs' &&
+          !applicationMode
+        ) {
           return yield* new EventRegistrationConflictError({
             message: 'Registration option mode is not supported',
           });
+        }
+        if (
+          organizerAssignment &&
+          (!registrationOption.organizingRegistration ||
+            registrationOption.isPaid)
+        ) {
+          return yield* Effect.fail(
+            new EventRegistrationConflictError({
+              message: registrationOption.organizingRegistration
+                ? 'Organizers can only be added to free organizer choices.'
+                : 'Organizers can only be added to organizer choices.',
+            }),
+          );
+        }
+        if (organizerAssignment && registrationOption.questions.length > 0) {
+          return yield* Effect.fail(
+            new EventRegistrationConflictError({
+              message:
+                'This choice has sign-up questions. Ask the member to sign up themselves.',
+            }),
+          );
         }
         if (registrationOption.organizingRegistration && guestCount > 0) {
           return yield* Effect.fail(
@@ -3193,8 +3288,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         ) {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message:
-                'There are not enough places left for this sign-up choice.',
+              message: messages.capacityFull,
             }),
           );
         }
@@ -3419,6 +3513,15 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         const requiresCheckout =
           !manualApproval && mayRequireCheckout && effectiveTotalPrice > 0;
 
+        if (organizerAssignment && requiresCheckout) {
+          return yield* Effect.fail(
+            new EventRegistrationConflictError({
+              message:
+                'Organizers can only be added to free organizer choices.',
+            }),
+          );
+        }
+
         let directConfirmationTicketUrl: string | undefined;
         if (!manualApproval && !requiresCheckout) {
           directConfirmationTicketUrl = registrationEventUrl;
@@ -3528,8 +3631,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 if (lockedEligibility._tag === 'NotMember') {
                   return yield* Effect.fail(
                     new EventRegistrationNotFoundError({
-                      message:
-                        'You are no longer a member of this organization.',
+                      message: messages.notMember,
                     }),
                   );
                 }
@@ -3544,13 +3646,14 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 if (lockedEligibility.eventStatus !== 'APPROVED') {
                   return yield* Effect.fail(
                     new EventRegistrationConflictError({
-                      message: 'This event is not open for sign-ups.',
+                      message: messages.eventNotOpen,
                     }),
                   );
                 }
                 if (
-                  now < lockedEligibility.openRegistrationTime ||
-                  now > lockedEligibility.closeRegistrationTime
+                  !organizerAssignment &&
+                  (now < lockedEligibility.openRegistrationTime ||
+                    now > lockedEligibility.closeRegistrationTime)
                 ) {
                   return yield* Effect.fail(
                     new EventRegistrationConflictError({
@@ -3559,6 +3662,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   );
                 }
                 if (
+                  !organizerAssignment &&
                   !isUserEligibleForRegistrationOption({
                     optionRoleIds: lockedEligibility.roleIds,
                     userRoleIds: lockedEligibility.userRoleIds,
@@ -3567,7 +3671,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   return yield* Effect.fail(
                     new EventRegistrationConflictError({
                       message:
-                        'Your access in this organization no longer includes this sign-up choice. No sign-up or payment was started. Choose another sign-up choice or contact the organizer.',
+                        selfSignUpEligibilityMessages.notEligibleAfterLock,
                     }),
                   );
                 }
@@ -3579,8 +3683,19 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 ) {
                   return yield* Effect.fail(
                     new EventRegistrationConflictError({
-                      message:
-                        'This sign-up choice changed while you were signing up. Review it and try again.',
+                      message: messages.changedWhileSigningUp,
+                    }),
+                  );
+                }
+
+                if (
+                  organizerAssignment &&
+                  (!lockedEligibility.organizingRegistration ||
+                    lockedEligibility.questions.length > 0)
+                ) {
+                  return yield* Effect.fail(
+                    new EventRegistrationConflictError({
+                      message: messages.changedWhileSigningUp,
                     }),
                   );
                 }
@@ -3604,16 +3719,20 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 }
                 yield* ensureCurrentRegistrationSnapshot(tx, {
                   addOns: selectedAddOns,
-                  admission: {
-                    closeRegistrationTime:
-                      registrationOption.closeRegistrationTime,
-                    now: yield* registrationServiceNow(pinnedNowIso),
-                    openRegistrationTime:
-                      registrationOption.openRegistrationTime,
-                    organizingRegistration:
-                      registrationOption.organizingRegistration,
-                    roleIds: registrationOption.roleIds,
-                  },
+                  // Mode and organizer choice were checked under the lock above;
+                  // roles and the sign-up window do not apply to an assignment.
+                  ...(!organizerAssignment && {
+                    admission: {
+                      closeRegistrationTime:
+                        registrationOption.closeRegistrationTime,
+                      now: yield* registrationServiceNow(pinnedNowIso),
+                      openRegistrationTime:
+                        registrationOption.openRegistrationTime,
+                      organizingRegistration:
+                        registrationOption.organizingRegistration,
+                      roleIds: registrationOption.roleIds,
+                    },
+                  }),
                   eventId,
                   pricing: {
                     ...(evaluatesDiscounts && {
@@ -3704,7 +3823,8 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                   return { _tag: 'AlreadyRegistered' } as const;
                 }
 
-                if (activeRegistrationLimit > 0) {
+                // A manager assignment ignores the person's limit.
+                if (!organizerAssignment && activeRegistrationLimit > 0) {
                   const activeFutureRegistrations = yield* tx
                     .select({
                       id: eventRegistrations.id,
@@ -3730,6 +3850,40 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                     activeFutureRegistrations.length >= activeRegistrationLimit
                   ) {
                     return { _tag: 'TenantLimitReached' } as const;
+                  }
+                }
+
+                const organizerRecipient = organizerAssignment
+                  ? yield* lockOrganizerNotificationEmail(tx, user.id)
+                  : undefined;
+                if (organizerAssignment) {
+                  // The event row is locked above, so this end time is current.
+                  const [lockedEvent] = yield* tx
+                    .select({ end: eventInstances.end })
+                    .from(eventInstances)
+                    .where(
+                      and(
+                        eq(eventInstances.id, eventId),
+                        eq(eventInstances.tenantId, tenant.id),
+                      ),
+                    );
+                  if (!lockedEvent) {
+                    return yield* Effect.fail(
+                      new EventRegistrationNotFoundError({
+                        message:
+                          'The selected sign-up choice is no longer available.',
+                      }),
+                    );
+                  }
+                  const assignmentTime =
+                    yield* registrationServiceNow(pinnedNowIso);
+                  if (lockedEvent.end <= assignmentTime) {
+                    return yield* Effect.fail(
+                      new EventRegistrationConflictError({
+                        message:
+                          'This event has already ended, so organizers can no longer be added.',
+                      }),
+                    );
                   }
                 }
 
@@ -3792,7 +3946,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 if (!userRegistration) {
                   return yield* Effect.fail(
                     new EventRegistrationConflictError({
-                      message: 'You are already signed up for this event.',
+                      message: messages.alreadySignedUp,
                     }),
                   );
                 }
@@ -3976,13 +4130,16 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                 }
 
                 if (directConfirmationTicketUrl) {
-                  const communicationEmail =
-                    user.communicationEmail === undefined
-                      ? (yield* tx.query.users.findFirst({
-                          columns: { communicationEmail: true },
-                          where: { id: user.id },
-                        }))?.communicationEmail
-                      : user.communicationEmail;
+                  let recipient = organizerRecipient;
+                  if (recipient === undefined) {
+                    const communicationEmail =
+                      user.communicationEmail ??
+                      (yield* tx.query.users.findFirst({
+                        columns: { communicationEmail: true },
+                        where: { id: user.id },
+                      }))?.communicationEmail;
+                    recipient = communicationEmail?.trim() || user.email;
+                  }
                   yield* enqueueRegistrationConfirmedEmail(tx, {
                     eventTitle: registrationOption.event.title,
                     registrationId: userRegistration.id,
@@ -3992,8 +4149,9 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
                       id: tenant.id,
                       name: tenant.name,
                     },
+                    ...(organizerAssignment && { organizerAssignment: true }),
                     ticketUrl: directConfirmationTicketUrl,
-                    to: communicationEmail?.trim() || user.email,
+                    to: recipient,
                   });
                 }
 
@@ -4062,23 +4220,21 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
         if (reservationResult._tag === 'AlreadyRegistered') {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message: 'You are already signed up for this event.',
+              message: messages.alreadySignedUp,
             }),
           );
         }
         if (reservationResult._tag === 'CapacityFull') {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message:
-                'There are not enough places left for this sign-up choice.',
+              message: messages.capacityFull,
             }),
           );
         }
         if (reservationResult._tag === 'TenantLimitReached') {
           return yield* Effect.fail(
             new EventRegistrationConflictError({
-              message:
-                'This organization has reached its limit for current sign-ups. Contact an administrator.',
+              message: selfSignUpEligibilityMessages.tenantLimitReached,
             }),
           );
         }
@@ -4093,6 +4249,67 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
           tenantId: tenant.id,
         });
       });
+
+      const registerForEvent = (input: RegisterForEventArguments) =>
+        createRegistration({ ...input, mode: 'selfSignUp' });
+
+      const addOrganizer = Effect.fn('EventRegistrationService.addOrganizer')(
+        function* ({
+          eventId,
+          registrationOptionId,
+          tenant,
+          userId,
+        }: AddOrganizerArguments) {
+          const [member] = yield* databaseEffect((database) =>
+            database
+              .select({
+                email: users.email,
+                id: users.id,
+                membershipId: usersToTenants.id,
+              })
+              .from(usersToTenants)
+              .innerJoin(users, eq(users.id, usersToTenants.userId))
+              .where(
+                and(
+                  eq(usersToTenants.tenantId, tenant.id),
+                  eq(usersToTenants.userId, userId),
+                ),
+              ),
+          );
+          if (!member) {
+            return yield* Effect.fail(
+              new EventRegistrationNotFoundError({
+                message: 'This person is not a member of this organization.',
+              }),
+            );
+          }
+          const roleAssignments = yield* databaseEffect((database) =>
+            database
+              .select({ roleId: rolesToTenantUsers.roleId })
+              .from(rolesToTenantUsers)
+              .where(
+                and(
+                  eq(rolesToTenantUsers.tenantId, tenant.id),
+                  eq(rolesToTenantUsers.userTenantId, member.membershipId),
+                ),
+              ),
+          );
+          return yield* createRegistration({
+            addOns: [],
+            answers: [],
+            eventId,
+            guestCount: 0,
+            mode: 'organizerAssignment',
+            registrationOptionId,
+            tenant,
+            user: {
+              email: member.email,
+              id: member.id,
+              roleIds: roleAssignments.map(({ roleId }) => roleId),
+            },
+          });
+        },
+      );
 
       const joinWaitlist = Effect.fn('EventRegistrationService.joinWaitlist')(
         function* ({
@@ -4459,6 +4676,7 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
       );
 
       return {
+        addOrganizer,
         approveManualRegistration,
         joinWaitlist,
         registerForEvent,
@@ -4470,6 +4688,9 @@ export class EventRegistrationService extends Context.Service<EventRegistrationS
     EventRegistrationService,
     EventRegistrationService.make,
   );
+
+  static readonly addOrganizer = (input: AddOrganizerArguments) =>
+    EventRegistrationService.use((service) => service.addOrganizer(input));
 
   static readonly approveManualRegistration = (
     input: ApproveManualRegistrationArguments,

@@ -450,7 +450,7 @@ defaults pending that decision. [EVO-114](https://linear.app/evorto/issue/EVO-11
   require a confirmed organizing registration for this event or **Organize
   all events**. Neither creation nor receipt access alone qualifies. Check
   access on every request. [EVO-70](https://linear.app/evorto/issue/EVO-70#comment-064de5c8-c140-4df1-b563-7c1bfcd1e089)
-- **Planned assignment.** Require Organize all events, View all members and
+- **Assignment.** Require Organize all events, View all members and
   Modify organizers together for search, add and removal. Managers can add
   any user of the current section until the event ends to a free organizer
   option with no questions, even optional ones. Self-signup roles and [personal

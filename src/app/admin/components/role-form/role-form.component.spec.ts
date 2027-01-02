@@ -107,6 +107,35 @@ const createRoleFormFixture = () => {
 };
 
 describe('stored role authority in the form', () => {
+  it('round-trips explicit organizer modification independently of event and directory access', async () => {
+    const fixture = createRoleFormFixture();
+    const host = fixture.componentInstance;
+    host.model.set(
+      createRoleFormModel({ name: 'Event manager', permissions: ['events:*'] }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(host.roleForm.permissions['organizers:modify']().value()).toBe(
+      false,
+    );
+    await submitVisibleRoleForm(fixture);
+    expect(host.submitted()?.permissions).toEqual(['events:*']);
+    host.model.set(
+      createRoleFormModel({
+        name: 'Team lead',
+        permissions: ['organizers:modify'],
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(host.roleForm.permissions['events:organizeAll']().value()).toBe(
+      false,
+    );
+    expect(host.roleForm.permissions['users:viewAll']().value()).toBe(false);
+    await submitVisibleRoleForm(fixture);
+    expect(host.submitted()?.permissions).toEqual(['organizers:modify']);
+  });
+
   it('preserves unchanged wildcards and expands only a grant whose capability is revoked', async () => {
     const fixture = createRoleFormFixture();
     const host = fixture.componentInstance;

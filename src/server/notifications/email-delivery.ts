@@ -29,6 +29,8 @@ import {
 } from './email-outbox-lease';
 import {
   ManualApprovalEmail,
+  type OrganizerRemovalEmail,
+  organizerRemovalEmailTitle,
   ReceiptReviewedEmail,
   registrationCancellationEmailTitle,
   RegistrationCancelledEmail,
@@ -62,6 +64,8 @@ export interface EnqueueRegistrationCancelledEmailInput {
   cancelledBy: RegistrationCancellationActor;
   eventTitle: string;
   eventUrl: string;
+  /** A confirmed organizer sign-up that someone else ended. */
+  organizerRemoval?: OrganizerRemovalEmail;
   refundOutcome: 'notStarted' | 'pending';
   registrationId: string;
   tenant: TenantEmailContext;
@@ -70,6 +74,8 @@ export interface EnqueueRegistrationCancelledEmailInput {
 
 export interface EnqueueRegistrationConfirmedEmailInput {
   eventTitle: string;
+  /** Someone else added the recipient to the organizer team. */
+  organizerAssignment?: boolean;
   registrationId: string;
   tenant: TenantEmailContext;
   ticketUrl: string;
@@ -307,9 +313,12 @@ export const enqueueRegistrationConfirmedEmail = (
   enqueueTenantEmail(database, {
     idempotencyKey: `registration-confirmed/${input.tenant.id}/${input.registrationId}`,
     kind: 'registrationConfirmed',
-    subject: `Ticket confirmed: ${input.eventTitle}`,
+    subject: input.organizerAssignment
+      ? `You were added as an organizer: ${input.eventTitle}`
+      : `Ticket confirmed: ${input.eventTitle}`,
     template: RegistrationConfirmedEmail({
       eventTitle: input.eventTitle,
+      ...(input.organizerAssignment && { organizerAssignment: true }),
       tenantName: input.tenant.name,
       ticketUrl: input.ticketUrl,
     }),
@@ -341,12 +350,19 @@ export const enqueueRegistrationCancelledEmail = (
   enqueueTenantEmail(database, {
     idempotencyKey: `registration-cancelled/${input.tenant.id}/${input.registrationId}`,
     kind: 'registrationCancelled',
-    subject: `${registrationCancellationEmailTitle(input.cancellationKind)}: ${input.eventTitle}`,
+    subject: `${
+      input.organizerRemoval
+        ? organizerRemovalEmailTitle
+        : registrationCancellationEmailTitle(input.cancellationKind)
+    }: ${input.eventTitle}`,
     template: RegistrationCancelledEmail({
       cancellationKind: input.cancellationKind,
       cancelledBy: input.cancelledBy,
       eventTitle: input.eventTitle,
       eventUrl: input.eventUrl,
+      ...(input.organizerRemoval && {
+        organizerRemoval: input.organizerRemoval,
+      }),
       refundOutcome: input.refundOutcome,
       tenantName: input.tenant.name,
     }),

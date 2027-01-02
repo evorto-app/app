@@ -317,6 +317,7 @@ const createUser = ({
 });
 
 interface HandlerContextOptions {
+  authenticated?: boolean;
   nowIso?: string;
   stripe?: Stripe;
   tenant?: Tenant;
@@ -324,6 +325,7 @@ interface HandlerContextOptions {
 }
 
 const createSqlContextLayer = <E>({
+  authenticated = true,
   databaseLayer,
   nowIso,
   stripe = createStripeClientDouble(),
@@ -332,7 +334,7 @@ const createSqlContextLayer = <E>({
 }: HandlerContextOptions & { databaseLayer: Layer.Layer<Database, E> }) => {
   const requestContext = {
     authData: {},
-    authenticated: true,
+    authenticated,
     permissions: user.permissions,
     tenant: currentTenant,
     user,
@@ -3272,6 +3274,8 @@ const createFreeCancellationDatabase = ({
               [
                 registration.registrationOption
                   .cancellationDeadlineHoursBeforeStart,
+                false,
+                false,
                 registration.registrationOption.refundFeesOnCancellation,
               ],
             ];
@@ -3533,7 +3537,7 @@ const createPendingCancellationDatabase = ({
               registration.registrationOptionId,
               registration.eventId,
             ]);
-            return [[null, null]];
+            return [[null, true, false, null]];
           }
         }
         if (
@@ -3631,12 +3635,14 @@ const createPendingCancellationDatabase = ({
 
 const createPaidCancellationDatabase = ({
   mode = 'registration',
+  organizerAction,
   refundFeesOnCancellation = true,
   settlement = mode === 'addon'
     ? { appFee: 100, stripeFee: 50, stripeNetAmount: 850 }
     : { appFee: 250, stripeFee: 75, stripeNetAmount: 2175 },
 }: {
   readonly mode?: 'addon' | 'invalidCash' | 'registration';
+  readonly organizerAction?: 'cancel' | 'remove';
   readonly refundFeesOnCancellation?: boolean;
   readonly settlement?: Pick<
     typeof transactions.$inferSelect,
@@ -3653,10 +3659,13 @@ const createPaidCancellationDatabase = ({
     );
   }
   const addon = mode === 'addon';
+  const organizerRemoval = organizerAction === 'remove';
   const scope: CancellationQueryScope =
     mode === 'invalidCash'
       ? { kind: 'participant', userId: 'scanner-1' }
-      : { kind: 'tenant' };
+      : organizerAction
+        ? { eventId: 'event-1', kind: 'organizer', userId: 'attendee-1' }
+        : { kind: 'tenant' };
   const sourceTransaction = createCancellationTransaction({
     amount: addon ? 1000 : 2500,
     appFee: settlement.appFee,
@@ -3810,6 +3819,31 @@ const createPaidCancellationDatabase = ({
   const databaseLayer = createRegistrationDatabaseTestLayer({
     executeValues: (statement, parameters) =>
       Effect.sync(() => {
+        if (
+          organizerRemoval &&
+          statement.includes(
+            ` from "${getTableName(eventRegistrations)}" as "d0"`,
+          ) &&
+          statement.includes(
+            `"${eventRegistrationOptions.organizingRegistration.name}"`,
+          )
+        ) {
+          expect(parameters).toEqual([
+            1,
+            registration.eventId,
+            registration.id,
+            tenant.id,
+            registration.userId,
+            1,
+          ]);
+          return [
+            [
+              registration.id,
+              registration.status,
+              { organizingRegistration: true },
+            ],
+          ];
+        }
         const preflightRows = readCancellationPreflight({
           parameters,
           registration,
@@ -3818,6 +3852,17 @@ const createPaidCancellationDatabase = ({
         });
         if (preflightRows !== undefined) return preflightRows;
         expect(transactionOpen).toBe(true);
+        if (organizerRemoval && statement.includes(' for share')) {
+          if (statement.includes(` from "${getTableName(eventInstances)}"`)) {
+            expect(parameters).toEqual([registration.eventId, tenant.id]);
+            return [[registration.event.start]];
+          }
+          if (statement.includes(` from "${getTableName(users)}"`)) {
+            expect(parameters).toEqual([registration.userId]);
+            // The member changed their contact address after preflight.
+            return [['current.organizer@example.com', 'attendee@example.com']];
+          }
+        }
         if (
           statement.startsWith('select ') &&
           statement.includes(` from "${getTableName(transactions)}"`)
@@ -4041,7 +4086,17 @@ const createPaidCancellationDatabase = ({
               registration.registrationOptionId,
               registration.eventId,
             ]);
-            return [[0, refundFeesOnCancellation]];
+            expect(statement).toContain(
+              `"${eventRegistrationOptions.isPaid.name}"`,
+            );
+            return [
+              [
+                0,
+                !addon,
+                organizerAction !== undefined,
+                refundFeesOnCancellation,
+              ],
+            ];
           }
           if (
             statement.includes(
@@ -4176,6 +4231,7 @@ const createPaidCancellationDatabase = ({
           expect(statement).toContain('on conflict do nothing');
           expect(statement).toContain('returning "id"');
           refundClaimId = id;
+          expect(transactionNumber).toBe(1);
           refundClaims.push({ parameters, statement });
           writes.push({ parameters, statement });
           return [[id]];
@@ -4205,6 +4261,7 @@ const createPaidCancellationDatabase = ({
         if (
           statement.startsWith(`insert into "${getTableName(emailOutbox)}"`)
         ) {
+          expect(transactionNumber).toBe(1);
           expect(parameters).toEqual([
             expect.any(String),
             tenant.id,
@@ -4215,7 +4272,9 @@ const createPaidCancellationDatabase = ({
             tenant.emailSenderName,
             expect.any(String),
             expect.any(String),
-            'attendee.contact@example.com',
+            organizerRemoval
+              ? 'current.organizer@example.com'
+              : 'attendee.contact@example.com',
           ]);
           expect(statement).toContain(
             `on conflict ("${emailOutbox.idempotencyKey.name}") do nothing`,
@@ -7953,6 +8012,384 @@ describe('manual check-in access', () => {
       expect(fixture.writes).toEqual([]);
       expect(fixture.commands).toEqual(['BEGIN', 'ROLLBACK']);
       fixture.expectComplete();
+    }),
+  );
+});
+
+describe('organizer management handlers', () => {
+  const managerPermissions = [
+    'events:organizeAll',
+    'users:viewAll',
+    'organizers:modify',
+  ] as const;
+  const unusedDatabase = createRegistrationDatabaseTestLayer({
+    executeValues: (statement) =>
+      Effect.die(new Error(`Unexpected SQL: ${statement}`)),
+  });
+
+  interface AddOrganizerCall {
+    readonly eventId: string;
+    readonly registrationOptionId: string;
+    readonly tenantId: string;
+    readonly userId: string;
+  }
+
+  const addOrganizer = ({
+    authenticated = true,
+    calls = [],
+    permissions,
+  }: {
+    authenticated?: boolean;
+    calls?: AddOrganizerCall[];
+    permissions: readonly Permission[];
+  }) =>
+    eventRegistrationHandlers['events.addOrganizer'](
+      {
+        eventId: 'event-1',
+        registrationOptionId: 'option-1',
+        userId: 'member-1',
+      },
+      handlerOptions('events.addOrganizer'),
+    ).pipe(
+      Effect.provide(
+        Layer.succeed(EventRegistrationService, {
+          addOrganizer: (input) => {
+            calls.push({
+              eventId: input.eventId,
+              registrationOptionId: input.registrationOptionId,
+              tenantId: input.tenant.id,
+              userId: input.userId,
+            });
+            return Effect.void;
+          },
+          approveManualRegistration: () => Effect.die('unused'),
+          joinWaitlist: () => Effect.die('unused'),
+          registerForEvent: () => Effect.die('unused'),
+        }),
+      ),
+      Effect.provide(
+        createSqlContextLayer({
+          authenticated,
+          databaseLayer: unusedDatabase,
+          user: createUser({ permissions }),
+        }),
+      ),
+    );
+
+  it.effect('refuses anonymous callers when adding an organizer', () =>
+    Effect.gen(function* () {
+      const calls: AddOrganizerCall[] = [];
+      const error = yield* addOrganizer({
+        authenticated: false,
+        calls,
+        permissions: [],
+      }).pipe(Effect.flip);
+
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+      expect(calls).toEqual([]);
+    }),
+  );
+
+  it.effect(
+    'refuses members without events:organizeAll when adding an organizer',
+    () =>
+      Effect.gen(function* () {
+        const calls: AddOrganizerCall[] = [];
+        // Check-in access for confirmed organizers does not extend to this.
+        const error = yield* addOrganizer({
+          calls,
+          permissions: ['events:checkInManually', 'events:cancelRegistrations'],
+        }).pipe(Effect.flip);
+
+        expect(error['_tag']).toBe('RpcForbiddenError');
+        expect(error).toMatchObject({ permission: 'events:organizeAll' });
+        expect(calls).toEqual([]);
+      }),
+  );
+
+  it.effect('delegates with all three organizer management grants', () =>
+    Effect.gen(function* () {
+      const calls: AddOrganizerCall[] = [];
+
+      yield* addOrganizer({ calls, permissions: managerPermissions });
+
+      expect(calls).toEqual([
+        {
+          eventId: 'event-1',
+          registrationOptionId: 'option-1',
+          tenantId: tenant.id,
+          userId: 'member-1',
+        },
+      ]);
+    }),
+  );
+
+  const removeOrganizer = ({
+    authenticated = true,
+    permissions,
+    registrationRows = [],
+  }: {
+    authenticated?: boolean;
+    permissions: readonly Permission[];
+    registrationRows?: readonly (readonly unknown[])[];
+  }) =>
+    eventRegistrationHandlers['events.removeOrganizer'](
+      {
+        eventId: 'event-1',
+        expectedUserId: 'member-1',
+        registrationId: 'registration-1',
+      },
+      handlerOptions('events.removeOrganizer'),
+    ).pipe(
+      Effect.provide(
+        createSqlContextLayer({
+          authenticated,
+          databaseLayer: createRegistrationDatabaseTestLayer({
+            executeValues: (statement, parameters) =>
+              Effect.sync(() => {
+                if (statement.includes(' from "event_registrations" as "d0"')) {
+                  expect(parameters).toContain('registration-1');
+                  expect(parameters).toContain('member-1');
+                  expect(parameters).toContain('event-1');
+                  expect(parameters).toContain(tenant.id);
+                  return registrationRows.map((row) => [...row]);
+                }
+                throw new Error(`Unexpected SQL: ${statement}`);
+              }),
+          }),
+          user: createUser({ permissions }),
+        }),
+      ),
+      Effect.flip,
+    );
+
+  const registrationRow = ({
+    organizing = true,
+    status = 'CONFIRMED',
+  }: {
+    organizing?: boolean;
+    status?: string;
+  }) => ['registration-1', status, { organizingRegistration: organizing }];
+
+  const removeWithCancellationAccess = (
+    databaseLayer: ReturnType<
+      typeof createPaidCancellationDatabase
+    >['databaseLayer'],
+    stripe: Stripe,
+  ) =>
+    eventRegistrationHandlers['events.removeOrganizer'](
+      {
+        eventId: 'event-1',
+        expectedUserId: 'attendee-1',
+        registrationId: 'registration-1',
+      },
+      handlerOptions('events.removeOrganizer'),
+    ).pipe(
+      Effect.provide(
+        createSqlContextLayer({
+          databaseLayer,
+          stripe,
+          user: createUser({
+            id: 'organizer-1',
+            permissions: [...managerPermissions, 'events:cancelRegistrations'],
+          }),
+        }),
+      ),
+    );
+
+  it.effect(
+    'rejects a paid organizer choice under lock before removal even with cancellation access',
+    () =>
+      Effect.gen(function* () {
+        const {
+          databaseLayer,
+          refundAllocations,
+          refundClaims,
+          transactionCommands,
+          writes,
+        } = createPaidCancellationDatabase({
+          mode: 'registration',
+          organizerAction: 'remove',
+        });
+        const stripe = createStripeClientDouble();
+
+        const error = yield* removeWithCancellationAccess(
+          databaseLayer,
+          stripe,
+        ).pipe(Effect.flip);
+
+        expect(error).toMatchObject({
+          _tag: 'EventRegistrationConflictError',
+          message: expect.stringContaining('Cancel ticket'),
+        });
+        expect(transactionCommands).toEqual(['BEGIN', 'ROLLBACK']);
+        expect(writes).toEqual([]);
+        expect(refundClaims).toEqual([]);
+        expect(refundAllocations).toEqual([]);
+        expect(stripe.refunds.create).not.toHaveBeenCalled();
+      }),
+  );
+
+  it.effect(
+    'keeps Cancel ticket and its refund and ticket notice for the manager’s own paid organizer choice',
+    () =>
+      Effect.gen(function* () {
+        const { databaseLayer, refundClaims, writes } =
+          createPaidCancellationDatabase({
+            mode: 'registration',
+            organizerAction: 'cancel',
+          });
+
+        yield* eventRegistrationHandlers['events.cancelEventRegistration'](
+          {
+            eventId: 'event-1',
+            expectedPaymentPending: false,
+            expectedStatus: 'CONFIRMED',
+            expectedUserId: 'attendee-1',
+            registrationId: 'registration-1',
+          },
+          handlerOptions('events.cancelEventRegistration'),
+        ).pipe(
+          Effect.provide(
+            createSqlContextLayer({
+              databaseLayer,
+              user: createUser({
+                id: 'attendee-1',
+                permissions: [
+                  ...managerPermissions,
+                  'events:cancelRegistrations',
+                ],
+              }),
+            }),
+          ),
+        );
+
+        expect(refundClaims).toHaveLength(1);
+        expect(refundClaims[0]?.parameters[2]).toBe(-2500);
+        const notices = writes.filter(({ statement }) =>
+          statement.startsWith(`insert into "${getTableName(emailOutbox)}"`),
+        );
+        expect(notices).toHaveLength(1);
+        expect(notices[0]?.parameters.slice(7)).toEqual([
+          'Ticket cancelled: City tour',
+          expect.stringContaining('A refund to your original payment method'),
+          'attendee.contact@example.com',
+        ]);
+      }),
+  );
+
+  it.effect(
+    'removes an organizer with a paid add-on and queues the refund and team notice together',
+    () =>
+      Effect.gen(function* () {
+        const {
+          databaseLayer,
+          refundAllocations,
+          refundClaims,
+          transactionCommands,
+          writes,
+        } = createPaidCancellationDatabase({
+          mode: 'addon',
+          organizerAction: 'remove',
+        });
+
+        yield* removeWithCancellationAccess(
+          databaseLayer,
+          createStripeClientDouble(),
+        );
+
+        // One of four units was already used. Refund only the three remaining units.
+        expect(refundClaims).toHaveLength(1);
+        expect(refundClaims[0]?.parameters).toEqual([
+          expect.any(String),
+          tenant.id,
+          -750,
+          'Ticket refund',
+          'EUR',
+          'event-1',
+          'registration-1',
+          'organizer-1',
+          false,
+          'stripe',
+          'registration-cancellation:registration-1:addon-transaction-1',
+          'addon-transaction-1',
+          'pending',
+          'acct_persisted',
+          true,
+          expect.any(String),
+          'attendee-1',
+          'refund',
+        ]);
+        expect(refundAllocations).toHaveLength(1);
+        expect(refundAllocations[0]?.parameters).toContain(
+          refundClaims[0]?.parameters[0],
+        );
+        const notices = writes.filter(({ statement }) =>
+          statement.startsWith(`insert into "${getTableName(emailOutbox)}"`),
+        );
+        expect(notices).toHaveLength(1);
+        expect(notices[0]?.parameters.slice(7)).toEqual([
+          'Removed from the organizer team: City tour',
+          expect.stringContaining('A refund to your original payment method'),
+          'current.organizer@example.com',
+        ]);
+        expect(notices[0]?.parameters[8]).toContain(
+          'You were removed from the organizer team for City tour.',
+        );
+        expect(transactionCommands).toEqual([
+          'BEGIN',
+          'COMMIT',
+          'BEGIN',
+          'COMMIT',
+        ]);
+      }),
+  );
+
+  it.effect('refuses anonymous callers when removing an organizer', () =>
+    Effect.gen(function* () {
+      const error = yield* removeOrganizer({
+        authenticated: false,
+        permissions: [],
+      });
+      expect(error['_tag']).toBe('RpcUnauthorizedError');
+    }),
+  );
+
+  it.effect(
+    'refuses members without events:organizeAll before reading anything',
+    () =>
+      Effect.gen(function* () {
+        const error = yield* removeOrganizer({
+          permissions: ['events:cancelRegistrations'],
+        });
+        expect(error['_tag']).toBe('RpcForbiddenError');
+        expect(error).toMatchObject({ permission: 'events:organizeAll' });
+      }),
+  );
+
+  it.effect('does not find a sign-up of another person, event or tenant', () =>
+    Effect.gen(function* () {
+      const error = yield* removeOrganizer({
+        permissions: managerPermissions,
+        registrationRows: [],
+      });
+      expect(error['_tag']).toBe('EventRegistrationNotFoundError');
+    }),
+  );
+
+  it.effect('only removes confirmed organizer sign-ups', () =>
+    Effect.gen(function* () {
+      for (const row of [
+        registrationRow({ organizing: false }),
+        registrationRow({ status: 'CANCELLED' }),
+        registrationRow({ status: 'PENDING' }),
+      ]) {
+        const error = yield* removeOrganizer({
+          permissions: managerPermissions,
+          registrationRows: [row],
+        });
+        expect(error['_tag']).toBe('EventRegistrationConflictError');
+      }
     }),
   );
 });

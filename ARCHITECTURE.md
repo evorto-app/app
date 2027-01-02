@@ -214,6 +214,12 @@ readers cannot decode the new grant. Once written, use
 forward recovery, not an older server image. Existing explicit grant lists
 remain unchanged, even if they previously listed every permission.
 
+The `organizers:modify` rollout has the same reader constraint. Grant it only
+after all older web instances have drained: an older server cannot decode the
+stored grant and fails request resolution for every member holding that role.
+Once a role stores it, recover forward with a build that knows the grant
+instead of rolling back to an older server image.
+
 Tenant onboarding is part of the auth boundary. A cross-tenant join records
 acceptance of the tenant's current privacy policy and answers to required
 tenant-wide onboarding questions before creating the tenant membership. That

@@ -299,7 +299,9 @@ You can also choose these options:
 
 You can also add permissions to the role. The permissions are grouped by category. Learn more at [about permissions](/docs/about-permissions).
 
-When one permission needs another, Evorto includes it automatically and explains why it cannot be removed separately.
+Some permissions automatically include others. The role editor lists those grants under **Includes**.
+
+**Modify organizers** is separate from **Events**. It lets someone search members, see full contact addresses and add or remove organizers only if they also have **Organize all events** and **View all members** in this organization. These permissions can come from different roles. Selecting **Modify organizers** does not grant either one.
 
 Selecting **Assign all member roles (organization admin)** displays a clear warning: this permission can assign any existing organization role to any member, including the current administrator, and can therefore receive every permission present in those roles.
 `,
@@ -313,6 +315,16 @@ Selecting **Assign all member roles (organization admin)** displays a clear warn
       .getByRole('textbox', { name: 'Description' })
       .fill(roleDescription);
     await roleFormCheckbox(/^Events$/).setChecked(true);
+    const modifyOrganizers = roleFormCheckbox(/^Modify organizers$/);
+    await expect(modifyOrganizers).not.toBeChecked();
+    await expect(
+      roleForm.getByText(
+        /Requires both Organize all events and View all members/,
+      ),
+    ).toBeVisible();
+    await modifyOrganizers.setChecked(true);
+    await expect(roleFormCheckbox(/^View all members$/)).not.toBeChecked();
+    await modifyOrganizers.setChecked(false);
     await expect(roleForm.getByRole('textbox', { name: 'Name' })).toHaveValue(
       roleName,
     );
@@ -359,6 +371,7 @@ Selecting **Assign all member roles (organization admin)** displays a clear warn
     }
     expect(createdRole.description).toBe(roleDescription);
     expect(createdRole.permissions).toContain('events:create');
+    expect(createdRole.permissions).not.toContain('organizers:modify');
     expect(createdRole.permissions).toContain('templates:view');
 
     await testInfo.attach('markdown', {

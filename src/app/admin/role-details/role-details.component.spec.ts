@@ -60,6 +60,14 @@ describe('RoleDetailsComponent effective permissions', () => {
   it.each<{ permissions: TenantRolePermission[]; visible: string[] }>([
     { permissions: [], visible: [] },
     {
+      permissions: ['organizers:modify'],
+      visible: [
+        'Organizer team',
+        'Modify organizers',
+        'Requires both Organize all events and View all members',
+      ],
+    },
+    {
       permissions: ['receipts:approveOwn'],
       visible: ['Receipt exceptions', 'Approve own receipts'],
     },
