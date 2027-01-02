@@ -1,0 +1,58 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB4GQ3FBK3ZN42H1BMQ9VMY",
+  "session_id": "01a2d632-3b40-7c62-a1c1-204bd3dad349",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T12:03:16.866019Z",
+  "branch": "heddendorp/d59-question-ids",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/keep-unchanged-onboarding-answers.md",
+    "PRODUCT.md",
+    "docs/product/features.md",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.spec.ts",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.ts",
+    "src/app/core/create-account/create-account.component.html",
+    "src/app/core/create-account/create-account.component.spec.ts",
+    "src/app/core/create-account/create-account.component.ts",
+    "src/app/core/create-account/create-account.helpers.spec.ts",
+    "src/db/schema/registration-answer-integrity.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.postgres.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.spec.ts",
+    "src/server/effect/rpc/handlers/onboarding.handlers.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.errors.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.spec.ts",
+    "src/shared/rpc-contracts/app-rpcs/onboarding.rpcs.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "d844ccc62ce1",
+  "checkpoint_transcript_start": 693,
+  "transcript_lines_at_start": 693,
+  "compact_transcript_start": 135,
+  "token_usage": {
+    "input_tokens": 69182,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 8007076,
+    "output_tokens": 18585,
+    "api_call_count": 49,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 598,
+    "layers": {
+      "betterleaks": 12,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 5,
+      "entropy": 856,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
