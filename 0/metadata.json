@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB375800R9BVTM4AWN13WJC",
+  "session_id": "01a2d632-3b7e-7501-bd1d-0fb672b11436",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T11:40:34.759684Z",
+  "branch": "heddendorp/section-admin-rules",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "docs/product/features.md",
+    "docs/product/permissions.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "85bcbc5b20b7",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 47910,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 484546,
+    "output_tokens": 3624,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 3,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
