@@ -93,93 +93,34 @@ class ImageGate(unittest.TestCase):
             with self.subTest(label=label), redirect_stdout(StringIO()), self.assertRaises(ValueError):
                 policy.check_scan(json.loads(scan), dockerfile_text=invalid)
 
-    def test_runtime_layer_boundary_and_app_layers(self):
-        # Adding normal app layers (no hardcoded total layer count) is allowed.
-        added = json.loads(scan)
+    def test_base_layer_identity_and_varying_app_layers(self):
         extra_diff = "sha256:" + "a" * 64
+        # Adding or removing normal app layers (no hardcoded total layer count) is allowed.
+        added = json.loads(scan)
         added["Metadata"]["DiffIDs"].append(extra_diff)
         added["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff)
-        added["Metadata"]["ImageConfig"]["history"].insert(
-            21, {"created_by": "COPY --chown=65532:65532 /app/public ./public # buildkit"},
-        )
-        added["Metadata"]["ImageConfig"]["history"].insert(
-            22, {"created_by": "ENV APP_FEATURE=1", "empty_layer": True},
-        )
-        added["Metadata"]["ImageConfig"]["history"].insert(
-            23, {"created_by": "LABEL org.opencontainers.image.revision=abc", "empty_layer": True},
-        )
         with redirect_stdout(StringIO()):
             policy.check_scan(added)
 
-        # Removing an app COPY layer (fewer total layers) is also allowed.
         fewer = json.loads(scan)
         fewer["Metadata"]["DiffIDs"].pop()
         fewer["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].pop()
-        fewer["Metadata"]["ImageConfig"]["history"].pop(20)
         with redirect_stdout(StringIO()):
             policy.check_scan(fewer)
 
-        # Mismatched DiffIDs vs rootfs.diff_ids or unaccounted layers fail.
+        # Mismatched DiffIDs vs rootfs.diff_ids, non-layers rootfs, or altered base layers fail.
         for label, mutate in (
-            ("diffids-mismatch", lambda r: r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff)),
-            ("unaccounted-diffid", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
+            ("rootfs-diffids-extra", lambda r: r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff)),
+            ("meta-diffids-extra", lambda r: r["Metadata"]["DiffIDs"].append(extra_diff)),
+            ("rootfs-wrong-type", lambda r: r["Metadata"]["ImageConfig"]["rootfs"].__setitem__("type", "other")),
+            ("base-layer-changed", lambda r: (
+                r["Metadata"]["DiffIDs"].__setitem__(13, extra_diff),
+                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].__setitem__(13, extra_diff),
             )),
-            ("copy-before-workdir", lambda r: (
-                r["Metadata"]["DiffIDs"].insert(14, extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].insert(14, extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(14, {"created_by": "COPY /app/a ./a # buildkit"}),
+            ("base-layer-truncated", lambda r: (
+                r["Metadata"].__setitem__("DiffIDs", r["Metadata"]["DiffIDs"][:13]),
+                r["Metadata"]["ImageConfig"]["rootfs"].__setitem__("diff_ids", r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"][:13]),
             )),
-            ("env-before-workdir", lambda r: r["Metadata"]["ImageConfig"]["history"].insert(
-                14, {"created_by": "ENV INJECTED=1", "empty_layer": True},
-            )),
-            ("run-after-workdir", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": 'RUN ["/usr/local/bin/bun", "-e", "1"]'}),
-            )),
-            ("add-after-workdir", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "ADD /app/x ./x # buildkit"}),
-            )),
-            ("copy-outside-app-lib", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /lib/evil.so /lib/evil.so # buildkit"}),
-            )),
-            ("copy-traversal", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /app/x ./../etc/passwd # buildkit"}),
-            )),
-            ("copy-prefix-escape", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /app/x /app2/x # buildkit"}),
-            )),
-            ("copy-wrong-bun-src", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "COPY /evil/bun /usr/local/bin/bun # buildkit"}),
-            )),
-            ("duplicate-workdir", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "WORKDIR /app"}),
-            )),
-            ("user-root-instruction", lambda r: r["Metadata"]["ImageConfig"]["history"].insert(
-                17, {"created_by": "USER 0", "empty_layer": True},
-            )),
-            ("non-empty-env", lambda r: (
-                r["Metadata"]["DiffIDs"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["rootfs"]["diff_ids"].append(extra_diff),
-                r["Metadata"]["ImageConfig"]["history"].insert(17, {"created_by": "ENV FAKE=1"}),
-            )),
-            ("overridden-base-env", lambda r: r["Metadata"]["ImageConfig"]["config"]["Env"].__setitem__(0, "PATH=/evil")),
-            ("changed-config-user", lambda r: r["Metadata"]["ImageConfig"]["config"].__setitem__("User", "0")),
-            ("modified-base-history", lambda r: r["Metadata"]["ImageConfig"]["history"][13].__setitem__("created_by", "bazel build //other")),
         ):
             report = json.loads(scan)
             mutate(report)

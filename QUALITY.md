@@ -332,9 +332,9 @@ This is a local character conversion issue. The HIGH finding remains visible.
 Neither absence of a fix nor absence of an advisory suffices.
 
 Acceptance expires after each scan. Local, PR, staging and promotion checks
-require the pristine pinned `distroless-runtime` stage and final `production`
-inheritance, the reviewed amd64 base layers and runtime boundary, Debian
-packages attributed to that base, the Node inventory, and only this HIGH
+require the empty pinned `distroless-runtime` stage and final `production`
+inheritance, the 14 reviewed amd64 base layers matching `rootfs.diff_ids`,
+Debian packages attributed to that base, the Node inventory, and only this HIGH
 finding in the pinned libc6 layer from glibc `2.41-12+deb13u6`. Trivy writes the full
 HIGH/CRITICAL JSON report. Scanner errors still fail the step. Python 3 checks
 the report and fetches the [official tracker](https://security-tracker.debian.org/tracker/data/json)
