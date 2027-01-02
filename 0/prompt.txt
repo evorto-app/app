@@ -1,0 +1,21 @@
+Independent clearance confirmed on 6a2084d53707996291d393cdb9b73ba8a14185d6. Lukas D-32 explicitly authorized publication to https://github.com/evorto-app/app/pull/279 and routine revisions. No conflicting Franz instructions found. Standard speed, gh only. Recheck ownership, clean checkout, direct remote, PR refs and activity. Coordinate visibly in the existing map thread with scope and evidence; preserve Franz's authorship, history and body. If unchanged publish exact cleared docs-only commit by ordinary fast-forward only from 7e225aa3b77f89324f68964ca73db45cc5844737 to existing PR branch, following QUALITY.md draft requirements. Verify refs, reply with verification and resolve https://github.com/evorto-app/app/pull/279#discussion_r5122161172 once addressed. Check for current review/request first, request Copilot once via gh api GraphQL requestReviews with explicit Bot ID if needed, confirm pending/event. Triage if returned and mark ready when requirements met. Report promptly; no repeated polling, merge, auto-merge or deployment. Hold integration until image fix lands.
+
+---
+
+Standard speed. Check once via gh for latest review on https://github.com/evorto-app/app/pull/279 at 6a2084d53707996291d393cdb9b73ba8a14185d6. If returned triage and mark ready when QUALITY.md met. Verify fresh hosted CI through completion with bounded gh run watch if started. Report pending or actionable findings promptly. No duplicate requests or merge. Keep integration held for the image fix.
+
+---
+
+Standard speed, gh only for GitHub. Current review https://github.com/evorto-app/app/pull/279#pullrequestreview-6589871575 landed, zero open findings. Verify head 6a2084d5 and triage overview notes on lost access during assignment and signed-in successor permission freshness against source, earlier tests and D-54 deferrals. Distinguish UI feedback from authorization. If no material blocker and QUALITY.md met mark ready now, watch fresh gh hosted CI to completion with bounded wait. Report evidence and limits. No heavy local slot, code changes, integration, merge, auto-merge or deploy.
+
+---
+
+Section Admin https://github.com/evorto-app/app/pull/279 expected 6a2084d53707996291d393cdb9b73ba8a14185d6. First in merge order. D-54 approval retained but report verified green state before merge. Image fix merged and verified main a931c9accf76a5a690e33492a5b8a6e529b8fd31. Refresh existing PR with this main now. Standard speed, gh only. Verify live refs and owner activity, coordinate visibly on Franz-owned PRs, preserve history/authorship/body. Follow repo draft rules. Only publish ordinary fast-forward of clean integration with verified identical expected combined tree and unchanged feature diff. No force or takeover. Report drift/conflicts or material changes before publishing. Use lightweight checks only. Verify refs after, ensure Copilot review of new head, request once via gh GraphQL explicit bot union if absent. Triage, mark ready when eligible and watch fresh hosted CI through completion via bounded gh run watch. Report pending promptly or green evidence incl image and gate. No protected merge, auto-merge, deployment or release in this step.
+
+---
+
+Standard speed, GitHub via gh only. Main advanced to 146c089f via EVO-168. Section Admin remains first under D-54. When done with current step, check actual main and https://github.com/evorto-app/app/pull/279, triage review and refresh with main if behind, coordinating with Franz. Preserve authorship/body, verify identical feature diff and expected combined tree, ordinary fast-forward only. Report any conflicts, material drift or findings. Follow QUALITY.md, request new-head review once if needed, then ready and fresh full CI when eligible. No protected merge until green confirmation. No heavy local tests.
+
+---
+
+Standard speed. gh only for GitHub. Proceed on cc81ecf5 for https://github.com/evorto-app/app/pull/279 with both verified UI fixes. Refresh grants via existing reload/guard path after own role changes, ensure stale controls disappear, give accurate specific guidance on definite assignment denial. Preserve uncertain response handling and existing grants. Focused regression tests and lightweight checks, commit locally for independent review. No push or merge yet.
