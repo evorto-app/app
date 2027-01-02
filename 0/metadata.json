@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01MBB67EA2W33PASHD5621NHB2",
+  "session_id": "01a2d632-3b40-7c62-a1c1-204bd3dad349",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T12:33:10.158143Z",
+  "branch": "heddendorp/d59-question-ids",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "src/app/admin/onboarding-settings/onboarding-settings.component.spec.ts",
+    "src/app/admin/onboarding-settings/onboarding-settings.component.ts",
+    "src/app/core/create-account/create-account.component.spec.ts",
+    "src/app/core/create-account/create-account.component.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.3-astra",
+  "turn_id": "a08ae7155fd4",
+  "checkpoint_transcript_start": 1587,
+  "transcript_lines_at_start": 1587,
+  "compact_transcript_start": 301,
+  "token_usage": {
+    "input_tokens": 67254,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6402784,
+    "output_tokens": 16023,
+    "api_call_count": 76,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1554,
+    "layers": {
+      "betterleaks": 16,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 8,
+      "entropy": 1970,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 9
+  }
+}
