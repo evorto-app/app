@@ -107,6 +107,14 @@ describe('OnboardingSettingsComponent publication', () => {
   const settingsFilter = createRpcQueryFilter(['onboarding', 'adminSettings'], {
     keyPrefix: 'rpc',
   });
+  const requirements = vi.fn();
+  const incomplete = {
+    complete: false,
+    hasMembership: true,
+    tenantId: 'tenant-1',
+    userId: 'user-1',
+  };
+  const forbidden = new RpcForbiddenError({ message: 'private access detail' });
   const savedSettings: SavedSettings = {
     policy: new TenantPrivacyPolicyVersionRecord({
       id: 'policy-1',
@@ -115,6 +123,8 @@ describe('OnboardingSettingsComponent publication', () => {
       version: 1,
     }),
     questions: [],
+    tenantId: incomplete.tenantId,
+    userId: incomplete.userId,
   };
   const unchangedPublication: PublishedSettings = {
     affectedUsers: 0,
@@ -382,6 +392,7 @@ describe('OnboardingSettingsComponent publication', () => {
           useValue: {
             continueOnboarding,
             publishSettings: () => ({ mutationFn: publishSettings }),
+            requirements,
             settings: () => ({
               queryFn: loadSettings,
               queryKey: settingsKey,
@@ -642,12 +653,6 @@ describe('OnboardingSettingsComponent publication', () => {
       message: 'Sign in again before publishing these settings.',
       name: 'sign-in',
     },
-    {
-      error: new RpcForbiddenError({ message: 'private access detail' }),
-      message:
-        'Your account does not have access to publish these settings. Ask an administrator to check your access.',
-      name: 'access',
-    },
   ])(
     'keeps a typed $name denial correctable with the entered values',
     async ({ error, message }) => {
@@ -667,6 +672,63 @@ describe('OnboardingSettingsComponent publication', () => {
       expect(loadSettings).toHaveBeenCalledOnce();
     },
   );
+
+  it.each(['background read', 'publish'])(
+    'allows copying before deliberate same-tab setup after a forbidden %s',
+    async (source) => {
+      const { fixture, root } = await createEditedFixture();
+      requirements.mockResolvedValue(incomplete);
+      if (source === 'background read') {
+        loadSettings.mockRejectedValueOnce(forbidden);
+        await queryClient.invalidateQueries(settingsFilter);
+      } else {
+        publishSettings.mockRejectedValueOnce(forbidden);
+        submitForm(root);
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Leaving this page discards');
+      });
+      expect(requirements).toHaveBeenCalledOnce();
+      expectRetainedEntries(fixture, root, true, true);
+      expect(continueOnboarding).not.toHaveBeenCalled();
+      queryClient.setQueryData(settingsKey, savedSettings);
+      fixture.detectChanges();
+      submitForm(root);
+      expectRetainedEntries(fixture, root, true, true);
+      button(root, 'Continue to new member setup').click();
+      expect(continueOnboarding).toHaveBeenCalledOnce();
+      expect(publishSettings).toHaveBeenCalledTimes(
+        source === 'publish' ? 1 : 0,
+      );
+      expect(showSuccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['complete member without permission', { ...incomplete, complete: true }],
+    ['missing membership', { ...incomplete, hasMembership: false }],
+    ['other tenant', { ...incomplete, tenantId: 'other' }],
+    ['other account', { ...incomplete, userId: 'other' }],
+    ['unknown identity', { ...incomplete, userId: undefined }],
+    ['failed check', null],
+  ] as const)('keeps the denial for %s', async (_, current) => {
+    const { fixture, root } = await createEditedFixture();
+    if (current) requirements.mockResolvedValue(current);
+    else requirements.mockRejectedValue(new Error('private detail'));
+    publishSettings.mockRejectedValueOnce(forbidden);
+    submitForm(root);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.textContent).toContain('does not have access');
+    });
+    expect(root.textContent).not.toContain('private');
+    expect(root.textContent).not.toContain('Continue to new member setup');
+    expect(root.querySelector('form')).toBeNull();
+    await fixture.componentInstance['save'](new Event('submit'));
+    expectSinglePublication();
+    expect(continueOnboarding).not.toHaveBeenCalled();
+  });
 
   it('keeps the original snapshot across background reads and requires a deliberate reload after conflict', async () => {
     publishSettings.mockRejectedValue(tenantSettingsConflict());

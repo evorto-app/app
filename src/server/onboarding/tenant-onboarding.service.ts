@@ -274,6 +274,7 @@ export const resolveTenantOnboardingRequirements = Effect.fn(
     })),
     tenantId: input.tenantId,
     tenantName: input.tenantName,
+    userId: hasMembership ? user.id : undefined,
   };
 });
 

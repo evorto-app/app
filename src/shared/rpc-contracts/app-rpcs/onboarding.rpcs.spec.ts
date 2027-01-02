@@ -45,6 +45,7 @@ const validRequirementsRecord = {
   ],
   tenantId: 'tenant-1',
   tenantName: 'Example Section',
+  userId: 'member-1',
 } satisfies Parameters<typeof TenantOnboardingRequirementsRecord.make>[0];
 
 describe('tenant onboarding RPC schemas', () => {
@@ -77,6 +78,8 @@ describe('tenant onboarding RPC schemas', () => {
       questions: validRequirementsRecord.questions.map((question) =>
         TenantOnboardingQuestionRecord.make(question),
       ),
+      tenantId: validRequirementsRecord.tenantId,
+      userId: validRequirementsRecord.userId,
     };
 
     expect(
@@ -86,6 +89,8 @@ describe('tenant onboarding RPC schemas', () => {
     ).toEqual({
       policy: validRequirementsRecord.policy,
       questions: validRequirementsRecord.questions,
+      tenantId: validRequirementsRecord.tenantId,
+      userId: validRequirementsRecord.userId,
     });
   });
 

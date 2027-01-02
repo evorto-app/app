@@ -60,6 +60,7 @@ export class TenantOnboardingRequirementsRecord extends Schema.Class<TenantOnboa
   questions: Schema.Array(TenantOnboardingQuestionRecord),
   tenantId: Schema.NonEmptyString,
   tenantName: Schema.NonEmptyString,
+  userId: Schema.optional(Schema.NonEmptyString),
 }) {}
 
 export const TenantOnboardingStatus = asRpcQuery(
@@ -114,6 +115,8 @@ export const TenantOnboardingAdminSettings = asRpcQuery(
     success: Schema.Struct({
       policy: Schema.NullOr(TenantPrivacyPolicyVersionRecord),
       questions: Schema.Array(TenantOnboardingQuestionRecord),
+      tenantId: Schema.NonEmptyString,
+      userId: Schema.NullOr(Schema.NonEmptyString),
     }),
   }),
 );

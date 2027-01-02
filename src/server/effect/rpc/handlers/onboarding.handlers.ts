@@ -196,6 +196,8 @@ export const onboardingHandlers = {
         questions: settings.questions.map((question) =>
           TenantOnboardingQuestionRecord.make(question),
         ),
+        tenantId: context.tenant.id,
+        userId: context.user?.id ?? null,
       };
     }),
 

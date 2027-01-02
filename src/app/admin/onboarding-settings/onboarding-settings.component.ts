@@ -136,6 +136,10 @@ export class OnboardingSettingsOperations {
     return this.rpc.onboarding.publishSettings.mutationOptions();
   }
 
+  requirements() {
+    return this.rpc.onboarding.requirements.call();
+  }
+
   settings() {
     return this.rpc.onboarding.adminSettings.queryOptions();
   }
@@ -164,9 +168,9 @@ export class OnboardingSettingsComponent {
   protected readonly faTrashCan = faTrashCan;
   protected readonly initialized = signal(false);
   protected readonly publicationFeedback = signal<null | string>(null);
-  private readonly publicationLock = signal<'conflict' | 'publishing' | null>(
-    null,
-  );
+  protected readonly publicationLock = signal<
+    'copy' | 'denied' | 'publishing' | null
+  >(null);
   protected readonly publicationLocked = computed(
     () => this.publicationLock() !== null,
   );
@@ -182,7 +186,7 @@ export class OnboardingSettingsComponent {
   protected readonly settingsForm = form(this.model, (settings) => {
     apply(settings, settingsSchema);
     disabled(settings, { when: () => this.publicationLock() === 'publishing' });
-    readonly(settings, { when: () => this.publicationLock() === 'conflict' });
+    readonly(settings, { when: () => this.publicationLock() === 'copy' });
     applyEach(settings.questions, (question) => {
       disabled(question.type, { when: () => this.publicationLocked() });
     });
@@ -190,6 +194,7 @@ export class OnboardingSettingsComponent {
   protected readonly settingsQuery = injectQuery(() =>
     this.operations.settings(),
   );
+  private editor: undefined | { tenantId: string; userId: null | string };
   private expectedSettings: null | ReturnType<
     typeof tenantOnboardingSettingsSnapshot
   > = null;
@@ -199,8 +204,16 @@ export class OnboardingSettingsComponent {
 
   constructor() {
     effect(() => {
-      if (!this.settingsQuery.isSuccess() || this.initialized()) return;
+      if (this.publicationLocked()) return;
+      if (this.initialized()) {
+        if (this.settingsQuery.error() instanceof RpcForbiddenError) {
+          void this.handleForbidden();
+        }
+        return;
+      }
+      if (!this.settingsQuery.isSuccess()) return;
       const settings = this.settingsQuery.data();
+      this.editor = { tenantId: settings.tenantId, userId: settings.userId };
       this.expectedSettings = tenantOnboardingSettingsSnapshot(settings);
       this.model.set({
         privacyPolicyText: settings.policy?.privacyPolicyText ?? '',
@@ -214,6 +227,31 @@ export class OnboardingSettingsComponent {
       });
       this.initialized.set(true);
     });
+  }
+
+  private async handleForbidden() {
+    this.publicationLock.set('denied');
+    const current = await this.operations.requirements().catch(() => {
+      this.logger.warn('Could not verify current onboarding requirements');
+      return null;
+    });
+    if (
+      this.editor?.userId &&
+      current?.userId === this.editor.userId &&
+      current.tenantId === this.editor.tenantId &&
+      current.hasMembership &&
+      current.complete === false
+    ) {
+      this.publicationLock.set('copy');
+      this.continuationRequired.set(true);
+      this.publicationFeedback.set(
+        'Finish your account setup before returning here. Copy any edits you want to keep. Leaving this page discards them.',
+      );
+      return;
+    }
+    this.publicationFeedback.set(
+      'Your account does not have access to publish these settings. Ask an administrator to check your access.',
+    );
   }
 
   protected addQuestion(): void {
@@ -233,9 +271,11 @@ export class OnboardingSettingsComponent {
       this.operations.continueOnboarding();
     } catch (error) {
       this.publicationFeedback.set(
-        'The changes were published, but new member setup could not be opened. Continue to new member setup before making more changes.',
+        this.publicationLock() === 'copy'
+          ? 'Could not open account setup. Copy any edits you want to keep. Leaving this page discards them.'
+          : 'The changes were published, but new member setup could not be opened. Continue to new member setup before making more changes.',
       );
-      this.logger.error('Published setup continuation failed', error);
+      this.logger.error('Setup continuation failed', error);
     }
   }
 
@@ -286,21 +326,23 @@ export class OnboardingSettingsComponent {
         });
       } catch (error) {
         if (isTenantSettingsConflict(error)) {
-          this.publicationLock.set('conflict');
+          this.publicationLock.set('copy');
           this.publicationFeedback.set(
             'The saved setup changed while you were editing. Your changes were not published. Copy any edits you want to keep, then load the saved setup and apply them again. This replaces these entries with the saved values.',
           );
           return;
         }
+        if (error instanceof RpcForbiddenError) {
+          await this.handleForbidden();
+          return;
+        }
         const denial =
           error instanceof RpcUnauthorizedError
             ? 'Sign in again before publishing these settings.'
-            : error instanceof RpcForbiddenError
-              ? 'Your account does not have access to publish these settings. Ask an administrator to check your access.'
-              : getErrorMessage(error, '', [
-                  'TenantOnboardingConfigurationError',
-                  'TenantOnboardingValidationError',
-                ]);
+            : getErrorMessage(error, '', [
+                'TenantOnboardingConfigurationError',
+                'TenantOnboardingValidationError',
+              ]);
         if (denial) {
           this.publicationLock.set(null);
           this.notifications.showError(denial);
